@@ -2,8 +2,9 @@
 
 import json
 import os
-import subprocess
 from collections import Counter
+
+from profile_activity import gh
 
 
 def compute_stats(pages):
@@ -25,8 +26,7 @@ def main():
         nodes{releases{totalCount} deployments{totalCount} licenseInfo{spdxId}}
       }
     } }"""
-    pages = json.loads(subprocess.check_output(["gh", "api", "graphql", "--paginate", "--slurp",
-                                                "-f", f"query={query}", "-f", f"login={owner}"]))
+    pages = gh("graphql", "--paginate", "--slurp", "-f", f"query={query}", "-f", f"login={owner}")
     stats = compute_stats(pages)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
         print("stats=" + json.dumps(stats), file=output)

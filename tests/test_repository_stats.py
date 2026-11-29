@@ -53,10 +53,10 @@ class TestComputeStatsAndMain(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             gh_out = Path(tmp) / "gh_out.txt"
             with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia", "GITHUB_OUTPUT": str(gh_out)}), \
-                 patch.object(rs.subprocess, "check_output", return_value=json.dumps(pages).encode()) as gh:
+                 patch.object(rs, "gh", return_value=pages) as gh:
                 rs.main()
             line = gh_out.read_text(encoding="utf8").strip()
-        self.assertIn("deployments{totalCount}", " ".join(gh.call_args.args[0]))
+        self.assertIn("deployments{totalCount}", " ".join(gh.call_args.args))
         self.assertTrue(line.startswith("stats="))
         self.assertEqual(json.loads(line.removeprefix("stats=")), {"releases": 7, "deployments": 3, "license": "MIT"})
 

@@ -73,8 +73,7 @@ def profile_rank(owner):
     } }"""
     user = graphql_user(owner, query)
     commits = commit_count(owner)
-    repos = json.loads(subprocess.check_output(
-        ["gh", "api", "--paginate", "--slurp", f"users/{owner}/repos?type=owner&per_page=100"]))
+    repos = gh("--paginate", "--slurp", f"users/{owner}/repos?type=owner&per_page=100")
     stars = sum(repo["stargazers_count"] for page in repos for repo in page if not repo["private"])
     rank = readme_rank(commits, user["pullRequests"]["totalCount"],
                       user["issues"]["totalCount"], user["contributionsCollection"]["totalPullRequestReviewContributions"],
@@ -86,7 +85,7 @@ def commit_count(owner, attempts=3):
     """Commit search times out now and then and undercounts; retry, then settle for the best partial count."""
     best = 0
     for attempt in range(attempts):
-        result = json.loads(subprocess.check_output(["gh", "api", f"search/commits?q=author:{owner}&per_page=1"]))
+        result = gh(f"search/commits?q=author:{owner}&per_page=1")
         if not result.get("incomplete_results"):
             return result["total_count"]
         best = max(best, result["total_count"])
@@ -96,11 +95,21 @@ def commit_count(owner, attempts=3):
     return best
 
 
+def gh(*args, attempts=3):
+    """Run `gh api`; GitHub's API times out now and then (HTTP 502/504), so retry before failing the render."""
+    for attempt in range(attempts):
+        try:
+            return json.loads(subprocess.check_output(["gh", "api", *args]))
+        except subprocess.CalledProcessError:
+            if attempt + 1 == attempts:
+                raise
+            print(f"::warning::gh api failed (attempt {attempt + 1}/{attempts}); retrying.")
+            time.sleep(10)
+
+
 def graphql_user(owner, query, *variables):
-    command = ["gh", "api", "graphql", "-f", f"query={query}", "-f", f"login={owner}"]
-    for variable in variables:
-        command.extend(["-f", variable])
-    return json.loads(subprocess.check_output(command))["data"]["user"]
+    fields = [arg for variable in variables for arg in ("-f", variable)]
+    return gh("graphql", "-f", f"query={query}", "-f", f"login={owner}", *fields)["data"]["user"]
 
 
 def readme_rank(commits, prs, issues, reviews, stars, followers):

@@ -539,6 +539,18 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
         # Private 9999 stars must not inflate rank to S
         self.assertNotEqual(rank, "S")
 
+    def test_gh_retries_api_timeouts_then_gives_up(self):
+        timeout = pa.subprocess.CalledProcessError(1, ["gh", "api"])  # e.g. "gh: HTTP 504"
+        with patch.object(pa.subprocess, "check_output", side_effect=[timeout, b'{"ok": 1}']) as call, \
+             patch.object(pa.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(pa.gh("graphql"), {"ok": 1})
+        self.assertEqual(call.call_count, 2)
+        with patch.object(pa.subprocess, "check_output", side_effect=[timeout] * 3) as call, \
+             patch.object(pa.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(pa.subprocess.CalledProcessError):
+                pa.gh("graphql")
+        self.assertEqual(call.call_count, 3)
+
     def test_profile_rank_retries_incomplete_commit_search(self):
         user_payload = {
             "data": {
