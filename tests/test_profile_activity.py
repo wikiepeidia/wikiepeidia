@@ -54,7 +54,8 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(pa.compact_number(0), "0")
         self.assertEqual(pa.compact_number(1234.6), "1,235")
         self.assertEqual(pa.compact_number(999_999_999), "999,999,999")
-        self.assertEqual(pa.compact_number(1_000_000_000), "1.0B")
+        self.assertEqual(pa.compact_number(99_999_999_999), "99,999,999,999")  # full digits up to 100B
+        self.assertEqual(pa.compact_number(100_000_000_000), "100.0B")
         self.assertEqual(pa.compact_number(999_000_000_000_000), "999.0T")
         self.assertEqual(pa.compact_number(5_000_000_000_000_000), "5.0Q")
         self.assertEqual(pa.compact_number(2_500_000, threshold=1_000_000), "2.5M")
@@ -362,6 +363,36 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         self.assertNotIn("Recorded breakdown", svg_text)
         self.assertIn("01/06/2026", svg_text)
 
+    def test_breakdown_starts_at_first_active_day_and_hides_private_projects(self):
+        stats_payload = {
+            "total_seconds": 7200,
+            # WakaTime once reported this range although tracking began 26/11
+            "start": "2026-10-30T17:00:00Z",
+            "end": "2026-11-28T16:59:59Z",
+            "languages": [{"name": "Python", "percent": 100.0}],
+            "projects": [{"name": "wikiepeidia", "percent": 60.0}, {"name": "secret-client-app", "percent": 25.0},
+                         {"name": "ANSER_AI_Logistics", "percent": 10.0}, {"name": "28", "percent": 5.0}],
+        }
+        days_payload = [
+            {"range": {"date": "2026-11-25"}, "grand_total": {"total_seconds": 0}},
+            {"range": {"date": "2026-11-26"}, "grand_total": {"total_seconds": 3600}},
+            {"range": {"date": "2026-11-28"}, "grand_total": {"total_seconds": 3600}},
+        ]
+        for lifetime, expected_start in ((7200, "26/11/2026"), (720000, "31/10/2026")):
+            with self.subTest(lifetime=lifetime), patch.dict(os.environ, {"WAKATIME_TOKEN": "tok"}), \
+                 patch.object(pa, "urlopen", side_effect=[_json_response({"data": {"total_seconds": lifetime}}),
+                                                          _json_response({"data": dict(stats_payload)}),
+                                                          _json_response({"data": days_payload})]):
+                pa.render_wakatime({"wikiepeidia", "anser_ai_logistics"})
+            svg_text = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
+            self.assertIn(f"{expected_start} –", svg_text)  # older activity exists: keep WakaTime's start
+            self.assertIn("wikiepeidia", svg_text)
+            self.assertIn("ANSER_AI_Logistics", svg_text)
+            self.assertNotIn("secret-client-app", svg_text)
+            self.assertNotIn(">28<", svg_text)
+            self.assertIn("Other projects", svg_text)
+            self.assertIn(">30%<", svg_text)  # private 25% + local folder 5%
+
     def test_render_wakatime_aggregate_without_start_end_keeps_rendering(self):
         stats_payload = {
             "total_seconds": 18000,
@@ -461,7 +492,9 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         self.assertEqual(len(stats["projects"]), 100)
         body = pa.banner("WAKATIME  ·  ALL TIME", "10h 0m tracked")
         with patch.object(pa, "spend_vnd", return_value="1.3Q VND"):
-            y = pa.waka_breakdown(body, 118, stats, period=(date(2026, 11, 20), date(2026, 11, 27)))
+            public = {f"project-<special>&-{i:03d}-".casefold() + "x" * 30 for i in range(10)}
+            y = pa.waka_breakdown(body, 118, stats, period=(date(2026, 11, 20), date(2026, 11, 27)),
+                                  public_repos=public)
         pa.save("metrics-wakatime.svg", "WakaTime · stress", body, y + 20)
 
         svg_path = Path("images/metrics-wakatime.svg")
@@ -473,6 +506,7 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         self.assertNotIn("999,000,000,000,000", svg_text)
         self.assertIn("project-&lt;special&gt;&amp;-004", svg_text)
         self.assertNotIn("project-&lt;special&gt;&amp;-005", svg_text)
+        self.assertIn("Other projects", svg_text)
         self.assertIn("model-004", svg_text)
         self.assertNotIn("model-005", svg_text)
         self.assertLess(int(root.attrib["height"]), 1800)
@@ -585,14 +619,14 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
             self.assertEqual("stayed incomplete" in buf.getvalue(), warns)
 
     def test_daily_history_multi_year_filtering_and_capping(self):
-        commit_repos = [{"repository": {"id": f"r{i}", "visibility": "PUBLIC"}} for i in range(100)]
+        commit_repos = [{"repository": {"id": f"r{i}", "name": f"Repo{i}", "visibility": "PUBLIC"}} for i in range(100)]
         year1 = {
             "data": {
                 "user": {
                     "contributionsCollection": {
                         "commits": commit_repos,
                         "issues": [
-                            {"repository": {"id": "priv1", "visibility": "PRIVATE"}},
+                            {"repository": {"id": "priv1", "name": "secret", "visibility": "PRIVATE"}},
                             {"repository": None},
                         ],
                         "prs": [],
@@ -619,7 +653,7 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
                         "issues": [],
                         "prs": [],
                         "reviews": [],
-                        "created": {"nodes": [{"repository": {"id": "r100", "visibility": "PUBLIC"}}],
+                        "created": {"nodes": [{"repository": {"id": "r100", "name": "Repo100", "visibility": "PUBLIC"}}],
                                     "pageInfo": {"hasNextPage": False}},
                         "contributionCalendar": {
                             "weeks": [{
@@ -637,8 +671,9 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
             json.dumps(year1).encode(),
             json.dumps(year2).encode(),
         ]):
-            history, repo_count = pa.daily_history("wikiepeidia", date(2025, 12, 31), date(2026, 1, 2))
+            history, repo_count, public = pa.daily_history("wikiepeidia", date(2025, 12, 31), date(2026, 1, 2))
         self.assertEqual(repo_count, "101+")
+        self.assertEqual(public, {f"repo{i}" for i in range(101)})  # casefolded, private "secret" excluded
         self.assertEqual(history, {date(2025, 12, 31): 4, date(2026, 1, 1): 2})
 
     def test_main_writes_both_svgs_and_optional_github_output(self):
@@ -651,7 +686,7 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
                 # Run 1: with GITHUB_OUTPUT set
                 with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia", "GITHUB_OUTPUT": str(gh_out)}, clear=False), \
                      patch.object(pa, "profile_rank", return_value=(date(2026, 1, 1), "A")), \
-                     patch.object(pa, "daily_history", return_value=({date(2026, 1, 1): 5}, "12")):
+                     patch.object(pa, "daily_history", return_value=({date(2026, 1, 1): 5}, "12", {"wikiepeidia"})):
                     os.environ.pop("WAKATIME_TOKEN", None)
                     pa.main()
                 self.assertEqual(gh_out.read_text(encoding="utf8").strip(), "repo_count=12")
@@ -661,7 +696,7 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
                 # Run 2: without GITHUB_OUTPUT set
                 with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}, clear=False), \
                      patch.object(pa, "profile_rank", return_value=(date(2026, 1, 1), "S")), \
-                     patch.object(pa, "daily_history", return_value=({date(2026, 1, 1): 5}, "12")):
+                     patch.object(pa, "daily_history", return_value=({date(2026, 1, 1): 5}, "12", {"wikiepeidia"})):
                     os.environ.pop("GITHUB_OUTPUT", None)
                     os.environ.pop("WAKATIME_TOKEN", None)
                     pa.main()

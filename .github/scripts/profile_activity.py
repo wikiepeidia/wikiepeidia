@@ -55,7 +55,7 @@ def clipped(value, limit):
     return value if len(value) <= limit else value[:limit - 1] + "…"
 
 
-def compact_number(value, threshold=1_000_000_000):
+def compact_number(value, threshold=100_000_000_000):  # full digits up to 100B: big numbers are the fun part
     if isinstance(value, float) and not math.isfinite(value):
         return "0"
     if abs(value) < threshold:
@@ -129,16 +129,16 @@ def readme_rank(commits, prs, issues, reviews, stars, followers):
 def daily_history(owner, joined, today):
     query = """query($login:String!, $from:DateTime!, $to:DateTime!) {
       user(login:$login) { contributionsCollection(from:$from, to:$to) {
-        commits:commitContributionsByRepository(maxRepositories:100){repository{id visibility}}
-        issues:issueContributionsByRepository(maxRepositories:100){repository{id visibility}}
-        prs:pullRequestContributionsByRepository(maxRepositories:100){repository{id visibility}}
-        reviews:pullRequestReviewContributionsByRepository(maxRepositories:100){repository{id visibility}}
-        created:repositoryContributions(first:100){nodes{repository{id visibility}} pageInfo{hasNextPage}}
+        commits:commitContributionsByRepository(maxRepositories:100){repository{id name visibility}}
+        issues:issueContributionsByRepository(maxRepositories:100){repository{id name visibility}}
+        prs:pullRequestContributionsByRepository(maxRepositories:100){repository{id name visibility}}
+        reviews:pullRequestReviewContributionsByRepository(maxRepositories:100){repository{id name visibility}}
+        created:repositoryContributions(first:100){nodes{repository{id name visibility}} pageInfo{hasNextPage}}
         contributionCalendar { weeks { contributionDays { date contributionCount } } }
       } }
     }"""
     history = {}
-    repositories = set()
+    repositories = {}
     capped = False
     for year in range(joined.year, today.year + 1):
         start = max(joined, date(year, 1, 1))
@@ -148,14 +148,15 @@ def daily_history(owner, joined, today):
         groups = [collection[key] for key in ("commits", "issues", "prs", "reviews")]
         capped |= any(len(group) == 100 for group in groups) or collection["created"]["pageInfo"]["hasNextPage"]
         for group in [*groups, collection["created"]["nodes"]]:
-            repositories.update(item["repository"]["id"] for item in group
+            repositories.update((item["repository"]["id"], item["repository"]["name"]) for item in group
                                 if item["repository"] and item["repository"]["visibility"] == "PUBLIC")
         for week in collection["contributionCalendar"]["weeks"]:
             for day in week["contributionDays"]:
                 when = date.fromisoformat(day["date"])
                 if start <= when <= end:
                     history[when] = day["contributionCount"]
-    return history, f"{len(repositories)}{'+' if capped else ''}"
+    public_names = {name.casefold() for name in repositories.values()}
+    return history, f"{len(repositories)}{'+' if capped else ''}", public_names
 
 
 RANK_THEMES = {
@@ -294,7 +295,7 @@ def summary_stats(days):
     return stats
 
 
-def render_wakatime():
+def render_wakatime(public_repos=frozenset()):
     title = "WakaTime · all time"
     body = banner("WAKATIME", "All-time coding")
     token = (os.environ.get("WAKATIME_TOKEN") or "").strip()
@@ -331,6 +332,11 @@ def render_wakatime():
                                    for key in ("start", "end"))
                 except (ValueError, AttributeError):
                     period = None
+            # WakaTime's range can start weeks before any data (31/10 while tracking began 26/11).
+            # When the last 7 days hold every tracked second, start at the first active day instead.
+            if period and observed and observed >= 0.99 * lifetime_seconds:
+                first = min(day["range"]["date"] for day in days if day["grand_total"].get("total_seconds"))
+                period = (max(period[0], date.fromisoformat(first)), period[1])
             # Today's summary can beat a record before WakaTime refreshes its lifetime cache.
             recent = summary_stats(days)
             recent_best = recent.get("best_day")
@@ -345,8 +351,15 @@ def render_wakatime():
             body.append(label(16, y, message, "meta"))
             stats = {}
             y += 24
-        y = waka_breakdown(body, y, stats, period, recent_tokens)
+        y = waka_breakdown(body, y, stats, period, recent_tokens, public_repos)
     save("metrics-wakatime.svg", title, body, y+20)
+
+
+def public_projects(projects, public_repos):
+    """Name up to five projects that match a public repo; private repos and local folders stay anonymous."""
+    shown = [row for row in projects if str(row["name"]).casefold() in public_repos][:5]
+    other = sum(row["percent"] for row in projects) - sum(row["percent"] for row in shown)
+    return shown + ([{"name": "Other projects", "percent": other}] if other >= 1 else [])
 
 
 def spend_vnd(usd):
@@ -365,7 +378,7 @@ def spend_vnd(usd):
     return "Unavailable"
 
 
-def waka_breakdown(body, y, stats, period=None, recent_tokens=None):
+def waka_breakdown(body, y, stats, period=None, recent_tokens=None, public_repos=frozenset()):
     metrics = []
     if period:
         metrics.append(("Recorded breakdown", f"{period[0]:%d/%m/%Y} –", f"{period[1]:%d/%m/%Y}"))
@@ -420,8 +433,9 @@ def waka_breakdown(body, y, stats, period=None, recent_tokens=None):
                     sorted(values.items(), key=lambda item: -item[1])[:5]]
             y = waka_bars(body, y, heading, rows)
     for key in ("languages", "editors", "projects", "categories", "operating_systems"):
-        rows = [(row["name"], row["percent"], f"{row['percent']:.0f}%")
-                for row in (stats.get(key) or [])[:5]]
+        entries = stats.get(key) or []
+        entries = public_projects(entries, public_repos) if key == "projects" else entries[:5]
+        rows = [(row["name"], row["percent"], f"{row['percent']:.0f}%") for row in entries]
         if rows:
             y = waka_bars(body, y, key.replace("_", " ").capitalize(), rows)
     return y
@@ -448,12 +462,12 @@ def main():
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
     joined, rank = profile_rank(owner)
     today = datetime.now(timezone(timedelta(hours=7))).date()
-    history, repo_count = daily_history(owner, joined, today)
+    history, repo_count, public_repos = daily_history(owner, joined, today)
     render_rank_streak(history, joined, today, rank)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
             print(f"repo_count={repo_count}", file=output)
-    render_wakatime()
+    render_wakatime(public_repos)
 
 
 if __name__ == "__main__":
