@@ -25,11 +25,15 @@ Return only a JSON object with two strings: {"quote":"...","author":"..."}. No e
 
 USER_PROMPT = "Write today's quote. Use a different premise and punchline from the recent quotes below."
 
+# Live Groq model IDs passed by the workflow; Groq retires IDs often (llama-3.3-70b-versatile 404s since Aug 2026).
+GROQ_AVAILABLE = os.environ.get("GROQ_AVAILABLE_MODELS", "").split()
+
 GROQ_MODELS = (
     ("openai/gpt-oss-120b", {"max_completion_tokens": 512, "reasoning_effort": "low"}),
     ("openai/gpt-oss-20b", {"max_completion_tokens": 512, "reasoning_effort": "low"}),
-    (os.environ.get("GROQ_QWEN_MODEL") or "qwen/qwen3.8-27b", {"max_completion_tokens": 512}),
-    ("llama-3.3-70b-versatile", {"max_completion_tokens": 256}),
+    # Qwen IDs on Groq are previews that get renamed; take the newest one this key can use.
+    (max((m for m in GROQ_AVAILABLE if m.startswith("qwen/qwen3")), default="qwen/qwen3.8-27b"),
+     {"max_completion_tokens": 512}),
 )
 
 
@@ -293,7 +297,7 @@ def call_provider(name, url, api_key, model, extra_payload=None, history=()):
     actual_model = data.get("model") or model
     parsed = parse_quote_payload(content, actual_model)
     if not parsed:
-        raise ValueError("Empty or unparseable quote content")
+        raise ValueError(f"no usable quote from {actual_model} (finish_reason={choices[0].get('finish_reason')})")
     return parsed
 
 
@@ -303,21 +307,24 @@ def fetch_ai_quote(rng=None, history=()):
     candidates = []
     groq_key = (os.environ.get("GROK_API_KEY") or os.environ.get("GROQ_API_KEY") or "").strip()
     openrouter_key = (os.environ.get("OPENROUTER_API_KEY") or "").strip()
-    if groq_key:
-        primary, backup = rng.sample(GROQ_MODELS, 2)
-        candidates.append(("groq", GROQ_URL, groq_key, *primary))
+    # Skip Groq IDs missing from the live list, then try every remaining one before the local fallback.
+    groq_models = [m for m in GROQ_MODELS if not GROQ_AVAILABLE or m[0] in GROQ_AVAILABLE] if groq_key else []
+    groq_models = rng.sample(groq_models, len(groq_models))
+    if groq_models:
+        candidates.append(("groq", GROQ_URL, groq_key, *groq_models[0]))
     if openrouter_key:
         candidates.append((
             "openrouter",
             OPENROUTER_URL,
             openrouter_key,
             "openrouter/free",
-            {"max_tokens": 512},
+            # The free router often picks reasoning models, and reasoning shares max_tokens:
+            # 512 left content empty (finish_reason=length). Low effort caps reasoning at ~20% of the budget.
+            {"max_tokens": 2048, "reasoning": {"effort": "low"}},
         ))
     if len(candidates) > 1:
         rng.shuffle(candidates)
-    if groq_key:
-        candidates.append(("groq-fallback", GROQ_URL, groq_key, *backup))
+    candidates += [("groq-fallback", GROQ_URL, groq_key, *model) for model in groq_models[1:]]
 
     for name, url, key, model, extra in candidates:
         try:
@@ -328,9 +335,9 @@ def fetch_ai_quote(rng=None, history=()):
             return quote, author, True
         except HTTPError as error:
             hint = " — key may be expired" if error.code in (401, 403) else ""
-            print(f"::warning::AI quote provider {name} failed (HTTP {error.code}{hint}).")
+            print(f"::warning::AI quote provider {name} ({model}) failed (HTTP {error.code}{hint}).")
         except (URLError, TimeoutError, ValueError, KeyError, TypeError) as error:
-            print(f"::warning::AI quote provider {name} failed ({type(error).__name__}).")
+            print(f"::warning::AI quote provider {name} ({model}) failed ({type(error).__name__}: {error}).")
 
     print("::warning::All AI quote providers unavailable; using built-in fallback quote.")
     quote, author = rng.choice(FALLBACK_QUOTES)

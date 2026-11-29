@@ -233,6 +233,8 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         self.assertEqual(captured["auth"], "Bearer sk-or-test")
         self.assertIn("github.com", captured["referer"])
         self.assertEqual(captured["body"]["model"], "openrouter/free")
+        self.assertEqual(captured["body"]["reasoning"], {"effort": "low"})
+        self.assertGreaterEqual(captured["body"]["max_tokens"], 2048)
 
     def test_wrong_json_triggers_immediate_failover_then_fallback(self):
         """Wrong JSON from first provider fails over ASAP; if all return wrong JSON -> from_api=False."""
@@ -261,11 +263,15 @@ class TestProviderCallsAndFailover(unittest.TestCase):
             _FakeResponse({"choices": [{"message": {"content": '{"wrong": "shape"}'}}]}),
             _FakeResponse({"choices": [{"message": {"content": '{"quote": "truncated...'}}]}),
             _FakeResponse({"choices": [{"message": {"content": "<think>cutoff"}}]}),
+            _FakeResponse({"model": "x/reasoner:free", "choices": [{"message": {"content": ""}, "finish_reason": "length"}]}),
         ]
+        buf = io.StringIO()
         with patch.dict(os.environ, {"GROK_API_KEY": "gsk_1", "OPENROUTER_API_KEY": "sk-or-2"}), \
-             patch.object(aq, "urlopen", side_effect=all_bad), \
-             contextlib.redirect_stdout(io.StringIO()):
+             patch.object(aq, "urlopen", side_effect=all_bad) as mock_open, \
+             contextlib.redirect_stdout(buf):
             quote, author, from_api = aq.fetch_ai_quote(rng=random.Random(0))
+        self.assertEqual(mock_open.call_count, len(aq.GROQ_MODELS) + 1)  # every Groq model, then OpenRouter
+        self.assertIn("finish_reason=length", buf.getvalue())
         self.assertFalse(from_api)
         self.assertIn((quote, author), aq.FALLBACK_QUOTES)
 
@@ -309,7 +315,7 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         for bad in bad_responses:
             buf = io.StringIO()
             with patch.dict(os.environ, {"GROK_API_KEY": secret1, "OPENROUTER_API_KEY": secret2}), \
-                 patch.object(aq, "urlopen", side_effect=[bad] * 3), \
+                 patch.object(aq, "urlopen", side_effect=[bad] * (len(aq.GROQ_MODELS) + 1)), \
                  contextlib.redirect_stdout(buf):
                 quote, author, from_api = aq.fetch_ai_quote(rng=random.Random(0))
             self.assertFalse(from_api)
@@ -325,6 +331,16 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         ) as provider:
             self.assertEqual(aq.fetch_ai_quote(history=[old])[0], "The clipboard still has my first draft.")
             self.assertEqual(provider.call_count, 2)
+
+    def test_groq_skips_models_missing_from_live_list(self):
+        listed = ["openai/gpt-oss-20b", "whisper-large-v3"]
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
+             patch.object(aq, "GROQ_AVAILABLE", listed), \
+             patch.object(aq, "call_provider", side_effect=ValueError("down")) as provider, \
+             contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(aq.fetch_ai_quote()[2])
+        self.assertEqual([call.args[3] for call in provider.call_args_list], ["openai/gpt-oss-20b"])
+        self.assertNotIn("llama-3.3-70b-versatile", dict(aq.GROQ_MODELS))
 
     def test_missing_or_whitespace_secrets_use_fallback_quote(self):
         with patch.dict(os.environ, {"GROK_API_KEY": "   ", "OPENROUTER_API_KEY": ""}, clear=False), \

@@ -17,15 +17,15 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
-      packages: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Count releases, public packages, and recognized licenses
         id: repositories
         env:
           GH_TOKEN: ${{ secrets.METRICS_TOKEN }}
-          PACKAGES_TOKEN: ${{ github.token }}
+          # The packages API rejects the Actions token (HTTP 400); it needs a classic PAT with read:packages.
+          PACKAGES_TOKEN: ${{ secrets.METRICS_TOKEN }}
         run: python3 .github/scripts/repository_stats.py
 
       - name: Render rank, streak, and WakaTime
@@ -85,10 +85,9 @@ jobs:
           cp /metrics_renders/images/metrics-overview.svg images/metrics-{activity,wakatime}.svg publish/images/
 
       - name: Publish profile metrics
-        uses: crazy-max/ghaction-github-pages@v3.1.0
+        uses: crazy-max/ghaction-github-pages@v5.0.0
         with:
           target_branch: metrics-output
           build_dir: publish
-          keep_history: true
         env:
           GITHUB_TOKEN: ${{ github.token }}

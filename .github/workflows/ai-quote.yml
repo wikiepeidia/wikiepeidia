@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Load recent published quotes
         run: |
@@ -33,10 +33,10 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           if [[ -n "$GROK_API_KEY" ]]; then
-            # Preview IDs change. Prefer a Qwen chat model available to this account.
-            GROQ_QWEN_MODEL=$(curl -fsS --max-time 8 -H "Authorization: Bearer $GROK_API_KEY" https://api.groq.com/openai/v1/models |
-              jq -r '[.data[].id | select(startswith("qwen/qwen3"))] | sort | last // empty') || GROQ_QWEN_MODEL=""
-            export GROQ_QWEN_MODEL
+            # Groq retires model IDs often; the script skips configured models missing from this live list.
+            GROQ_AVAILABLE_MODELS=$(curl -fsS --max-time 8 -H "Authorization: Bearer $GROK_API_KEY" https://api.groq.com/openai/v1/models |
+              jq -r '[.data[].id] | join(" ")') || GROQ_AVAILABLE_MODELS=""
+            export GROQ_AVAILABLE_MODELS
           fi
           python3 .github/scripts/ai_quote.py
 
@@ -60,7 +60,7 @@ jobs:
 
       - name: Publish AI quote card
         if: steps.publish_gate.outputs.should_publish == 'true'
-        uses: crazy-max/ghaction-github-pages@v3.1.0
+        uses: crazy-max/ghaction-github-pages@v5.0.0
         with:
           target_branch: ai-quote-output
           build_dir: publish
