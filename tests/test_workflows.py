@@ -115,9 +115,9 @@ console.log(JSON.stringify(fields.map(f => f.textContent)));
             out = subprocess.check_output(["node", "-e", harness], text=True)
             return json.loads(out)
 
-        # Normal case with containers checked (PACKAGES_TOKEN valid)
+        # Normal case; the packages field is repurposed for deployments
         out_ok = run_extras(
-            {"releases": 1, "packages": 12, "containers_checked": True, "license": "MIT"},
+            {"releases": 1, "deployments": 102, "license": "MIT"},
             "42+",
             [
                 "Contributed to 19 repositories",
@@ -131,13 +131,13 @@ console.log(JSON.stringify(fields.map(f => f.textContent)));
             "Contributed to 42+ public repositories",
             "Top license: MIT",
             "1 Release",
-            "12 public packages",
+            "102 Deployments",
             "Unrelated field",
         ])
 
-        # Fallback case: expired PACKAGES_TOKEN (containers_checked=False), no license, 1 package, huge releases
+        # Edge case: no license, 1 deployment, huge releases
         out_degraded = run_extras(
-            {"releases": 999999, "packages": 1, "containers_checked": False, "license": None},
+            {"releases": 999999, "deployments": 1, "license": None},
             "1",
             [
                 "Contributed to 1 repository",
@@ -150,7 +150,7 @@ console.log(JSON.stringify(fields.map(f => f.textContent)));
             "Contributed to 1 public repositories",
             "No recognized license",
             "999999 Releases",
-            "1 registry package",
+            "1 Deployment",
         ])
 
 
