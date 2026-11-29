@@ -204,7 +204,13 @@ def render_rank_streak(history, joined, today, rank):
     if best_end:
         best_start = best_end - timedelta(days=longest - 1)
         body.append(label(18, 298, f"Best streak  ·  {best_start:%d %b %Y} – {best_end:%d %b %Y}", "meta"))
-    save("metrics-activity.svg", f"README rank {rank}, current streak {current} days, best {longest} days", body, 319, gradient)
+    # Replaces the Metrics calendar's "average per day": the last 365 days, zero days included.
+    since = max(joined, today - timedelta(days=364))
+    span = max((today - since).days + 1, 1)
+    average = sum(history.get(since + timedelta(days=i), 0) for i in range(span)) / span
+    body.append(label(18, 320, f"Last {span} day{'s' if span > 1 else ''}  ·  {average:.2f} contributions a day", "meta"))
+    save("metrics-activity.svg", f"README rank {rank}, current streak {current} days, best {longest} days, "
+         f"{average:.2f} contributions a day", body, 341, gradient)
 
 
 def waka_data(endpoint, token):

@@ -39,14 +39,14 @@ jobs:
           docker pull "$image"
           docker tag "$image" metrics:3.34.0
 
-      - name: Overview, contribution calendar, and languages
+      - name: Overview and languages
         uses: lowlighter/metrics@v3.34
         with:
           # The action reuses the local metrics:3.34.0 image when this is disabled.
           use_prebuilt_image: 'no'
           token: ${{ secrets.METRICS_TOKEN }}
           output_action: none
-          # Without this a failed plugin (e.g. GitHub 504 on the calendar) is drawn into the card and published.
+          # Without this a failed plugin (e.g. a GitHub 504) is drawn into the card and published.
           # Fatal errors retry the render (3 attempts); if all fail, the previous card stays up.
           plugins_errors_fatal: 'yes'
           retries_delay: '60'
@@ -75,8 +75,6 @@ jobs:
           plugin_followup: 'yes'
           plugin_followup_sections: repositories, user
           plugin_followup_indepth: 'yes'
-          plugin_isocalendar: 'yes'
-          plugin_isocalendar_duration: full-year
           plugin_languages: 'yes'
           plugin_languages_ignored: Jupyter Notebook
           plugin_languages_details: percentage

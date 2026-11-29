@@ -150,6 +150,14 @@ class TestRankStreakRendering(unittest.TestCase):
         pa.render_rank_streak(history, joined, today, "B-")
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
         self.assertIn("current streak 3 days, best 3 days", svg_text)
+        self.assertIn("Last 10 days  ·  0.60 contributions a day", svg_text)  # 6 over 10 days since joining
+
+    def test_daily_average_covers_only_the_last_365_days(self):
+        today = date(2026, 11, 29)
+        history = {date(2020, 1, 1): 1000, today - timedelta(days=364): 365, today: 365}
+        pa.render_rank_streak(history, date(2018, 9, 9), today, "B-")
+        svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+        self.assertIn("Last 365 days  ·  2.00 contributions a day", svg_text)  # the 2020 spike is outside the window
 
     def test_streak_broken_two_days_ago(self):
         today = date(2026, 4, 10)

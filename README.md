@@ -27,8 +27,8 @@ Here are some ideas to get you started
 <tr><th>GitHub overview</th><th>WakaTime</th></tr>
 <tr>
 <td width="50%" valign="top">
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/metrics-overview.svg" alt="GitHub overview, contribution calendar, streak, and top languages"><br>
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/metrics-activity.svg" alt="GitHub README rank, current streak, and longest streak">
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/metrics-overview.svg" alt="GitHub overview and top languages"><br>
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/metrics-activity.svg" alt="GitHub README rank, current and longest streak, and average contributions per day">
 </td>
 <td width="50%" valign="top">
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/metrics-wakatime.svg" alt="All-time WakaTime coding activity and AI usage">
