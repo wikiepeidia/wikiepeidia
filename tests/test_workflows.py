@@ -75,6 +75,8 @@ class TestWorkflows(unittest.TestCase):
         self.assertIn("metrics-{activity,wakatime}.svg", raw)
         # Supply-chain check: container image must be pinned by immutable sha256 digest
         self.assertRegex(raw, r"ghcr\.io/lowlighter/metrics@sha256:[0-9a-f]{64}")
+        # A card with a plugin error drawn into it must never be published
+        self.assertIn("plugins_errors_fatal: 'yes'", raw)
 
     def test_ai_quote_workflow_config_and_secrets(self):
         wf = _load_workflow("ai-quote.yml")

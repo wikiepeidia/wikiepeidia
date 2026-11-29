@@ -14,7 +14,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -46,6 +46,10 @@ jobs:
           use_prebuilt_image: 'no'
           token: ${{ secrets.METRICS_TOKEN }}
           output_action: none
+          # Without this a failed plugin (e.g. GitHub 504 on the calendar) is drawn into the card and published.
+          # Fatal errors retry the render (3 attempts); if all fail, the previous card stays up.
+          plugins_errors_fatal: 'yes'
+          retries_delay: '60'
           filename: images/metrics-overview.svg
           config_timezone: Asia/Ho_Chi_Minh
           base: header, activity, community, repositories
