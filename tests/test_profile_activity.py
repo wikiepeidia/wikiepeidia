@@ -539,7 +539,7 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
         # Private 9999 stars must not inflate rank to S
         self.assertNotEqual(rank, "S")
 
-    def test_profile_rank_raises_on_incomplete_commit_search(self):
+    def test_profile_rank_retries_incomplete_commit_search(self):
         user_payload = {
             "data": {
                 "user": {
@@ -551,13 +551,26 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
                 }
             }
         }
-        incomplete_commits = {"incomplete_results": True, "total_count": 100}
-        with patch.object(pa.subprocess, "check_output", side_effect=[
-            json.dumps(user_payload).encode(),
-            json.dumps(incomplete_commits).encode(),
-        ]):
-            with self.assertRaises(RuntimeError):
+
+        def search(total, incomplete):
+            return json.dumps({"incomplete_results": incomplete, "total_count": total}).encode()
+
+        cases = [
+            ([search(100, True), search(500, False)], 500, False),  # recovers on retry
+            ([search(100, True), search(300, True), search(200, True)], 300, True),  # best partial count
+        ]
+        for searches, expected, warns in cases:
+            buf = io.StringIO()
+            with self.subTest(expected=expected), \
+                 patch.object(pa.subprocess, "check_output",
+                              side_effect=[json.dumps(user_payload).encode(), *searches, b"[[]]"]), \
+                 patch.object(pa.time, "sleep") as sleep, \
+                 patch.object(pa, "readme_rank", wraps=pa.readme_rank) as rank, \
+                 contextlib.redirect_stdout(buf):
                 pa.profile_rank("wikiepeidia")
+            self.assertEqual(rank.call_args.args[0], expected)
+            self.assertEqual(sleep.call_count, len(searches) - 1)
+            self.assertEqual("stayed incomplete" in buf.getvalue(), warns)
 
     def test_daily_history_multi_year_filtering_and_capping(self):
         commit_repos = [{"repository": {"id": f"r{i}", "visibility": "PUBLIC"}} for i in range(100)]

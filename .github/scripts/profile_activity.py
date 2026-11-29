@@ -4,6 +4,7 @@ import json
 import math
 import os
 import subprocess
+import time
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from html import escape
@@ -71,17 +72,28 @@ def profile_rank(owner):
       contributionsCollection { totalPullRequestReviewContributions }
     } }"""
     user = graphql_user(owner, query)
-    commits = json.loads(subprocess.check_output(
-        ["gh", "api", f"search/commits?q=author:{owner}&per_page=1"]))
-    if commits.get("incomplete_results"):
-        raise RuntimeError("GitHub commit search returned incomplete results")
+    commits = commit_count(owner)
     repos = json.loads(subprocess.check_output(
         ["gh", "api", "--paginate", "--slurp", f"users/{owner}/repos?type=owner&per_page=100"]))
     stars = sum(repo["stargazers_count"] for page in repos for repo in page if not repo["private"])
-    rank = readme_rank(commits["total_count"], user["pullRequests"]["totalCount"],
+    rank = readme_rank(commits, user["pullRequests"]["totalCount"],
                       user["issues"]["totalCount"], user["contributionsCollection"]["totalPullRequestReviewContributions"],
                       stars, user["followers"]["totalCount"])
     return date.fromisoformat(user["createdAt"][:10]), rank
+
+
+def commit_count(owner, attempts=3):
+    """Commit search times out now and then and undercounts; retry, then settle for the best partial count."""
+    best = 0
+    for attempt in range(attempts):
+        result = json.loads(subprocess.check_output(["gh", "api", f"search/commits?q=author:{owner}&per_page=1"]))
+        if not result.get("incomplete_results"):
+            return result["total_count"]
+        best = max(best, result["total_count"])
+        if attempt + 1 < attempts:
+            time.sleep(5)
+    print(f"::warning::GitHub commit search stayed incomplete; rank uses at least {best:,} commits.")
+    return best
 
 
 def graphql_user(owner, query, *variables):
