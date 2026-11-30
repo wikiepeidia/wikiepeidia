@@ -371,6 +371,19 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         self.assertNotIn("Recorded breakdown", svg_text)
         self.assertIn("01/06/2026", svg_text)
 
+    def test_today_gauge_uses_prior_active_days_and_requires_todays_data(self):
+        today = date(2026, 11, 30)
+        def day(d, minutes):
+            return {"range": {"date": d.isoformat()}, "grand_total": {"total_seconds": minutes * 60}}
+        prior = [day(today - timedelta(days=i), minutes) for i, minutes in [(1, 0), (2, 90), (3, 110)]]
+        body = []
+        self.assertEqual(pa.waka_today_gauge(body, 118, prior, today), 118)
+        for minutes, expected in [(0, "100% below"), (20, "80% below"), (130, "30% above")]:
+            body = []
+            pa.waka_today_gauge(body, 118, prior + [day(today, minutes)], today)
+            self.assertIn(expected, "".join(body))
+            self.assertIn("1h 40m over 2 prior active days", "".join(body))
+
     def test_weekly_time_and_fixed_join_date_with_private_projects_hidden(self):
         stats_payload = {
             "total_seconds": 7200,
@@ -395,8 +408,7 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
             svg_text = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
             self.assertNotIn("Recorded breakdown", svg_text)
             self.assertIn("JOINED 26/11/2026", svg_text)
-            self.assertIn("Coding time · last 7 days", svg_text)
-            self.assertIn(">2h 0m<", svg_text)
+            self.assertNotIn("Coding time · last 7 days", svg_text)
             self.assertIn("wikiepeidia", svg_text)
             self.assertIn("ANSER_AI_Logistics", svg_text)
             self.assertNotIn("secret-client-app", svg_text)
@@ -504,7 +516,7 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         body = pa.banner("WAKATIME  ·  ALL TIME", "10h 0m tracked")
         with patch.object(pa, "spend_vnd", return_value="1.3Q VND"):
             public = {f"project-<special>&-{i:03d}-".casefold() + "x" * 30 for i in range(10)}
-            y = pa.waka_breakdown(body, 118, stats, weekly_seconds=36000,
+            y = pa.waka_breakdown(body, 118, stats,
                                   public_repos=public)
         pa.save("metrics-wakatime.svg", "WakaTime · stress", body, y + 20)
 

@@ -323,7 +323,6 @@ def render_wakatime(public_repos=frozenset()):
             lagging = observed > lifetime_seconds
             caption = " or more tracked" if lagging else " tracked since joining"
             body = banner("WAKATIME  ·  JOINED 26/11/2026", duration(max(lifetime_seconds, observed)) + caption)
-        weekly_seconds = observed if days else None
         recent_tokens = None
         if observed and (aggregate < observed or not stats.get("languages")):
             stats = summary_stats(days)
@@ -342,7 +341,8 @@ def render_wakatime(public_repos=frozenset()):
             body.append(label(16, y, message, "meta"))
             stats = {}
             y += 24
-        y = waka_breakdown(body, y, stats, weekly_seconds, recent_tokens, public_repos)
+        y = waka_today_gauge(body, y, days, today)
+        y = waka_breakdown(body, y, stats, recent_tokens, public_repos)
     save("metrics-wakatime.svg", title, body, y+20)
 
 
@@ -369,10 +369,35 @@ def spend_vnd(usd):
     return "Unavailable"
 
 
-def waka_breakdown(body, y, stats, weekly_seconds=None, recent_tokens=None, public_repos=frozenset()):
+def waka_today_gauge(body, y, days, today):
+    seconds_by_date = {day.get("range", {}).get("date"): day["grand_total"].get("total_seconds")
+                       for day in days}
+    seconds = seconds_by_date.get(today.isoformat())
+    if seconds is None:
+        return y
+    prior = [seconds_by_date.get((today - timedelta(days=i)).isoformat()) for i in range(1, 7)]
+    active = [value for value in prior if value is not None and value > 0]
+    body.extend([label(18, y, "Today so far", "meta"), label(18, y+27, duration(seconds), "heading")])
+    if not active:
+        return y+60
+    average = sum(active) / len(active)
+    ratio = seconds / average
+    delta = round(100 * (ratio - 1))
+    status = (f"{abs(delta)}% {'above' if delta > 0 else 'below'} average" if delta else "At average")
+    arc = f'M 300 {y+42} a 63 63 0 0 1 126 0'
+    body.append(f'<path d="{arc}" fill="none" stroke="#8995a6" stroke-opacity=".32" stroke-width="11"/>')
+    if ratio > 0:
+        fill = min(100, ratio * 100)
+        body.append(f'<path d="{arc}" pathLength="100" stroke-dasharray="{fill:.3f} 100" '
+                    'fill="none" stroke="#8175d6" stroke-width="11"/>')
+    body.extend([label(363, y+35, status, "meta", "middle"),
+                 label(18, y+51, f"Avg. {duration(average)} over {len(active)} prior active "
+                       f"{'day' if len(active) == 1 else 'days'}", "meta")])
+    return y+86
+
+
+def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset()):
     metrics = []
-    if weekly_seconds is not None:
-        metrics.append(("Coding time · last 7 days", duration(weekly_seconds), None))
     best = stats.get("best_day") or {}
     if best.get("date"):
         try:
