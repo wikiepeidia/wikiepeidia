@@ -391,14 +391,21 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         self.assertIn("↓ 34% decrease", text)
         self.assertIn("Daily average 1h 45m", text)  # (454 + 75) / 5 active days, today included
 
-        for minutes, expected in [(0, "↓ 100% decrease"), (227, "↑ 100% increase"), (113.5, "At your daily average")]:
+        # The needle reads the same percentage: 0% left, 100% straight up, 200% (and beyond) right
+        needle = 'x2="{}" y2="{}" class="needle"'
+        for minutes, expected, tip in [(0, "↓ 100% decrease", ("308.0", "176.0")),
+                                       (113.5, "At your daily average", ("360.0", "124.0")),
+                                       (227, "↑ 100% increase", ("412.0", "176.0")),
+                                       (999, "↑ 780% increase", ("412.0", "176.0"))]:
             body = []
             pa.waka_today_gauge(body, 118, prior + [day(today, minutes)], today)
             self.assertIn(expected, "".join(body))
-        # A first active day has nothing to compare with
+            self.assertIn(needle.format(*tip), "".join(body))
+        # A first active day has nothing to compare with: no dial, no percentage
         body = []
-        self.assertEqual(pa.waka_today_gauge(body, 118, [day(today, 30)], today), 208)
+        self.assertEqual(pa.waka_today_gauge(body, 118, [day(today, 30)], today), 178)
         self.assertNotIn("daily average", "".join(body))
+        self.assertNotIn("needle", "".join(body))
 
     def test_weekly_time_and_fixed_join_date_with_private_projects_hidden(self):
         stats_payload = {

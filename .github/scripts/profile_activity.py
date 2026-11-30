@@ -381,9 +381,22 @@ def waka_today_gauge(body, y, days, today, as_of=None):
         return y
     prior = [seconds_by_date.get((today - timedelta(days=i)).isoformat()) for i in range(1, 7)]
     active = [value for value in prior if value is not None and value > 0]
+    # The card refreshes every 6 hours, so "today" is a snapshot: say when it was taken.
+    caption = f"Today so far  ·  as of {as_of:%H:%M}" if as_of else "Today so far"
+    body.extend([label(18, y+4, caption, "meta"), label(17, y+39, duration(seconds), "score")])
+    if not active:  # nothing to compare with yet, so no dial
+        return y + 60
+    # Same numbers as the dashboard: the percentage compares today with the prior active days,
+    # while "Daily average" also counts today when it has activity.
+    ratio = seconds / (sum(active) / len(active))
+    percent = round(100 * ratio)
+    delta = percent - 100
+    change = (f"{'↑' if delta > 0 else '↓'} {abs(delta)}% {'increase' if delta > 0 else 'decrease'}"
+              if delta else "At your daily average")
+    week = active + ([seconds] if seconds > 0 else [])
+    # The dial reads the same percentage: 0-200% of the daily average, 100% straight up, redline past 150%.
     board = []
     cx, cy, radius = 360, y+58, 62
-    hours = min(8, seconds / 3600)
     for step in range(41):
         theta = math.pi * (1 - step / 40)
         cos, sin = math.cos(theta), math.sin(theta)
@@ -392,38 +405,25 @@ def waka_today_gauge(body, y, days, today, as_of=None):
         board.append(f'<line x1="{cx + inner*cos:.1f}" y1="{cy - inner*sin:.1f}" '
                      f'x2="{cx + radius*cos:.1f}" y2="{cy - radius*sin:.1f}" stroke="{stroke}" '
                      f'stroke-width="{2.5 if step % 5 == 0 else 1.2}" stroke-linecap="round"/>')
-        if step % 5 == 0:
-            board.append(label(cx + 44*cos, cy - 44*sin + 4, step // 5, "meta", "middle"))
+        if step % 10 == 0:
+            board.append(label(f"{cx + 37*cos:.1f}", f"{cy - 37*sin + 4:.1f}", step * 5, "meta", "middle"))
     red = math.pi / 4
+    tip = math.pi * (1 - min(ratio, 2) / 2)
     board.extend([
         f'<path d="M{cx + radius*math.cos(red):.1f} {cy - radius*math.sin(red):.1f} '
         f'A{radius} {radius} 0 0 1 {cx + radius} {cy}" fill="none" stroke="#e5484d" '
         'stroke-width="3" stroke-linecap="round"/>',
-    ])
-    tip = math.pi * (1 - hours / 8)
-    board.extend([
         f'<line x1="{cx}" y1="{cy}" x2="{cx + 52*math.cos(tip):.1f}" '
         f'y2="{cy - 52*math.sin(tip):.1f}" class="needle" stroke-width="4" stroke-linecap="round"/>',
         f'<circle cx="{cx}" cy="{cy}" r="7" class="hub"/>',
         f'<circle cx="{cx}" cy="{cy}" r="2.5" fill="#e5484d"/>',
     ])
-    # The card refreshes every 6 hours, so "today" is a snapshot: say when it was taken.
-    caption = f"Today so far  ·  as of {as_of:%H:%M}" if as_of else "Today so far"
-    body.extend([label(18, y+4, caption, "meta"), label(17, y+39, duration(seconds), "score"),
-                 f'<path d="M{cx - radius} {cy}A{radius} {radius} 0 0 1 {cx + radius} {cy}" '
-                 'fill="none" class="gauge" stroke-width="2.5"/>', *board])
-    if active:
-        # Same numbers as the dashboard: the percentage compares today with the prior active days,
-        # while "Daily average" also counts today when it has activity.
-        percent = round(100 * seconds / (sum(active) / len(active)))
-        delta = percent - 100
-        change = (f"{'↑' if delta > 0 else '↓'} {abs(delta)}% {'increase' if delta > 0 else 'decrease'}"
-                  if delta else "At your daily average")
-        week = active + ([seconds] if seconds > 0 else [])
-        body.extend([label(cx, y+84, f"{percent}% of your daily average", "comparison", "middle"),
-                     label(18, y+66, change, "comparison"),
-                     label(18, y+88, f"Daily average {duration(sum(week) / len(week))}", "meta")])
-    return y + (112 if active else 90)
+    body.extend([f'<path d="M{cx - radius} {cy}A{radius} {radius} 0 0 1 {cx + radius} {cy}" '
+                 'fill="none" class="gauge" stroke-width="2.5"/>', *board,
+                 label(cx, y+84, f"{percent}% of your daily average", "comparison", "middle"),
+                 label(18, y+66, change, "comparison"),
+                 label(18, y+88, f"Daily average {duration(sum(week) / len(week))}", "meta")])
+    return y + 112
 
 
 def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset()):
