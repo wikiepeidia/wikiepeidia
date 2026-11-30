@@ -377,23 +377,38 @@ def waka_today_gauge(body, y, days, today):
         return y
     prior = [seconds_by_date.get((today - timedelta(days=i)).isoformat()) for i in range(1, 7)]
     active = [value for value in prior if value is not None and value > 0]
-    body.extend([label(18, y, "Today so far", "meta"), label(18, y+27, duration(seconds), "heading")])
-    if not active:
-        return y+60
-    average = sum(active) / len(active)
-    ratio = seconds / average
-    delta = round(100 * (ratio - 1))
-    status = (f"{abs(delta)}% {'above' if delta > 0 else 'below'} average" if delta else "At average")
-    arc = f'M 300 {y+42} a 63 63 0 0 1 126 0'
-    body.append(f'<path d="{arc}" fill="none" stroke="#8995a6" stroke-opacity=".32" stroke-width="11"/>')
-    if ratio > 0:
-        fill = min(100, ratio * 100)
-        body.append(f'<path d="{arc}" pathLength="100" stroke-dasharray="{fill:.3f} 100" '
-                    'fill="none" stroke="#8175d6" stroke-width="11"/>')
-    body.extend([label(363, y+35, status, "meta", "middle"),
-                 label(18, y+51, f"Avg. {duration(average)} over {len(active)} prior active "
-                       f"{'day' if len(active) == 1 else 'days'}", "meta")])
-    return y+86
+    panel_height = 117 if active else 76
+    body.extend([
+        f'<g transform="translate(12 {y-22})" class="today">',
+        '<style>.today text{fill:#fff5e5}.today .meta{fill:#d6cdea}'
+        '.today .score{font-size:32px;font-weight:750}.today .comparison{fill:#fbbfd6;font-weight:650}</style>',
+        f'<rect width="456" height="{panel_height}" rx="12" fill="#211c35"/>',
+        label(18, 26, "Today so far", "meta"), label(17, 61, duration(seconds), "score"),
+    ])
+    # Hand-drawn pixel skull. The eyes, nose and teeth share the panel background.
+    skull = ('<g transform="translate(340 26) scale(1.8)" aria-hidden="true">'
+             '<path fill="#fff0d6" d="M5 1h12v2h3v3h2v9h-3v3h-2v4h-3v-3h-2v3H9v-3H7v3H5v-5H2v-3H0V6h2V3h3z"/>'
+             '<path fill="#211c35" d="M3 8h6v5H4v-1H3zm10 0h6v4h-1v1h-5zm-3 5h2v3h-2z"/></g>')
+    if active:
+        average = sum(active) / len(active)
+        ratio = seconds / average
+        delta = round(100 * (ratio - 1))
+        status = f"{abs(delta)}% {'above' if delta > 0 else 'below'} average" if delta else "At average"
+        arc = "M302 65a58 58 0 0 1 116 0"
+        body.extend([
+            '<defs><linearGradient id="pace"><stop stop-color="#ab8aff"/>'
+            '<stop offset="1" stop-color="#ff84b3"/></linearGradient></defs>',
+            f'<path d="{arc}" fill="none" stroke="#544969" stroke-width="9" stroke-linecap="round"/>',
+        ])
+        if ratio > 0:
+            fill = min(100, ratio * 100)
+            body.append(f'<path d="{arc}" pathLength="100" stroke-dasharray="{fill:.3f} 101" '
+                        'fill="none" stroke="url(#pace)" stroke-width="9" stroke-linecap="round"/>')
+        body.extend([label(360, 91, status, "comparison", "middle"),
+                     label(18, 94, f"Avg. {duration(average)} over {len(active)} prior active "
+                           f"{'day' if len(active) == 1 else 'days'}", "meta")])
+    body.extend([skull, "</g>"])
+    return y + panel_height + 5
 
 
 def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset()):
