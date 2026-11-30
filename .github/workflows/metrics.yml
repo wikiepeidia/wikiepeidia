@@ -62,6 +62,8 @@ jobs:
             for (const field of document.querySelectorAll("div.field")) {
               const text = field.textContent.trim()
               let replacement
+              if (/^Joined GitHub\b/i.test(text))
+                replacement = "Joined GitHub on ${{ steps.activity.outputs.joined_date }}"
               if (/^Contributed to\s+[\d,]+\s+repositor(?:y|ies)$/i.test(text))
                 replacement = "Contributed to ${{ steps.activity.outputs.repo_count }} public repositories"
               if (/^Prefers .+ license$|^No license preference$/i.test(text))

@@ -700,7 +700,7 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
                      patch.object(pa, "daily_history", return_value=({date(2026, 1, 1): 5}, "12", {"wikiepeidia"})):
                     os.environ.pop("WAKATIME_TOKEN", None)
                     pa.main()
-                self.assertEqual(gh_out.read_text(encoding="utf8").strip(), "repo_count=12")
+                self.assertEqual(gh_out.read_text(encoding="utf8").strip(), "repo_count=12\njoined_date=01/01/26")
                 _parse_svg(Path("images/metrics-activity.svg"))
                 _parse_svg(Path("images/metrics-wakatime.svg"))
 

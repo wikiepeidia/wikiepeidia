@@ -458,6 +458,7 @@ def main():
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
             print(f"repo_count={repo_count}", file=output)
+            print(f"joined_date={joined:%m/%d/%y}", file=output)
     render_wakatime(public_repos)
 
 

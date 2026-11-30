@@ -100,6 +100,7 @@ class TestWorkflows(unittest.TestCase):
         def run_extras(stats_obj: dict, repo_count: str, fields: list[str]) -> list[str]:
             js_code = template_js.replace("${{ steps.repositories.outputs.stats }}", json.dumps(stats_obj))
             js_code = js_code.replace("${{ steps.activity.outputs.repo_count }}", repo_count)
+            js_code = js_code.replace("${{ steps.activity.outputs.joined_date }}", "09/09/18")
             harness = f"""
 const fields = {json.dumps(fields)}.map(text => ({{
   textContent: text,
@@ -122,6 +123,7 @@ console.log(JSON.stringify(fields.map(f => f.textContent)));
             {"releases": 1, "deployments": 102, "license": "MIT"},
             "42+",
             [
+                "Joined GitHub 8 years ago",
                 "Contributed to 19 repositories",
                 "Prefers Apache-2.0 license",
                 "3 releases",
@@ -130,6 +132,7 @@ console.log(JSON.stringify(fields.map(f => f.textContent)));
             ],
         )
         self.assertEqual(out_ok, [
+            "Joined GitHub on 09/09/18",
             "Contributed to 42+ public repositories",
             "Top license: MIT",
             "1 Release",
