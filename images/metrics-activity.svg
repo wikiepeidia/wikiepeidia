@@ -1,59 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="666" viewBox="0 0 480 666" role="img"><title>Pushes by weekday and recent activity</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="341" viewBox="0 0 480 341" role="img"><title>README rank B-, current streak 5 days, best 10 days, 5.10 contributions a day</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
 .heading { font-size: 21px; font-weight: 650 }
 .name { font-size: 17px; font-weight: 600 }
 .meta { font-size: 14px; fill: #59636e }
-.bar { fill: #1f883d }
-.rule { stroke: #d1d9e0 }
+.surface { fill: #f6f8fa } .track { fill: #dce4ed }
+.hero { fill: white; font-size: 28px; font-weight: 700 }
+.kicker { fill: #e3eeff; font-weight: 600; letter-spacing: .7px }
+.number { font-weight: 700; font-variant-numeric: tabular-nums }
 @media (prefers-color-scheme: dark) {
-  text { fill: #f0f6fc } .meta { fill: #a3adb7 }
-  .bar { fill: #3fb950 } .rule { stroke: #3d444d }
+  text { fill: #f0f6fc } .meta { fill: #b2becb }
+  .surface { fill: #161b22 } .track { fill: #303b48 }
 }
 </style>
-<text x="16" y="32" class="heading" text-anchor="start">Pushes by weekday</text>
-<text x="16" y="56" class="meta" text-anchor="start">Latest 196 public events · UTC+7</text>
-<path class="rule" d="M16 152 H464"/>
-<rect class="bar" x="35" y="131" width="26" height="21" rx="3"/>
-<text x="48" y="124" class="" text-anchor="middle">4</text>
-<text x="48" y="173" class="meta" text-anchor="middle">Mon</text>
-<rect class="bar" x="99" y="116" width="26" height="36" rx="3"/>
-<text x="112" y="109" class="" text-anchor="middle">7</text>
-<text x="112" y="173" class="meta" text-anchor="middle">Tue</text>
-<rect class="bar" x="163" y="85" width="26" height="67" rx="3"/>
-<text x="176" y="78" class="" text-anchor="middle">13</text>
-<text x="176" y="173" class="meta" text-anchor="middle">Wed</text>
-<rect class="bar" x="227" y="147" width="26" height="5" rx="3"/>
-<text x="240" y="140" class="" text-anchor="middle">1</text>
-<text x="240" y="173" class="meta" text-anchor="middle">Thu</text>
-<rect class="bar" x="291" y="126" width="26" height="26" rx="3"/>
-<text x="304" y="119" class="" text-anchor="middle">5</text>
-<text x="304" y="173" class="meta" text-anchor="middle">Fri</text>
-<rect class="bar" x="355" y="147" width="26" height="5" rx="3"/>
-<text x="368" y="140" class="" text-anchor="middle">1</text>
-<text x="368" y="173" class="meta" text-anchor="middle">Sat</text>
-<rect class="bar" x="419" y="137" width="26" height="15" rx="3"/>
-<text x="432" y="130" class="" text-anchor="middle">3</text>
-<text x="432" y="173" class="meta" text-anchor="middle">Sun</text>
-<text x="16" y="218" class="heading" text-anchor="start">Recently active repositories</text>
-<text x="16" y="243" class="meta" text-anchor="start">Past year’s contributions · recent public event counts</text>
-<text x="16" y="280" class="name" text-anchor="start">ANSER-Logistics/ANSER_AI_Logistics</text>
-<text x="16" y="302" class="meta" text-anchor="start">2 issues · 7 PRs · 9 reviews · 98 recent events</text>
-<path class="rule" d="M16 316 H464"/>
-<text x="16" y="342" class="name" text-anchor="start">ANSER-Logistics/ANSER-logistics-body</text>
-<text x="16" y="364" class="meta" text-anchor="start">11 issues · 4 PRs · 2 reviews · 74 recent events</text>
-<path class="rule" d="M16 378 H464"/>
-<text x="16" y="404" class="name" text-anchor="start">wikiepeidia/AI-Prompt-comparision-</text>
-<text x="16" y="426" class="name" text-anchor="start">homework</text>
-<text x="16" y="448" class="meta" text-anchor="start">2 commits · 2 recent events</text>
-<path class="rule" d="M16 462 H464"/>
-<text x="16" y="488" class="name" text-anchor="start">wikiepeidia/video-ytp-remaker</text>
-<text x="16" y="510" class="meta" text-anchor="start">11 commits · 3 recent events</text>
-<path class="rule" d="M16 524 H464"/>
-<text x="16" y="550" class="name" text-anchor="start">wikiepeidia/STRAVA-editor</text>
-<text x="16" y="572" class="meta" text-anchor="start">5 commits · 5 recent events</text>
-<path class="rule" d="M16 586 H464"/>
-<text x="16" y="612" class="name" text-anchor="start">ANSER-Logistics/.github</text>
-<text x="16" y="634" class="meta" text-anchor="start">3 commits · 4 recent events</text>
-<path class="rule" d="M16 648 H464"/>
+<defs><linearGradient id="ink" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#502820"/><stop offset="1" stop-color="#864413"/></linearGradient></defs>
+<rect class="surface" width="480" height="341" rx="14"/>
+<rect width="480" height="86" rx="14" fill="url(#ink)"/>
+<path d="M335 85 L403 17 L471 85 M376 85 L443 18 L480 55" fill="none" stroke="#ffda85" stroke-opacity=".26" stroke-width="3"/>
+<text x="18" y="28" class="kicker" text-anchor="start">GITHUB README RANK</text>
+<text x="18" y="64" class="hero" text-anchor="start">Grade B-</text>
+<text x="18" y="116" class="name" text-anchor="start">2,282 contributions since 9 Sep 2018</text>
+<rect x="18" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="39" y="154" class="number" text-anchor="middle">C</text>
+<rect x="68" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="89" y="154" class="number" text-anchor="middle">C+</text>
+<rect x="118" y="133" width="42" height="30" rx="8" fill="#864413"/>
+<text x="139" y="154" class="kicker" text-anchor="middle">B-</text>
+<rect x="168" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="189" y="154" class="number" text-anchor="middle">B</text>
+<rect x="218" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="239" y="154" class="number" text-anchor="middle">B+</text>
+<rect x="268" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="289" y="154" class="number" text-anchor="middle">A-</text>
+<rect x="318" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="339" y="154" class="number" text-anchor="middle">A</text>
+<rect x="368" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="389" y="154" class="number" text-anchor="middle">A+</text>
+<rect x="418" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="439" y="154" class="number" text-anchor="middle">S</text>
+<text x="18" y="200" class="heading" text-anchor="start">Contribution streak</text>
+<text x="18" y="233" class="" text-anchor="start">Current</text>
+<rect class="track" x="109" y="222" width="245" height="9" rx="4"/>
+<rect fill="#aa5823" x="109" y="222" width="122.5" height="9" rx="4"/>
+<text x="462" y="233" class="number" text-anchor="end">5 days</text>
+<text x="18" y="266" class="" text-anchor="start">Longest</text>
+<rect class="track" x="109" y="255" width="245" height="9" rx="4"/>
+<rect fill="#c1841b" x="109" y="255" width="245.0" height="9" rx="4"/>
+<text x="462" y="266" class="number" text-anchor="end">10 days</text>
+<text x="18" y="298" class="meta" text-anchor="start">Best streak  ·  28 Mar 2026 – 06 Apr 2026</text>
+<text x="18" y="320" class="meta" text-anchor="start">Last 365 days  ·  5.10 contributions a day</text>
 </svg>
