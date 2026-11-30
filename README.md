@@ -31,7 +31,7 @@ Here are some ideas to get you started
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/metrics-activity.svg" alt="GitHub README rank, current and longest streak, and average contributions per day">
 </td>
 <td width="50%" valign="top">
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/metrics-wakatime.svg?v=skull-gauge" alt="All-time WakaTime coding activity and AI usage">
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/metrics-wakatime.svg?v=gauge-nobg" alt="All-time WakaTime coding activity and AI usage">
 </td>
 </tr>
 <tr><td colspan="2" align="center">
