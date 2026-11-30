@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
@@ -371,18 +371,34 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         self.assertNotIn("Recorded breakdown", svg_text)
         self.assertIn("01/06/2026", svg_text)
 
-    def test_today_gauge_uses_prior_active_days_and_requires_todays_data(self):
+    def test_today_gauge_matches_the_wakatime_dashboard(self):
         today = date(2026, 11, 30)
+
         def day(d, minutes):
             return {"range": {"date": d.isoformat()}, "grand_total": {"total_seconds": minutes * 60}}
-        prior = [day(today - timedelta(days=i), minutes) for i, minutes in [(1, 0), (2, 90), (3, 110)]]
+
+        # The dashboard on 30/11 read: Today 1h 15m, 66% of your daily average, 34% decrease.
+        # Its 66% compares with the 4 prior active days (454 min, 1h 53m each); an idle day is skipped.
+        prior = [day(today - timedelta(days=i), minutes)
+                 for i, minutes in [(1, 65), (2, 80), (3, 249), (4, 60), (5, 0)]]
         body = []
-        self.assertEqual(pa.waka_today_gauge(body, 118, prior, today), 118)
-        for minutes, expected in [(0, "100% below"), (20, "80% below"), (130, "30% above")]:
+        self.assertEqual(pa.waka_today_gauge(body, 118, prior, today), 118)  # no data for today: no gauge
+        pa.waka_today_gauge(body, 118, prior + [day(today, 75)], today, datetime(2026, 11, 30, 20, 35))
+        text = "".join(body)
+        self.assertIn("Today so far  ·  as of 20:35", text)
+        self.assertIn(">1h 15m<", text)
+        self.assertIn("66% of your daily average", text)
+        self.assertIn("↓ 34% decrease", text)
+        self.assertIn("Daily average 1h 45m", text)  # (454 + 75) / 5 active days, today included
+
+        for minutes, expected in [(0, "↓ 100% decrease"), (227, "↑ 100% increase"), (113.5, "At your daily average")]:
             body = []
             pa.waka_today_gauge(body, 118, prior + [day(today, minutes)], today)
             self.assertIn(expected, "".join(body))
-            self.assertIn("1h 40m over 2 prior active days", "".join(body))
+        # A first active day has nothing to compare with
+        body = []
+        self.assertEqual(pa.waka_today_gauge(body, 118, [day(today, 30)], today), 208)
+        self.assertNotIn("daily average", "".join(body))
 
     def test_weekly_time_and_fixed_join_date_with_private_projects_hidden(self):
         stats_payload = {
@@ -712,7 +728,7 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
                      patch.object(pa, "daily_history", return_value=({date(2026, 1, 1): 5}, "12", {"wikiepeidia"})):
                     os.environ.pop("WAKATIME_TOKEN", None)
                     pa.main()
-                self.assertEqual(gh_out.read_text(encoding="utf8").strip(), "repo_count=12\njoined_date=01/01/26")
+                self.assertEqual(gh_out.read_text(encoding="utf8").strip(), "repo_count=12\njoined_date=01/01/2026")
                 _parse_svg(Path("images/metrics-activity.svg"))
                 _parse_svg(Path("images/metrics-wakatime.svg"))
 

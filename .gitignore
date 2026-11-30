@@ -17,3 +17,6 @@ ENV/
 htmlcov/
 .mypy_cache/
 .ruff_cache/
+
+# Cards the workflows render; the published copies live on the output branches
+images/metrics-*.svg

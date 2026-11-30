@@ -300,8 +300,6 @@ def summary_stats(days):
     if active:
         seconds, date = max(active)
         stats["best_day"] = {"date": date, "text": duration(seconds), "total_seconds": seconds}
-        stats["human_readable_daily_average_including_other_language"] = duration(
-            sum(seconds for seconds, _ in active) / len(active))
     return stats
 
 
@@ -316,7 +314,8 @@ def render_wakatime(public_repos=frozenset()):
         api_status = {}
         lifetime = waka_optional("all_time_since_today", token, {}, api_status)
         stats = waka_optional("stats/all_time", token, {}, api_status)
-        today = datetime.now(timezone(timedelta(hours=7))).date()
+        now = datetime.now(timezone(timedelta(hours=7)))
+        today = now.date()
         start = today - timedelta(days=6)
         days = waka_optional(f"summaries?start={start}&end={today}&timezone=Asia%2FHo_Chi_Minh", token, [], api_status)
         days = [day for day in days if isinstance(day, dict) and isinstance(day.get("grand_total"), dict)]
@@ -345,7 +344,7 @@ def render_wakatime(public_repos=frozenset()):
             body.append(label(16, y, message, "meta"))
             stats = {}
             y += 24
-        y = waka_today_gauge(body, y, days, today)
+        y = waka_today_gauge(body, y, days, today, now)
         y = waka_breakdown(body, y, stats, recent_tokens, public_repos)
     save("metrics-wakatime.svg", title, body, y+20)
 
@@ -373,7 +372,8 @@ def spend_vnd(usd):
     return "Unavailable"
 
 
-def waka_today_gauge(body, y, days, today):
+def waka_today_gauge(body, y, days, today, as_of=None):
+    """Mirror the WakaTime dashboard's Today widget for the last 7 days."""
     seconds_by_date = {day.get("range", {}).get("date"): day["grand_total"].get("total_seconds")
                        for day in days}
     seconds = seconds_by_date.get(today.isoformat())
@@ -407,17 +407,22 @@ def waka_today_gauge(body, y, days, today):
         f'<circle cx="{cx}" cy="{cy}" r="7" class="hub"/>',
         f'<circle cx="{cx}" cy="{cy}" r="2.5" fill="#e5484d"/>',
     ])
-    body.extend([label(18, y+4, "Today so far", "meta"), label(17, y+39, duration(seconds), "score"),
+    # The card refreshes every 6 hours, so "today" is a snapshot: say when it was taken.
+    caption = f"Today so far  ·  as of {as_of:%H:%M}" if as_of else "Today so far"
+    body.extend([label(18, y+4, caption, "meta"), label(17, y+39, duration(seconds), "score"),
                  f'<path d="M{cx - radius} {cy}A{radius} {radius} 0 0 1 {cx + radius} {cy}" '
                  'fill="none" class="gauge" stroke-width="2.5"/>', *board])
     if active:
-        average = sum(active) / len(active)
-        ratio = seconds / average
-        delta = round(100 * (ratio - 1))
-        status = f"{abs(delta)}% {'above' if delta > 0 else 'below'} average" if delta else "At average"
-        body.extend([label(cx, y+84, status, "comparison", "middle"),
-                     label(18, y+72, f"Avg. {duration(average)} over {len(active)} prior active "
-                           f"{'day' if len(active) == 1 else 'days'}", "meta")])
+        # Same numbers as the dashboard: the percentage compares today with the prior active days,
+        # while "Daily average" also counts today when it has activity.
+        percent = round(100 * seconds / (sum(active) / len(active)))
+        delta = percent - 100
+        change = (f"{'↑' if delta > 0 else '↓'} {abs(delta)}% {'increase' if delta > 0 else 'decrease'}"
+                  if delta else "At your daily average")
+        week = active + ([seconds] if seconds > 0 else [])
+        body.extend([label(cx, y+84, f"{percent}% of your daily average", "comparison", "middle"),
+                     label(18, y+66, change, "comparison"),
+                     label(18, y+88, f"Daily average {duration(sum(week) / len(week))}", "meta")])
     return y + (112 if active else 90)
 
 
@@ -431,8 +436,8 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
             best_date = None
         if best_date:
             metrics.append(("Best day", f"{best_date:%d/%m/%Y}", best.get("text")))
-    for key, caption in (("human_readable_daily_average_including_other_language", "Daily average"),
-                         ("ai_prompt_events_total", "AI prompts"), ("ai_sessions", "AI sessions"),
+    # The daily average lives in the today panel, as on the WakaTime dashboard.
+    for key, caption in (("ai_prompt_events_total", "AI prompts"), ("ai_sessions", "AI sessions"),
                          ("ai_model_total_cost", "Estimated AI spend")):
         value = stats.get(key)
         if value is None:
@@ -508,7 +513,7 @@ def main():
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
             print(f"repo_count={repo_count}", file=output)
-            print(f"joined_date={joined:%m/%d/%y}", file=output)
+            print(f"joined_date={joined:%d/%m/%Y}", file=output)
     render_wakatime(public_repos)
 
 
