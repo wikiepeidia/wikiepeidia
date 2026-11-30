@@ -74,7 +74,6 @@ jobs:
             }
           plugin_followup: 'yes'
           plugin_followup_sections: repositories, user
-          plugin_followup_indepth: 'yes'
           plugin_languages: 'yes'
           plugin_languages_ignored: Jupyter Notebook
           plugin_languages_details: percentage
