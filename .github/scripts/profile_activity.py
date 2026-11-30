@@ -322,27 +322,12 @@ def render_wakatime(public_repos=frozenset()):
         if lifetime_seconds or observed:
             lagging = observed > lifetime_seconds
             caption = " or more tracked" if lagging else " tracked since joining"
-            body = banner("WAKATIME  ·  ALL TIME", duration(max(lifetime_seconds, observed)) + caption)
-        period = None
+            body = banner("WAKATIME  ·  JOINED 26/11/2026", duration(max(lifetime_seconds, observed)) + caption)
+        weekly_seconds = observed if days else None
         recent_tokens = None
         if observed and (aggregate < observed or not stats.get("languages")):
             stats = summary_stats(days)
-            first = min(day["range"]["date"] for day in days if day["grand_total"].get("total_seconds"))
-            last = max(day["range"]["date"] for day in days)
-            period = (date.fromisoformat(first), date.fromisoformat(last))
         elif aggregate:
-            if stats.get("start") and stats.get("end"):
-                local = timezone(timedelta(hours=7))
-                try:
-                    period = tuple(datetime.fromisoformat(stats[key].replace("Z", "+00:00")).astimezone(local).date()
-                                   for key in ("start", "end"))
-                except (ValueError, AttributeError):
-                    period = None
-            # WakaTime's range can start weeks before any data (31/10 while tracking began 26/11).
-            # When the last 7 days hold every tracked second, start at the first active day instead.
-            if period and observed and observed >= 0.99 * lifetime_seconds:
-                first = min(day["range"]["date"] for day in days if day["grand_total"].get("total_seconds"))
-                period = (max(period[0], date.fromisoformat(first)), period[1])
             # Today's summary can beat a record before WakaTime refreshes its lifetime cache.
             recent = summary_stats(days)
             recent_best = recent.get("best_day")
@@ -357,7 +342,7 @@ def render_wakatime(public_repos=frozenset()):
             body.append(label(16, y, message, "meta"))
             stats = {}
             y += 24
-        y = waka_breakdown(body, y, stats, period, recent_tokens, public_repos)
+        y = waka_breakdown(body, y, stats, weekly_seconds, recent_tokens, public_repos)
     save("metrics-wakatime.svg", title, body, y+20)
 
 
@@ -384,10 +369,10 @@ def spend_vnd(usd):
     return "Unavailable"
 
 
-def waka_breakdown(body, y, stats, period=None, recent_tokens=None, public_repos=frozenset()):
+def waka_breakdown(body, y, stats, weekly_seconds=None, recent_tokens=None, public_repos=frozenset()):
     metrics = []
-    if period:
-        metrics.append(("Recorded breakdown", f"{period[0]:%d/%m/%Y} –", f"{period[1]:%d/%m/%Y}"))
+    if weekly_seconds is not None:
+        metrics.append(("Coding time · last 7 days", duration(weekly_seconds), None))
     best = stats.get("best_day") or {}
     if best.get("date"):
         try:

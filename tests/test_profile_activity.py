@@ -371,7 +371,7 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         self.assertNotIn("Recorded breakdown", svg_text)
         self.assertIn("01/06/2026", svg_text)
 
-    def test_breakdown_starts_at_first_active_day_and_hides_private_projects(self):
+    def test_weekly_time_and_fixed_join_date_with_private_projects_hidden(self):
         stats_payload = {
             "total_seconds": 7200,
             # WakaTime once reported this range although tracking began 26/11
@@ -386,14 +386,17 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
             {"range": {"date": "2026-11-26"}, "grand_total": {"total_seconds": 3600}},
             {"range": {"date": "2026-11-28"}, "grand_total": {"total_seconds": 3600}},
         ]
-        for lifetime, expected_start in ((7200, "26/11/2026"), (720000, "31/10/2026")):
+        for lifetime in (7200, 720000):
             with self.subTest(lifetime=lifetime), patch.dict(os.environ, {"WAKATIME_TOKEN": "tok"}), \
                  patch.object(pa, "urlopen", side_effect=[_json_response({"data": {"total_seconds": lifetime}}),
                                                           _json_response({"data": dict(stats_payload)}),
                                                           _json_response({"data": days_payload})]):
                 pa.render_wakatime({"wikiepeidia", "anser_ai_logistics"})
             svg_text = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
-            self.assertIn(f"{expected_start} –", svg_text)  # older activity exists: keep WakaTime's start
+            self.assertNotIn("Recorded breakdown", svg_text)
+            self.assertIn("JOINED 26/11/2026", svg_text)
+            self.assertIn("Coding time · last 7 days", svg_text)
+            self.assertIn(">2h 0m<", svg_text)
             self.assertIn("wikiepeidia", svg_text)
             self.assertIn("ANSER_AI_Logistics", svg_text)
             self.assertNotIn("secret-client-app", svg_text)
@@ -501,7 +504,7 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         body = pa.banner("WAKATIME  ·  ALL TIME", "10h 0m tracked")
         with patch.object(pa, "spend_vnd", return_value="1.3Q VND"):
             public = {f"project-<special>&-{i:03d}-".casefold() + "x" * 30 for i in range(10)}
-            y = pa.waka_breakdown(body, 118, stats, period=(date(2026, 11, 20), date(2026, 11, 27)),
+            y = pa.waka_breakdown(body, 118, stats, weekly_seconds=36000,
                                   public_repos=public)
         pa.save("metrics-wakatime.svg", "WakaTime · stress", body, y + 20)
 
