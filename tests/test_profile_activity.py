@@ -682,7 +682,13 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         self.assertIn("3.0Q", svg_text)
         self.assertIn("999.0T", svg_text)
         self.assertIn("1.3Q VND", svg_text)
-        self.assertIn('class="meta" text-anchor="start">$50,000,000,000.00<', svg_text)  # USD as WakaTime reports it
+        self.assertIn('class="meta" text-anchor="start">$50,000,000,000<', svg_text)  # USD as WakaTime reports it
+        # Whole dollars with ordinary half-up rounding
+        for usd, shown in [(89152.30, "$89,152"), (89152.50, "$89,153"), (2.5, "$3"), (0.49, "$0"), (0.5, "$1")]:
+            tiles = []
+            with patch.object(pa, "spend_vnd", return_value="x VND"):
+                pa.waka_breakdown(tiles, 118, {"ai_model_total_cost": usd})
+            self.assertIn(f">{shown}<", "".join(tiles))
         # Best day and spend share the first row; sessions then prompts below
         captions = [c for c in ("Best day", "Estimated AI spend", "AI sessions", "AI prompts") if c in svg_text]
         self.assertEqual(captions, sorted(captions, key=svg_text.index))
