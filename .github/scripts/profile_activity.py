@@ -79,10 +79,9 @@ def profile_rank(owner):
     commits = commit_count(owner)
     repos = gh("--paginate", "--slurp", f"users/{owner}/repos?type=owner&per_page=100")
     stars = sum(repo["stargazers_count"] for page in repos for repo in page if not repo["private"])
-    rank = readme_rank(commits, user["pullRequests"]["totalCount"],
-                      user["issues"]["totalCount"], user["contributionsCollection"]["totalPullRequestReviewContributions"],
-                      stars, user["followers"]["totalCount"])
-    return date.fromisoformat(user["createdAt"][:10]), rank
+    counts = (commits, user["pullRequests"]["totalCount"], user["issues"]["totalCount"],
+              user["contributionsCollection"]["totalPullRequestReviewContributions"], stars, user["followers"]["totalCount"])
+    return date.fromisoformat(user["createdAt"][:10]), readme_rank(*counts), counts
 
 
 def commit_count(owner, attempts=3):
@@ -116,18 +115,37 @@ def graphql_user(owner, query, *variables):
     return gh("graphql", "-f", f"query={query}", "-f", f"login={owner}", *fields)["data"]["user"]
 
 
-def readme_rank(commits, prs, issues, reviews, stars, followers):
-    # github-readme-stats/src/calculateRank.js, include_all_commits=true.
+RANK_LEVELS = [(1, "S"), (12.5, "A+"), (25, "A"), (37.5, "A-"), (50, "B+"),
+               (62.5, "B"), (75, "B-"), (87.5, "C+"), (100, "C")]
+
+
+def rank_score(commits, prs, issues, reviews, stars, followers):
+    """github-readme-stats/src/calculateRank.js percentile with include_all_commits; lower is better."""
     commits, prs, issues, reviews, stars, followers = (
         max(0, v) for v in (commits, prs, issues, reviews, stars, followers)
     )
     weighted = sum(weight * (1 - 2 ** (-count / median)) for count, median, weight in
                    [(commits, 1000, 2), (prs, 50, 3), (issues, 25, 1), (reviews, 2, 1)])
     weighted += 4 * stars / (stars + 50) + followers / (followers + 10)
-    score = 100 * (1 - weighted / 12)
-    thresholds = [(1, "S"), (12.5, "A+"), (25, "A"), (37.5, "A-"), (50, "B+"),
-                  (62.5, "B"), (75, "B-"), (87.5, "C+"), (100, "C")]
-    return next((grade for limit, grade in thresholds if score <= limit), "C")
+    return 100 * (1 - weighted / 12)
+
+
+def readme_rank(*counts):
+    score = rank_score(*counts)
+    return next((grade for limit, grade in RANK_LEVELS if score <= limit), "C")
+
+
+def rank_needs(counts, index, target):
+    """Smallest increase of counts[index] alone that brings the score to target, or None if it never can."""
+    def score_with(extra):
+        return rank_score(*(count + extra if i == index else count for i, count in enumerate(counts)))
+    low, high = 0, 1_000_000
+    if score_with(high) > target:
+        return None
+    while low < high:
+        middle = (low + high) // 2
+        low, high = (low, middle) if score_with(middle) <= target else (middle + 1, high)
+    return low
 
 
 def daily_history(owner, joined, today):
@@ -177,7 +195,55 @@ RANK_THEMES = {
 }
 
 
-def render_rank_streak(history, joined, today, rank):
+def dial(cx, cy, fraction, labels, zone_color):
+    """Semicircle tachometer, radius 62: needle at fraction (0-1), last quarter in zone_color."""
+    radius = 62
+    parts = [f'<path d="M{cx - radius} {cy}A{radius} {radius} 0 0 1 {cx + radius} {cy}" '
+             'fill="none" class="gauge" stroke-width="2.5"/>']
+    for step in range(41):
+        theta = math.pi * (1 - step / 40)
+        cos, sin = math.cos(theta), math.sin(theta)
+        inner = radius - (11 if step % 5 == 0 else 6)
+        stroke = zone_color if step >= 30 else "#8995a6"
+        parts.append(f'<line x1="{cx + inner*cos:.1f}" y1="{cy - inner*sin:.1f}" '
+                     f'x2="{cx + radius*cos:.1f}" y2="{cy - radius*sin:.1f}" stroke="{stroke}" '
+                     f'stroke-width="{2.5 if step % 5 == 0 else 1.2}" stroke-linecap="round"/>')
+        if step in labels:
+            parts.append(label(f"{cx + 37*cos:.1f}", f"{cy - 37*sin + 4:.1f}", labels[step], "meta", "middle"))
+    zone, tip = math.pi / 4, math.pi * (1 - min(max(fraction, 0), 1))
+    parts.extend([
+        f'<path d="M{cx + radius*math.cos(zone):.1f} {cy - radius*math.sin(zone):.1f} '
+        f'A{radius} {radius} 0 0 1 {cx + radius} {cy}" fill="none" stroke="{zone_color}" '
+        'stroke-width="3" stroke-linecap="round"/>',
+        f'<line x1="{cx}" y1="{cy}" x2="{cx + 52*math.cos(tip):.1f}" '
+        f'y2="{cy - 52*math.sin(tip):.1f}" class="needle" stroke-width="4" stroke-linecap="round"/>',
+        f'<circle cx="{cx}" cy="{cy}" r="7" class="hub"/>',
+        f'<circle cx="{cx}" cy="{cy}" r="2.5" fill="#e5484d"/>',
+    ])
+    return parts
+
+
+def rank_panel(body, y, rank, counts):
+    """How far through the current grade the score is, and what alone would reach the next one."""
+    grades = [grade for _, grade in RANK_LEVELS]
+    index = grades.index(rank)
+    if index == 0:  # S is the top grade: nothing left to reach
+        return y, ""
+    upper, (target, upcoming) = RANK_LEVELS[index][0], RANK_LEVELS[index - 1]
+    score = rank_score(*counts)
+    progress = max(0, min(99, int(100 * (upper - score) / (upper - target))))  # 100% only once the grade flips
+    needs = [f"+{amount:,} {name}" for name, i in (("PRs", 1), ("stars", 4), ("commits", 0))
+             if (amount := rank_needs(counts, i, target)) is not None]
+    body.extend([label(18, y+4, f"Progress to {upcoming}", "meta"), label(17, y+39, f"{progress}%", "score"),
+                 *dial(360, y+58, progress / 100, {0: rank, 20: "50%", 40: upcoming}, RANK_THEMES[upcoming][2]),
+                 label(360, y+84, f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
+    if needs:
+        body.extend([label(18, y+66, "  ·  ".join(needs), "comparison"),
+                     label(18, y+88, f"Any one of these reaches {upcoming}", "meta")])
+    return y + 112, f", {progress}% of the way to {upcoming}"
+
+
+def render_rank_streak(history, joined, today, rank, counts=None):
     total = run = current = longest = 0
     best_end = None
     for offset in range((today - joined).days + 1):
@@ -198,8 +264,12 @@ def render_rank_streak(history, joined, today, rank):
         fill = f'fill="{badge}"' if active else 'class="track"'
         body.append(f'<rect x="{x}" y="133" width="42" height="30" rx="8" {fill}/>')
         body.append(label(x+21, 154, grade, "kicker" if active else "number", "middle"))
-    body.append(label(18, 200, "Contribution streak", "heading"))
-    for y, caption, days, color in ((233, "Current", current, current_color), (266, "Longest", longest, longest_color)):
+    # The next-grade gauge sits right under the grade row it explains; the streak section moves down.
+    panel_end, progress_note = rank_panel(body, 196, rank, counts) if counts else (196, "")
+    top = 200 + (panel_end - 196 + 33 if panel_end > 196 else 0)
+    body.append(label(18, top, "Contribution streak", "heading"))
+    for y, caption, days, color in ((top+33, "Current", current, current_color),
+                                    (top+66, "Longest", longest, longest_color)):
         body.append(label(18, y, caption))
         body.append(f'<rect class="track" x="109" y="{y-11}" width="245" height="9" rx="4"/>')
         width = 245 * days / max(longest, 1)
@@ -207,14 +277,15 @@ def render_rank_streak(history, joined, today, rank):
         body.append(label(462, y, f"{days} day" if days == 1 else f"{days} days", "number", "end"))
     if best_end:
         best_start = best_end - timedelta(days=longest - 1)
-        body.append(label(18, 298, f"Best streak  ·  {best_start:%d %b %Y} – {best_end:%d %b %Y}", "meta"))
+        body.append(label(18, top+98, f"Best streak  ·  {best_start:%d %b %Y} – {best_end:%d %b %Y}", "meta"))
     # Replaces the Metrics calendar's "average per day": the last 365 days, zero days included.
     since = max(joined, today - timedelta(days=364))
     span = max((today - since).days + 1, 1)
     average = sum(history.get(since + timedelta(days=i), 0) for i in range(span)) / span
-    body.append(label(18, 320, f"Last {span} day{'s' if span > 1 else ''}  ·  {average:.2f} contributions a day", "meta"))
-    save("metrics-activity.svg", f"README rank {rank}, current streak {current} days, best {longest} days, "
-         f"{average:.2f} contributions a day", body, 341, gradient)
+    body.append(label(18, top+120, f"Last {span} day{'s' if span > 1 else ''}  ·  {average:.2f} contributions a day",
+                      "meta"))
+    save("metrics-activity.svg", f"README rank {rank}{progress_note}, current streak {current} days, "
+         f"best {longest} days, {average:.2f} contributions a day", body, top+141, gradient)
 
 
 def waka_data(endpoint, token):
@@ -395,32 +466,8 @@ def waka_today_gauge(body, y, days, today, as_of=None):
               if delta else "At your daily average")
     week = active + ([seconds] if seconds > 0 else [])
     # The dial reads the same percentage: 0-200% of the daily average, 100% straight up, redline past 150%.
-    board = []
-    cx, cy, radius = 360, y+58, 62
-    for step in range(41):
-        theta = math.pi * (1 - step / 40)
-        cos, sin = math.cos(theta), math.sin(theta)
-        inner = radius - (11 if step % 5 == 0 else 6)
-        stroke = "#e5484d" if step >= 30 else "#8995a6"
-        board.append(f'<line x1="{cx + inner*cos:.1f}" y1="{cy - inner*sin:.1f}" '
-                     f'x2="{cx + radius*cos:.1f}" y2="{cy - radius*sin:.1f}" stroke="{stroke}" '
-                     f'stroke-width="{2.5 if step % 5 == 0 else 1.2}" stroke-linecap="round"/>')
-        if step % 10 == 0:
-            board.append(label(f"{cx + 37*cos:.1f}", f"{cy - 37*sin + 4:.1f}", step * 5, "meta", "middle"))
-    red = math.pi / 4
-    tip = math.pi * (1 - min(ratio, 2) / 2)
-    board.extend([
-        f'<path d="M{cx + radius*math.cos(red):.1f} {cy - radius*math.sin(red):.1f} '
-        f'A{radius} {radius} 0 0 1 {cx + radius} {cy}" fill="none" stroke="#e5484d" '
-        'stroke-width="3" stroke-linecap="round"/>',
-        f'<line x1="{cx}" y1="{cy}" x2="{cx + 52*math.cos(tip):.1f}" '
-        f'y2="{cy - 52*math.sin(tip):.1f}" class="needle" stroke-width="4" stroke-linecap="round"/>',
-        f'<circle cx="{cx}" cy="{cy}" r="7" class="hub"/>',
-        f'<circle cx="{cx}" cy="{cy}" r="2.5" fill="#e5484d"/>',
-    ])
-    body.extend([f'<path d="M{cx - radius} {cy}A{radius} {radius} 0 0 1 {cx + radius} {cy}" '
-                 'fill="none" class="gauge" stroke-width="2.5"/>', *board,
-                 label(cx, y+84, f"{percent}% of your daily average", "comparison", "middle"),
+    body.extend([*dial(360, y+58, min(ratio, 2) / 2, {step: step * 5 for step in range(0, 41, 10)}, "#e5484d"),
+                 label(360, y+84, f"{percent}% of your daily average", "comparison", "middle"),
                  label(18, y+66, change, "comparison"),
                  label(18, y+88, f"Daily average {duration(sum(week) / len(week))}", "meta")])
     return y + 112
@@ -506,10 +553,10 @@ def waka_bars(body, y, heading, rows):
 
 def main():
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
-    joined, rank = profile_rank(owner)
+    joined, rank, counts = profile_rank(owner)
     today = datetime.now(timezone(timedelta(hours=7))).date()
     history, repo_count, public_repos = daily_history(owner, joined, today)
-    render_rank_streak(history, joined, today, rank)
+    render_rank_streak(history, joined, today, rank, counts)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
             print(f"repo_count={repo_count}", file=output)

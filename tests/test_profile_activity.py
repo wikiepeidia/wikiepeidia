@@ -78,6 +78,57 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(pa.duration(3665), "1h 1m")
         self.assertEqual(pa.duration(100_000_000), "27,777h 46m")
 
+    def test_rank_matches_upstream_calculate_rank_tests(self):
+        # Every case in github-readme-stats tests/calculateRank.test.js. Those without all_commits use a
+        # commits median of 250; our median is 1000 (include_all_commits), so their commits are scaled by 4.
+        cases = [
+            ((0, 0, 0, 0, 0, 0), "C", 100),
+            ((125 * 4, 25, 10, 5, 25, 5), "B-", 65.02918514848255),
+            ((250 * 4, 50, 25, 10, 50, 10), "B+", 46.09375),
+            ((1000, 50, 25, 10, 50, 10), "B+", 46.09375),  # the all_commits case, unscaled
+            ((500 * 4, 100, 50, 20, 200, 40), "A", 20.841471354166664),
+            ((1000 * 4, 200, 100, 40, 800, 160), "A+", 5.575988339442828),
+            ((1300 * 4, 1500, 4500, 1000, 600000, 50000), "S", 0.4578556547153667),
+        ]
+        for counts, grade, percentile in cases:
+            with self.subTest(grade=grade):
+                self.assertAlmostEqual(pa.rank_score(*counts), percentile, places=9)
+                self.assertEqual(pa.readme_rank(*counts), grade)
+
+    def test_rank_needs_finds_the_smallest_step_to_the_next_grade(self):
+        counts = (2237, 16, 20, 25, 10, 1)  # the real profile on 1 Dec 2026: B-, score 63.7
+        self.assertEqual(pa.readme_rank(*counts), "B-")
+        for index in range(6):
+            needed = pa.rank_needs(counts, index, 62.5)
+            if needed is None:
+                continue
+            bump = lambda extra: [c + extra if i == index else c for i, c in enumerate(counts)]
+            self.assertEqual(pa.readme_rank(*bump(needed)), "B")
+            self.assertEqual(pa.readme_rank(*bump(needed - 1)), "B-")
+        self.assertEqual(pa.rank_needs(counts, 1, 62.5), 5)  # +5 PRs
+        self.assertEqual(pa.rank_needs(counts, 4, 62.5), 3)  # +3 stars
+        self.assertIsNone(pa.rank_needs(counts, 3, 1))  # reviews alone can never reach S
+
+    def test_rank_panel_shows_progress_and_what_reaches_the_next_grade(self):
+        today = date(2026, 12, 1)
+        counts = (2237, 16, 20, 25, 10, 1)
+        pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "B-", counts)
+        svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+        root = _parse_svg(Path("images/metrics-activity.svg"))
+        self.assertIn("Progress to B", svg_text)
+        self.assertIn(">90%<", svg_text)  # (75 - 63.7) / 12.5 of the B- band
+        self.assertIn("+5 PRs  ·  +3 stars  ·  +601 commits", svg_text)
+        self.assertIn("Any one of these reaches B", svg_text)
+        self.assertIn("Top 63.7%  ·  B at 62.5%", svg_text)
+        self.assertIn("90% of the way to B", root.findtext("{http://www.w3.org/2000/svg}title"))
+        self.assertIn('stroke="#1a6b42"', svg_text)  # the closing zone wears the next grade's colour
+        self.assertEqual(root.attrib["height"], "486")  # streak section moved below the gauge
+        # S is the top grade: no gauge, original layout
+        pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "S", (99999, 9999, 9999, 999, 99999, 99999))
+        svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+        self.assertNotIn("Progress to", svg_text)
+        self.assertIn('height="341"', svg_text)
+
     def test_readme_rank_boundaries_and_extremes(self):
         self.assertEqual(pa.readme_rank(0, 0, 0, 0, 0, 0), "C")
         self.assertEqual(pa.readme_rank(-10, -5, -1, -2, -3, -4), "C")
@@ -613,8 +664,9 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
             json.dumps(commits_payload).encode(),
             json.dumps(repos_pages).encode(),
         ]):
-            joined, rank = pa.profile_rank("wikiepeidia")
+            joined, rank, counts = pa.profile_rank("wikiepeidia")
         self.assertEqual(joined, date(2018, 9, 9))
+        self.assertEqual(counts, (500, 20, 15, 10, 30, 50))  # commits, PRs, issues, reviews, public stars, followers
         self.assertIn(rank, pa.RANK_THEMES)
         # Private 9999 stars must not inflate rank to S
         self.assertNotEqual(rank, "S")
@@ -731,7 +783,7 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
             try:
                 # Run 1: with GITHUB_OUTPUT set
                 with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia", "GITHUB_OUTPUT": str(gh_out)}, clear=False), \
-                     patch.object(pa, "profile_rank", return_value=(date(2026, 1, 1), "A")), \
+                     patch.object(pa, "profile_rank", return_value=(date(2026, 1, 1), "A", (2000, 100, 50, 20, 200, 40))), \
                      patch.object(pa, "daily_history", return_value=({date(2026, 1, 1): 5}, "12", {"wikiepeidia"})):
                     os.environ.pop("WAKATIME_TOKEN", None)
                     pa.main()
@@ -741,7 +793,7 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
 
                 # Run 2: without GITHUB_OUTPUT set
                 with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}, clear=False), \
-                     patch.object(pa, "profile_rank", return_value=(date(2026, 1, 1), "S")), \
+                     patch.object(pa, "profile_rank", return_value=(date(2026, 1, 1), "S", (5200, 1500, 4500, 1000, 600000, 50000))), \
                      patch.object(pa, "daily_history", return_value=({date(2026, 1, 1): 5}, "12", {"wikiepeidia"})):
                     os.environ.pop("GITHUB_OUTPUT", None)
                     os.environ.pop("WAKATIME_TOKEN", None)
