@@ -569,16 +569,17 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
         if best_date:
             metrics.append(("Best day", f"{best_date:%d/%m/%Y}", best.get("text")))
     # The daily average lives in the today panel, as on the WakaTime dashboard.
-    for key, caption in (("ai_prompt_events_total", "AI prompts"), ("ai_sessions", "AI sessions"),
-                         ("ai_model_total_cost", "Estimated AI spend")):
+    # Spend sits beside Best day so both two-line tiles share a row.
+    for key, caption in (("ai_model_total_cost", "Estimated AI spend"), ("ai_sessions", "AI sessions"),
+                         ("ai_prompt_events_total", "AI prompts")):
         value = stats.get(key)
         if value is None:
             continue
         if key == "ai_model_total_cost":
-            value = spend_vnd(value)
-        elif isinstance(value, (int, float)):
-            value = compact_number(value)
-        metrics.append((caption, value, None))
+            # WakaTime reports USD; the VND line uses the day's live rate.
+            metrics.append((caption, spend_vnd(value), f"${value:,.2f}"))
+        else:
+            metrics.append((caption, compact_number(value) if isinstance(value, (int, float)) else value, None))
     tokens = recent_tokens if recent_tokens is not None else stats
     parts = (tokens.get("ai_input_tokens"), cached_tokens(tokens), tokens.get("ai_output_tokens"))
     suffix = " · 7 days" if recent_tokens is not None else ""
