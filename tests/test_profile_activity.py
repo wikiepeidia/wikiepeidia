@@ -187,7 +187,7 @@ class TestRankStreakRendering(unittest.TestCase):
         history = {joined + timedelta(days=i): 3 for i in range(6)}
         seen_gradients = set()
         for grade, theme in pa.RANK_THEMES.items():
-            gradient, accent, badge, cur_col, long_col = theme
+            gradient, accent, badge, long_col = theme
             pa.render_rank_streak(history, joined, today, grade)
             svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
             _parse_svg(Path("images/metrics-activity.svg"))
@@ -196,7 +196,6 @@ class TestRankStreakRendering(unittest.TestCase):
             self.assertIn(gradient[1], svg_text)
             self.assertIn(accent, svg_text)
             self.assertIn(f'fill="{badge}"', svg_text)
-            self.assertIn(f'fill="{cur_col}"', svg_text)
             self.assertIn(f'fill="{long_col}"', svg_text)
             seen_gradients.add(gradient)
         self.assertEqual(len(seen_gradients), 9)
@@ -208,6 +207,25 @@ class TestRankStreakRendering(unittest.TestCase):
         _parse_svg(Path("images/metrics-activity.svg"))
         self.assertIn("#502820", svg_text)
         self.assertIn("#864413", svg_text)
+
+    def test_current_streak_bar_warms_toward_the_record_and_goes_rainbow_on_a_tie(self):
+        today = date(2026, 12, 1)
+        record = {date(2026, 3, 28) + timedelta(days=i): 1 for i in range(10)}  # longest: 10 days
+        longest_colour = pa.RANK_THEMES["B-"][3]
+
+        def current_fill(streak_days):
+            history = {**record, **{today - timedelta(days=i): 1 for i in range(streak_days)}}
+            pa.render_rank_streak(history, date(2026, 1, 1), today, "B-")
+            svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+            _parse_svg(Path("images/metrics-activity.svg"))
+            return re.findall(r'<rect fill="([^"]+)" x="109"', svg_text)[0], svg_text
+
+        self.assertEqual(current_fill(0)[0], "#8995a6")  # no streak: slate
+        self.assertEqual(current_fill(6)[0], pa.mix("#8995a6", longest_colour, 0.6))  # 6 of 10 days
+        fill, svg_text = current_fill(10)  # ties the record
+        self.assertEqual(fill, "url(#rainbow)")
+        self.assertIn('<linearGradient id="rainbow">', svg_text)
+        self.assertEqual(current_fill(12)[0], "url(#rainbow)")  # a new record is the longest too
 
     def test_streak_alive_when_yesterday_active_and_today_zero(self):
         today = date(2026, 4, 10)
