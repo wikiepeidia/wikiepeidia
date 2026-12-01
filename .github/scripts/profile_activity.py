@@ -197,7 +197,31 @@ RANK_THEMES = {
 }
 
 
-def dial(cx, cy, fraction, labels, zone_color):
+def mix(start, end, t):
+    """Blend two #rrggbb colours; t runs from 0 (start) to 1 (end)."""
+    channels = (round(int(start[i:i+2], 16) * (1 - t) + int(end[i:i+2], 16) * t) for i in (1, 3, 5))
+    return "#" + "".join(f"{channel:02x}" for channel in channels)
+
+
+def themed(name, light, dark):
+    """CSS for a colour that follows the viewer's theme: .name tints text, .name-line tints strokes."""
+    return (f'<style>.{name} {{ fill: {light} }} .{name}-line {{ stroke: {light} }} '
+            f'@media (prefers-color-scheme: dark) {{ .{name} {{ fill: {dark} }} .{name}-line {{ stroke: {dark} }} }}'
+            '</style>')
+
+
+# Cool blue when idle, red at the daily average, amber "white hot" from 200% on. Light-theme shades are -700s
+# and dark-theme ones -400s so every blend stays above 4.5:1 contrast on the card (tested).
+HEAT = {"light": ("#1d4ed8", "#b91c1c", "#b45309"), "dark": ("#60a5fa", "#f87171", "#fbbf24")}
+
+
+def heat(ratio, theme):
+    cold, hot, overload = HEAT[theme]
+    # Squared so a quiet day (30-40%) still reads as blue rather than already drifting to purple.
+    return mix(cold, hot, max(ratio, 0) ** 2) if ratio <= 1 else mix(hot, overload, min(ratio - 1, 1))
+
+
+def dial(cx, cy, fraction, labels, zone_color, needle="needle"):
     """Semicircle tachometer, radius 62: needle at fraction (0-1), last quarter in zone_color."""
     radius = 62
     parts = [f'<path d="M{cx - radius} {cy}A{radius} {radius} 0 0 1 {cx + radius} {cy}" '
@@ -218,7 +242,7 @@ def dial(cx, cy, fraction, labels, zone_color):
         f'A{radius} {radius} 0 0 1 {cx + radius} {cy}" fill="none" stroke="{zone_color}" '
         'stroke-width="3" stroke-linecap="round"/>',
         f'<line x1="{cx}" y1="{cy}" x2="{cx + 52*math.cos(tip):.1f}" '
-        f'y2="{cy - 52*math.sin(tip):.1f}" class="needle" stroke-width="4" stroke-linecap="round"/>',
+        f'y2="{cy - 52*math.sin(tip):.1f}" class="{needle}" stroke-width="4" stroke-linecap="round"/>',
         f'<circle cx="{cx}" cy="{cy}" r="7" class="hub"/>',
         f'<circle cx="{cx}" cy="{cy}" r="2.5" fill="#e5484d"/>',
     ])
@@ -240,11 +264,15 @@ def rank_panel(body, y, rank, counts):
     # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
     print(f"::notice::README rank {rank}: {progress}% of the way to {upcoming} (top {score:.2f}%); "
           f"needs {' or '.join(needs) or 'more of everything'}")
-    body.extend([label(18, y+4, f"Progress to {upcoming}", "meta"), label(17, y+39, f"{progress}%", "score"),
+    # The progress text shifts from this grade's colour to the next grade's as it closes in.
+    tint = themed("progress", mix(RANK_THEMES[rank][2], RANK_THEMES[upcoming][2], within),
+                  mix(RANK_THEMES[rank][1], RANK_THEMES[upcoming][1], within))
+    body.extend([tint, label(18, y+4, f"Progress to {upcoming}", "meta"),
+                 label(17, y+39, f"{progress}%", "score progress"),
                  *grade_dial(376, y+88, rank, within),
                  label(376, y+110, f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
     if needs:
-        body.extend([label(18, y+66, "  ·  ".join(needs), "comparison"),
+        body.extend([label(18, y+66, "  ·  ".join(needs), "comparison progress"),
                      label(18, y+88, f"Any one of these reaches {upcoming}", "meta")])
     return y + 128, f", {progress}% of the way to {upcoming}"
 
@@ -494,9 +522,13 @@ def waka_today_gauge(body, y, days, today, as_of=None):
               if delta else "At your daily average")
     week = active + ([seconds] if seconds > 0 else [])
     # The dial reads the same percentage: 0-200% of the daily average, 100% straight up, redline past 150%.
-    body.extend([*dial(360, y+58, min(ratio, 2) / 2, {step: step * 5 for step in range(0, 41, 10)}, "#e5484d"),
-                 label(360, y+84, f"{percent}% of your daily average", "comparison", "middle"),
-                 label(18, y+66, change, "comparison"),
+    # Past 200% the needle stays pinned and the text says so; text and needle take the heat colour.
+    status = f"OVERLOAD  ·  {percent}% of average" if ratio > 2 else f"{percent}% of your daily average"
+    body.extend([themed("heat", heat(ratio, "light"), heat(ratio, "dark")),
+                 *dial(360, y+58, min(ratio, 2) / 2, {step: step * 5 for step in range(0, 41, 10)}, "#e5484d",
+                       needle="heat-line"),
+                 label(360, y+84, status, "comparison heat", "middle"),
+                 label(18, y+66, change, "comparison heat"),
                  label(18, y+88, f"Daily average {duration(sum(week) / len(week))}", "meta")])
     return y + 112
 

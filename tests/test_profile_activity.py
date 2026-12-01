@@ -437,6 +437,45 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         self.assertNotIn("Recorded breakdown", svg_text)
         self.assertIn("01/06/2026", svg_text)
 
+    def test_heat_and_progress_colours_shift_and_stay_readable(self):
+        def contrast(fg, bg):
+            def luminance(colour):
+                rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
+                rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+                return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+            high, low = sorted((luminance(fg), luminance(bg)), reverse=True)
+            return (high + 0.05) / (low + 0.05)
+
+        backgrounds = {"light": "#f6f8fa", "dark": "#161b22"}  # the card surface in each theme
+        for theme, background in backgrounds.items():
+            for ratio in [step / 10 for step in range(31)]:
+                with self.subTest(theme=theme, ratio=ratio):
+                    self.assertGreaterEqual(contrast(pa.heat(ratio, theme), background), 4.5)
+        self.assertEqual(pa.heat(0, "light"), "#1d4ed8")  # idle: blue
+        self.assertEqual(pa.heat(1, "light"), "#b91c1c")  # at the daily average: red
+        self.assertEqual(pa.heat(2, "light"), pa.heat(4, "light"))  # 200% and beyond: amber, capped
+        self.assertEqual(pa.heat(4, "dark"), "#fbbf24")
+        # Rank progress blends this grade's colour into the next one's, readable in both themes
+        ladder = ["C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S"]
+        for grade, upcoming in zip(ladder, ladder[1:]):
+            for t in (0, 0.5, 1):
+                light = pa.mix(pa.RANK_THEMES[grade][2], pa.RANK_THEMES[upcoming][2], t)
+                dark = pa.mix(pa.RANK_THEMES[grade][1], pa.RANK_THEMES[upcoming][1], t)
+                with self.subTest(grade=grade, t=t):
+                    self.assertGreaterEqual(contrast(light, backgrounds["light"]), 4.5)
+                    self.assertGreaterEqual(contrast(dark, backgrounds["dark"]), 4.5)
+
+    def test_today_gauge_overload_pins_the_needle_and_says_so(self):
+        today = date(2026, 11, 30)
+        days = [{"range": {"date": (today - timedelta(days=i)).isoformat()}, "grand_total": {"total_seconds": s}}
+                for i, s in [(0, 3 * 3600), (1, 3600)]]
+        body = []
+        pa.waka_today_gauge(body, 118, days, today)
+        text = "".join(body)
+        self.assertIn("OVERLOAD  ·  300% of average", text)
+        self.assertIn('x2="412.0" y2="176.0" class="heat-line"', text)  # stays pinned at 200%
+        self.assertIn(".heat { fill: #b45309 }", text)
+
     def test_today_gauge_matches_the_wakatime_dashboard(self):
         today = date(2026, 11, 30)
 
@@ -458,7 +497,7 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         self.assertIn("Daily average 1h 45m", text)  # (454 + 75) / 5 active days, today included
 
         # The needle reads the same percentage: 0% left, 100% straight up, 200% (and beyond) right
-        needle = 'x2="{}" y2="{}" class="needle"'
+        needle = 'x2="{}" y2="{}" class="heat-line"'
         for minutes, expected, tip in [(0, "↓ 100% decrease", ("308.0", "176.0")),
                                        (113.5, "At your daily average", ("360.0", "124.0")),
                                        (227, "↑ 100% increase", ("412.0", "176.0")),
