@@ -25,10 +25,12 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 .score { font-size: 32px; font-weight: 750; font-variant-numeric: tabular-nums }
 .comparison { font-weight: 650; fill: #a13068 }
 .gauge { stroke: #dce4ed } .needle { stroke: #e5484d } .hub { fill: #1f2328 }
+.grade { font-size: 12px; font-weight: 650; fill: #59636e } .pointer { stroke: #1f2328 }
 @media (prefers-color-scheme: dark) {
   text { fill: #f0f6fc } .meta { fill: #b2becb }
   .surface { fill: #161b22 } .track { fill: #303b48 }
   .comparison { fill: #fbbfd6 } .gauge { stroke: #303b48 } .hub { fill: #f0f6fc }
+  .grade { fill: #b2becb } .pointer { stroke: #f0f6fc }
 }
 """
 
@@ -231,16 +233,42 @@ def rank_panel(body, y, rank, counts):
         return y, ""
     upper, (target, upcoming) = RANK_LEVELS[index][0], RANK_LEVELS[index - 1]
     score = rank_score(*counts)
-    progress = max(0, min(99, int(100 * (upper - score) / (upper - target))))  # 100% only once the grade flips
+    within = min(max((upper - score) / (upper - target), 0), 1)
+    progress = min(99, int(100 * within))  # 100% only once the grade flips
     needs = [f"+{amount:,} {name}" for name, i in (("PRs", 1), ("stars", 4), ("commits", 0))
              if (amount := rank_needs(counts, i, target)) is not None]
+    # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
+    print(f"::notice::README rank {rank}: {progress}% of the way to {upcoming} (top {score:.2f}%); "
+          f"needs {' or '.join(needs) or 'more of everything'}")
     body.extend([label(18, y+4, f"Progress to {upcoming}", "meta"), label(17, y+39, f"{progress}%", "score"),
-                 *dial(360, y+58, progress / 100, {0: rank, 20: "50%", 40: upcoming}, RANK_THEMES[upcoming][2]),
-                 label(360, y+84, f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
+                 *grade_dial(376, y+88, rank, within),
+                 label(376, y+110, f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
     if needs:
         body.extend([label(18, y+66, "  ·  ".join(needs), "comparison"),
                      label(18, y+88, f"Any one of these reaches {upcoming}", "meta")])
-    return y + 112, f", {progress}% of the way to {upcoming}"
+    return y + 128, f", {progress}% of the way to {upcoming}"
+
+
+def grade_dial(cx, cy, rank, within):
+    """Every grade from C to S as an equal, grade-coloured slice; the needle sits inside the current slice."""
+    ladder = [grade for _, grade in reversed(RANK_LEVELS)]
+    slices, radius, gap = len(ladder), 80, 0.012
+    angle = lambda fraction: math.pi * (1 - fraction)
+    point = lambda r, a: f"{cx + r*math.cos(a):.1f} {cy - r*math.sin(a):.1f}"
+    parts = []
+    for i, grade in enumerate(ladder):
+        start, end = angle(i / slices) - gap, angle((i + 1) / slices) + gap
+        parts.append(f'<path d="M{point(radius, start)} A{radius} {radius} 0 0 1 {point(radius, end)}" fill="none" '
+                     f'stroke="{RANK_THEMES[grade][2]}" stroke-width="{12 if grade == rank else 7}"/>')
+        middle = angle((i + 0.5) / slices)
+        parts.append(label(f"{cx + 60*math.cos(middle):.1f}", f"{cy - 60*math.sin(middle) + 4:.1f}", grade,
+                           "grade", "middle"))
+    tip = angle((ladder.index(rank) + within) / slices)
+    parts.extend([f'<line x1="{cx}" y1="{cy}" x2="{cx + 44*math.cos(tip):.1f}" y2="{cy - 44*math.sin(tip):.1f}" '
+                  'class="pointer" stroke-width="3.5" stroke-linecap="round"/>',
+                  f'<circle cx="{cx}" cy="{cy}" r="6" class="hub"/>',
+                  f'<circle cx="{cx}" cy="{cy}" r="2.5" fill="{RANK_THEMES[rank][2]}"/>'])
+    return parts
 
 
 def render_rank_streak(history, joined, today, rank, counts=None):

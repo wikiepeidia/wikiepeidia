@@ -3,7 +3,9 @@
 import contextlib
 import io
 import json
+import math
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -112,7 +114,12 @@ class TestFormattingAndRank(unittest.TestCase):
     def test_rank_panel_shows_progress_and_what_reaches_the_next_grade(self):
         today = date(2026, 12, 1)
         counts = (2237, 16, 20, 25, 10, 1)
-        pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "B-", counts)
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "B-", counts)
+        # Each refresh writes the numbers to the Actions run summary
+        self.assertIn("::notice::README rank B-: 90% of the way to B (top 63.70%); "
+                      "needs +5 PRs or +3 stars or +601 commits", log.getvalue())
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
         root = _parse_svg(Path("images/metrics-activity.svg"))
         self.assertIn("Progress to B", svg_text)
@@ -121,8 +128,16 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertIn("Any one of these reaches B", svg_text)
         self.assertIn("Top 63.7%  ·  B at 62.5%", svg_text)
         self.assertIn("90% of the way to B", root.findtext("{http://www.w3.org/2000/svg}title"))
-        self.assertIn('stroke="#1a6b42"', svg_text)  # the closing zone wears the next grade's colour
-        self.assertEqual(root.attrib["height"], "486")  # streak section moved below the gauge
+        # One slice per grade, C on the left to S on the right, each in its badge colour
+        slices = re.findall(r'<path d="M[^"]+" fill="none" stroke="(#[0-9a-f]{6})" stroke-width="(\d+)"/>', svg_text)
+        self.assertEqual([colour for colour, _ in slices],
+                         [pa.RANK_THEMES[g][2] for g in ("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")])
+        self.assertEqual([width for _, width in slices].count("12"), 1)  # only the current grade is bold
+        # The needle sits inside the B- slice (third of nine), 90% of the way across it
+        x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
+        along = (1 - math.atan2(284 - y2, x2 - 376) / math.pi) * 9
+        self.assertAlmostEqual(along, 2 + (75 - pa.rank_score(*counts)) / 12.5, places=1)
+        self.assertEqual(root.attrib["height"], "502")  # streak section moved below the gauge
         # S is the top grade: no gauge, original layout
         pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "S", (99999, 9999, 9999, 999, 99999, 99999))
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
