@@ -405,7 +405,7 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
             pa.render_wakatime()
         svg_text = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
         _parse_svg(Path("images/metrics-wakatime.svg"))
-        self.assertIn("10h 0m tracked since joining", svg_text)
+        self.assertIn("10h 0m tracked<", svg_text)
         self.assertIn("Total tokens · 7 days", svg_text)
         self.assertIn("Output tokens · 7 days", svg_text)
         self.assertIn("27/11/2026", svg_text)
@@ -512,7 +512,7 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         self.assertNotIn("daily average", "".join(body))
         self.assertNotIn("needle", "".join(body))
 
-    def test_weekly_time_and_fixed_join_date_with_private_projects_hidden(self):
+    def test_weekly_time_banner_and_private_projects_hidden(self):
         stats_payload = {
             "total_seconds": 7200,
             # WakaTime once reported this range although tracking began 26/11
@@ -535,7 +535,8 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
                 pa.render_wakatime({"wikiepeidia", "anser_ai_logistics"})
             svg_text = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
             self.assertNotIn("Recorded breakdown", svg_text)
-            self.assertIn("JOINED 26/11/2026", svg_text)
+            self.assertIn("WAKATIME  ·  ALL TIME", svg_text)
+            self.assertNotIn("JOINED", svg_text.upper())
             self.assertNotIn("Coding time · last 7 days", svg_text)
             self.assertIn("wikiepeidia", svg_text)
             self.assertIn("ANSER_AI_Logistics", svg_text)
