@@ -577,7 +577,8 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
             continue
         if key == "ai_model_total_cost":
             # WakaTime reports USD; the VND line uses the day's live rate.
-            metrics.append((caption, spend_vnd(value), f"${value:,.2f}"))
+            # Whole dollars, rounding .5 up (Python's round() would send 2.5 to 2).
+            metrics.append((caption, spend_vnd(value), f"${math.floor(value + 0.5):,}"))
         else:
             metrics.append((caption, compact_number(value) if isinstance(value, (int, float)) else value, None))
     tokens = recent_tokens if recent_tokens is not None else stats
