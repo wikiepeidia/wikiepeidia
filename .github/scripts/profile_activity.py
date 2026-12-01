@@ -213,6 +213,21 @@ def themed(name, light, dark):
 # Cool blue when idle, red at the daily average, amber "white hot" from 200% on. Light-theme shades are -700s
 # and dark-theme ones -400s so every blend stays above 4.5:1 contrast on the card (tested).
 HEAT = {"light": ("#1d4ed8", "#b91c1c", "#b45309"), "dark": ("#60a5fa", "#f87171", "#fbbf24")}
+# Past 200% the text and needle go rainbow, in the same -700 / -400 shades so the text stays readable.
+RAINBOW = {"light": ("#b91c1c", "#c2410c", "#b45309", "#15803d", "#1d4ed8", "#7e22ce"),
+           "dark": ("#f87171", "#fb923c", "#fbbf24", "#4ade80", "#60a5fa", "#c084fc")}
+
+
+def rainbow_heat(needle_from, needle_to, needle_y):
+    """Paint .heat text and the .heat-line needle as a themed rainbow."""
+    stops = "".join(f'<stop offset="{i / 5:g}" class="rb{i}"/>' for i in range(6))
+    shades = lambda theme: " ".join(f".rb{i} {{ stop-color: {c} }}" for i, c in enumerate(RAINBOW[theme]))
+    # The pinned needle is horizontal, so its gradient needs absolute coordinates (a flat box has no height).
+    return (f'<defs><linearGradient id="heat-text">{stops}</linearGradient>'
+            f'<linearGradient id="heat-needle" gradientUnits="userSpaceOnUse" x1="{needle_from}" y1="{needle_y}" '
+            f'x2="{needle_to}" y2="{needle_y}">{stops}</linearGradient></defs>'
+            f'<style>{shades("light")} .heat {{ fill: url(#heat-text) }} .heat-line {{ stroke: url(#heat-needle) }} '
+            f'@media (prefers-color-scheme: dark) {{ {shades("dark")} }}</style>')
 
 
 def heat(ratio, theme):
@@ -533,7 +548,8 @@ def waka_today_gauge(body, y, days, today, as_of=None):
     # The dial reads the same percentage: 0-200% of the daily average, 100% straight up, redline past 150%.
     # Past 200% the needle stays pinned and the text says so; text and needle take the heat colour.
     status = f"OVERLOAD  ·  {percent}% of average" if ratio > 2 else f"{percent}% of your daily average"
-    body.extend([themed("heat", heat(ratio, "light"), heat(ratio, "dark")),
+    colour = rainbow_heat(360, 412, y+58) if ratio > 2 else themed("heat", heat(ratio, "light"), heat(ratio, "dark"))
+    body.extend([colour,
                  *dial(360, y+58, min(ratio, 2) / 2, {step: step * 5 for step in range(0, 41, 10)}, "#e5484d",
                        needle="heat-line"),
                  label(360, y+84, status, "comparison heat", "middle"),
