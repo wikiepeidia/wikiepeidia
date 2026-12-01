@@ -451,8 +451,8 @@ def render_wakatime(public_repos=frozenset()):
         lifetime_seconds = max(lifetime.get("total_seconds") or 0, aggregate)
         if lifetime_seconds or observed:
             lagging = observed > lifetime_seconds
-            caption = " or more tracked" if lagging else " tracked since joining"
-            body = banner("WAKATIME  ·  JOINED 26/11/2026", duration(max(lifetime_seconds, observed)) + caption)
+            caption = " or more tracked" if lagging else " tracked"
+            body = banner("WAKATIME  ·  ALL TIME", duration(max(lifetime_seconds, observed)) + caption)
         recent_tokens = None
         if observed and (aggregate < observed or not stats.get("languages")):
             stats = summary_stats(days)
