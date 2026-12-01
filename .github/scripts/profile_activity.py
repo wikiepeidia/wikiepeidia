@@ -184,16 +184,16 @@ def daily_history(owner, joined, today):
 
 
 RANK_THEMES = {
-    # grade: (gradient, accent, badge, current, longest)
-    "C":  (("#2c3440", "#4b5563"), "#cbd5e1", "#4b5563", "#64748b", "#94a3b8"),
-    "C+": (("#223548", "#3a5a78"), "#bae6fd", "#3a5a78", "#4f759b", "#7298bd"),
-    "B-": (("#502820", "#864413"), "#ffda85", "#864413", "#aa5823", "#c1841b"),
-    "B":  (("#14452f", "#1a6b42"), "#86efac", "#1a6b42", "#228b54", "#34b371"),
-    "B+": (("#114b52", "#156e78"), "#99f6e4", "#156e78", "#1a8a96", "#2cb1bc"),
-    "A-": (("#16346e", "#1d4ed8"), "#bfdbfe", "#1d4ed8", "#2563eb", "#3b82f6"),
-    "A":  (("#3b1d6a", "#6d28d9"), "#ddd6fe", "#6d28d9", "#7c3aed", "#a78bfa"),
-    "A+": (("#64142d", "#be185d"), "#fbcfe8", "#be185d", "#db2777", "#f472b6"),
-    "S":  (("#5c3d00", "#b37400"), "#fef08a", "#9a6300", "#d99000", "#eab308"),
+    # grade: (gradient, accent, badge, longest)
+    "C":  (("#2c3440", "#4b5563"), "#cbd5e1", "#4b5563", "#94a3b8"),
+    "C+": (("#223548", "#3a5a78"), "#bae6fd", "#3a5a78", "#7298bd"),
+    "B-": (("#502820", "#864413"), "#ffda85", "#864413", "#c1841b"),
+    "B":  (("#14452f", "#1a6b42"), "#86efac", "#1a6b42", "#34b371"),
+    "B+": (("#114b52", "#156e78"), "#99f6e4", "#156e78", "#2cb1bc"),
+    "A-": (("#16346e", "#1d4ed8"), "#bfdbfe", "#1d4ed8", "#3b82f6"),
+    "A":  (("#3b1d6a", "#6d28d9"), "#ddd6fe", "#6d28d9", "#a78bfa"),
+    "A+": (("#64142d", "#be185d"), "#fbcfe8", "#be185d", "#f472b6"),
+    "S":  (("#5c3d00", "#b37400"), "#fef08a", "#9a6300", "#eab308"),
 }
 
 
@@ -311,7 +311,7 @@ def render_rank_streak(history, joined, today, rank, counts=None):
             longest, best_end = run, day
         if day == today - timedelta(days=1) or (day == today and count):
             current = run
-    gradient, accent, badge, current_color, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"])
+    gradient, accent, badge, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"])
     body = banner("GITHUB README RANK", f"Grade {rank}", accent)
     body.append(label(18, 116, f"{total:,} contributions since {joined.day} {joined:%b %Y}", "name"))
     for index, grade in enumerate(("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")):
@@ -324,6 +324,15 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     panel_end, progress_note = rank_panel(body, 196, rank, counts) if counts else (196, "")
     top = 200 + (panel_end - 196 + 33 if panel_end > 196 else 0)
     body.append(label(18, top, "Contribution streak", "heading"))
+    # The current bar warms from slate toward the record's colour as it closes in, and goes rainbow on a tie.
+    if current and current >= longest:
+        body.append('<defs><linearGradient id="rainbow">' + "".join(
+            f'<stop offset="{i / 5:g}" stop-color="{c}"/>'
+            for i, c in enumerate(("#e5484d", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#a855f7"))) +
+            '</linearGradient></defs>')
+        current_color = "url(#rainbow)"
+    else:
+        current_color = mix("#8995a6", longest_color, current / max(longest, 1))
     for y, caption, days, color in ((top+33, "Current", current, current_color),
                                     (top+66, "Longest", longest, longest_color)):
         body.append(label(18, y, caption))
