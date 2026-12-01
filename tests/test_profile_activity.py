@@ -473,6 +473,10 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         self.assertEqual(pa.heat(1, "light"), "#b91c1c")  # at the daily average: red
         self.assertEqual(pa.heat(2, "light"), pa.heat(4, "light"))  # 200% and beyond: amber, capped
         self.assertEqual(pa.heat(4, "dark"), "#fbbf24")
+        for theme, background in backgrounds.items():  # the overload rainbow must stay readable too
+            for shade in pa.RAINBOW[theme]:
+                with self.subTest(theme=theme, rainbow=shade):
+                    self.assertGreaterEqual(contrast(shade, background), 4.5)
         # Rank progress blends this grade's colour into the next one's, readable in both themes
         ladder = ["C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S"]
         for grade, upcoming in zip(ladder, ladder[1:]):
@@ -492,7 +496,12 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         text = "".join(body)
         self.assertIn("OVERLOAD  ·  300% of average", text)
         self.assertIn('x2="412.0" y2="176.0" class="heat-line"', text)  # stays pinned at 200%
-        self.assertIn(".heat { fill: #b45309 }", text)
+        # Past 200% text and needle go rainbow; the flat needle needs absolute gradient coordinates
+        self.assertIn(".heat { fill: url(#heat-text) }", text)
+        self.assertIn('id="heat-needle" gradientUnits="userSpaceOnUse" x1="360" y1="176" x2="412" y2="176"', text)
+        body = []
+        pa.waka_today_gauge(body, 118, [dict(days[0], grand_total={"total_seconds": 2 * 3600}), days[1]], today)
+        self.assertNotIn("heat-text", "".join(body))  # exactly 200% is still amber, not overload
 
     def test_today_gauge_matches_the_wakatime_dashboard(self):
         today = date(2026, 11, 30)
