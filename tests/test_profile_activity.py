@@ -682,6 +682,11 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         self.assertIn("3.0Q", svg_text)
         self.assertIn("999.0T", svg_text)
         self.assertIn("1.3Q VND", svg_text)
+        self.assertIn('class="meta" text-anchor="start">$50,000,000,000.00<', svg_text)  # USD as WakaTime reports it
+        # Best day and spend share the first row; sessions then prompts below
+        captions = [c for c in ("Best day", "Estimated AI spend", "AI sessions", "AI prompts") if c in svg_text]
+        self.assertEqual(captions, sorted(captions, key=svg_text.index))
+        self.assertEqual(captions, ["Best day", "Estimated AI spend", "AI sessions", "AI prompts"])
         self.assertNotIn("999,000,000,000,000", svg_text)
         self.assertIn("project-&lt;special&gt;&amp;-004", svg_text)
         self.assertNotIn("project-&lt;special&gt;&amp;-005", svg_text)
