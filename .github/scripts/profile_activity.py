@@ -270,28 +270,30 @@ def rank_panel(body, y, rank, counts):
     """How far through the current grade the score is, and what alone would reach the next one."""
     grades = [grade for _, grade in RANK_LEVELS]
     index = grades.index(rank)
-    if index == 0:  # S is the top grade: nothing left to reach
-        return y, ""
-    upper, (target, upcoming) = RANK_LEVELS[index][0], RANK_LEVELS[index - 1]
     score = rank_score(*counts)
+    # Past S the only goal left is a score of 0, which every stat would have to be infinite to reach.
+    upper, (target, upcoming) = RANK_LEVELS[index][0], RANK_LEVELS[index - 1] if index else (0, None)
     within = min(max((upper - score) / (upper - target), 0), 1)
-    progress = min(99, int(100 * within))  # 100% only once the grade flips
+    progress = min(99, math.floor(100 * within + 0.5))  # rounds .5 up, but never claims 100% before it flips
+    goal = upcoming or "the top-0% limit"
     needs = [f"+{amount:,} {name}" for name, i in (("PRs", 1), ("stars", 4), ("commits", 0))
-             if (amount := rank_needs(counts, i, target)) is not None]
+             if upcoming and (amount := rank_needs(counts, i, target)) is not None]
     # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
-    print(f"::notice::README rank {rank}: {progress}% of the way to {upcoming} (top {score:.2f}%); "
+    print(f"::notice::README rank {rank}: {progress}% of the way to {goal} (top {score:.2f}%); "
           f"needs {' or '.join(needs) or 'more of everything'}")
     # The progress text shifts from this grade's colour to the next grade's as it closes in.
-    tint = themed("progress", mix(RANK_THEMES[rank][2], RANK_THEMES[upcoming][2], within),
-                  mix(RANK_THEMES[rank][1], RANK_THEMES[upcoming][1], within))
-    body.extend([tint, label(18, y+4, f"Progress to {upcoming}", "meta"),
+    tint = themed("progress", mix(RANK_THEMES[rank][2], RANK_THEMES[upcoming or rank][2], within),
+                  mix(RANK_THEMES[rank][1], RANK_THEMES[upcoming or rank][1], within))
+    body.extend([tint, label(18, y+4, f"Progress to {goal}", "meta"),
                  label(17, y+39, f"{progress}%", "score progress"),
                  *grade_dial(376, y+88, rank, within),
-                 label(376, y+110, f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
-    if needs:
-        body.extend([label(18, y+66, "  ·  ".join(needs), "comparison progress"),
-                     label(18, y+88, f"Any one of these reaches {upcoming}", "meta")])
-    return y + 128, f", {progress}% of the way to {upcoming}"
+                 label(376, y+110, f"Top {score:.2f}%" if not upcoming else
+                       f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
+    # One lever per line; any single one is enough on its own.
+    body.extend(label(18, y+66 + 20*i, need, "comparison progress") for i, need in enumerate(needs))
+    body.append(label(18, y+68 + 20*len(needs), f"Any one of these reaches {upcoming}" if needs
+                      else "Approaches 0% but never gets there", "meta"))
+    return y + 140, f", {progress}% of the way to {goal}"
 
 
 def grade_dial(cx, cy, rank, within):

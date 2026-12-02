@@ -124,7 +124,11 @@ class TestFormattingAndRank(unittest.TestCase):
         root = _parse_svg(Path("images/metrics-activity.svg"))
         self.assertIn("Progress to B", svg_text)
         self.assertIn(">90%<", svg_text)  # (75 - 63.7) / 12.5 of the B- band
-        self.assertIn("+5 PRs  ·  +3 stars  ·  +601 commits", svg_text)
+        # One lever per line, stacked under the percentage, then the "any one" note
+        lines = [(int(y), text) for y, text in re.findall(r'<text x="18" y="(\d+)" class="comparison progress"[^>]*>([^<]+)<',
+                                                          svg_text)]
+        self.assertEqual([text for _, text in lines], ["+5 PRs", "+3 stars", "+601 commits"])
+        self.assertEqual([b - a for (a, _), (b, _) in zip(lines, lines[1:])], [20, 20])
         self.assertIn("Any one of these reaches B", svg_text)
         self.assertIn("Top 63.7%  ·  B at 62.5%", svg_text)
         self.assertIn("90% of the way to B", root.findtext("{http://www.w3.org/2000/svg}title"))
@@ -137,12 +141,29 @@ class TestFormattingAndRank(unittest.TestCase):
         x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
         along = (1 - math.atan2(284 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 2 + (75 - pa.rank_score(*counts)) / 12.5, places=1)
-        self.assertEqual(root.attrib["height"], "502")  # streak section moved below the gauge
-        # S is the top grade: no gauge, original layout
-        pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "S", (99999, 9999, 9999, 999, 99999, 99999))
+        self.assertEqual(root.attrib["height"], "514")  # streak section moved below the gauge
+        # S: the only goal left is a score of 0, which can be approached but never reached
+        s_counts = (99999, 9999, 9999, 999, 99999, 99999)
+        with contextlib.redirect_stdout(io.StringIO()):
+            pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "S", s_counts)
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
-        self.assertNotIn("Progress to", svg_text)
-        self.assertIn('height="341"', svg_text)
+        self.assertIn("Progress to the top-0% limit", svg_text)
+        self.assertIn("Approaches 0% but never gets there", svg_text)
+        self.assertNotIn("Any one of these", svg_text)  # no lever list past S
+        x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
+        along = (1 - math.atan2(284 - y2, x2 - 376) / math.pi) * 9
+        self.assertAlmostEqual(along, 8 + (1 - pa.rank_score(*s_counts)), places=1)  # inside the S slice
+
+    def test_rank_progress_rounds_half_up_but_never_shows_100_early(self):
+        def shown(score):
+            with patch.object(pa, "rank_score", return_value=score), contextlib.redirect_stdout(io.StringIO()):
+                body = []
+                pa.rank_panel(body, 196, "B-", (0, 0, 0, 0, 0, 0))
+            return re.search(r'class="score progress"[^>]*>(\d+)%<', "".join(body)).group(1)
+
+        self.assertEqual(shown(75 - 12.5 * 0.874), "87")  # 87.4% stays 87
+        self.assertEqual(shown(75 - 12.5 * 0.875), "88")  # 87.5% rounds up
+        self.assertEqual(shown(62.5 + 1e-9), "99")  # a hair short of B still reads 99, not 100
 
     def test_readme_rank_boundaries_and_extremes(self):
         self.assertEqual(pa.readme_rank(0, 0, 0, 0, 0, 0), "C")
