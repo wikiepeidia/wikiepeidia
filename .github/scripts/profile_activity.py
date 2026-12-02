@@ -189,7 +189,7 @@ def daily_history(owner, joined, today):
 # distinct and the dial still reads as one gradient. Every colour pair clears its contrast target (tested).
 RANK_THEMES = {
     # grade: (banner gradient, accent for dark mode, badge for light mode, vivid colour for the dial and streak bar)
-    "C":  (("#431407", "#c2410c"), "#fdba74", "#9a3412", "#ea580c"),
+    "C":  (("#431407", "#c2410c"), "#fdba74", "#9a3412", "#a0522d"),  # dark bronze: S is bright
     "C+": (("#422006", "#a16207"), "#fde047", "#854d0e", "#ca8a04"),
     "B-": (("#1a2e05", "#4d7c0f"), "#bef264", "#3f6212", "#84cc16"),
     "B":  (("#052e16", "#15803d"), "#86efac", "#166534", "#22c55e"),
