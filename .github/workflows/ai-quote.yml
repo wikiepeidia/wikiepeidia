@@ -2,7 +2,8 @@ name: Generate AI quote
 
 on:
   schedule:
-    - cron: '41 */6 * * *'
+    # Hourly: GitHub drops many scheduled runs (about 4 in 10 of the 6-hourly ones got through).
+    - cron: '41 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -23,7 +24,7 @@ jobs:
       - name: Load recent published quotes
         run: |
           if git ls-remote --exit-code --heads origin ai-quote-output >/dev/null; then
-            git fetch --depth=8 origin +refs/heads/ai-quote-output:refs/remotes/origin/ai-quote-output
+            git fetch --depth=24 origin +refs/heads/ai-quote-output:refs/remotes/origin/ai-quote-output
           fi
 
       - name: Generate AI quote card
