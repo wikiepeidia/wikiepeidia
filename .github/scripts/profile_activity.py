@@ -12,6 +12,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import wakatime_archive
+
 
 STYLE = """
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
@@ -471,6 +473,9 @@ def render_wakatime(public_repos=frozenset()):
         days = waka_optional(f"summaries?start={start}&end={today}&timezone=Asia%2FHo_Chi_Minh", token, [], api_status)
         days = [day for day in days if isinstance(day, dict) and isinstance(day.get("grand_total"), dict)]
         observed = sum((day["grand_total"].get("total_seconds") or 0) for day in days)
+        # Archive everything in Neon (when DATABASE_URL is set); a half-calculated all-time falls back to the last good one.
+        lifetime, stats = wakatime_archive.remember(lifetime, stats, days, observed)
+        archive_history(token, today)
         aggregate = stats.get("total_seconds_including_other_language") or stats.get("total_seconds") or 0
         lifetime_seconds = max(lifetime.get("total_seconds") or 0, aggregate)
         # WakaTime recalculates all-time stats in the background; log its state so a drop can be explained.
@@ -504,6 +509,13 @@ def render_wakatime(public_repos=frozenset()):
         y = waka_today_gauge(body, y, days, today, now)
         y = waka_breakdown(body, y, stats, recent_tokens, public_repos)
     save("metrics-wakatime.svg", title, body, y+20)
+
+
+def archive_history(token, today):
+    """Copy older days into the archive while the API still returns them, a few months per run."""
+    for start, end in wakatime_archive.missing_ranges(today - timedelta(days=365), today - timedelta(days=7)):
+        days = waka_optional(f"summaries?start={start}&end={end}&timezone=Asia%2FHo_Chi_Minh", token, [])
+        wakatime_archive.store_days([day for day in days if isinstance(day, dict)], start, end)
 
 
 def public_projects(projects, public_repos):

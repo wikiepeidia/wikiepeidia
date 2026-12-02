@@ -572,6 +572,23 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
             self.assertIn("Other projects", svg_text)
             self.assertIn(">30%<", svg_text)  # private 25% + local folder 5%
 
+    def test_render_wakatime_uses_the_archive_when_wakatime_is_mid_recalculation(self):
+        half = {"status": "pending_update", "is_up_to_date": False, "total_seconds": 600}
+        good_stats = {"status": "ok", "total_seconds": 436_000, "languages": [{"name": "Python", "percent": 100.0}],
+                      "best_day": {"date": "2026-08-27", "text": "23 hrs 48 mins", "total_seconds": 85_680}}
+        days = [{"range": {"date": "2026-12-02"}, "grand_total": {"total_seconds": 3600}}]
+        older = [{"range": {"date": "2026-08-27"}, "grand_total": {"total_seconds": 85_680}}]
+        with patch.dict(os.environ, {"WAKATIME_TOKEN": "tok"}),              patch.object(pa, "urlopen", side_effect=[_json_response({"data": {"total_seconds": 600}}),
+                                                      _json_response({"data": half}), _json_response({"data": days}),
+                                                      _json_response({"data": older})]) as api,              patch.object(pa.wakatime_archive, "remember", return_value=({"total_seconds": 436_000}, good_stats)),              patch.object(pa.wakatime_archive, "missing_ranges", return_value=[(date(2026, 8, 1), date(2026, 8, 30))]),              patch.object(pa.wakatime_archive, "store_days") as store,              contextlib.redirect_stdout(io.StringIO()):
+            pa.render_wakatime()
+        svg_text = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
+        self.assertIn("121h 6m tracked<", svg_text)  # the last complete all-time total, not the half-calculated one
+        self.assertIn("27/08/2026", svg_text)
+        # Older days are copied into the archive range by range
+        self.assertIn("summaries?start=2026-08-01&end=2026-08-30", api.call_args_list[3].args[0].full_url)
+        store.assert_called_once_with(older, date(2026, 8, 1), date(2026, 8, 30))
+
     def test_render_wakatime_aggregate_without_start_end_keeps_rendering(self):
         stats_payload = {
             "total_seconds": 18000,
