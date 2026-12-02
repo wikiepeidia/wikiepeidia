@@ -185,20 +185,21 @@ def daily_history(owner, joined, today):
     return history, f"{len(repositories)}{'+' if capped else ''}", public_names
 
 
-# Game-style tiers, Bronze at C up to a neon Mythic at S. Every colour pair clears its contrast target (tested).
+# Game-style tiers, Bronze at C up to a neon Mythic at S: nine bright hues in colour-wheel order, so every tier is
+# distinct and the dial still reads as one gradient. Every colour pair clears its contrast target (tested).
 RANK_THEMES = {
-    # grade: (banner gradient, accent for dark mode, badge for light mode, longest-streak bar)
-    "C":  (("#3b2314", "#7a4a26"), "#f5c79b", "#7a4a26", "#b9773f"),
-    "C+": (("#2b313b", "#5d6878"), "#e3e8ef", "#4f5966", "#9aa6b4"),
-    "B-": (("#4a3200", "#8c6400"), "#ffe08a", "#7a5600", "#d9a514"),
-    "B":  (("#0c3b3d", "#1b6d70"), "#a8efe9", "#16625f", "#36b5ad"),
-    "B+": (("#08331f", "#0f6b43"), "#9ff0c8", "#0d6640", "#22c37a"),
-    "A-": (("#0b2a63", "#1f57c4"), "#c4dbff", "#1f4fb8", "#5b9cff"),
-    "A":  (("#2e0f5c", "#6227c9"), "#e0cfff", "#6227c9", "#a47bff"),
-    "A+": (("#4d0a1a", "#a8102f"), "#ffc6d2", "#a8102f", "#ff5c7c"),
-    "S":  (("#16003a", "#7a0bc0"), "#7df9ff", "#b0005a", "#ff2f92"),
+    # grade: (banner gradient, accent for dark mode, badge for light mode, vivid colour for the dial and streak bar)
+    "C":  (("#431407", "#c2410c"), "#fdba74", "#9a3412", "#ea580c"),
+    "C+": (("#422006", "#a16207"), "#fde047", "#854d0e", "#ca8a04"),
+    "B-": (("#1a2e05", "#4d7c0f"), "#bef264", "#3f6212", "#84cc16"),
+    "B":  (("#052e16", "#15803d"), "#86efac", "#166534", "#22c55e"),
+    "B+": (("#083344", "#0e7490"), "#67e8f9", "#155e75", "#06b6d4"),
+    "A-": (("#172554", "#1d4ed8"), "#93c5fd", "#1e40af", "#3b82f6"),
+    "A":  (("#2e1065", "#6d28d9"), "#c4b5fd", "#5b21b6", "#8b5cf6"),
+    "A+": (("#4a044e", "#a21caf"), "#f0abfc", "#86198f", "#d946ef"),
+    "S":  (("#2a0533", "#be185d"), "#f9a8d4", "#9d174d", "#ff006e"),
 }
-TIERS = {"C": "Bronze", "C+": "Silver", "B-": "Gold", "B": "Platinum", "B+": "Emerald",
+TIERS = {"C": "Bronze", "C+": "Gold", "B-": "Jade", "B": "Emerald", "B+": "Platinum",
          "A-": "Diamond", "A": "Master", "A+": "Grandmaster", "S": "Mythic"}
 RAINBOW_BAR = ("#e5484d", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#a855f7")
 
@@ -315,13 +316,14 @@ def rank_panel(body, y, rank, counts):
                        f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
     # One lever per line; any single one is enough on its own.
     body.extend(label(18, y+66 + 20*i, need, "comparison progress") for i, need in enumerate(needs))
-    body.append(label(18, y+68 + 20*len(needs), f"Any one of these reaches {upcoming}" if needs
-                      else "Approaches 0% but never gets there", "meta"))
+    note = (f"Any one of these reaches {upcoming}" if needs else
+            f"No single stat reaches {upcoming} alone; it takes a mix" if upcoming else "Approaches 0% but never gets there")
+    body.append(label(18, y+68 + 20*len(needs), note, "meta"))
     return y + 140, f", {progress}% of the way to {goal}"
 
 
 def grade_dial(cx, cy, rank, within):
-    """Every grade from C to S as an equal, grade-coloured slice; the needle sits inside the current slice."""
+    """Every grade from C to S as an equal slice in its vivid colour; the needle sits inside the current slice."""
     ladder = [grade for _, grade in reversed(RANK_LEVELS)]
     slices, radius, gap = len(ladder), 80, 0.012
     angle = lambda fraction: math.pi * (1 - fraction)
@@ -330,7 +332,7 @@ def grade_dial(cx, cy, rank, within):
     for i, grade in enumerate(ladder):
         start, end = angle(i / slices) - gap, angle((i + 1) / slices) + gap
         parts.append(f'<path d="M{point(radius, start)} A{radius} {radius} 0 0 1 {point(radius, end)}" fill="none" '
-                     f'stroke="{RANK_THEMES[grade][2]}" stroke-width="{12 if grade == rank else 7}"/>')
+                     f'stroke="{RANK_THEMES[grade][3]}" stroke-width="{12 if grade == rank else 7}"/>')
         middle = angle((i + 0.5) / slices)
         parts.append(label(f"{cx + 60*math.cos(middle):.1f}", f"{cy - 60*math.sin(middle) + 4:.1f}", grade,
                            "grade", "middle"))

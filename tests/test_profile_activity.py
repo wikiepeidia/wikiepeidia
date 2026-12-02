@@ -1,5 +1,6 @@
 """Comprehensive unit tests for .github/scripts/profile_activity.py."""
 
+import colorsys
 import contextlib
 import io
 import json
@@ -135,7 +136,7 @@ class TestFormattingAndRank(unittest.TestCase):
         # One slice per grade, C on the left to S on the right, each in its badge colour
         slices = re.findall(r'<path d="M[^"]+" fill="none" stroke="(#[0-9a-f]{6})" stroke-width="(\d+)"/>', svg_text)
         self.assertEqual([colour for colour, _ in slices],
-                         [pa.RANK_THEMES[g][2] for g in ("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")])
+                         [pa.RANK_THEMES[g][3] for g in ("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")])
         self.assertEqual([width for _, width in slices].count("12"), 1)  # only the current grade is bold
         # The needle sits inside the B- slice (third of nine), 90% of the way across it
         x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
@@ -153,6 +154,18 @@ class TestFormattingAndRank(unittest.TestCase):
         x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
         along = (1 - math.atan2(284 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 8 + (1 - pa.rank_score(*s_counts)), places=1)  # inside the S slice
+
+    def test_rank_panel_says_when_no_single_stat_is_enough(self):
+        counts = (10**6, 10**6, 0, 0, 10**9, 0)  # commits, PRs and stars maxed; issues, reviews, followers empty
+        self.assertEqual(pa.readme_rank(*counts), "A-")  # a hair above the A line
+        self.assertEqual([pa.rank_needs(counts, i, 25) for i in (0, 1, 4)], [None, None, None])
+        with contextlib.redirect_stdout(io.StringIO()):
+            body = []
+            pa.rank_panel(body, 196, "A-", counts)
+        text = "".join(body)
+        self.assertIn("No single stat reaches A alone; it takes a mix", text)
+        self.assertNotIn("Approaches 0%", text)  # that note is only for S
+        self.assertNotIn('class="comparison progress"', text)  # no empty lever lines
 
     def test_rank_progress_rounds_half_up_but_never_shows_100_early(self):
         def shown(score):
@@ -225,8 +238,14 @@ class TestRankStreakRendering(unittest.TestCase):
 
     def test_tiers_climb_from_bronze_to_mythic_and_stay_readable(self):
         self.assertEqual([pa.TIERS[g] for g in ("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")],
-                         ["Bronze", "Silver", "Gold", "Platinum", "Emerald", "Diamond", "Master", "Grandmaster",
+                         ["Bronze", "Gold", "Jade", "Emerald", "Platinum", "Diamond", "Master", "Grandmaster",
                           "Mythic"])
+        # Nine clearly different hues, in colour-wheel order so the dial reads as one gradient
+        hues = [colorsys.rgb_to_hls(*(int(theme[3][i:i+2], 16) / 255 for i in (1, 3, 5)))[0] * 360
+                for theme in pa.RANK_THEMES.values()]
+        self.assertEqual(hues, sorted(hues))
+        self.assertGreaterEqual(min(b - a for a, b in zip(hues, hues[1:])), 18)
+        self.assertEqual(len({theme[3] for theme in pa.RANK_THEMES.values()}), 9)
 
         def contrast(a, b):
             def luminance(colour):
@@ -245,13 +264,13 @@ class TestRankStreakRendering(unittest.TestCase):
                 self.assertGreaterEqual(contrast("#ffffff", gradient[1]), 3)  # 28px bold "Grade X"
                 self.assertGreaterEqual(contrast(longest, "#dce4ed"), 1.5)  # bar stands out from its track
 
-    def test_unknown_rank_falls_back_to_gold(self):
+    def test_unknown_rank_falls_back_to_jade(self):
         today = date(2026, 4, 6)
         pa.render_rank_streak({today: 1}, today, today, "SSS")
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
         _parse_svg(Path("images/metrics-activity.svg"))
-        self.assertIn("#4a3200", svg_text)
-        self.assertIn("#8c6400", svg_text)
+        self.assertIn("#1a2e05", svg_text)
+        self.assertIn("#4d7c0f", svg_text)
         self.assertIn("UNRANKED", svg_text)
         self.assertNotIn("sweep", svg_text)
 
