@@ -38,9 +38,9 @@ GROQ_MODELS = (
 
 
 def recent_quotes():
-    """Read the titles of the last eight published cards, including older SVGs."""
+    """Read the titles of the last 24 published cards (about a day of hourly quotes), including older SVGs."""
     ref = "refs/remotes/origin/ai-quote-output"
-    commits = subprocess.run(["git", "log", "-8", "--format=%H", ref, "--", "images/ai-quote.svg"],
+    commits = subprocess.run(["git", "log", "-24", "--format=%H", ref, "--", "images/ai-quote.svg"],
                              capture_output=True)
     history = []
     for commit in commits.stdout.decode("ascii").splitlines():
@@ -319,8 +319,8 @@ def fetch_ai_quote(rng=None, history=()):
             openrouter_key,
             "openrouter/free",
             # The free router often picks reasoning models, and reasoning shares max_tokens:
-            # 512 left content empty (finish_reason=length). Low effort caps reasoning at ~20% of the budget.
-            {"max_tokens": 2048, "reasoning": {"effort": "low"}},
+            # 512 left content empty (finish_reason=length), and some (Nemotron) ignore low effort even at 2048.
+            {"max_tokens": 4096, "reasoning": {"effort": "low"}},
         ))
     if len(candidates) > 1:
         rng.shuffle(candidates)

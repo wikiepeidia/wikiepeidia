@@ -234,7 +234,7 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         self.assertIn("github.com", captured["referer"])
         self.assertEqual(captured["body"]["model"], "openrouter/free")
         self.assertEqual(captured["body"]["reasoning"], {"effort": "low"})
-        self.assertGreaterEqual(captured["body"]["max_tokens"], 2048)
+        self.assertGreaterEqual(captured["body"]["max_tokens"], 4096)
 
     def test_wrong_json_triggers_immediate_failover_then_fallback(self):
         """Wrong JSON from first provider fails over ASAP; if all return wrong JSON -> from_api=False."""
