@@ -473,6 +473,12 @@ def render_wakatime(public_repos=frozenset()):
         observed = sum((day["grand_total"].get("total_seconds") or 0) for day in days)
         aggregate = stats.get("total_seconds_including_other_language") or stats.get("total_seconds") or 0
         lifetime_seconds = max(lifetime.get("total_seconds") or 0, aggregate)
+        # WakaTime recalculates all-time stats in the background; log its state so a drop can be explained.
+        print(f"::notice::WakaTime all-time: since_today {duration(lifetime.get('total_seconds') or 0)} "
+              f"(up to date: {lifetime.get('is_up_to_date')}), stats {duration(aggregate)} "
+              f"(status: {stats.get('status')}, up to date: {stats.get('is_up_to_date')}, "
+              f"calculated: {stats.get('percent_calculated')}%, range: {stats.get('range')}), "
+              f"last 7 days {duration(observed)}")
         if lifetime_seconds or observed:
             lagging = observed > lifetime_seconds
             caption = " or more tracked" if lagging else " tracked"
