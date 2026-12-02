@@ -205,7 +205,8 @@ class TestRankStreakRendering(unittest.TestCase):
     def test_all_nine_rank_themes_render_distinct_valid_svgs(self):
         today = date(2026, 4, 6)
         joined = date(2026, 4, 1)
-        history = {joined + timedelta(days=i): 3 for i in range(6)}
+        history = {joined + timedelta(days=i): 3 for i in range(4)}  # a 4-day record, then a fresh 1-day streak
+        history[today] = 1
         seen_gradients = set()
         for grade, theme in pa.RANK_THEMES.items():
             gradient, accent, badge, long_col = theme
@@ -213,40 +214,91 @@ class TestRankStreakRendering(unittest.TestCase):
             svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
             _parse_svg(Path("images/metrics-activity.svg"))
             self.assertIn(f"Grade {grade}", svg_text)
+            self.assertIn(f"GITHUB README RANK  ·  {pa.TIERS[grade].upper()}", svg_text)
             self.assertIn(gradient[0], svg_text)
             self.assertIn(gradient[1], svg_text)
             self.assertIn(accent, svg_text)
             self.assertIn(f'fill="{badge}"', svg_text)
-            self.assertIn(f'fill="{long_col}"', svg_text)
+            self.assertIn(f'fill="{long_col}"', svg_text)  # the record bar wears the tier colour
             seen_gradients.add(gradient)
         self.assertEqual(len(seen_gradients), 9)
 
-    def test_unknown_rank_falls_back_to_bronze(self):
+    def test_tiers_climb_from_bronze_to_mythic_and_stay_readable(self):
+        self.assertEqual([pa.TIERS[g] for g in ("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")],
+                         ["Bronze", "Silver", "Gold", "Platinum", "Emerald", "Diamond", "Master", "Grandmaster",
+                          "Mythic"])
+
+        def contrast(a, b):
+            def luminance(colour):
+                rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
+                rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+                return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+            high, low = sorted((luminance(a), luminance(b)), reverse=True)
+            return (high + 0.05) / (low + 0.05)
+
+        for grade, (gradient, accent, badge, longest) in pa.RANK_THEMES.items():
+            with self.subTest(grade=grade):
+                self.assertGreaterEqual(contrast(badge, "#f6f8fa"), 4.5)  # progress text, light card
+                self.assertGreaterEqual(contrast("#e3eeff", badge), 4.5)  # grade letter on its active badge
+                self.assertGreaterEqual(contrast(accent, "#161b22"), 4.5)  # progress text, dark card
+                self.assertGreaterEqual(contrast("#ffffff", gradient[0]), 4.5)  # banner kicker
+                self.assertGreaterEqual(contrast("#ffffff", gradient[1]), 3)  # 28px bold "Grade X"
+                self.assertGreaterEqual(contrast(longest, "#dce4ed"), 1.5)  # bar stands out from its track
+
+    def test_unknown_rank_falls_back_to_gold(self):
         today = date(2026, 4, 6)
         pa.render_rank_streak({today: 1}, today, today, "SSS")
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
         _parse_svg(Path("images/metrics-activity.svg"))
-        self.assertIn("#502820", svg_text)
-        self.assertIn("#864413", svg_text)
+        self.assertIn("#4a3200", svg_text)
+        self.assertIn("#8c6400", svg_text)
+        self.assertIn("UNRANKED", svg_text)
+        self.assertNotIn("sweep", svg_text)
 
-    def test_current_streak_bar_warms_toward_the_record_and_goes_rainbow_on_a_tie(self):
+    def test_only_mythic_shines_and_the_shine_respects_reduced_motion(self):
+        today = date(2026, 4, 6)
+        for grade in pa.RANK_THEMES:
+            pa.render_rank_streak({today: 1}, today, today, grade)
+            svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+            root = _parse_svg(Path("images/metrics-activity.svg"))
+            with self.subTest(grade=grade):
+                self.assertEqual('class="sweep"' in svg_text, grade == "S")
+                self.assertEqual('stroke="url(#neon)"' in svg_text, grade == "S")
+        # S: one animation, switched off for reduced motion, clipped to the card's rounded corners
+        self.assertEqual(svg_text.count("animation: sweep"), 1)
+        self.assertIn("@media (prefers-reduced-motion: reduce) { .sweep { animation: none; opacity: 0 } }", svg_text)
+        self.assertIn(f'<clipPath id="card"><rect width="480" height="{root.attrib["height"]}" rx="14"/>', svg_text)
+        self.assertIn("(Mythic)", root.findtext("{http://www.w3.org/2000/svg}title"))
+
+    def test_streak_bars_through_a_record_a_break_and_a_comeback(self):
         today = date(2026, 12, 1)
-        record = {date(2026, 3, 28) + timedelta(days=i): 1 for i in range(10)}  # longest: 10 days
-        longest_colour = pa.RANK_THEMES["B-"][3]
+        gold = pa.RANK_THEMES["B-"][3]
 
-        def current_fill(streak_days):
-            history = {**record, **{today - timedelta(days=i): 1 for i in range(streak_days)}}
+        def bars(streak_days, record_days=12, gap_days=0):
+            """A past record of `record_days`, then a current streak of `streak_days` ending today."""
+            history = {date(2026, 3, 1) + timedelta(days=i): 1 for i in range(record_days)}
+            history.update({today - timedelta(days=gap_days + i): 1 for i in range(streak_days)})
             pa.render_rank_streak(history, date(2026, 1, 1), today, "B-")
             svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
             _parse_svg(Path("images/metrics-activity.svg"))
-            return re.findall(r'<rect fill="([^"]+)" x="109"', svg_text)[0], svg_text
+            return re.findall(r'<rect fill="([^"]+)" x="109"', svg_text), svg_text
 
-        self.assertEqual(current_fill(0)[0], "#8995a6")  # no streak: slate
-        self.assertEqual(current_fill(6)[0], pa.mix("#8995a6", longest_colour, 0.6))  # 6 of 10 days
-        fill, svg_text = current_fill(10)  # ties the record
-        self.assertEqual(fill, "url(#rainbow)")
-        self.assertIn('<linearGradient id="rainbow">', svg_text)
-        self.assertEqual(current_fill(12)[0], "url(#rainbow)")  # a new record is the longest too
+        # Day 12 of a 12-day record run: both bars rainbow
+        (current, longest), svg_text = bars(12, record_days=0)
+        self.assertEqual((current, longest), ("url(#rainbow)", "url(#rainbow)"))
+        self.assertEqual(svg_text.count('<linearGradient id="rainbow">'), 1)
+        # Next day off: the record keeps 12 in the tier colour, the current streak drops to slate
+        self.assertEqual(bars(0, gap_days=2)[0], ["#8995a6", gold])
+        # Building back: halfway to the record is halfway from slate to gold
+        self.assertEqual(bars(6)[0], [pa.mix("#8995a6", gold, 0.5), gold])
+        self.assertEqual(bars(11)[0], [pa.mix("#8995a6", gold, 11 / 12), gold])  # one day short: not yet
+        self.assertEqual(bars(12)[0], ["url(#rainbow)", "url(#rainbow)"])  # tying it lights both up again
+        self.assertEqual(bars(13)[0], ["url(#rainbow)", "url(#rainbow)"])  # a new record is the longest too
+        # Never contributed: no record, no rainbow, empty bars
+        (current, longest), svg_text = bars(0, record_days=0)
+        self.assertEqual((current, longest), ("#8995a6", gold))
+        self.assertNotIn("rainbow", svg_text)
+        self.assertEqual(re.findall(r'<rect fill="[^"]+" x="109" y="\d+" width="([\d.]+)"', svg_text), ["0.0", "0.0"])
 
     def test_streak_alive_when_yesterday_active_and_today_zero(self):
         today = date(2026, 4, 10)

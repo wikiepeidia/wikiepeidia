@@ -185,18 +185,42 @@ def daily_history(owner, joined, today):
     return history, f"{len(repositories)}{'+' if capped else ''}", public_names
 
 
+# Game-style tiers, Bronze at C up to a neon Mythic at S. Every colour pair clears its contrast target (tested).
 RANK_THEMES = {
-    # grade: (gradient, accent, badge, longest)
-    "C":  (("#2c3440", "#4b5563"), "#cbd5e1", "#4b5563", "#94a3b8"),
-    "C+": (("#223548", "#3a5a78"), "#bae6fd", "#3a5a78", "#7298bd"),
-    "B-": (("#502820", "#864413"), "#ffda85", "#864413", "#c1841b"),
-    "B":  (("#14452f", "#1a6b42"), "#86efac", "#1a6b42", "#34b371"),
-    "B+": (("#114b52", "#156e78"), "#99f6e4", "#156e78", "#2cb1bc"),
-    "A-": (("#16346e", "#1d4ed8"), "#bfdbfe", "#1d4ed8", "#3b82f6"),
-    "A":  (("#3b1d6a", "#6d28d9"), "#ddd6fe", "#6d28d9", "#a78bfa"),
-    "A+": (("#64142d", "#be185d"), "#fbcfe8", "#be185d", "#f472b6"),
-    "S":  (("#5c3d00", "#b37400"), "#fef08a", "#9a6300", "#eab308"),
+    # grade: (banner gradient, accent for dark mode, badge for light mode, longest-streak bar)
+    "C":  (("#3b2314", "#7a4a26"), "#f5c79b", "#7a4a26", "#b9773f"),
+    "C+": (("#2b313b", "#5d6878"), "#e3e8ef", "#4f5966", "#9aa6b4"),
+    "B-": (("#4a3200", "#8c6400"), "#ffe08a", "#7a5600", "#d9a514"),
+    "B":  (("#0c3b3d", "#1b6d70"), "#a8efe9", "#16625f", "#36b5ad"),
+    "B+": (("#08331f", "#0f6b43"), "#9ff0c8", "#0d6640", "#22c37a"),
+    "A-": (("#0b2a63", "#1f57c4"), "#c4dbff", "#1f4fb8", "#5b9cff"),
+    "A":  (("#2e0f5c", "#6227c9"), "#e0cfff", "#6227c9", "#a47bff"),
+    "A+": (("#4d0a1a", "#a8102f"), "#ffc6d2", "#a8102f", "#ff5c7c"),
+    "S":  (("#16003a", "#7a0bc0"), "#7df9ff", "#b0005a", "#ff2f92"),
 }
+TIERS = {"C": "Bronze", "C+": "Silver", "B-": "Gold", "B": "Platinum", "B+": "Emerald",
+         "A-": "Diamond", "A": "Master", "A+": "Grandmaster", "S": "Mythic"}
+RAINBOW_BAR = ("#e5484d", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#a855f7")
+
+
+def mythic(height):
+    """S only: a neon border and a light sweep across the card, still for anyone who prefers reduced motion."""
+    stops = lambda colours: "".join(f'<stop offset="{i / (len(colours) - 1):g}" stop-color="{c}"/>'
+                                    for i, c in enumerate(colours))
+    return ['<defs><linearGradient id="neon" x2="1" y2="1">' + stops(("#ff006e", "#7a0bc0", "#00e5ff")) +
+            '</linearGradient><linearGradient id="sweep">' +
+            stops(("#ffffff00", "#ffffff66", "#ffffff00")) + '</linearGradient>'
+            f'<clipPath id="card"><rect width="480" height="{height}" rx="14"/></clipPath></defs>',
+            '<style>.hero { filter: drop-shadow(0 0 6px #ff006e) drop-shadow(0 0 10px #00e5ff) } '
+            '.sweep { animation: sweep 4s ease-in-out infinite } '
+            '@keyframes sweep { from { transform: translateX(-200px) } to { transform: translateX(560px) } } '
+            '@media (prefers-reduced-motion: reduce) { .sweep { animation: none; opacity: 0 } }</style>',
+            f'<g clip-path="url(#card)"><rect class="sweep" x="0" y="0" width="140" height="{height}" '
+            f'fill="url(#sweep)" transform="skewX(-20)"/></g>',
+            f'<rect x="1" y="1" width="478" height="{height - 2}" rx="13" fill="none" stroke="url(#neon)" '
+            'stroke-width="2"/>']
+
+
 
 
 def mix(start, end, t):
@@ -331,7 +355,7 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         if day == today - timedelta(days=1) or (day == today and count):
             current = run
     gradient, accent, badge, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"])
-    body = banner("GITHUB README RANK", f"Grade {rank}", accent)
+    body = banner(f"GITHUB README RANK  ·  {TIERS.get(rank, 'UNRANKED').upper()}", f"Grade {rank}", accent)
     body.append(label(18, 116, f"{total:,} contributions since {joined.day} {joined:%b %Y}", "name"))
     for index, grade in enumerate(("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")):
         x = 18 + index * 50
@@ -343,13 +367,13 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     panel_end, progress_note = rank_panel(body, 196, rank, counts) if counts else (196, "")
     top = 200 + (panel_end - 196 + 33 if panel_end > 196 else 0)
     body.append(label(18, top, "Contribution streak", "heading"))
-    # The current bar warms from slate toward the record's colour as it closes in, and goes rainbow on a tie.
+    # A record in progress (current = longest) turns both bars rainbow. Otherwise the record keeps the tier
+    # colour and the current bar warms from slate toward it as it closes in.
     if current and current >= longest:
         body.append('<defs><linearGradient id="rainbow">' + "".join(
-            f'<stop offset="{i / 5:g}" stop-color="{c}"/>'
-            for i, c in enumerate(("#e5484d", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#a855f7"))) +
+            f'<stop offset="{i / 5:g}" stop-color="{c}"/>' for i, c in enumerate(RAINBOW_BAR)) +
             '</linearGradient></defs>')
-        current_color = "url(#rainbow)"
+        current_color = longest_color = "url(#rainbow)"
     else:
         current_color = mix("#8995a6", longest_color, current / max(longest, 1))
     for y, caption, days, color in ((top+33, "Current", current, current_color),
@@ -368,8 +392,11 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     average = sum(history.get(since + timedelta(days=i), 0) for i in range(span)) / span
     body.append(label(18, top+120, f"Last {span} day{'s' if span > 1 else ''}  ·  {average:.2f} contributions a day",
                       "meta"))
-    save("metrics-activity.svg", f"README rank {rank}{progress_note}, current streak {current} days, "
-         f"best {longest} days, {average:.2f} contributions a day", body, top+141, gradient)
+    if rank == "S":
+        body.extend(mythic(top+141))
+    save("metrics-activity.svg", f"README rank {rank} ({TIERS.get(rank, 'unranked')}){progress_note}, "
+         f"current streak {current} days, best {longest} days, {average:.2f} contributions a day",
+         body, top+141, gradient)
 
 
 def waka_data(endpoint, token):
