@@ -31,6 +31,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
           WAKATIME_TOKEN: ${{ secrets.WAKATIME_OAUTH_TOKEN }}
+          # Neon Postgres connection string; without it the WakaTime archive is skipped.
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python3 .github/scripts/profile_activity.py
 
       - name: Load verified Metrics image
