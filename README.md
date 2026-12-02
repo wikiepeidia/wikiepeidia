@@ -72,6 +72,7 @@ Here are some ideas to get you started
     <a href="https://chatgpt.com/codex"><img src="images/codex.svg" alt="ChatGPT Codex" title="ChatGPT Codex" width="32" height="32"></a>
     <a href="https://gemini.google.com/"><img src="images/gemini.svg" alt="Gemini" title="Gemini" width="32" height="32"></a>
     <a href="https://claude.com/product/claude-code"><img src="images/claudecode.svg" alt="Claude Code" title="Claude Code" width="32" height="32"></a>
+    <a href="https://opencode.ai/"><img src="images/opencode.svg" alt="OpenCode" title="OpenCode" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Operating systems</th><td>
     <a href="https://www.microsoft.com/windows/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/windows11/windows11-original.svg" alt="Windows" title="Windows" width="32" height="32"></a>
@@ -109,7 +110,7 @@ Here are some ideas to get you started
       <a href="https://patreon.com/wikiepeidia"><img src="https://img.shields.io/badge/Join_on_Patreon-B83B31?style=for-the-badge&amp;logo=patreon&amp;logoColor=white" alt="Join me on Patreon" height="32"></a>
     </td>
     <td align="center">
-      <a href="images/bank.jpg"><img src="images/bank.jpg" width="215" alt="Techcombank transfer QR code for Pham The Minh"></a><br>
+      <a href="images/bank.jpg"><picture><source media="(prefers-color-scheme: dark)" srcset="images/bank-dark.png"><img src="images/bank.jpg" width="215" alt="Techcombank transfer QR code for Pham The Minh"></picture></a><br>
       <sub>Scan to transfer · Tap to enlarge</sub>
     </td>
   </tr>
