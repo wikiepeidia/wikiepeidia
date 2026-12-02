@@ -739,6 +739,14 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         self.assertNotIn("model-005", svg_text)
         self.assertLess(int(root.attrib["height"]), 1800)
 
+    def test_other_language_goes_last_after_the_top_five(self):
+        names = ["Markdown", "Other", "Python", "JSON", "Git Config", "YAML", "Rust"]
+        stats = {"languages": [{"name": n, "percent": 50 - 5 * i} for i, n in enumerate(names)]}
+        body = []
+        pa.waka_breakdown(body, 118, stats)
+        shown = re.findall(r'<text x="16" y="\d+" class="" text-anchor="start">([^<]+)<', "".join(body))
+        self.assertEqual(shown, ["Markdown", "Python", "JSON", "Git Config", "YAML", "Other"])
+
     def test_waka_breakdown_minimal_malformed_best_day_and_bar_clamping(self):
         body = []
         stats = {

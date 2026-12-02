@@ -634,7 +634,10 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
             y = waka_bars(body, y, heading, rows)
     for key in ("languages", "editors", "projects", "categories", "operating_systems"):
         entries = stats.get(key) or []
-        entries = public_projects(entries, public_repos) if key == "projects" else entries[:5]
+        # Top five named rows, with WakaTime's catch-all "Other" always last, like "Other projects".
+        entries = (public_projects(entries, public_repos) if key == "projects" else
+                   [row for row in entries if row["name"] != "Other"][:5] +
+                   [row for row in entries if row["name"] == "Other"])
         rows = [(row["name"], row["percent"], f"{row['percent']:.0f}%") for row in entries]
         if rows:
             y = waka_bars(body, y, key.replace("_", " ").capitalize(), rows)
