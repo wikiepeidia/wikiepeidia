@@ -2,7 +2,8 @@ name: Generate GitHub profile metrics
 
 on:
   schedule:
-    - cron: '23 */6 * * *'
+    # Every 3 hours at an off-peak minute to reduce GitHub Actions cron drops.
+    - cron: '23 */3 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -20,14 +21,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Skip backup schedule if metrics-output is still fresh
+        id: gate
+        run: python3 .github/scripts/schedule_gate.py metrics-output 7200
+
       - name: Count releases, deployments, and recognized licenses
         id: repositories
+        if: steps.gate.outputs.should_run == 'true'
         env:
           GH_TOKEN: ${{ secrets.METRICS_TOKEN }}
         run: python3 .github/scripts/repository_stats.py
 
       - name: Render rank, streak, and WakaTime
         id: activity
+        if: steps.gate.outputs.should_run == 'true'
         env:
           GH_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
           WAKATIME_TOKEN: ${{ secrets.WAKATIME_OAUTH_TOKEN }}
@@ -36,12 +43,14 @@ jobs:
         run: python3 .github/scripts/profile_activity.py
 
       - name: Load verified Metrics image
+        if: steps.gate.outputs.should_run == 'true'
         run: |
           image=ghcr.io/lowlighter/metrics@sha256:b8013996b12be3ea049fad2e18db6b31083575a197e43ed63a690a094b9164fb
           docker pull "$image"
           docker tag "$image" metrics:3.34.0
 
       - name: Overview and languages
+        if: steps.gate.outputs.should_run == 'true'
         uses: lowlighter/metrics@v3.34
         with:
           # The action reuses the local metrics:3.34.0 image when this is disabled.
@@ -83,11 +92,13 @@ jobs:
           plugin_languages_details: percentage
 
       - name: Collect rendered cards
+        if: steps.gate.outputs.should_run == 'true'
         run: |
           mkdir -p publish/images
           cp /metrics_renders/images/metrics-overview.svg images/metrics-{activity,wakatime}.svg publish/images/
 
       - name: Publish profile metrics
+        if: steps.gate.outputs.should_run == 'true'
         uses: crazy-max/ghaction-github-pages@v5.0.0
         with:
           target_branch: metrics-output

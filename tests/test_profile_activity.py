@@ -609,7 +609,7 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         self.assertEqual(pa.waka_today_gauge(body, 118, prior, today), 118)  # no data for today: no gauge
         pa.waka_today_gauge(body, 118, prior + [day(today, 75)], today, datetime(2026, 11, 30, 20, 35))
         text = "".join(body)
-        self.assertIn("Today so far  ·  as of 20:35", text)
+        self.assertIn("30/11/2026  ·  as of 20:35", text)
         self.assertIn(">1h 15m<", text)
         self.assertIn("66% of your daily average", text)
         self.assertIn("↓ 34% decrease", text)
