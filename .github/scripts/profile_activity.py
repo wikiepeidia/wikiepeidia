@@ -581,8 +581,8 @@ def waka_today_gauge(body, y, days, today, as_of=None):
         return y
     prior = [seconds_by_date.get((today - timedelta(days=i)).isoformat()) for i in range(1, 7)]
     active = [value for value in prior if value is not None and value > 0]
-    # The card refreshes every 6 hours, so "today" is a snapshot: say when it was taken.
-    caption = f"Today so far  ·  as of {as_of:%H:%M}" if as_of else "Today so far"
+    # GitHub's cron scheduler can skip runs, so show both date and time of the snapshot.
+    caption = f"{as_of:%d/%m/%Y}  ·  as of {as_of:%H:%M}" if as_of else "Today so far"
     body.extend([label(18, y+4, caption, "meta"), label(17, y+39, duration(seconds), "score")])
     if not active:  # nothing to compare with yet, so no dial
         return y + 60

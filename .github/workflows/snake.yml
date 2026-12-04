@@ -20,13 +20,20 @@ jobs:
     timeout-minutes: 5
 
     steps:
+      - uses: actions/checkout@v5
+
+      - name: Skip backup schedule if output is still fresh
+        id: gate
+        run: python3 .github/scripts/schedule_gate.py output 36000
+
       - name: generate pacman-contribution-graph.svg
+        if: steps.gate.outputs.should_run == 'true'
         uses: abozanona/pacman-contribution-graph@main
         with:
           github_user_name: ${{ github.repository_owner }}
 
-
       - name: push pacman-contribution-graph.svg to the output branch
+        if: steps.gate.outputs.should_run == 'true'
         uses: crazy-max/ghaction-github-pages@v5.0.0
         with:
           target_branch: output

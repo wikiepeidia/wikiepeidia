@@ -69,6 +69,13 @@ class TestWorkflows(unittest.TestCase):
                         with self.subTest(workflow=wf_path.name, job=job_name, ref_id=ref_id):
                             self.assertIn(ref_id, step_ids, f"Unknown step id referenced: {ref_id}")
 
+    def test_all_workflows_use_schedule_gate_fallback(self):
+        for wf_path in WORKFLOWS_DIR.glob("*.yml"):
+            raw = wf_path.read_text(encoding="utf8")
+            with self.subTest(workflow=wf_path.name):
+                self.assertIn("schedule_gate.py", raw)
+                self.assertIn("steps.gate.outputs.should_run == 'true'", raw)
+
     def test_metrics_workflow_collects_all_generated_cards_and_pins_image_digest(self):
         raw = (WORKFLOWS_DIR / "metrics.yml").read_text(encoding="utf8")
         self.assertIn("metrics-overview.svg", raw)
