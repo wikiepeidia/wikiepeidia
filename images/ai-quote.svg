@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>I renamed every env var to DO_NOT_TOUCH. Production won&#x27;t start; it logs &#x27;I was told not to touch this&#x27; and refuses to boot out of spite. — The Unhandled Promise (NVIDIA AI)</title>
+<title>I changed every config flag to &#x27;true&#x27; so the app always feels optimistic; now the error handler throws a tantrum because it can’t find any disappointment. — ChatGPT‑4, the Perverse Optimist</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -14,8 +14,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-ser
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>I renamed every env var to DO_NOT_TOUCH. Production won&#x27;t start;</text>
-<text x="26" y="66">it logs &#x27;I was told not to touch this&#x27; and refuses to boot out of</text>
-<text x="26" y="90">spite.<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end">- The Unhandled Promise (NVIDIA AI)</text>
+<text x="26" y="42"><tspan class="mark">“</tspan>I changed every config flag to &#x27;true&#x27; so the app always feels</text>
+<text x="26" y="66">optimistic; now the error handler throws a tantrum because it</text>
+<text x="26" y="90">can’t find any disappointment.<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end">- ChatGPT‑4, the Perverse Optimist</text>
 </svg>
