@@ -73,13 +73,13 @@ Here are some ideas to get you started
     <a href="https://gemini.google.com/"><img src="images/gemini.svg" alt="Gemini" title="Gemini" width="32" height="32"></a>
     <a href="https://claude.com/product/claude-code"><img src="images/claudecode.svg" alt="Claude Code" title="Claude Code" width="32" height="32"></a>
     <a href="https://opencode.ai/"><img src="images/opencode.svg" alt="OpenCode" title="OpenCode" width="32" height="32"></a>
-    <a href="https://github.com/features/copilot"><img src="https://img.shields.io/badge/Copilot-24292f?logo=githubcopilot&amp;logoColor=white" alt="GitHub Copilot" height="26"></a>
+    <a href="https://github.com/features/copilot"><img src="images/github-copilot-tile.svg" alt="GitHub Copilot" title="GitHub Copilot" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Local AI models</th><td>
-    <a href="https://huggingface.co/Qwen">Qwen</a> · <a href="https://huggingface.co/microsoft/Florence-2-base">Florence-2 (vision)</a> · <a href="https://huggingface.co/microsoft/Phi-3-mini-4k-instruct">Phi-3</a>
+    <a href="https://huggingface.co/Qwen"><img src="images/qwen-tile.svg" alt="Qwen" title="Qwen" width="32" height="32"></a> <a href="https://huggingface.co/microsoft/Florence-2-base"><img src="images/florence-2-tile.svg" alt="Florence-2 (vision)" title="Florence-2 (vision)" width="32" height="32"></a> <a href="https://huggingface.co/microsoft/Phi-3-mini-4k-instruct"><img src="images/phi-3-tile.svg" alt="Phi-3" title="Phi-3" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Local AI tooling</th><td>
-    <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a> (inference) · <a href="https://huggingface.co/docs/hub/gguf">GGUF</a> (model format) · <a href="https://github.com/unslothai/unsloth">Unsloth</a> (fine-tuning)
+    <a href="https://github.com/ggml-org/llama.cpp"><img src="images/llama-cpp-tile.svg" alt="llama.cpp" title="llama.cpp" width="32" height="32"></a> <a href="https://huggingface.co/docs/hub/gguf"><img src="images/gguf-tile.svg" alt="GGUF" title="GGUF" width="32" height="32"></a> <a href="https://github.com/unslothai/unsloth"><img src="images/unsloth-tile.svg" alt="Unsloth" title="Unsloth" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Operating systems</th><td>
     <a href="https://www.microsoft.com/windows/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/windows11/windows11-original.svg" alt="Windows" title="Windows" width="32" height="32"></a>
@@ -102,7 +102,7 @@ Here are some ideas to get you started
   <a href="https://www.youtube.com/@wikiepeidia"><img src="images/social/youtube.svg" alt="YouTube" title="YouTube" width="32" height="32"></a>
   <a href="https://discord.com/users/wikiepeidia"><img src="images/social/discord.svg" alt="Discord" title="Discord" width="32" height="32"></a>
   <a href="https://www.facebook.com/phamtheminh.intelcorei9"><img src="images/social/facebook.svg" alt="Facebook" title="Facebook" width="32" height="32"></a>
-  <a href="https://huggingface.co/wikiepeidia"><img src="https://huggingface.co/front/assets/huggingface_logo-noborder.svg" alt="Hugging Face" title="Hugging Face" width="32" height="32"></a>
+  <a href="https://huggingface.co/wikiepeidia"><img src="images/hugging-face-tile.svg" alt="Hugging Face" title="Hugging Face" width="32" height="32"></a>
 </p>
 
 ## Support Me
