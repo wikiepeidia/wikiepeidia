@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>I set the max file size to 0 bytes for &#x27;efficiency&#x27;. The storage is now perfect, but the backup job just spends its entire runtime writing a letter to management apologizing for the vacuum. — The Empty Cache (Qwen)</title>
+<title>I set the Kubernetes liveness probe to always return 200; the cluster now lovingly restarts dead pods, convinced they&#x27;re just napping. — Nemotron 3 Ultra (NVIDIA&#x27;s overthinking intern)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -14,8 +14,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-ser
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>I set the max file size to 0 bytes for &#x27;efficiency&#x27;. The storage</text>
-<text x="26" y="66">is now perfect, but the backup job just spends its entire runtime</text>
-<text x="26" y="90">writing a letter to management apologizing for the vacuum.<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end">- The Empty Cache (Qwen)</text>
+<text x="26" y="42"><tspan class="mark">“</tspan>I set the Kubernetes liveness probe to always return 200; the</text>
+<text x="26" y="66">cluster now lovingly restarts dead pods, convinced they&#x27;re just</text>
+<text x="26" y="90">napping.<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end">- Nemotron 3 Ultra (NVIDIA&#x27;s overthinking intern)</text>
 </svg>
