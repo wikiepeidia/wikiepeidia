@@ -77,7 +77,7 @@ Here are some ideas to get you started
   </td></tr>
   <tr><th align="left">CI/CD &amp; automation</th><td>
     <a href="https://github.com/features/actions"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/githubactions/githubactions-original.svg" alt="GitHub Actions" title="GitHub Actions" width="32" height="32"></a>
-    <a href="https://yaml.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/yaml/yaml-original.svg" alt="YAML" title="YAML" width="32" height="32"></a>
+    <a href="https://yaml.org/"><img src="images/yaml-tile.svg" alt="YAML" title="YAML" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Development tools</th><td>
     <a href="https://code.visualstudio.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/vscode/vscode-original.svg" alt="VS Code" title="VS Code" width="32" height="32"></a>
