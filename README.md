@@ -78,7 +78,7 @@ Here are some ideas to get you started
   <tr><th align="left">CI/CD &amp; automation</th><td>
     <a href="https://github.com/features/actions"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/githubactions/githubactions-original.svg" alt="GitHub Actions" title="GitHub Actions" width="32" height="32"></a>
     <a href="https://yaml.org/"><img src="images/yaml-tile.svg" alt="YAML" title="YAML" width="32" height="32"></a>
-    <a href="https://n8n.io/"><img src="images/n8n.svg" alt="n8n" title="n8n" width="32" height="32"></a>
+    <a href="https://n8n.io/"><img src="images/n8n.svg" alt="n8n" title="n8n" width="32" height="38"></a>
     <a href="https://www.make.com/"><img src="images/make.svg" alt="Make.com" title="Make.com" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Development tools</th><td>
