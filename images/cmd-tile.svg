@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Command Prompt / Batch (.cmd, .bat)</title>
+  <rect width="32" height="32" rx="7" fill="#111827"/>
+  <path d="M0 7a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7v2.5H0Z" fill="#3B82F6"/>
+  <text x="16" y="23.5" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="700" fill="#FFFFFF">C:\&gt;</text>
+</svg>
