@@ -89,7 +89,7 @@ Here are some ideas to get you started
     <a href="https://pubs.opengroup.org/onlinepubs/9699919799/utilities/sh.html"><img src="images/sh-tile.svg" alt="POSIX Shell (.sh)" title="POSIX Shell (.sh)" width="32" height="32"></a>
     <a href="https://learn.microsoft.com/powershell/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/powershell/powershell-original.svg" alt="PowerShell 7 (.ps1)" title="PowerShell 7 (.ps1)" width="32" height="32"></a>
     <a href="https://learn.microsoft.com/windows-server/administration/windows-commands/cmd"><img src="images/cmd-tile.svg" alt="Command Prompt / Batch (.cmd, .bat)" title="Command Prompt / Batch (.cmd, .bat)" width="32" height="32"></a>
-    <a href="https://gitforwindows.org/"><img src="images/git-bash-tile.svg" alt="Git Bash" title="Git Bash" width="32" height="32"></a>
+    <a href="https://gitforwindows.org/"><img src="images/git-bash.png" alt="Git Bash" title="Git Bash" width="32" height="32"></a>
     <a href="https://termux.dev/"><img src="images/termux-tile.svg" alt="Termux" title="Termux" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">AI tools</th><td>
