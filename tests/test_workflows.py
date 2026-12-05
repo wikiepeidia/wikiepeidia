@@ -178,6 +178,103 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
                 if asset.suffix.lower() == ".svg":
                     ET.fromstring(asset.read_text(encoding="utf8"))
 
+    def test_readme_svg_icons_pass_wcag_contrast_in_light_and_dark_mode(self):
+        """Every local README SVG icon must remain clearly visible on GitHub Light (#ffffff) and Dark (#0d1117)."""
+        named = {"white": "#ffffff", "black": "#000000"}
+
+        def norm(color: str):
+            color = named.get(color.strip().lower(), color.strip())
+            if not color.startswith("#"):
+                return None
+            hex_part = color[1:]
+            if len(hex_part) == 3:
+                hex_part = "".join(ch * 2 for ch in hex_part)
+            return "#" + hex_part.lower() if len(hex_part) == 6 else None
+
+        def luminance(hex_color: str) -> float:
+            rgb = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+        def contrast(a: str, b: str) -> float:
+            hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+
+        readme = README_PATH.read_text(encoding="utf8")
+        svg_paths = sorted(set(re.findall(r'src="(images/[^"]+\.svg)"', readme)))
+        self.assertGreaterEqual(len(svg_paths), 1)
+
+        for rel in svg_paths:
+            txt = (REPO_ROOT / rel).read_text(encoding="utf8")
+            root = ET.fromstring(txt)
+            tile_bg = None
+            light_fg, dark_fg = set(), set()
+
+            # Parse <style> blocks, separating @media (prefers-color-scheme: dark) rules
+            dark_media_blocks = re.findall(r"@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)\s*\{([\s\S]*?)\}\s*\}", txt)
+            non_dark_css = re.sub(r"@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)\s*\{[\s\S]*?\}\s*\}", "", txt)
+            for m in re.findall(r"fill\s*:\s*(#[0-9a-fA-F]{3,6}|white|black)", non_dark_css):
+                c = norm(m)
+                if c:
+                    light_fg.add(c)
+            for block in dark_media_blocks:
+                for m in re.findall(r"fill\s*:\s*(#[0-9a-fA-F]{3,6}|white|black)", block):
+                    c = norm(m)
+                    if c:
+                        dark_fg.add(c)
+
+            for el in root.iter():
+                tag = el.tag.split("}")[-1]
+                if tag == "rect" and tile_bg is None:
+                    f = norm(el.attrib.get("fill", ""))
+                    if f:
+                        tile_bg = f
+                        continue
+                if tag in ("path", "circle", "polygon", "ellipse", "polyline", "g"):
+                    for attr in ("fill", "color"):
+                        f = norm(el.attrib.get(attr, ""))
+                        if f:
+                            light_fg.add(f)
+                if tag == "stop":
+                    f = norm(el.attrib.get("stop-color", ""))
+                    if f:
+                        light_fg.add(f)
+
+            if not dark_fg:
+                dark_fg = set(light_fg)
+
+            with self.subTest(icon=rel):
+                if tile_bg:
+                    # Glyph inside tile must meet WCAG 2.1 non-text contrast (3.0:1) against its own tile
+                    self.assertGreaterEqual(
+                        max((contrast(fg, tile_bg) for fg in light_fg), default=0),
+                        3.0,
+                        f"{rel}: foreground contrast against tile {tile_bg} is below 3.0:1",
+                    )
+                    # Icon (tile or glyph) must be clearly visible on both GitHub Light and GitHub Dark
+                    self.assertGreaterEqual(
+                        max([contrast(tile_bg, "#ffffff")] + [contrast(fg, "#ffffff") for fg in light_fg]),
+                        3.0,
+                        f"{rel}: low contrast on GitHub Light (#ffffff)",
+                    )
+                    self.assertGreaterEqual(
+                        max([contrast(tile_bg, "#0d1117")] + [contrast(fg, "#0d1117") for fg in dark_fg]),
+                        3.0,
+                        f"{rel}: low contrast on GitHub Dark (#0d1117)",
+                    )
+                else:
+                    # Untiled icon: must be clearly visible on both GitHub Light and GitHub Dark
+                    self.assertGreaterEqual(
+                        max((contrast(fg, "#ffffff") for fg in light_fg), default=0),
+                        2.2,
+                        f"{rel}: invisible on GitHub Light (#ffffff)",
+                    )
+                    self.assertGreaterEqual(
+                        max((contrast(fg, "#0d1117") for fg in dark_fg), default=0),
+                        3.0,
+                        f"{rel}: fails WCAG 3.0:1 on GitHub Dark (#0d1117) — add a tile or dark-mode CSS",
+                    )
+
     def test_readme_generated_card_urls_match_workflow_branches(self):
         readme = README_PATH.read_text(encoding="utf8")
 
