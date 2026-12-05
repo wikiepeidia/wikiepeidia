@@ -82,10 +82,15 @@ Here are some ideas to get you started
   <tr><th align="left">Development tools</th><td>
     <a href="https://code.visualstudio.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/vscode/vscode-original.svg" alt="VS Code" title="VS Code" width="32" height="32"></a>
     <a href="https://git-scm.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/git/git-original.svg" alt="Git" title="Git" width="32" height="32"></a>
-    <a href="https://www.gnu.org/software/bash/"><img src="images/bash-tile.svg" alt="Linux CLI (Bash)" title="Linux CLI (Bash)" width="32" height="32"></a>
+  </td></tr>
+  <tr><th align="left">Shells &amp; terminals</th><td>
+    <a href="https://www.gnu.org/software/bash/"><img src="images/bash-tile.svg" alt="Bash" title="Bash (.sh)" width="32" height="32"></a>
     <a href="https://www.zsh.org/"><img src="images/zsh-tile.svg" alt="Zsh" title="Zsh" width="32" height="32"></a>
-    <a href="https://pubs.opengroup.org/onlinepubs/9699919799/utilities/sh.html"><img src="images/sh-tile.svg" alt="POSIX Shell (sh)" title="POSIX Shell (sh)" width="32" height="32"></a>
-    <a href="https://learn.microsoft.com/powershell/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/powershell/powershell-original.svg" alt="PowerShell 7" title="PowerShell 7" width="32" height="32"></a>
+    <a href="https://pubs.opengroup.org/onlinepubs/9699919799/utilities/sh.html"><img src="images/sh-tile.svg" alt="POSIX Shell (.sh)" title="POSIX Shell (.sh)" width="32" height="32"></a>
+    <a href="https://learn.microsoft.com/powershell/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/powershell/powershell-original.svg" alt="PowerShell 7 (.ps1)" title="PowerShell 7 (.ps1)" width="32" height="32"></a>
+    <a href="https://learn.microsoft.com/windows-server/administration/windows-commands/cmd"><img src="images/cmd-tile.svg" alt="Command Prompt / Batch (.cmd, .bat)" title="Command Prompt / Batch (.cmd, .bat)" width="32" height="32"></a>
+    <a href="https://gitforwindows.org/"><img src="images/git-bash-tile.svg" alt="Git Bash" title="Git Bash" width="32" height="32"></a>
+    <a href="https://termux.dev/"><img src="images/termux-tile.svg" alt="Termux" title="Termux" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">AI tools</th><td>
     <a href="https://chatgpt.com/codex"><img src="images/codex.svg" alt="ChatGPT Codex" title="ChatGPT Codex" width="32" height="32"></a>
