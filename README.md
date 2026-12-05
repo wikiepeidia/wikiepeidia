@@ -119,7 +119,7 @@ Here are some ideas to get you started
     <a href="https://www.microsoft.com/windows/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/windows11/windows11-original.svg" alt="Windows" title="Windows" width="32" height="32"></a>
     <a href="https://ubuntu.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/ubuntu/ubuntu-original.svg" alt="Ubuntu" title="Ubuntu" width="32" height="32"></a>
     <a href="https://linuxmint.com/"><img src="images/linux-mint-tile.svg" alt="Linux Mint" title="Linux Mint" width="32" height="32"></a>
-    <a href="https://nobaraproject.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/fedora/fedora-original.svg" alt="Fedora (Nobara Linux)" title="Fedora (Nobara Linux)" width="32" height="32"></a>
+    <a href="https://nobaraproject.org/"><img src="images/nobara-tile.svg" alt="Nobara Linux" title="Nobara Linux" width="32" height="32"></a>
     <a href="https://www.android.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/android/android-original.svg" alt="Android" title="Android" width="32" height="32"></a>
   </td></tr>
 </table>
