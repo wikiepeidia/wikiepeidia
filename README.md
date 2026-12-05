@@ -75,10 +75,17 @@ Here are some ideas to get you started
     <a href="https://junit.org/junit5/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/junit/junit-original.svg" alt="JUnit 5" title="JUnit 5" width="32" height="32"></a>
     <a href="https://gradle.org/"><img src="images/gradle-tile.svg" alt="Gradle" title="Gradle" width="32" height="32"></a>
   </td></tr>
+  <tr><th align="left">CI/CD &amp; automation</th><td>
+    <a href="https://github.com/features/actions"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/githubactions/githubactions-original.svg" alt="GitHub Actions" title="GitHub Actions" width="32" height="32"></a>
+    <a href="https://yaml.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/yaml/yaml-original.svg" alt="YAML" title="YAML" width="32" height="32"></a>
+  </td></tr>
   <tr><th align="left">Development tools</th><td>
     <a href="https://code.visualstudio.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/vscode/vscode-original.svg" alt="VS Code" title="VS Code" width="32" height="32"></a>
     <a href="https://git-scm.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/git/git-original.svg" alt="Git" title="Git" width="32" height="32"></a>
     <a href="https://www.gnu.org/software/bash/"><img src="images/bash-tile.svg" alt="Linux CLI (Bash)" title="Linux CLI (Bash)" width="32" height="32"></a>
+    <a href="https://www.zsh.org/"><img src="images/zsh-tile.svg" alt="Zsh" title="Zsh" width="32" height="32"></a>
+    <a href="https://pubs.opengroup.org/onlinepubs/9699919799/utilities/sh.html"><img src="images/sh-tile.svg" alt="POSIX Shell (sh)" title="POSIX Shell (sh)" width="32" height="32"></a>
+    <a href="https://learn.microsoft.com/powershell/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/powershell/powershell-original.svg" alt="PowerShell 7" title="PowerShell 7" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">AI tools</th><td>
     <a href="https://chatgpt.com/codex"><img src="images/codex.svg" alt="ChatGPT Codex" title="ChatGPT Codex" width="32" height="32"></a>
@@ -88,10 +95,14 @@ Here are some ideas to get you started
     <a href="https://github.com/features/copilot"><img src="images/github-copilot-tile.svg" alt="GitHub Copilot" title="GitHub Copilot" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Local AI models</th><td>
-    <a href="https://huggingface.co/Qwen"><img src="images/qwen-tile.svg" alt="Qwen" title="Qwen" width="32" height="32"></a> <a href="https://huggingface.co/microsoft/Florence-2-base"><img src="images/florence-2-tile.svg" alt="Florence-2 (vision)" title="Florence-2 (vision)" width="32" height="32"></a> <a href="https://huggingface.co/microsoft/Phi-3-mini-4k-instruct"><img src="images/phi-3-tile.svg" alt="Phi-3" title="Phi-3" width="32" height="32"></a>
+    <a href="https://huggingface.co/Qwen"><img src="images/qwen-tile.svg" alt="Qwen" title="Qwen" width="32" height="32"></a> <a href="https://www.llama.com/"><img src="images/llama-tile.svg" alt="Meta Llama" title="Meta Llama" width="32" height="32"></a> <a href="https://huggingface.co/microsoft/Florence-2-base"><img src="images/florence-2-tile.svg" alt="Florence-2 (vision)" title="Florence-2 (vision)" width="32" height="32"></a> <a href="https://huggingface.co/microsoft/Phi-3-mini-4k-instruct"><img src="images/phi-3-tile.svg" alt="Phi-3" title="Phi-3" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Local AI tooling</th><td>
     <a href="https://ollama.com/"><img src="images/ollama-tile.svg" alt="Ollama" title="Ollama" width="32" height="32"></a> <a href="https://github.com/ggml-org/llama.cpp"><img src="images/llama-cpp-tile.svg" alt="llama.cpp" title="llama.cpp" width="32" height="32"></a> <a href="https://huggingface.co/docs/hub/gguf"><img src="images/gguf-tile.svg" alt="GGUF" title="GGUF" width="32" height="32"></a> <a href="https://github.com/unslothai/unsloth"><img src="images/unsloth-tile.svg" alt="Unsloth" title="Unsloth" width="32" height="32"></a> <a href="https://github.com/huggingface/peft"><img src="images/lora-tile.svg" alt="LoRA / QLoRA (PEFT)" title="LoRA / QLoRA fine-tuning (PEFT)" width="32" height="32"></a> <a href="https://pytorch.org/docs/stable/generated/torch.optim.AdamW.html"><img src="images/adamw-tile.svg" alt="AdamW optimizer" title="AdamW optimizer" width="32" height="32"></a>
+  </td></tr>
+  <tr><th align="left">Cloud GPU &amp; compute</th><td>
+    <a href="https://colab.research.google.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/googlecolab/googlecolab-original.svg" alt="Google Colab" title="Google Colab" width="32" height="32"></a>
+    <a href="https://vast.ai/"><img src="images/vast-ai-tile.svg" alt="Vast.ai" title="Vast.ai" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Containers &amp; virtualization</th><td>
     <a href="https://www.docker.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/docker/docker-original.svg" alt="Docker" title="Docker" width="32" height="32"></a>
@@ -101,7 +112,9 @@ Here are some ideas to get you started
   </td></tr>
   <tr><th align="left">Operating systems</th><td>
     <a href="https://www.microsoft.com/windows/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/windows11/windows11-original.svg" alt="Windows" title="Windows" width="32" height="32"></a>
-    <a href="https://www.linux.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/linux/linux-original.svg" alt="Linux" title="Linux" width="32" height="32"></a>
+    <a href="https://ubuntu.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/ubuntu/ubuntu-original.svg" alt="Ubuntu" title="Ubuntu" width="32" height="32"></a>
+    <a href="https://linuxmint.com/"><img src="images/linux-mint-tile.svg" alt="Linux Mint" title="Linux Mint" width="32" height="32"></a>
+    <a href="https://nobaraproject.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/fedora/fedora-original.svg" alt="Fedora (Nobara Linux)" title="Fedora (Nobara Linux)" width="32" height="32"></a>
     <a href="https://www.android.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/android/android-original.svg" alt="Android" title="Android" width="32" height="32"></a>
   </td></tr>
 </table>
