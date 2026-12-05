@@ -1,0 +1,228 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="1330" viewBox="0 0 480 1330" role="img"><title>WakaTime · all time</title>
+<style>
+text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
+.heading { font-size: 21px; font-weight: 650 }
+.name { font-size: 17px; font-weight: 600 }
+.meta { font-size: 14px; fill: #59636e }
+.surface { fill: #f6f8fa } .track { fill: #dce4ed }
+.hero { fill: white; font-size: 28px; font-weight: 700 }
+.kicker { fill: #e3eeff; font-weight: 600; letter-spacing: .7px }
+.number { font-weight: 700; font-variant-numeric: tabular-nums }
+.score { font-size: 32px; font-weight: 750; font-variant-numeric: tabular-nums }
+.comparison { font-weight: 650; fill: #a13068 }
+.gauge { stroke: #dce4ed } .needle { stroke: #e5484d } .hub { fill: #1f2328 }
+.grade { font-size: 12px; font-weight: 650; fill: #59636e } .pointer { stroke: #1f2328 }
+@media (prefers-color-scheme: dark) {
+  text { fill: #f0f6fc } .meta { fill: #b2becb }
+  .surface { fill: #161b22 } .track { fill: #303b48 }
+  .comparison { fill: #fbbfd6 } .gauge { stroke: #303b48 } .hub { fill: #f0f6fc }
+  .grade { fill: #b2becb } .pointer { stroke: #f0f6fc }
+}
+</style>
+<defs><linearGradient id="ink" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#153f78"/><stop offset="1" stop-color="#55328b"/></linearGradient></defs>
+<rect class="surface" width="480" height="1330" rx="14"/>
+<rect width="480" height="86" rx="14" fill="url(#ink)"/>
+<path d="M335 85 L403 17 L471 85 M376 85 L443 18 L480 55" fill="none" stroke="#aba9ff" stroke-opacity=".26" stroke-width="3"/>
+<text x="18" y="28" class="kicker" text-anchor="start">WAKATIME  ·  ALL TIME</text>
+<text x="18" y="64" class="hero" text-anchor="start">130h 17m tracked</text>
+<text x="18" y="122" class="meta" text-anchor="start">05/12/2026  ·  as of 20:00</text>
+<text x="17" y="157" class="score" text-anchor="start">3h 38m</text>
+<style>.heat { fill: #b54d0b } .heat-line { stroke: #b54d0b } @media (prefers-color-scheme: dark) { .heat { fill: #fbb62d } .heat-line { stroke: #fbb62d } }</style>
+<path d="M298 176A62 62 0 0 1 422 176" fill="none" class="gauge" stroke-width="2.5"/>
+<line x1="309.0" y1="176.0" x2="298.0" y2="176.0" stroke="#8995a6" stroke-width="2.5" stroke-linecap="round"/>
+<text x="323.0" y="180.0" class="meta" text-anchor="middle">0</text>
+<line x1="304.2" y1="171.6" x2="298.2" y2="171.1" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="304.7" y1="167.2" x2="298.8" y2="166.3" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="305.5" y1="162.9" x2="299.7" y2="161.5" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="306.7" y1="158.7" x2="301.0" y2="156.8" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="312.9" y1="156.5" x2="302.7" y2="152.3" stroke="#8995a6" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="310.1" y1="150.6" x2="304.8" y2="147.9" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="312.3" y1="146.7" x2="307.1" y2="143.6" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="314.7" y1="143.1" x2="309.8" y2="139.6" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="317.4" y1="139.6" x2="312.9" y2="135.7" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="323.9" y1="139.9" x2="316.2" y2="132.2" stroke="#8995a6" stroke-width="2.5" stroke-linecap="round"/>
+<text x="333.8" y="153.8" class="meta" text-anchor="middle">50</text>
+<line x1="323.6" y1="133.4" x2="319.7" y2="128.9" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="327.1" y1="130.7" x2="323.6" y2="125.8" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="330.7" y1="128.3" x2="327.6" y2="123.1" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="334.6" y1="126.1" x2="331.9" y2="120.8" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="340.5" y1="128.9" x2="336.3" y2="118.7" stroke="#8995a6" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="342.7" y1="122.7" x2="340.8" y2="117.0" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="346.9" y1="121.5" x2="345.5" y2="115.7" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="351.2" y1="120.7" x2="350.3" y2="114.8" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="355.6" y1="120.2" x2="355.1" y2="114.2" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="360.0" y1="125.0" x2="360.0" y2="114.0" stroke="#8995a6" stroke-width="2.5" stroke-linecap="round"/>
+<text x="360.0" y="143.0" class="meta" text-anchor="middle">100</text>
+<line x1="364.4" y1="120.2" x2="364.9" y2="114.2" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="368.8" y1="120.7" x2="369.7" y2="114.8" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="373.1" y1="121.5" x2="374.5" y2="115.7" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="377.3" y1="122.7" x2="379.2" y2="117.0" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="379.5" y1="128.9" x2="383.7" y2="118.7" stroke="#8995a6" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="385.4" y1="126.1" x2="388.1" y2="120.8" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="389.3" y1="128.3" x2="392.4" y2="123.1" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="392.9" y1="130.7" x2="396.4" y2="125.8" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="396.4" y1="133.4" x2="400.3" y2="128.9" stroke="#8995a6" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="396.1" y1="139.9" x2="403.8" y2="132.2" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
+<text x="386.2" y="153.8" class="meta" text-anchor="middle">150</text>
+<line x1="402.6" y1="139.6" x2="407.1" y2="135.7" stroke="#e5484d" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="405.3" y1="143.1" x2="410.2" y2="139.6" stroke="#e5484d" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="407.7" y1="146.7" x2="412.9" y2="143.6" stroke="#e5484d" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="409.9" y1="150.6" x2="415.2" y2="147.9" stroke="#e5484d" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="407.1" y1="156.5" x2="417.3" y2="152.3" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="413.3" y1="158.7" x2="419.0" y2="156.8" stroke="#e5484d" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="414.5" y1="162.9" x2="420.3" y2="161.5" stroke="#e5484d" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="415.3" y1="167.2" x2="421.2" y2="166.3" stroke="#e5484d" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="415.8" y1="171.6" x2="421.8" y2="171.1" stroke="#e5484d" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="411.0" y1="176.0" x2="422.0" y2="176.0" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
+<text x="397.0" y="180.0" class="meta" text-anchor="middle">200</text>
+<path d="M403.8 132.2 A62 62 0 0 1 422 176" fill="none" stroke="#e5484d" stroke-width="3" stroke-linecap="round"/>
+<line x1="360" y1="176" x2="411.2" y2="166.8" class="heat-line" stroke-width="4" stroke-linecap="round"/>
+<circle cx="360" cy="176" r="7" class="hub"/>
+<circle cx="360" cy="176" r="2.5" fill="#e5484d"/>
+<text x="360" y="202" class="comparison heat" text-anchor="middle">189% of your daily average</text>
+<text x="18" y="184" class="comparison heat" text-anchor="start">↑ 89% increase</text>
+<text x="18" y="206" class="meta" text-anchor="start">Daily average 2h 10m</text>
+<rect x="18" y="218" width="3" height="54" rx="1.5" fill="#8175d6"/>
+<text x="30" y="230" class="meta" text-anchor="start">Best day</text>
+<text x="30" y="253" class="name number" text-anchor="start">27/08/2026</text>
+<text x="30" y="272" class="meta" text-anchor="start">23 hrs 48 mins</text>
+<rect x="244" y="218" width="3" height="54" rx="1.5" fill="#8175d6"/>
+<text x="256" y="230" class="meta" text-anchor="start">Estimated AI spend</text>
+<text x="256" y="253" class="name number" text-anchor="start">2,348,799,219 VND</text>
+<text x="256" y="272" class="meta" text-anchor="start">$89,206</text>
+<rect x="18" y="294" width="3" height="35" rx="1.5" fill="#8175d6"/>
+<text x="30" y="306" class="meta" text-anchor="start">AI sessions</text>
+<text x="30" y="329" class="name number" text-anchor="start">1,013</text>
+<rect x="244" y="294" width="3" height="35" rx="1.5" fill="#8175d6"/>
+<text x="256" y="306" class="meta" text-anchor="start">AI prompts</text>
+<text x="256" y="329" class="name number" text-anchor="start">1,033</text>
+<rect x="18" y="351" width="3" height="35" rx="1.5" fill="#8175d6"/>
+<text x="30" y="363" class="meta" text-anchor="start">Total tokens</text>
+<text x="30" y="386" class="name number" text-anchor="start">72,412,613,844</text>
+<rect x="244" y="351" width="3" height="35" rx="1.5" fill="#8175d6"/>
+<text x="256" y="363" class="meta" text-anchor="start">Output tokens</text>
+<text x="256" y="386" class="name number" text-anchor="start">158,249,862</text>
+<text x="16" y="432" class="name" text-anchor="start">Line changes</text>
+<text x="16" y="454" class="" text-anchor="start">AI</text>
+<rect class="track" x="240" y="444" width="145" height="8" rx="4"/>
+<rect fill="#a85492" x="240" y="444" width="144.0" height="8" rx="4"/>
+<text x="464" y="454" class="meta" text-anchor="end">74,894</text>
+<text x="16" y="476" class="" text-anchor="start">Human</text>
+<rect class="track" x="240" y="466" width="145" height="8" rx="4"/>
+<rect fill="#a85492" x="240" y="466" width="1.0" height="8" rx="4"/>
+<text x="464" y="476" class="meta" text-anchor="end">543</text>
+<text x="16" y="512" class="name" text-anchor="start">AI model line changes</text>
+<text x="16" y="534" class="" text-anchor="start">GPT</text>
+<rect class="track" x="240" y="524" width="145" height="8" rx="4"/>
+<rect fill="#765bc7" x="240" y="524" width="130.3" height="8" rx="4"/>
+<text x="464" y="534" class="meta" text-anchor="end">67,290</text>
+<text x="16" y="556" class="" text-anchor="start">Opus</text>
+<rect class="track" x="240" y="546" width="145" height="8" rx="4"/>
+<rect fill="#765bc7" x="240" y="546" width="10.0" height="8" rx="4"/>
+<text x="464" y="556" class="meta" text-anchor="end">5,180</text>
+<text x="16" y="578" class="" text-anchor="start">Sonnet</text>
+<rect class="track" x="240" y="568" width="145" height="8" rx="4"/>
+<rect fill="#765bc7" x="240" y="568" width="4.2" height="8" rx="4"/>
+<text x="464" y="578" class="meta" text-anchor="end">2,165</text>
+<text x="16" y="600" class="" text-anchor="start">S</text>
+<rect class="track" x="240" y="590" width="145" height="8" rx="4"/>
+<rect fill="#765bc7" x="240" y="590" width="0.4" height="8" rx="4"/>
+<text x="464" y="600" class="meta" text-anchor="end">211</text>
+<text x="16" y="622" class="" text-anchor="start">DeepSeek</text>
+<rect class="track" x="240" y="612" width="145" height="8" rx="4"/>
+<rect fill="#765bc7" x="240" y="612" width="0.1" height="8" rx="4"/>
+<text x="464" y="622" class="meta" text-anchor="end">48</text>
+<text x="16" y="658" class="name" text-anchor="start">Languages</text>
+<text x="16" y="680" class="" text-anchor="start">Markdown</text>
+<rect class="track" x="240" y="670" width="145" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="670" width="70.6" height="8" rx="4"/>
+<text x="464" y="680" class="meta" text-anchor="end">49%</text>
+<text x="16" y="702" class="" text-anchor="start">Python</text>
+<rect class="track" x="240" y="692" width="145" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="692" width="22.8" height="8" rx="4"/>
+<text x="464" y="702" class="meta" text-anchor="end">16%</text>
+<text x="16" y="724" class="" text-anchor="start">JSON</text>
+<rect class="track" x="240" y="714" width="145" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="714" width="11.1" height="8" rx="4"/>
+<text x="464" y="724" class="meta" text-anchor="end">8%</text>
+<text x="16" y="746" class="" text-anchor="start">Git Config</text>
+<rect class="track" x="240" y="736" width="145" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="736" width="4.9" height="8" rx="4"/>
+<text x="464" y="746" class="meta" text-anchor="end">3%</text>
+<text x="16" y="768" class="" text-anchor="start">Kotlin</text>
+<rect class="track" x="240" y="758" width="145" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="758" width="2.8" height="8" rx="4"/>
+<text x="464" y="768" class="meta" text-anchor="end">2%</text>
+<text x="16" y="790" class="" text-anchor="start">Other</text>
+<rect class="track" x="240" y="780" width="145" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="780" width="24.4" height="8" rx="4"/>
+<text x="464" y="790" class="meta" text-anchor="end">17%</text>
+<text x="16" y="826" class="name" text-anchor="start">Editors</text>
+<text x="16" y="848" class="" text-anchor="start">Codex Vscode</text>
+<rect class="track" x="240" y="838" width="145" height="8" rx="4"/>
+<rect fill="#895cc7" x="240" y="838" width="100.9" height="8" rx="4"/>
+<text x="464" y="848" class="meta" text-anchor="end">70%</text>
+<text x="16" y="870" class="" text-anchor="start">Claude Code</text>
+<rect class="track" x="240" y="860" width="145" height="8" rx="4"/>
+<rect fill="#895cc7" x="240" y="860" width="32.0" height="8" rx="4"/>
+<text x="464" y="870" class="meta" text-anchor="end">22%</text>
+<text x="16" y="892" class="" text-anchor="start">VS Code</text>
+<rect class="track" x="240" y="882" width="145" height="8" rx="4"/>
+<rect fill="#895cc7" x="240" y="882" width="8.8" height="8" rx="4"/>
+<text x="464" y="892" class="meta" text-anchor="end">6%</text>
+<text x="16" y="914" class="" text-anchor="start">Antigravity Desktop</text>
+<rect class="track" x="240" y="904" width="145" height="8" rx="4"/>
+<rect fill="#895cc7" x="240" y="904" width="2.5" height="8" rx="4"/>
+<text x="464" y="914" class="meta" text-anchor="end">2%</text>
+<text x="16" y="936" class="" text-anchor="start">Opencode Cli</text>
+<rect class="track" x="240" y="926" width="145" height="8" rx="4"/>
+<rect fill="#895cc7" x="240" y="926" width="0.4" height="8" rx="4"/>
+<text x="464" y="936" class="meta" text-anchor="end">0%</text>
+<text x="16" y="972" class="name" text-anchor="start">Projects</text>
+<text x="16" y="994" class="" text-anchor="start">Internship-project</text>
+<rect class="track" x="240" y="984" width="145" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="984" width="61.7" height="8" rx="4"/>
+<text x="464" y="994" class="meta" text-anchor="end">43%</text>
+<text x="16" y="1016" class="" text-anchor="start">linux-chatgpt-edition</text>
+<rect class="track" x="240" y="1006" width="145" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="1006" width="19.8" height="8" rx="4"/>
+<text x="464" y="1016" class="meta" text-anchor="end">14%</text>
+<text x="16" y="1038" class="" text-anchor="start">Mincecraft-mods-chatgpt</text>
+<rect class="track" x="240" y="1028" width="145" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="1028" width="14.2" height="8" rx="4"/>
+<text x="464" y="1038" class="meta" text-anchor="end">10%</text>
+<text x="16" y="1060" class="" text-anchor="start">wikiepeidia</text>
+<rect class="track" x="240" y="1050" width="145" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="1050" width="13.0" height="8" rx="4"/>
+<text x="464" y="1060" class="meta" text-anchor="end">9%</text>
+<text x="16" y="1082" class="" text-anchor="start">ANSER_AI_Logistics</text>
+<rect class="track" x="240" y="1072" width="145" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="1072" width="8.3" height="8" rx="4"/>
+<text x="464" y="1082" class="meta" text-anchor="end">6%</text>
+<text x="16" y="1104" class="" text-anchor="start">Other projects</text>
+<rect class="track" x="240" y="1094" width="145" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="1094" width="28.0" height="8" rx="4"/>
+<text x="464" y="1104" class="meta" text-anchor="end">19%</text>
+<text x="16" y="1140" class="name" text-anchor="start">Categories</text>
+<text x="16" y="1162" class="" text-anchor="start">AI Coding</text>
+<rect class="track" x="240" y="1152" width="145" height="8" rx="4"/>
+<rect fill="#bc6941" x="240" y="1152" width="142.4" height="8" rx="4"/>
+<text x="464" y="1162" class="meta" text-anchor="end">98%</text>
+<text x="16" y="1184" class="" text-anchor="start">Coding</text>
+<rect class="track" x="240" y="1174" width="145" height="8" rx="4"/>
+<rect fill="#bc6941" x="240" y="1174" width="1.3" height="8" rx="4"/>
+<text x="464" y="1184" class="meta" text-anchor="end">1%</text>
+<text x="16" y="1206" class="" text-anchor="start">Writing Docs</text>
+<rect class="track" x="240" y="1196" width="145" height="8" rx="4"/>
+<rect fill="#bc6941" x="240" y="1196" width="1.3" height="8" rx="4"/>
+<text x="464" y="1206" class="meta" text-anchor="end">1%</text>
+<text x="16" y="1228" class="" text-anchor="start">Writing Tests</text>
+<rect class="track" x="240" y="1218" width="145" height="8" rx="4"/>
+<rect fill="#bc6941" x="240" y="1218" width="0.1" height="8" rx="4"/>
+<text x="464" y="1228" class="meta" text-anchor="end">0%</text>
+<text x="16" y="1264" class="name" text-anchor="start">Operating systems</text>
+<text x="16" y="1286" class="" text-anchor="start">Windows</text>
+<rect class="track" x="240" y="1276" width="145" height="8" rx="4"/>
+<rect fill="#5270ba" x="240" y="1276" width="145.0" height="8" rx="4"/>
+<text x="464" y="1286" class="meta" text-anchor="end">100%</text>
+</svg>
