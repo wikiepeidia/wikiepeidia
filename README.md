@@ -52,16 +52,25 @@ Here are some ideas to get you started
 ## Languages and tools
 
 <table>
-  <tr><th align="left">Languages</th><td>
-    <a href="https://www.python.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/python/python-original.svg" alt="Python" title="Python" width="32" height="32"></a>
-    <a href="https://dev.java/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/java/java-original.svg" alt="Java" title="Java" width="32" height="32"></a>
-    <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/javascript/javascript-original.svg" alt="JavaScript" title="JavaScript" width="32" height="32"></a>
-    <a href="https://www.typescriptlang.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/typescript/typescript-original.svg" alt="TypeScript" title="TypeScript" width="32" height="32"></a>
-  </td></tr>
   <tr><th align="left">Frontend</th><td>
     <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/html5/html5-original.svg" alt="HTML" title="HTML" width="32" height="32"></a>
     <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/css/css-original.svg" alt="CSS" title="CSS" width="32" height="32"></a>
+    <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/javascript/javascript-original.svg" alt="JavaScript" title="JavaScript" width="32" height="32"></a>
+    <a href="https://www.typescriptlang.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/typescript/typescript-original.svg" alt="TypeScript" title="TypeScript" width="32" height="32"></a>
     <a href="https://vuejs.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/vuejs/vuejs-original.svg" alt="Vue" title="Vue" width="32" height="32"></a>
+  </td></tr>
+  <tr><th align="left">Backend</th><td>
+    <a href="https://www.python.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/python/python-original.svg" alt="Python" title="Python" width="32" height="32"></a>
+    <a href="https://dev.java/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/java/java-original.svg" alt="Java" title="Java" width="32" height="32"></a>
+  </td></tr>
+  <tr><th align="left">Database</th><td>
+    <a href="https://www.postgresql.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/postgresql/postgresql-original.svg" alt="PostgreSQL" title="PostgreSQL" width="32" height="32"></a>
+    <a href="https://neon.com/"><img src="images/neon.svg" alt="Neon Postgres" title="Neon Postgres" width="32" height="32"></a>
+  </td></tr>
+  <tr><th align="left">Testing</th><td>
+    <a href="https://docs.pytest.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/pytest/pytest-original.svg" alt="pytest" title="pytest" width="32" height="32"></a>
+    <a href="https://junit.org/junit5/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/junit/junit-original.svg" alt="JUnit 5" title="JUnit 5" width="32" height="32"></a>
+    <a href="https://gradle.org/"><img src="images/gradle-tile.svg" alt="Gradle" title="Gradle" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Development tools</th><td>
     <a href="https://code.visualstudio.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/vscode/vscode-original.svg" alt="VS Code" title="VS Code" width="32" height="32"></a>
@@ -81,13 +90,16 @@ Here are some ideas to get you started
   <tr><th align="left">Local AI tooling</th><td>
     <a href="https://ollama.com/"><img src="images/ollama-tile.svg" alt="Ollama" title="Ollama" width="32" height="32"></a> <a href="https://github.com/ggml-org/llama.cpp"><img src="images/llama-cpp-tile.svg" alt="llama.cpp" title="llama.cpp" width="32" height="32"></a> <a href="https://huggingface.co/docs/hub/gguf"><img src="images/gguf-tile.svg" alt="GGUF" title="GGUF" width="32" height="32"></a> <a href="https://github.com/unslothai/unsloth"><img src="images/unsloth-tile.svg" alt="Unsloth" title="Unsloth" width="32" height="32"></a> <a href="https://github.com/huggingface/peft"><img src="images/lora-tile.svg" alt="LoRA / QLoRA (PEFT)" title="LoRA / QLoRA fine-tuning (PEFT)" width="32" height="32"></a> <a href="https://pytorch.org/docs/stable/generated/torch.optim.AdamW.html"><img src="images/adamw-tile.svg" alt="AdamW optimizer" title="AdamW optimizer" width="32" height="32"></a>
   </td></tr>
+  <tr><th align="left">Containers &amp; virtualization</th><td>
+    <a href="https://www.docker.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/docker/docker-original.svg" alt="Docker" title="Docker" width="32" height="32"></a>
+    <a href="https://learn.microsoft.com/windows/wsl/"><img src="images/wsl-tile.svg" alt="Windows Subsystem for Linux (WSL)" title="Windows Subsystem for Linux (WSL)" width="32" height="32"></a>
+    <a href="https://www.vmware.com/"><img src="images/vmware-tile.svg" alt="VMware" title="VMware" width="32" height="32"></a>
+    <a href="https://www.virtualbox.org/"><img src="images/virtualbox-tile.svg" alt="VirtualBox" title="VirtualBox" width="32" height="32"></a>
+  </td></tr>
   <tr><th align="left">Operating systems</th><td>
     <a href="https://www.microsoft.com/windows/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/windows11/windows11-original.svg" alt="Windows" title="Windows" width="32" height="32"></a>
     <a href="https://www.linux.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/linux/linux-original.svg" alt="Linux" title="Linux" width="32" height="32"></a>
-  </td></tr>
-  <tr><th align="left">Database</th><td>
-    <a href="https://www.postgresql.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/postgresql/postgresql-original.svg" alt="PostgreSQL" title="PostgreSQL" width="32" height="32"></a>
-    <a href="https://neon.com/"><img src="images/neon.svg" alt="Neon Postgres" title="Neon Postgres" width="32" height="32"></a>
+    <a href="https://www.android.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/android/android-original.svg" alt="Android" title="Android" width="32" height="32"></a>
   </td></tr>
 </table>
 
