@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Vast.ai</title>
+  <rect width="32" height="32" rx="7" fill="#1D4ED8"/>
+  <path d="M6.5 8.5 16 24.5 25.5 8.5h-4.4L16 17.6 10.9 8.5Z" fill="#FFFFFF"/>
+  <polygon points="13.5,8.5 18.5,8.5 16,13" fill="#38BDF8"/>
+</svg>

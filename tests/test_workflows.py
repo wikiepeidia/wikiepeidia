@@ -230,7 +230,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
                     if f:
                         tile_bg = f
                         continue
-                if tag in ("path", "circle", "polygon", "ellipse", "polyline", "rect", "g"):
+                if tag in ("path", "circle", "polygon", "ellipse", "polyline", "rect", "g", "text"):
                     for attr in ("fill", "stroke", "color"):
                         f = norm(el.attrib.get(attr, ""))
                         if f:
