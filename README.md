@@ -82,6 +82,8 @@ Here are some ideas to get you started
   <tr><th align="left">Development tools</th><td>
     <a href="https://code.visualstudio.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/vscode/vscode-original.svg" alt="VS Code" title="VS Code" width="32" height="32"></a>
     <a href="https://git-scm.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/git/git-original.svg" alt="Git" title="Git" width="32" height="32"></a>
+    <a href="https://scratch.mit.edu/users/phamtheminh/"><img src="images/scratch-cat.svg" alt="Scratch" title="Scratch" width="32" height="32"></a>
+    <a href="https://developer.android.com/studio"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/androidstudio/androidstudio-original.svg" alt="Android Studio" title="Android Studio" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Shells &amp; terminals</th><td>
     <a href="https://www.gnu.org/software/bash/"><img src="images/bash-tile.svg" alt="Bash" title="Bash (.sh)" width="32" height="32"></a>
