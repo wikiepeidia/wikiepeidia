@@ -62,10 +62,13 @@ Here are some ideas to get you started
   <tr><th align="left">Backend</th><td>
     <a href="https://www.python.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/python/python-original.svg" alt="Python" title="Python" width="32" height="32"></a>
     <a href="https://dev.java/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/java/java-original.svg" alt="Java" title="Java" width="32" height="32"></a>
+    <a href="https://kotlinlang.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/kotlin/kotlin-original.svg" alt="Kotlin" title="Kotlin" width="32" height="32"></a>
+    <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/csharp/csharp-original.svg" alt="C#" title="C#" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Database</th><td>
     <a href="https://www.postgresql.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/postgresql/postgresql-original.svg" alt="PostgreSQL" title="PostgreSQL" width="32" height="32"></a>
     <a href="https://neon.com/"><img src="images/neon.svg" alt="Neon Postgres" title="Neon Postgres" width="32" height="32"></a>
+    <a href="https://www.sqlite.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/sqlite/sqlite-original.svg" alt="SQLite" title="SQLite" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Testing</th><td>
     <a href="https://docs.pytest.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/pytest/pytest-original.svg" alt="pytest" title="pytest" width="32" height="32"></a>
