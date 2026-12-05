@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Windows Subsystem for Linux (WSL)</title>
+  <defs>
+    <linearGradient id="wsl-body" x1="20.9" y1="28.7" x2="160.5" y2="270.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0078d3"/>
+      <stop offset="1" stop-color="#0c5aa5"/>
+    </linearGradient>
+    <radialGradient id="wsl-beak-dark" cx="96.6" cy="162.9" r="40.6" gradientTransform="translate(-28.3 259.5) rotate(-90) scale(1 .767)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c86508"/>
+      <stop offset="1" stop-color="#bf6009"/>
+    </radialGradient>
+    <radialGradient id="wsl-beak-light" cx="96.5" cy="154.8" r="40.4" gradientTransform="translate(-2.7 251.3) rotate(-90) scale(1 .641)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ef8506"/>
+      <stop offset="1" stop-color="#ed7e03"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(31.5 0)">
+    <path fill="url(#wsl-body)" d="M96.5 0C149.76 0 193 43.24 193 96.5V246c0 5.52-4.48 10-10 10H10c-5.52 0-10-4.48-10-10V96.5C0 43.24 43.24 0 96.5 0Z"/>
+    <circle fill="#ffffff" cx="56.5" cy="87.11" r="32"/>
+    <circle fill="#ffffff" cx="136.5" cy="87.11" r="32"/>
+    <path fill="#ffffff" d="M88.5 87.11h-64v80.78c0 35.24 28.57 63.8 63.8 63.8h.2V87.11Z"/>
+    <path fill="#ffffff" d="M104.5 87.11h64v80.78c0 35.24-28.57 63.8-63.8 63.8h-.2V87.11Z"/>
+    <path fill="#ffffff" d="M75.96 178.01h40.75v48.45H75.96Z"/>
+    <circle fill="#000000" cx="56.5" cy="96.11" r="16.3"/>
+    <circle fill="#000000" cx="136.5" cy="96.11" r="16.3"/>
+    <circle fill="url(#wsl-beak-dark)" cx="96.5" cy="151.91" r="32"/>
+    <path fill="url(#wsl-beak-light)" d="M64.5 149.48c0-14.94 13.16-29.21 32-29.37 19.08-.16 32 16.88 32 29.37 0 0-11.55 7.63-32 7.63s-32-7.63-32-7.63Z"/>
+    <path fill="#ffc700" d="M24.5 160.25c0 19.29-2.59 71.86 71.96 71.86s72.04-50.84 72.04-72.35c0 0-14.9 53.93-72.04 53.93s-71.96-53.44-71.96-53.44Z"/>
+  </g>
+</svg>
