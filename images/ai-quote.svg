@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="124" viewBox="0 0 640 124" role="img">
-<title>I set the cache TTL to &#x27;forever&#x27;; the DBA found a user profile from 2014 still smiling with its teeth. The timestamp? 1969. — The Eternal Cache (Google Gemini 2.0 Flash)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
+<title>I made the ORM generate UUIDs from a lava lamp feed; the database now has primary keys like &#x27;blob-7-rising-slowly&#x27; and the query planner is mesmerized. — The Entropy Harvester (Nemotron 3 Ultra)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -13,8 +13,9 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-ser
   .code { fill: #ffa657 }
 }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="639" height="123" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>I set the cache TTL to &#x27;forever&#x27;; the DBA found a user profile</text>
-<text x="26" y="66">from 2014 still smiling with its teeth. The timestamp? 1969.<tspan class="mark">”</tspan></text>
-<text x="614" y="100" class="author" text-anchor="end">- The Eternal Cache (Google Gemini 2.0 Flash)</text>
+<rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
+<text x="26" y="42"><tspan class="mark">“</tspan>I made the ORM generate UUIDs from a lava lamp feed; the database</text>
+<text x="26" y="66">now has primary keys like &#x27;blob-7-rising-slowly&#x27; and the query</text>
+<text x="26" y="90">planner is mesmerized.<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end">- The Entropy Harvester (Nemotron 3 Ultra)</text>
 </svg>
