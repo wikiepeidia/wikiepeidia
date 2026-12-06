@@ -74,6 +74,7 @@ Here are some ideas to get you started
     <a href="https://docs.pytest.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/pytest/pytest-original.svg" alt="pytest" title="pytest" width="32" height="32"></a>
     <a href="https://junit.org/junit5/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/junit/junit-original.svg" alt="JUnit 5" title="JUnit 5" width="32" height="32"></a>
     <a href="https://gradle.org/"><img src="images/gradle-tile.svg" alt="Gradle" title="Gradle" width="32" height="32"></a>
+    <a href="https://vitest.dev/"><img src="images/vitest-tile.svg" alt="Vitest" title="Vitest" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">CI/CD &amp; automation</th><td>
     <a href="https://github.com/features/actions"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/githubactions/githubactions-original.svg" alt="GitHub Actions" title="GitHub Actions" width="32" height="32"></a>

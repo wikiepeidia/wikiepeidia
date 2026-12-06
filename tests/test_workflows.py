@@ -297,6 +297,24 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
                 high, low = luminance("#FFFFFF"), luminance(tile)
                 self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
 
+    def test_vitest_tile_keeps_its_two_brand_colours_readable_on_the_dark_tile(self):
+        readme = README_PATH.read_text(encoding="utf8")
+        self.assertIn('<img src="images/vitest-tile.svg" alt="Vitest" title="Vitest" width="32" height="32">', readme)
+        svg = (REPO_ROOT / "images" / "vitest-tile.svg").read_text(encoding="utf8")
+        self.assertIn("<title>Vitest</title>", svg)
+
+        def luminance(colour):
+            rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
+            rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+        tile = re.search(r'<rect width="32" height="32" rx="7" fill="(#[0-9A-Fa-f]{6})"/>', svg).group(1)
+        brand = set(re.findall(r'<path[^>]*fill="(#[0-9A-Fa-f]{6})"', svg))
+        self.assertEqual(brand, {"#729B1B", "#FCC72B"})  # Vitest's official green and yellow
+        for colour in brand:
+            high, low = sorted((luminance(colour), luminance(tile)), reverse=True)
+            self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5, colour)
+
     def test_readme_generated_card_urls_match_workflow_branches(self):
         readme = README_PATH.read_text(encoding="utf8")
 
