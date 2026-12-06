@@ -297,7 +297,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
                 high, low = luminance("#FFFFFF"), luminance(tile)
                 self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
 
-    def test_vitest_tile_keeps_its_two_brand_colours_readable_on_the_dark_tile(self):
+    def test_vitest_tile_is_light_and_its_colours_stay_readable(self):
         readme = README_PATH.read_text(encoding="utf8")
         self.assertIn('<img src="images/vitest-tile.svg" alt="Vitest" title="Vitest" width="32" height="32">', readme)
         svg = (REPO_ROOT / "images" / "vitest-tile.svg").read_text(encoding="utf8")
@@ -310,7 +310,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
 
         tile = re.search(r'<rect width="32" height="32" rx="7" fill="(#[0-9A-Fa-f]{6})"/>', svg).group(1)
         brand = set(re.findall(r'<path[^>]*fill="(#[0-9A-Fa-f]{6})"', svg))
-        self.assertEqual(brand, {"#729B1B", "#FCC72B"})  # Vitest's official green and yellow
+        self.assertEqual(brand, {"#3F6212", "#854D0E"})  # Vitest's green and yellow, deepened for a light tile
         for colour in brand:
             high, low = sorted((luminance(colour), luminance(tile)), reverse=True)
             self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5, colour)
