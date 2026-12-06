@@ -87,6 +87,13 @@ Here are some ideas to get you started
     <a href="https://scratch.mit.edu/users/phamtheminh/"><img src="images/scratch-cat.svg" alt="Scratch" title="Scratch" width="32" height="32"></a>
     <a href="https://developer.android.com/studio"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/androidstudio/androidstudio-original.svg" alt="Android Studio" title="Android Studio" width="32" height="32"></a>
   </td></tr>
+  <tr><th align="left">Productivity tools</th><td>
+    <a href="https://www.canva.com/"><img src="images/canva-tile.svg" alt="Canva" title="Canva" width="32" height="32"></a>
+    <a href="https://www.microsoft365.com/"><img src="images/office-tile.svg" alt="Microsoft Office" title="Microsoft Office" width="32" height="32"></a>
+    <a href="https://pandoc.org/"><img src="images/pandoc-tile.svg" alt="Pandoc" title="Pandoc" width="32" height="32"></a>
+    <a href="https://www.latex-project.org/"><img src="images/latex-tile.svg" alt="LaTeX" title="LaTeX" width="32" height="32"></a>
+    <a href="https://ffmpeg.org/"><img src="images/ffmpeg-tile.svg" alt="FFmpeg" title="FFmpeg" width="32" height="32"></a>
+  </td></tr>
   <tr><th align="left">Shells &amp; terminals</th><td>
     <a href="https://www.gnu.org/software/bash/"><img src="images/bash-tile.svg" alt="Bash" title="Bash (.sh)" width="32" height="32"></a>
     <a href="https://www.zsh.org/"><img src="images/zsh-tile.svg" alt="Zsh" title="Zsh" width="32" height="32"></a>

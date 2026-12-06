@@ -275,6 +275,28 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
                         f"{rel}: fails WCAG 3.0:1 on GitHub Dark (#0d1117) — add a tile or dark-mode CSS",
                     )
 
+    def test_productivity_tools_row_is_accessible_in_light_and_dark_mode(self):
+        readme = README_PATH.read_text(encoding="utf8")
+        row = re.search(r'<th align="left">Productivity tools</th><td>(.*?)</td>', readme, re.S).group(1)
+        images = re.findall(r'<img src="(images/[^"]+)" alt="([^"]+)" title="([^"]+)" width="32" height="32">', row)
+        self.assertEqual([alt for _, alt, _ in images], ["Canva", "Microsoft Office", "Pandoc", "LaTeX", "FFmpeg"])
+
+        def luminance(colour):
+            rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
+            rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+        for src, alt, title in images:
+            svg = (REPO_ROOT / src).read_text(encoding="utf8")
+            with self.subTest(icon=alt):
+                self.assertEqual(alt, title)
+                self.assertIn(f"<title>{alt}</title>", svg)  # screen readers and hover text
+                self.assertNotIn("<script", svg)
+                # An opaque tile with a white glyph reads the same on a light or a dark page
+                tile = re.search(r'<rect width="32" height="32" rx="7" fill="(#[0-9A-Fa-f]{6})"/>', svg).group(1)
+                high, low = luminance("#FFFFFF"), luminance(tile)
+                self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
+
     def test_readme_generated_card_urls_match_workflow_branches(self):
         readme = README_PATH.read_text(encoding="utf8")
 
