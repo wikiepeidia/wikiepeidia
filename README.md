@@ -142,17 +142,26 @@ Here are some ideas to get you started
 
 ## Socials
 
-<p>
-  <a href="https://www.github.com/wikiepeidia"><img src="images/social/github.svg" alt="GitHub" title="GitHub" width="32" height="32"></a>
-  <a href="https://www.gitlab.com/wikiepeidia"><img src="images/social/gitlab.svg" alt="GitLab" title="GitLab" width="32" height="32"></a>
-  <a href="https://www.x.com/wikiepeidia"><img src="images/social/x.svg" alt="X" title="X" width="32" height="32"></a>
-  <a href="https://www.threads.net/@pham.theminh"><img src="images/social/threads.svg" alt="Threads" title="Threads" width="32" height="32"></a>
-  <a href="https://www.twitch.tv/wikiepeidia"><img src="images/social/twitch.svg" alt="Twitch" title="Twitch" width="32" height="32"></a>
-  <a href="https://www.youtube.com/@wikiepeidia"><img src="images/social/youtube.svg" alt="YouTube" title="YouTube" width="32" height="32"></a>
-  <a href="https://discord.com/users/wikiepeidia"><img src="images/social/discord.svg" alt="Discord" title="Discord" width="32" height="32"></a>
-  <a href="https://www.facebook.com/phamtheminh.intelcorei9"><img src="images/social/facebook.svg" alt="Facebook" title="Facebook" width="32" height="32"></a>
-  <a href="https://huggingface.co/wikiepeidia"><img src="images/hugging-face-tile.svg" alt="Hugging Face" title="Hugging Face" width="32" height="32"></a>
-</p>
+<table>
+  <tr><th scope="row" align="left">Social media</th><td>
+    <a href="https://www.facebook.com/phamtheminh.intelcorei9"><img src="images/social/facebook.svg" alt="Facebook" title="Facebook" width="32" height="32"></a>
+    <a href="https://www.x.com/wikiepeidia"><img src="images/social/twitter.svg" alt="Twitter" title="Twitter (classic logo)" width="32" height="32"></a>
+    <a href="https://www.x.com/wikiepeidia"><img src="images/social/x.svg" alt="X" title="X" width="32" height="32"></a>
+    <a href="https://discord.com/users/wikiepeidia"><img src="images/social/discord.svg" alt="Discord" title="Discord" width="32" height="32"></a>
+    <a href="https://www.threads.net/@pham.theminh"><img src="images/social/threads.svg" alt="Threads" title="Threads" width="32" height="32"></a>
+    <a href="https://instagram.com/pham.theminh"><img src="images/social/instagram.svg" alt="Instagram" title="Instagram" width="32" height="32"></a>
+  </td></tr>
+  <tr><th scope="row" align="left">Video &amp; streaming</th><td>
+    <a href="https://www.twitch.tv/wikiepeidia"><img src="images/social/twitch.svg" alt="Twitch" title="Twitch" width="32" height="32"></a>
+    <a href="https://www.youtube.com/@wikiepeidia"><img src="images/social/youtube.svg" alt="YouTube" title="YouTube" width="32" height="32"></a>
+  </td></tr>
+  <tr><th scope="row" align="left">Developer profiles</th><td>
+    <a href="https://www.github.com/wikiepeidia"><img src="images/social/github.svg" alt="GitHub" title="GitHub" width="32" height="32"></a>
+    <a href="https://www.gitlab.com/wikiepeidia"><img src="images/social/gitlab.svg" alt="GitLab" title="GitLab" width="32" height="32"></a>
+    <a href="https://scratch.mit.edu/users/phamtheminh/"><img src="images/social/scratch.svg" alt="Scratch" title="Scratch projects" width="60" height="32"></a>
+    <a href="https://huggingface.co/wikiepeidia"><img src="images/hugging-face-tile.svg" alt="Hugging Face" title="Hugging Face" width="32" height="32"></a>
+  </td></tr>
+</table>
 
 ## Support Me
 
