@@ -175,13 +175,11 @@ Here are some ideas to get you started
 
 <table>
   <tr><th scope="row" align="left">Currently playing</th><td>
-<pre>
-&lt;div class="currently-playing"&gt;
-  &lt;img src="{{ game.cover }}" alt="undefined"
-  &lt;h3&gt;{{ game.title }}&lt;/h4&gt;
-  &lt;p&gt;Hours played: NaN&lt;/p
-&lt;/dvi
-</pre>
+    &lt;div class="currently-playing"&gt;<br>
+    &nbsp;&nbsp;&lt;img src="{{ game.cover }}" alt="undefined"<br>
+    &nbsp;&nbsp;&lt;h3&gt;{{ game.title }}&lt;/h4&gt;<br>
+    &nbsp;&nbsp;&lt;p&gt;Hours played: NaN&lt;/p<br>
+    &lt;/dvi
   </td></tr>
   <tr><th scope="row" align="left">Developing</th><td>
     <a href="https://create.roblox.com/"><img src="images/games/roblox-studio.svg" alt="Roblox Studio" title="Roblox Studio" width="32" height="32"></a>
