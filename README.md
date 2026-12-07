@@ -187,7 +187,7 @@ Here are some ideas to get you started
     <a href="https://www.beamng.com/game/"><img src="images/games/beamng.png" alt="BeamNG.drive" title="BeamNG.drive" width="32" height="32"></a>
     <a href="https://floatingsandbox.com/"><img src="images/games/floating-sandbox.png" alt="Floating Sandbox" title="Floating Sandbox" width="32" height="32"></a>
     <a href="https://www.google.com/"><img src="images/games/google-search.svg" alt="Google Search" title="Google Search" width="32" height="32"></a>
-    <a href="https://images.google.com/"><img src="images/games/google-images.svg" alt="Google Images" title="Google Images" width="32" height="32"></a>
+    <a href="https://images.google.com/"><img src="images/games/google-images.svg" alt="Google Images" title="Google Images" width="72" height="32"></a>
     <a href="https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin"><img src="images/games/gboard.svg" alt="Gboard" title="Gboard" width="32" height="32"></a>
     <a href="https://translate.google.com/"><img src="images/games/google-translate.svg" alt="Google Translate" title="Google Translate" width="32" height="32"></a>
     <a href="https://en.wikipedia.org/wiki/Chatbot"><img src="images/games/ai-chatbot.svg" alt="AI chatbots (all of them)" title="AI chatbots (all of them)" width="32" height="32"></a>
