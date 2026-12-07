@@ -333,6 +333,22 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
                 self.assertTrue((REPO_ROOT / "images" / src).is_file())
         self.assertIn("<!-- Crossed-out icon: I know it, but rarely use it. -->", readme)  # legend for code readers only
 
+    def test_games_section_sits_after_socials_with_accessible_icons(self):
+        readme = README_PATH.read_text(encoding="utf8")
+        self.assertLess(readme.index("## Socials"), readme.index("## Games"))
+        self.assertLess(readme.index("## Games"), readme.index("## Support Me"))
+        games = readme[readme.index("## Games"):readme.index("## Support Me")]
+        for row in ("Currently playing", "Developing", "Sandbox playground", "Nostalgic"):
+            self.assertIn(f">{row}</th>", games)
+        self.assertIn("failed to render", games)
+        images = re.findall(r'<img src="(images/games/[^"]+)" alt="([^"]+)" title="([^"]+)"', games)
+        self.assertEqual(len(images), 12)
+        for src, alt, title in images:
+            with self.subTest(icon=alt):
+                self.assertEqual(alt, title)
+                self.assertTrue((REPO_ROOT / src).is_file())
+        self.assertNotIn("images/scratch-cat.svg", readme)  # moved from Development tools into Games, crossed
+
     def test_readme_generated_card_urls_match_workflow_branches(self):
         readme = README_PATH.read_text(encoding="utf8")
 
