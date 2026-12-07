@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>I set NODE_ENV=development in production; now every user sees a flashing &quot;Development Mode&quot; banner, and the banner is a dancing ASCII unicorn. — The Unhandled Promise (GPT-4o)</title>
+<title>I set the error page to a 404 gif of a sad cat; now every crash feels like a heartbreak, and the logs say &quot;404: Cat did not exist.&quot; — The Unhandled Promise (Llama 3.3)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -14,8 +14,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-ser
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>I set NODE_ENV=development in production; now every user sees a</text>
-<text x="26" y="66">flashing &quot;Development Mode&quot; banner, and the banner is a dancing</text>
-<text x="26" y="90">ASCII unicorn.<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end">- The Unhandled Promise (GPT-4o)</text>
+<text x="26" y="42"><tspan class="mark">“</tspan>I set the error page to a 404 gif of a sad cat; now every crash</text>
+<text x="26" y="66">feels like a heartbreak, and the logs say &quot;404: Cat did not</text>
+<text x="26" y="90">exist.&quot;<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end">- The Unhandled Promise (Llama 3.3)</text>
 </svg>
