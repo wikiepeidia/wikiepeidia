@@ -327,7 +327,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
         for src, name in (("android-studio-rare-tile.svg", "Android Studio"), ("virtualbox-rare-tile.svg", "VirtualBox"),
                           ("ios-rare-tile.svg", "iOS"), ("ipados-rare-tile.svg", "iPadOS"),
                           ("pixel-experience-rare.png", "PixelExperience"), ("crdroid-rare.png", "crDroid"),
-                          ("lineageos-rare.png", "LineageOS")):
+                          ("lineageos-rare.png", "LineageOS"), ("ollama-rare-tile.svg", "Ollama")):
             with self.subTest(tool=name):
                 self.assertIn(f'<img src="images/{src}" alt="{name} (rarely used)" title="{name} (rarely used)"', readme)
                 self.assertTrue((REPO_ROOT / "images" / src).is_file())
