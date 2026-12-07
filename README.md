@@ -89,7 +89,7 @@ Here are some ideas to get you started
     <a href="https://code.visualstudio.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/vscode/vscode-original.svg" alt="VS Code" title="VS Code" width="32" height="32"></a>
     <a href="https://git-scm.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/git/git-original.svg" alt="Git" title="Git" width="32" height="32"></a>
     <a href="https://scratch.mit.edu/users/phamtheminh/"><img src="images/scratch-cat.svg" alt="Scratch" title="Scratch" width="32" height="32"></a>
-    <a href="https://developer.android.com/studio"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/androidstudio/androidstudio-original.svg" alt="Android Studio" title="Android Studio" width="32" height="32"></a>
+    <a href="https://developer.android.com/studio"><img src="images/android-studio-rare-tile.svg" alt="Android Studio (rarely used)" title="Android Studio (rarely used)" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Productivity tools</th><td>
     <a href="https://www.canva.com/"><img src="images/canva-tile.svg" alt="Canva" title="Canva" width="32" height="32"></a>
@@ -128,7 +128,8 @@ Here are some ideas to get you started
     <a href="https://www.docker.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/docker/docker-original.svg" alt="Docker" title="Docker" width="32" height="32"></a>
     <a href="https://learn.microsoft.com/windows/wsl/"><img src="images/wsl-tile.svg" alt="Windows Subsystem for Linux (WSL)" title="Windows Subsystem for Linux (WSL)" width="32" height="32"></a>
     <a href="https://www.vmware.com/"><img src="images/vmware-tile.svg" alt="VMware" title="VMware" width="32" height="32"></a>
-    <a href="https://www.virtualbox.org/"><img src="images/virtualbox-tile.svg" alt="VirtualBox" title="VirtualBox" width="32" height="32"></a>
+    <a href="https://www.virtualbox.org/"><img src="images/virtualbox-rare-tile.svg" alt="VirtualBox (rarely used)" title="VirtualBox (rarely used)" width="32" height="32"></a>
+    <a href="https://www.qemu.org/"><img src="images/qemu-tile.svg" alt="QEMU" title="QEMU" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Operating systems</th><td>
     <a href="https://www.microsoft.com/windows/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/windows11/windows11-original.svg" alt="Windows" title="Windows" width="32" height="32"></a>
@@ -137,9 +138,11 @@ Here are some ideas to get you started
     <a href="https://nobaraproject.org/"><img src="images/nobara-tile.svg" alt="Nobara Linux" title="Nobara Linux" width="32" height="32"></a>
     <a href="https://www.samsung.com/us/apps/one-ui/"><img src="images/one-ui.png" alt="Samsung One UI" title="Samsung One UI" width="32" height="32"></a>
     <a href="https://www.mi.com/global/hyperos/"><img src="images/hyperos.png" alt="Xiaomi HyperOS" title="Xiaomi HyperOS" width="32" height="32"></a>
-    <a href="https://github.com/PixelExperience"><img src="images/pixel-experience.png" alt="PixelExperience" title="PixelExperience" width="32" height="32"></a>
-    <a href="https://crdroid.net/"><img src="images/crdroid.png" alt="crDroid" title="crDroid" width="32" height="32"></a>
-    <a href="https://lineageos.org/"><img src="images/lineageos.png" alt="LineageOS" title="LineageOS" width="32" height="32"></a>
+    <a href="https://github.com/PixelExperience"><img src="images/pixel-experience-rare.png" alt="PixelExperience (rarely used)" title="PixelExperience (rarely used)" width="32" height="32"></a>
+    <a href="https://crdroid.net/"><img src="images/crdroid-rare.png" alt="crDroid (rarely used)" title="crDroid (rarely used)" width="32" height="32"></a>
+    <a href="https://lineageos.org/"><img src="images/lineageos-rare.png" alt="LineageOS (rarely used)" title="LineageOS (rarely used)" width="32" height="32"></a>
+    <a href="https://www.apple.com/ios/"><img src="images/ios-rare-tile.svg" alt="iOS (rarely used)" title="iOS (rarely used)" width="32" height="32"></a>
+    <a href="https://www.apple.com/ipados/"><img src="images/ipados-rare-tile.svg" alt="iPadOS (rarely used)" title="iPadOS (rarely used)" width="32" height="32"></a>
   </td></tr>
 </table>
 

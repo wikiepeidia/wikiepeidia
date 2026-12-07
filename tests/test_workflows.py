@@ -324,6 +324,13 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
                 svg = (REPO_ROOT / "images" / f"{slug}-rare-tile.svg").read_text(encoding="utf8")
                 ET.fromstring(svg)
                 self.assertIn('stroke="#DC2626"', svg)
+        for src, name in (("android-studio-rare-tile.svg", "Android Studio"), ("virtualbox-rare-tile.svg", "VirtualBox"),
+                          ("ios-rare-tile.svg", "iOS"), ("ipados-rare-tile.svg", "iPadOS"),
+                          ("pixel-experience-rare.png", "PixelExperience"), ("crdroid-rare.png", "crDroid"),
+                          ("lineageos-rare.png", "LineageOS")):
+            with self.subTest(tool=name):
+                self.assertIn(f'<img src="images/{src}" alt="{name} (rarely used)" title="{name} (rarely used)"', readme)
+                self.assertTrue((REPO_ROOT / "images" / src).is_file())
         self.assertIn("<!-- Crossed-out icon: I know it, but rarely use it. -->", readme)  # legend for code readers only
 
     def test_readme_generated_card_urls_match_workflow_branches(self):
