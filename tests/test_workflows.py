@@ -315,6 +315,17 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
             high, low = sorted((luminance(colour), luminance(tile)), reverse=True)
             self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5, colour)
 
+    def test_rarely_used_tools_are_crossed_out_and_say_so(self):
+        readme = README_PATH.read_text(encoding="utf8")
+        for slug, name in (("rust", "Rust"), ("lua", "Lua"), ("make", "Make.com")):
+            with self.subTest(tool=name):
+                label = f"{name} (rarely used)"
+                self.assertIn(f'<img src="images/{slug}-rare-tile.svg" alt="{label}" title="{label}"', readme)
+                svg = (REPO_ROOT / "images" / f"{slug}-rare-tile.svg").read_text(encoding="utf8")
+                ET.fromstring(svg)
+                self.assertIn('stroke="#DC2626"', svg)
+        self.assertIn("Crossed-out icon: I know it, but rarely use it.", readme)  # not colour or shape alone
+
     def test_readme_generated_card_urls_match_workflow_branches(self):
         readme = README_PATH.read_text(encoding="utf8")
 
