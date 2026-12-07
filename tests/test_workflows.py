@@ -340,7 +340,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
         games = readme[readme.index("## Games"):readme.index("## Support Me")]
         for row in ("Currently playing", "Developing", "Sandbox playground", "Nostalgic"):
             self.assertIn(f">{row}</th>", games)
-        self.assertIn("failed to render", games)
+        self.assertIn("&lt;/dvi", games)  # the deliberately broken snippet is escaped, not real markup
         images = re.findall(r'<img src="(images/games/[^"]+)" alt="([^"]+)" title="([^"]+)"', games)
         self.assertEqual(len(images), 12)
         self.assertNotRegex(readme, r'=""\w')  # a broken attribute such as width=""72"
