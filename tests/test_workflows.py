@@ -324,7 +324,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
                 svg = (REPO_ROOT / "images" / f"{slug}-rare-tile.svg").read_text(encoding="utf8")
                 ET.fromstring(svg)
                 self.assertIn('stroke="#DC2626"', svg)
-        self.assertIn("Crossed-out icon: I know it, but rarely use it.", readme)  # not colour or shape alone
+        self.assertIn("<!-- Crossed-out icon: I know it, but rarely use it. -->", readme)  # legend for code readers only
 
     def test_readme_generated_card_urls_match_workflow_branches(self):
         readme = README_PATH.read_text(encoding="utf8")

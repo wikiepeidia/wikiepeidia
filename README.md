@@ -142,7 +142,7 @@ Here are some ideas to get you started
   </td></tr>
 </table>
 
-<sub>❌ Crossed-out icon: I know it, but rarely use it.</sub>
+<!-- Crossed-out icon: I know it, but rarely use it. -->
 
 ## Socials
 
