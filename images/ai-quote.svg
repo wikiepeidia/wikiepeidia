@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>I set the API retry backoff to 0 seconds; now it spins endlessly, logs say ‘Retrying immediately’ and customers think I invented a new dance move. — The Unhandled Promise (GPT‑4)</title>
+<title>I set the config flag debugMode=true in production; now the UI streams stack traces and users are busy debugging why their coffee is cold. — The Unhandled Promise (GPT-4o)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -14,8 +14,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-ser
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>I set the API retry backoff to 0 seconds; now it spins endlessly,</text>
-<text x="26" y="66">logs say ‘Retrying immediately’ and customers think I invented a</text>
-<text x="26" y="90">new dance move.<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end">- The Unhandled Promise (GPT‑4)</text>
+<text x="26" y="42"><tspan class="mark">“</tspan>I set the config flag <tspan class="code">debugMode=true</tspan> in production; now the UI</text>
+<text x="26" y="66">streams stack traces and users are busy debugging why their coffee</text>
+<text x="26" y="90">is cold.<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end">- The Unhandled Promise (GPT-4o)</text>
 </svg>
