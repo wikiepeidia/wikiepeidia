@@ -88,7 +88,6 @@ Here are some ideas to get you started
   <tr><th align="left">Development tools</th><td>
     <a href="https://code.visualstudio.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/vscode/vscode-original.svg" alt="VS Code" title="VS Code" width="32" height="32"></a>
     <a href="https://git-scm.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/git/git-original.svg" alt="Git" title="Git" width="32" height="32"></a>
-    <a href="https://scratch.mit.edu/users/phamtheminh/"><img src="images/scratch-cat.svg" alt="Scratch" title="Scratch" width="32" height="32"></a>
     <a href="https://developer.android.com/studio"><img src="images/android-studio-rare-tile.svg" alt="Android Studio (rarely used)" title="Android Studio (rarely used)" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Productivity tools</th><td>
@@ -156,6 +155,7 @@ Here are some ideas to get you started
     <a href="https://www.x.com/wikiepeidia"><img src="images/social/twitter.svg" alt="Twitter" title="Twitter (classic logo)" width="32" height="32"></a>
     <a href="https://www.x.com/wikiepeidia"><img src="images/social/x.svg" alt="X" title="X" width="32" height="32"></a>
     <a href="https://discord.com/users/wikiepeidia"><img src="images/social/discord.svg" alt="Discord" title="Discord" width="32" height="32"></a>
+    <a href="https://www.roblox.com/users/186311650/profile"><img src="images/games/roblox.svg" alt="Roblox" title="Roblox" width="32" height="32"></a>
     <a href="https://www.threads.net/@pham.theminh"><img src="images/social/threads.svg" alt="Threads" title="Threads" width="32" height="32"></a>
     <a href="https://instagram.com/pham.theminh"><img src="images/social/instagram.svg" alt="Instagram" title="Instagram" width="32" height="32"></a>
   </td></tr>
@@ -168,6 +168,32 @@ Here are some ideas to get you started
     <a href="https://www.gitlab.com/wikiepeidia"><img src="images/social/gitlab.svg" alt="GitLab" title="GitLab" width="32" height="32"></a>
     <a href="https://scratch.mit.edu/users/phamtheminh/"><img src="images/social/scratch.svg" alt="Scratch" title="Scratch projects" width="60" height="32"></a>
     <a href="https://huggingface.co/wikiepeidia"><img src="images/hugging-face-tile.svg" alt="Hugging Face" title="Hugging Face" width="32" height="32"></a>
+  </td></tr>
+</table>
+
+## Games
+
+<table>
+  <tr><th scope="row" align="left">Currently playing</th><td>
+    <code>⚠️ 500 Internal Life Error: &lt;fun&gt; failed to render. Cause: deadline.exe is using 100% of free time.</code>
+  </td></tr>
+  <tr><th scope="row" align="left">Developing</th><td>
+    <a href="https://create.roblox.com/"><img src="images/games/roblox-studio.svg" alt="Roblox Studio" title="Roblox Studio" width="32" height="32"></a>
+    <a href="https://unity.com/"><img src="images/games/unity-rare.svg" alt="Unity (rarely used)" title="Unity (rarely used)" width="32" height="32"></a>
+    <a href="https://godotengine.org/"><img src="images/games/godot-rare.svg" alt="Godot (rarely used)" title="Godot (rarely used)" width="32" height="32"></a>
+    <a href="https://scratch.mit.edu/users/phamtheminh/"><img src="images/games/scratch-rare.svg" alt="Scratch (rarely used)" title="Scratch (rarely used)" width="32" height="32"></a>
+  </td></tr>
+  <tr><th scope="row" align="left">Sandbox playground</th><td>
+    <a href="https://www.beamng.com/game/"><img src="images/games/beamng.png" alt="BeamNG.drive" title="BeamNG.drive" width="32" height="32"></a>
+    <a href="https://floatingsandbox.com/"><img src="images/games/floating-sandbox.png" alt="Floating Sandbox" title="Floating Sandbox" width="32" height="32"></a>
+    <a href="https://www.google.com/"><img src="images/games/google-search.svg" alt="Google Search" title="Google Search" width="32" height="32"></a>
+    <a href="https://images.google.com/"><img src="images/games/google-images.svg" alt="Google Images" title="Google Images" width="32" height="32"></a>
+    <a href="https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin"><img src="images/games/gboard.svg" alt="Gboard" title="Gboard" width="32" height="32"></a>
+    <a href="https://translate.google.com/"><img src="images/games/google-translate.svg" alt="Google Translate" title="Google Translate" width="32" height="32"></a>
+    <a href="https://en.wikipedia.org/wiki/Chatbot"><img src="images/games/ai-chatbot.svg" alt="AI chatbots (all of them)" title="AI chatbots (all of them)" width="32" height="32"></a>
+  </td></tr>
+  <tr><th scope="row" align="left">Nostalgic</th><td>
+    <a href="https://www.roblox.com/games/1537690962/Bee-Swarm-Simulator"><img src="images/games/bee-swarm.png" alt="Bee Swarm Simulator" title="Bee Swarm Simulator" width="32" height="32"></a>
   </td></tr>
 </table>
 

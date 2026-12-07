@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="95.17898101806641" height="100.04156036376953" viewBox="0.3210171699523926 0.3000000357627869 95.17898101806641 100.04156036376953" version="1.1" xml:space="preserve">
-  <!-- Generator: Sketch 52.5 (67469) - http://www.bohemiancoding.com/sketch -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Scratch (rarely used)</title>
+  <rect width="32" height="32" rx="7" fill="#F1F5F9"/>
+  <svg x="3" y="3" width="26" height="26" viewBox="0.3210171699523926 0.3000000357627869 95.17898101806641 100.04156036376953"><!-- Generator: Sketch 52.5 (67469) - http://www.bohemiancoding.com/sketch -->
   <g>
     <title>costume1.1</title>
     <desc>Created with Sketch.</desc>
@@ -38,5 +40,7 @@
         </g>
       </g>
     </g>
-  </g>
+  </g></svg>
+  <path d="M6 6l20 20M26 6L6 26" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M6 6l20 20M26 6L6 26" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round"/>
 </svg>
