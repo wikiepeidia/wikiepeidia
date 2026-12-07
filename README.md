@@ -134,7 +134,7 @@ Here are some ideas to get you started
     <a href="https://www.microsoft.com/windows/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/windows11/windows11-original.svg" alt="Windows" title="Windows" width="32" height="32"></a>
     <a href="https://ubuntu.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/ubuntu/ubuntu-original.svg" alt="Ubuntu" title="Ubuntu" width="32" height="32"></a>
     <a href="https://linuxmint.com/"><img src="images/linux-mint-tile.svg" alt="Linux Mint" title="Linux Mint" width="32" height="32"></a>
-    <a href="https://nobaraproject.org/"><img src="images/nobara-tile.svg" alt="Nobara Linux" title="Nobara Linux" width="32" height="32"></a>
+    <a href="https://nobaraproject.org/"><img src="images/nobara-rare-tile.svg" alt="Nobara Linux (rarely used)" title="Nobara Linux (rarely used)" width="32" height="32"></a>
     <a href="https://www.samsung.com/us/apps/one-ui/"><img src="images/one-ui.png" alt="Samsung One UI" title="Samsung One UI" width="32" height="32"></a>
     <a href="https://www.mi.com/global/hyperos/"><img src="images/hyperos.png" alt="Xiaomi HyperOS" title="Xiaomi HyperOS" width="32" height="32"></a>
     <a href="https://github.com/PixelExperience"><img src="images/pixel-experience-rare.png" alt="PixelExperience (rarely used)" title="PixelExperience (rarely used)" width="32" height="32"></a>
