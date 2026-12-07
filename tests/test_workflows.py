@@ -343,6 +343,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
         self.assertIn("failed to render", games)
         images = re.findall(r'<img src="(images/games/[^"]+)" alt="([^"]+)" title="([^"]+)"', games)
         self.assertEqual(len(images), 12)
+        self.assertNotRegex(readme, r'=""\w')  # a broken attribute such as width=""72"
         for src, alt, title in images:
             with self.subTest(icon=alt):
                 self.assertEqual(alt, title)
