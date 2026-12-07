@@ -64,6 +64,8 @@ Here are some ideas to get you started
     <a href="https://dev.java/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/java/java-original.svg" alt="Java" title="Java" width="32" height="32"></a>
     <a href="https://kotlinlang.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/kotlin/kotlin-original.svg" alt="Kotlin" title="Kotlin" width="32" height="32"></a>
     <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/csharp/csharp-original.svg" alt="C#" title="C#" width="32" height="32"></a>
+    <a href="https://www.rust-lang.org/"><img src="images/rust-rare-tile.svg" alt="Rust (rarely used)" title="Rust (rarely used)" width="32" height="32"></a>
+    <a href="https://www.lua.org/"><img src="images/lua-rare-tile.svg" alt="Lua (rarely used)" title="Lua (rarely used)" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Database</th><td>
     <a href="https://www.postgresql.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/postgresql/postgresql-original.svg" alt="PostgreSQL" title="PostgreSQL" width="32" height="32"></a>
@@ -80,7 +82,7 @@ Here are some ideas to get you started
     <a href="https://github.com/features/actions"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/githubactions/githubactions-original.svg" alt="GitHub Actions" title="GitHub Actions" width="32" height="32"></a>
     <a href="https://yaml.org/"><img src="images/yaml-tile.svg" alt="YAML" title="YAML" width="32" height="32"></a>
     <a href="https://n8n.io/"><img src="images/n8n.svg" alt="n8n" title="n8n" width="32" height="38"></a>
-    <a href="https://www.make.com/"><img src="images/make.svg" alt="Make.com" title="Make.com" width="32" height="32"></a>
+    <a href="https://www.make.com/"><img src="images/make-rare-tile.svg" alt="Make.com (rarely used)" title="Make.com (rarely used)" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Development tools</th><td>
     <a href="https://code.visualstudio.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/vscode/vscode-original.svg" alt="VS Code" title="VS Code" width="32" height="32"></a>
@@ -139,6 +141,8 @@ Here are some ideas to get you started
     <a href="https://lineageos.org/"><img src="images/lineageos.png" alt="LineageOS" title="LineageOS" width="32" height="32"></a>
   </td></tr>
 </table>
+
+<sub>❌ Crossed-out icon: I know it, but rarely use it.</sub>
 
 ## Socials
 
