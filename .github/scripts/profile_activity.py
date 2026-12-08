@@ -68,9 +68,11 @@ def compact_number(value, threshold=100_000_000_000):  # full digits up to 100B:
         return "0"
     if abs(value) < threshold:
         return f"{value:,.0f}" if isinstance(value, float) else f"{value:,}"
-    for unit, scale in (("Q", 10**15), ("T", 10**12), ("B", 10**9), ("M", 10**6), ("K", 10**3)):
+    # Roblox-simulator style suffixes, quadrillion and up: Qd, Qn, Sx, Sp, Oc, No, De
+    units = ("K", "M", "B", "T", "Qd", "Qn", "Sx", "Sp", "Oc", "No", "De")
+    for unit, scale in reversed([(unit, 10**(3 * (i + 1))) for i, unit in enumerate(units)]):
         if abs(value) >= scale:
-            return f"{value / scale:,.1f}{unit}"
+            return f"{value / scale:,.1f}".removesuffix(".0") + unit
     return f"{value:,.0f}" if isinstance(value, float) else f"{value:,}"
 
 
@@ -143,9 +145,12 @@ def rank_needs(counts, index, target):
     """Smallest increase of counts[index] alone that brings the score to target, or None if it never can."""
     def score_with(extra):
         return rank_score(*(count + extra if i == index else count for i, count in enumerate(counts)))
-    low, high = 0, 1_000_000
-    if score_with(high) > target:
-        return None
+    low, high = 0, 1 + max(0, -counts[index])
+    while score_with(high) > target:
+        # Each stat's points level off at its weight; once doubling stops moving the score, no amount is enough.
+        if score_with(2 * high) == score_with(high):
+            return None
+        high *= 2
     while low < high:
         middle = (low + high) // 2
         low, high = (low, middle) if score_with(middle) <= target else (middle + 1, high)
@@ -301,7 +306,8 @@ def rank_panel(body, y, rank, counts):
     within = min(max((upper - score) / (upper - target), 0), 1)
     progress = min(99, math.floor(100 * within + 0.5))  # rounds .5 up, but never claims 100% before it flips
     goal = upcoming or "the top-0% limit"
-    needs = [f"+{amount:,} {name}" for name, i in (("PRs", 1), ("stars", 4), ("commits", 0))
+    # However absurd the amount (819Qn stars), it's shown; a stat that can never get there on its own is left out.
+    needs = [f"+{compact_number(amount, threshold=1_000_000)} {name}" for name, i in (("PRs", 1), ("stars", 4), ("commits", 0))
              if upcoming and (amount := rank_needs(counts, i, target)) is not None]
     # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
     print(f"::notice::README rank {rank}: {progress}% of the way to {goal} (top {score:.2f}%); "
@@ -319,11 +325,6 @@ def rank_panel(body, y, rank, counts):
     note = (f"Any one of these reaches {upcoming}" if needs else
             f"No single stat reaches {upcoming} alone; it takes a mix" if upcoming else "Approaches 0% but never gets there")
     body.append(label(18, y+68 + 20*len(needs), note, "meta"))
-    if upcoming and rank_needs(counts, 0, target) is None:
-        # Commits have nearly hit their 2-point cap; the joke's number changes with every new commit.
-        # If commits alone can't reach the next grade, the grade stays put no matter how many more there are.
-        word = ("billion", "trillion", "quadrillion", "quintillion")[counts[0] % 4]
-        body.append(label(18, y+88 + 20*len(needs), f"+1 {word} commits? Still {rank}", "meta"))
     return y + 140, f", {progress}% of the way to {goal}"
 
 

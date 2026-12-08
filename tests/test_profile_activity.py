@@ -58,9 +58,9 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(pa.compact_number(1234.6), "1,235")
         self.assertEqual(pa.compact_number(999_999_999), "999,999,999")
         self.assertEqual(pa.compact_number(99_999_999_999), "99,999,999,999")  # full digits up to 100B
-        self.assertEqual(pa.compact_number(100_000_000_000), "100.0B")
-        self.assertEqual(pa.compact_number(999_000_000_000_000), "999.0T")
-        self.assertEqual(pa.compact_number(5_000_000_000_000_000), "5.0Q")
+        self.assertEqual(pa.compact_number(100_000_000_000), "100B")
+        self.assertEqual(pa.compact_number(999_000_000_000_000), "999T")
+        self.assertEqual(pa.compact_number(5_000_000_000_000_000), "5Qd")
         self.assertEqual(pa.compact_number(2_500_000, threshold=1_000_000), "2.5M")
         self.assertEqual(pa.compact_number(1_500, threshold=1_000), "1.5K")
         # Threshold < 1000 falls through scale loop cleanly
@@ -197,31 +197,61 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual([pa.rank_needs(counts, i, 25) for i in range(6)], [None] * 6)
         self.assertEqual(pa.readme_rank(counts[0], 10**9, *counts[2:4], 10**9, counts[5]), "A")
         self.assertEqual(pa.readme_rank(*counts[:3], 10**9, *counts[4:]), "B")  # reviews are already maxed
-        # ...so the card jokes about it instead, below the real hint and still inside the 140px panel
+        self.assertIn(">+71 PRs<", "".join(body))
+        self.assertNotIn("commits", "".join(body))  # never reachable alone, so the line is gone
+
+    def test_rank_hint_shows_absurd_amounts_in_short_scale(self):
+        # An A+ profile one hair from S: only stars can still close the gap, and it takes 12 billion of them
+        counts = (4295, 10**6, 10**6, 10**6, 100, 542)
+        self.assertEqual(pa.readme_rank(*counts), "A+")
+        needed = pa.rank_needs(counts, 4, 1)
+        self.assertEqual(needed, 12_179_758_695)  # far past the old 1,000,000 search cap
+        bump = lambda extra: (*counts[:4], counts[4] + extra, counts[5])
+        self.assertEqual(pa.readme_rank(*bump(needed)), "S")
+        self.assertEqual(pa.readme_rank(*bump(needed - 1)), "A+")
+        log, body = io.StringIO(), []
+        with contextlib.redirect_stdout(log):
+            pa.rank_panel(body, 196, "A+", counts)
+        self.assertIn("needs +12.2B stars", log.getvalue())
         text = "".join(body)
-        self.assertIn(">+1 trillion commits? Still B<", text)  # 2389 % 4 == 1
-        self.assertLess(text.index("Any one of these reaches B+"), text.index("trillion"))
-        joke_y = int(re.search(r'y="(\d+)"[^>]*>\+1 trillion', text).group(1))
-        self.assertLessEqual(joke_y, 196 + 128)
+        self.assertIn(">+12.2B stars<", text)
+        self.assertIn("Any one of these reaches S", text)
+        self.assertNotIn("PRs<", text)  # PRs are maxed: no amount helps, so no line
+        self.assertNotIn("commits<", text)
 
-    def test_commit_joke_escalates_and_stays_honest(self):
-        def joke(counts, rank):
-            with contextlib.redirect_stdout(io.StringIO()):
-                body = []
-                pa.rank_panel(body, 196, rank, counts)
-            found = re.search(r">\+1 (\w+) commits\? Still ([^<]+)<", "".join(body))
-            return found and found.groups()
+    def test_rank_needs_finite_vs_never(self):
+        zero = (0,) * 6
+        # Stars and followers approach their cap slowly, so the amount can grow without limit...
+        tiny = [pa.rank_needs((10**6,) * 4 + (0, 10**18), 4, limit) for limit in (1, 1e-3, 1e-6, 1e-9)]
+        self.assertEqual(tiny, sorted(tiny))
+        self.assertGreater(tiny[-1], 10**12)  # trillions of stars for the last sliver
+        # ...but commits, PRs, issues and reviews halve their remaining gap every median, so they hit
+        # the float ceiling quickly: either a modest number or never
+        self.assertLess(pa.rank_needs(zero, 0, 100 * (1 - 2 / 12) + 1e-9), 60_000)
+        # Floats round 2^-49.5 away, so the full 2 points land at ~49k commits (same as the real card's JS)...
+        self.assertLess(pa.rank_needs(zero, 0, 100 * (1 - 2 / 12)), 60_000)
+        self.assertIsNone(pa.rank_needs(zero, 0, 100 * (1 - 2 / 12) - 1e-9))  # ...but anything past them: never
+        self.assertLess(pa.rank_needs(zero, 1, 100 * (1 - 3 / 12) + 1e-9), 3_000)
+        self.assertIsNone(pa.rank_needs(zero, 4, 50))  # stars alone top out at 4 of the 6 points B+ needs
+        self.assertIsNone(pa.rank_needs((10**9,) * 6, 4, 0))  # a score of 0 is never reached
+        self.assertEqual(pa.rank_needs((-50, -5, -5, -5, -5, -5), 4, 87.5), pa.rank_needs(zero, 4, 87.5) + 5)
 
-        rest = (18, 20, 52, 10, 2)
-        # Every new commit moves to the next number word, and the "Still B" is true even at 10**18 more
-        for commits, word, power in [(2388, "billion", 9), (2389, "trillion", 12),
-                                     (2390, "quadrillion", 15), (2391, "quintillion", 18)]:
-            with self.subTest(commits=commits):
-                self.assertEqual(joke((commits, *rest), "B"), (word, "B"))
-                self.assertEqual(pa.readme_rank(commits + 10**power, *rest), "B")
-        self.assertIsNone(joke((2237, 16, 20, 25, 10, 1), "B-"))  # +601 commits still reach B: a real hint, no joke
-        self.assertIsNone(joke((0,) * 6, "C"))  # from zero, commits alone do reach C+
-        self.assertIsNone(joke((10**9,) * 6, "S"))  # nothing left to joke about past S
+    def test_rank_hint_number_format(self):
+        fmt = lambda n: pa.compact_number(n, threshold=1_000_000)
+        self.assertEqual(fmt(601), "601")
+        self.assertEqual(fmt(999_999), "999,999")  # full digits below a million
+        self.assertEqual(fmt(1_000_000), "1M")
+        self.assertEqual(fmt(100 * 10**9), "100B")
+        self.assertEqual(fmt(900 * 10**12), "900T")
+        self.assertEqual(fmt(5 * 10**15), "5Qd")
+        self.assertEqual(fmt(819 * 10**18), "819Qn")
+        self.assertEqual(fmt(12 * 10**21), "12Sx")
+        self.assertEqual(fmt(3 * 10**24), "3Sp")
+        self.assertEqual(fmt(4 * 10**27), "4Oc")
+        self.assertEqual(fmt(7 * 10**30), "7No")
+        self.assertEqual(fmt(2 * 10**33), "2De")
+        self.assertEqual(fmt(10**36), "1,000De")  # past decillion it just keeps counting decillions
+        self.assertEqual(fmt(12_179_758_695), "12.2B")
 
     def test_rank_progress_outliers(self):
         def shown(rank, score):
@@ -861,7 +891,7 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         stats = pa.summary_stats(days)
         self.assertEqual(len(stats["projects"]), 100)
         body = pa.banner("WAKATIME  ·  ALL TIME", "10h 0m tracked")
-        with patch.object(pa, "spend_vnd", return_value="1.3Q VND"):
+        with patch.object(pa, "spend_vnd", return_value="1.3Qd VND"):
             public = {f"project-<special>&-{i:03d}-".casefold() + "x" * 30 for i in range(10)}
             y = pa.waka_breakdown(body, 118, stats,
                                   public_repos=public)
@@ -870,9 +900,9 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         svg_path = Path("images/metrics-wakatime.svg")
         root = _parse_svg(svg_path)
         svg_text = svg_path.read_text(encoding="utf8")
-        self.assertIn("3.0Q", svg_text)
-        self.assertIn("999.0T", svg_text)
-        self.assertIn("1.3Q VND", svg_text)
+        self.assertIn("3Qd", svg_text)
+        self.assertIn("999T", svg_text)
+        self.assertIn("1.3Qd VND", svg_text)
         self.assertIn('class="meta" text-anchor="start">$50,000,000,000<', svg_text)  # USD as WakaTime reports it
         # Whole dollars with ordinary half-up rounding
         for usd, shown in [(89152.30, "$89,152"), (89152.50, "$89,153"), (2.5, "$3"), (0.49, "$0"), (0.5, "$1")]:
