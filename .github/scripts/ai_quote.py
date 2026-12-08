@@ -20,7 +20,7 @@ Pick one specific thing a developer did and the unexpected consequence. Put the 
 Dry, petty, or absurd is fine. Skip stock jokes about caffeine, Friday deploys, and bugs being features.
 Code is optional. Use {codeblock: ...} for one short inline snippet only when the literal code is the punchline.
 Keep the quote under 170 characters.
-For "author", reveal your actual AI model name inside a short funny byline or persona that fits the joke (for example: "I am an AI - GPT OSS 120B", "The Unhandled Promise (Llama 3.3)", or a chaotic AI alias if unknown).
+For "author", write "Nickname (Model)" in under 50 characters: a short funny nickname that fits the joke, then your actual model name in parentheses (for example: "The Unhandled Promise (GPT OSS 120B)" or "Crazy Fallback Neon (Gemini 4 Neon)"). Never start it with "I am an AI".
 Return only a JSON object with two strings: {"quote":"...","author":"..."}. No explanation or Markdown fences."""
 
 USER_PROMPT = "Write today's quote. Use a different premise and punchline from the recent quotes below."
@@ -37,22 +37,78 @@ GROQ_MODELS = (
 )
 
 
-def recent_quotes():
-    """Read the titles of the last 24 published cards (about a day of hourly quotes), including older SVGs."""
-    ref = "refs/remotes/origin/ai-quote-output"
-    commits = subprocess.run(["git", "log", "-24", "--format=%H", ref, "--", "images/ai-quote.svg"],
-                             capture_output=True)
-    history = []
-    for commit in commits.stdout.decode("ascii").splitlines():
-        blob = subprocess.run(["git", "show", f"{commit}:images/ai-quote.svg"], capture_output=True)
-        if blob.returncode == 0:
-            try:
-                title = ElementTree.fromstring(blob.stdout).findtext("{http://www.w3.org/2000/svg}title")
-            except ElementTree.ParseError:
-                continue
-            if title:
-                history.append(title.rsplit(" — ", 1)[0][:220])
-    return history
+OUTPUT_REF = "refs/remotes/origin/ai-quote-output"
+ARCHIVE_PATH = Path("images/ai-quotes.json")
+# Most runs re-show an archived quote; only this share (or a small archive) asks an API for a new one.
+NEW_QUOTE_CHANCE = 0.25
+MIN_ARCHIVE = 12
+SVG_NS = "{http://www.w3.org/2000/svg}"
+
+
+def _git_show(path, commit=OUTPUT_REF):
+    blob = subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True)
+    return blob.stdout if blob.returncode == 0 else None
+
+
+def card_from_svg(svg_bytes):
+    """(quote, author) from a rendered card, with inline code turned back into {codeblock: ...}."""
+    try:
+        root = ElementTree.fromstring(svg_bytes)
+    except (ElementTree.ParseError, TypeError):
+        return None
+    title = root.findtext(f"{SVG_NS}title") or ""
+    if " — " not in title:
+        return None
+    lines = []
+    for text in root.iter(f"{SVG_NS}text"):
+        if text.get("class") == "author":
+            continue
+        parts = [text.text or ""]
+        for span in text:
+            if span.get("class") == "code":
+                parts.append("{codeblock: " + (span.text or "") + "}")
+            elif span.get("class") != "mark":
+                parts.append(span.text or "")
+            parts.append(span.tail or "")
+        lines.append("".join(parts).strip())
+    quote = " ".join(line for line in lines if line)
+    return (quote, title.rsplit(" — ", 1)[1]) if quote else None
+
+
+def load_archive():
+    """Every quote published so far, oldest first: the archive file, or rebuilt once from the card history."""
+    saved = _git_show(ARCHIVE_PATH.as_posix())
+    if saved:
+        try:
+            return [(str(q), _byline(str(a), "")) for q, a in json.loads(saved)]
+        except (ValueError, TypeError):
+            print("::warning::Quote archive unreadable; rebuilding it from the card history.")
+    commits = subprocess.run(["git", "log", "--reverse", "--format=%H", OUTPUT_REF, "--", "images/ai-quote.svg"],
+                             capture_output=True).stdout.decode("ascii").split()
+    archive, seen = [], set()
+    for commit in commits:
+        card = card_from_svg(_git_show("images/ai-quote.svg", commit))
+        card = card and (card[0], _byline(card[1], ""))  # old cards said "I am an AI - Model"
+        if card and comparable_quote(card[0]) not in seen and card not in FALLBACK_QUOTES:
+            seen.add(comparable_quote(card[0]))
+            archive.append(card)
+    return archive
+
+
+def choose_quote(archive, current=None, rng=None):
+    """Usually rotate an archived quote; now and then ask an API for a new one and archive it."""
+    rng = rng or random
+    if len(archive) < MIN_ARCHIVE or rng.random() < NEW_QUOTE_CHANCE:
+        quote, author, from_api = fetch_ai_quote(rng, history=[q for q, _ in archive])
+        if from_api:
+            archive.append((quote, author))
+            return quote, author, "new"
+        if not archive:
+            return quote, author, "fallback"
+    shown = comparable_quote(current or "")
+    pool = [card for card in archive if comparable_quote(card[0]) != shown] or archive
+    quote, author = rng.choice(pool)
+    return quote, author, "rotated"
 
 
 def comparable_quote(text):
@@ -117,6 +173,17 @@ def _friendly_model(model_name):
     return " ".join(parts) or str(model_name)
 
 
+def _byline(author, model_name):
+    """The model's own "Nickname (Model)" byline, or one built for it when it skipped or fluffed it."""
+    author = _strip_quotes(author)
+    model = _friendly_model(model_name)
+    legacy = re.match(r"(?i)^i\s+am\s+an\s+ai\b\W*(.*)$", author)
+    if legacy:
+        rest = legacy.group(1).strip() or model
+        return rest if "(" in rest else f"Self-Aware Autocomplete ({rest})"
+    return author or f"Anonymous Autocomplete ({model})"
+
+
 def _strip_think_tags(text):
     cleaned = re.sub(r"<think>[\s\S]*?</think>", "", text, flags=re.IGNORECASE).strip()
     # If a reasoning model was truncated mid-<think>, discard the incomplete thought block
@@ -162,7 +229,7 @@ def parse_quote_payload(raw_content, model_name=""):
             return None
         raw_author = obj.get("author")
         author = _strip_quotes(raw_author) if isinstance(raw_author, str) else ""
-        return quote[:220], (author or f"I am an AI - {_friendly_model(model_name)}")[:80]
+        return quote[:220], _byline(author, model_name)[:80]
 
     # Fallback: plain text "Quote — Author"
     lines = [line.strip() for line in candidate.splitlines() if line.strip()]
@@ -180,7 +247,7 @@ def parse_quote_payload(raw_content, model_name=""):
         author = ""
     if not quote:
         return None
-    return quote[:220], (author or f"I am an AI - {_friendly_model(model_name)}")[:80]
+    return quote[:220], _byline(author, model_name)[:80]
 
 
 def tokenize_quote(text):
@@ -338,7 +405,7 @@ def fetch_ai_quote(rng=None, history=()):
 
     for name, url, key, model, extra in candidates:
         try:
-            quote, author = call_provider(name, url, key, model, extra, history)
+            quote, author = call_provider(name, url, key, model, extra, list(history)[-24:])  # prompt: last day only
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
@@ -405,11 +472,17 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
 
 
 def main():
-    quote, author, from_api = fetch_ai_quote(history=recent_quotes())
+    archive = load_archive()
+    current = card_from_svg(_git_show("images/ai-quote.svg"))
+    quote, author, source = choose_quote(archive, current and current[0])
+    print(f"::notice::AI quote: {source} ({len(archive)} archived).")
     render_quote_svg(quote, author)
+    ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    ARCHIVE_PATH.write_text(json.dumps(archive, ensure_ascii=False, indent=0) + "\n", encoding="utf8")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
-            print(f"from_api={'true' if from_api else 'false'}", file=output)
+            print(f"from_api={'true' if source == 'new' else 'false'}", file=output)
+            print(f"publish={'false' if source == 'fallback' else 'true'}", file=output)
 
 
 if __name__ == "__main__":
