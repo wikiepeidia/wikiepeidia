@@ -323,7 +323,7 @@ def rank_panel(body, y, rank, counts):
                        f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
     # One lever per line; any single one is enough on its own.
     body.extend(label(18, y+66 + 20*i, need, "comparison progress") for i, need in enumerate(needs))
-    note = (f"Any one of these reaches {upcoming}" + (" (∞ = never, lol)" if finite < len(levers) else "") if finite else
+    note = (f"Any one of these reaches {upcoming}" if finite else
             f"No single stat reaches {upcoming} alone; it takes a mix" if upcoming else "Approaches 0% but never gets there")
     body.append(label(18, y+68 + 20*len(needs), note, "meta"))
     return y + 140, f", {progress}% of the way to {goal}"
