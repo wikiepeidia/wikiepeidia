@@ -5,6 +5,7 @@ import os
 import random
 import re
 import subprocess
+import unicodedata
 from difflib import SequenceMatcher
 from xml.etree import ElementTree
 from html import escape
@@ -294,6 +295,25 @@ def tokenize_quote(text):
     return segments or [(False, text)]
 
 
+def _display_width(text):
+    """Estimate monospace-column width so East-Asian wide glyphs wrap cleanly inside the 640px card."""
+    return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
+
+
+def _split_wide(token, max_chars):
+    chunks, cur, width = [], [], 0
+    for ch in token:
+        w = 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+        if cur and width + w > max_chars:
+            chunks.append("".join(cur))
+            cur, width = [], 0
+        cur.append(ch)
+        width += w
+    if cur:
+        chunks.append("".join(cur))
+    return chunks
+
+
 def _wrap_segments(segments, max_chars=66):
     """Wrap (is_code, value) segments into SVG lines preserving code spans."""
     tokens = []
@@ -323,14 +343,13 @@ def _wrap_segments(segments, max_chars=66):
                 current.append((False, " "))
                 line_len += 1
             continue
-        if len(token) > max_chars:
+        needed = _display_width(token)
+        if needed > max_chars:
             if current:
                 flush()
-            for start in range(0, len(token), max_chars):
-                chunk = token[start:start + max_chars]
+            for chunk in _split_wide(token, max_chars):
                 lines.append([(is_code, chunk)])
             continue
-        needed = len(token)
         if current and line_len + needed > max_chars:
             flush()
         current.append((is_code, token))
@@ -459,7 +478,11 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
                 spans.append(escape(part))
         if idx == len(lines) - 1:
             spans.append('<tspan class="mark">”</tspan>')
-        elements.append(f'<text x="26" y="{y}">{"".join(spans)}</text>')
+        plain_line = "".join(part for _, part in line_tokens)
+        est_px = sum(16 if unicodedata.east_asian_width(c) in ("W", "F") else (12.5 if c in "MW" else 8.8)
+                     for c in plain_line)
+        fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if est_px > 580 else ""
+        elements.append(f'<text x="26" y="{y}"{fit}>{"".join(spans)}</text>')
 
     elements.append(f'<text x="{width - 26}" y="{author_y}" class="author" text-anchor="end">'
                     f'{escape(author_line)}</text>')

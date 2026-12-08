@@ -83,6 +83,11 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(pa.duration(3600), "1h 0m")
         self.assertEqual(pa.duration(3665), "1h 1m")
         self.assertEqual(pa.duration(100_000_000), "27,777h 46m")
+        self.assertEqual(pa.duration(999 * 10**12), "277.5 Billion hrs")
+        self.assertEqual(pa.duration(float("nan")), "0 sec")
+        self.assertEqual(pa.duration(float("inf")), "0 sec")
+        self.assertEqual(pa.duration(None), "0 sec")
+        self.assertEqual(pa.duration(True), "0 sec")
 
     def test_rank_matches_upstream_calculate_rank_tests(self):
         # Every case in github-readme-stats tests/calculateRank.test.js. Those without all_commits use a
@@ -290,6 +295,65 @@ class TestFormattingAndRank(unittest.TestCase):
         finite = [needs[prs] for prs in range(flip, 120)]
         self.assertEqual(finite, sorted(finite, reverse=True))  # each extra PR only ever lowers it
         self.assertEqual(finite[-1], 0)  # enough PRs reach B+ by themselves
+
+    def test_stat_jump_smoke_tests_ulps_millillion_commits_singular_and_zero_bar(self):
+        """Smoke tests for dynamic stat jumps: +1k followers, +100M/+999Mi commits, 12.1B star ULP, and 0% bar."""
+        def panel_state(counts):
+            rank = pa.readme_rank(*counts)
+            body = []
+            with contextlib.redirect_stdout(io.StringIO()):
+                pa.rank_panel(body, 196, rank, counts)
+            svg = "".join(body)
+            pct = int(re.search(r'class="score progress"[^>]*>(\d+)%<', svg).group(1))
+            fill_w = float(re.search(r'class="bar-fill"[^>]*width="([\d.]+)"', svg).group(1))
+            levers = re.findall(r'<text x="18" y="\d+" class="(?:comparison progress|capped)[^"]*"[^>]*>([^<]+)<', svg)
+            return rank, pct, fill_w, levers
+
+        # 1) All 6 stats finite -> +5 followers shrinks every lever & grows bar; +1,000 followers promotes B- -> B
+        base = (1500, 35, 10, 1, 15, 0)
+        r0, p0, w0, l0 = panel_state(base)
+        r1, p1, w1, l1 = panel_state((*base[:5], 5))
+        r2, p2, w2, l2 = panel_state((*base[:5], 1000))
+        self.assertEqual((r0, r1, r2), ("B-", "B-", "B"))
+        self.assertLess(p0, p1)
+        self.assertLess(w0, w1)
+        self.assertEqual(l0[0], "+6 reviews")
+        self.assertEqual(l1[0], "+2 reviews")
+        self.assertEqual(l2[:2], ["+37 stars", "+66 PRs"])
+
+        # 2) Live B profile + 100M commits OR +999 Millillion commits: no float OverflowError, commits cap at 2/12
+        live = (2413, 19, 20, 52, 10, 2)
+        _, p_now, w_now, l_now = panel_state(live)
+        _, p_100m, w_100m, l_100m = panel_state((live[0] + 100_000_000, *live[1:]))
+        _, p_999mi, w_999mi, l_999mi = panel_state((live[0] + 999 * 10**3003, *live[1:]))
+        self.assertEqual((p_now, l_now[:2]), (5, ["+45 stars", "+70 PRs"]))
+        self.assertEqual((p_100m, l_100m[:3]), (30, ["+28 stars", "+44 PRs", "+999 Millillion commits"]))
+        self.assertEqual((p_999mi, w_999mi, l_999mi), (p_100m, w_100m, l_100m))
+        self.assertGreater(w_100m, w_now)
+        # 999 Millillion of every stat reaches Grade S cleanly with zero OverflowError
+        self.assertEqual(pa.readme_rank(*(999 * 10**3003,) * 6), "S")
+
+        # 3) Live + 68 PRs snaps commits to a small number and uses singular "+1 star", "+1 issue", "+1 follower"
+        _, p_68, _, l_68 = panel_state((live[0], live[1] + 68, *live[2:]))
+        self.assertEqual(p_68, 99)
+        self.assertEqual(l_68[:5], ["+1 star", "+1 issue", "+1 follower", "+2 PRs", "+58 commits"])
+
+        # 4) Huge existing count (12.1B stars) must not stall at 1 ULP and falsely return +999 Millillion
+        near_s_12_1b = (4295, 10**6, 10**6, 10**6, 100 + 12_100_000_000, 542)
+        self.assertEqual(pa.rank_needs(near_s_12_1b, 4, 1), 79_758_695)
+        _, _, _, l_near = panel_state(near_s_12_1b)
+        self.assertIn("+79.8 Million stars", l_near)
+        self.assertIn("+1 commit", l_near)
+        self.assertIn("+1 follower", l_near)
+
+        # 5) Displayed 0% (even when score is 0.2% inside the band) must render an empty 0.0px progress bar
+        for score, exp_pct, exp_w in [(62.46, 0, 0.0), (62.37, 1, 6.0)]:
+            with patch.object(pa, "rank_score", return_value=score), contextlib.redirect_stdout(io.StringIO()):
+                b = []
+                pa.rank_panel(b, 196, "B", live)
+            svg = "".join(b)
+            self.assertEqual(int(re.search(r'class="score progress"[^>]*>(\d+)%<', svg).group(1)), exp_pct)
+            self.assertEqual(float(re.search(r'class="bar-fill"[^>]*width="([\d.]+)"', svg).group(1)), exp_w)
 
     def test_rank_needs_finite_vs_never(self):
         zero = (0,) * 6
@@ -571,6 +635,16 @@ class TestRankStreakRendering(unittest.TestCase):
         self.assertIn(">1 day<", svg_text)
         self.assertIn("999,000,000,000,000 contributions", svg_text)
         self.assertIn(">999 Trillion</tspan>", svg_text)
+
+        # Past float64 (600 Centillion contributions + 1,234-day streak): no OverflowError, clean headline
+        cent_history = {today - timedelta(days=i): 1 for i in range(1234)}
+        cent_history[today] = 600 * 10**303
+        pa.render_rank_streak(cent_history, date(2015, 1, 1), today, "A+")
+        cent_svg = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+        _parse_svg(Path("images/metrics-activity.svg"))
+        self.assertIn("600 Centillion contributions since 1 Jan 2015", cent_svg)
+        self.assertIn(">1,234 days<", cent_svg)
+        self.assertIn(">1.6 Centillion</tspan>", cent_svg)
 
 
 class TestWakaTimeAPIAndSecrets(unittest.TestCase):
@@ -1084,6 +1158,38 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         with patch.object(pa, "rank_needs", side_effect=[5 * 10**15000, 10, None, None, None, None]):
             pa.rank_panel(rank_body, 196, "A+", (5000, 100, 2, 0, 200, 50))
         self.assertIn('textLength="264" lengthAdjust="spacingAndGlyphs"', "\n".join(rank_body))
+
+        # Mega-overload today gauge (1s yesterday vs 10h today = 3.6 Million%) + NaN prior day & Decimal("1e2999999") sums
+        today = date(2026, 12, 8)
+        mega_days = [
+            {"range": {"date": (today - timedelta(days=2)).isoformat()}, "grand_total": {"total_seconds": float("nan")}},
+            {"range": {"date": (today - timedelta(days=1)).isoformat()}, "grand_total": {"total_seconds": 1}},
+            {"range": {"date": today.isoformat()}, "grand_total": {"total_seconds": 36000}},
+        ]
+        gauge_body = pa.banner("WAKATIME  ·  ALL TIME", pa.duration(999 * 10**12) + " tracked")
+        pa.waka_today_gauge(gauge_body, 118, mega_days, today)
+        gauge_svg = "\n".join(gauge_body)
+        self.assertIn("277.5 Billion hrs tracked", gauge_svg)
+        self.assertIn("OVERLOAD  ·  3.6 Million% of average", gauge_svg)
+        self.assertIn('textLength="216" lengthAdjust="spacingAndGlyphs"', gauge_svg)
+        self.assertIn("↑ 3.6 Million% increase", gauge_svg)
+
+        nan_dec_stats = {
+            "ai_input_tokens": Decimal("1e2999999"),
+            "ai_cached_input_tokens": 1,
+            "ai_output_tokens": 1,
+            "ai_additions": Decimal("1e2999999"),
+            "ai_deletions": 1,
+            "human_additions": 10,
+            "human_deletions": 5,
+            "languages": [{"name": "NaNLang", "percent": float("nan")}, {"name": "Python", "percent": 100.0}],
+        }
+        nan_body = []
+        pa.waka_breakdown(nan_body, 118, nan_dec_stats)
+        nan_svg = "\n".join(nan_body)
+        self.assertNotIn("nan", nan_svg.lower().replace("nanlang", ""))
+        self.assertIn(">0%<", nan_svg)
+        self.assertIn('width="0.0"', nan_svg)
 
     def test_other_language_goes_last_after_the_top_five(self):
         names = ["Markdown", "Other", "Python", "JSON", "Git Config", "YAML", "Rust"]

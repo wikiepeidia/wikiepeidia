@@ -451,6 +451,13 @@ class TestMainIntegration(unittest.TestCase):
                      patch.object(aq, "fetch_ai_quote", return_value=("Local run", "Bot", True)):
                     os.environ.pop("GITHUB_OUTPUT", None)
                     aq.main()
+
+                # Wide CJK text wraps using double-width glyphs and 66 wide W's clamp via textLength="588"
+                wide_path = aq.render_quote_svg("日本語テストと長い文章の折り返し確認テスト" * 3 + " " + ("W" * 66), "Bot")
+                wide_svg = wide_path.read_text(encoding="utf8")
+                _parse_svg(wide_path)
+                self.assertIn('textLength="588" lengthAdjust="spacingAndGlyphs"', wide_svg)
+                self.assertGreaterEqual(wide_svg.count('<text x="26"'), 3)
             finally:
                 os.chdir(cwd)
 
