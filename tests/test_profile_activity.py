@@ -200,7 +200,7 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(pa.readme_rank(*counts[:3], 10**9, *counts[4:]), "B")  # reviews are already maxed
         self.assertIn(">+71 PRs<", "".join(body))
         self.assertIn(">+∞ commits<", "".join(body))  # capped: no number of commits does it alone
-        self.assertIn("Any one of these reaches B+ (∞ = never, lol)", "".join(body))
+        self.assertIn(">Any one of these reaches B+<", "".join(body))  # no "(∞ = never)" aside
 
     def test_rank_hint_shows_absurd_amounts_in_short_scale(self):
         # An A+ profile one hair from S: only stars can still close the gap, and it takes 12 billion of them
