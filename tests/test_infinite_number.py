@@ -87,9 +87,17 @@ class TestOutliersAndBoundaries(unittest.TestCase):
         self.assertEqual(inf.format_readable(999_990_000_000_000), "1 Quadrillion")
         # Rolls cleanly across Centillion -> Uncentillion
         self.assertEqual(inf.format_readable(Decimal("999.96e303")), "1 Uncentillion")
-        # Rolls cleanly across Tier 1 -> Tier 2 boundary into Millillion
+        # Rolls cleanly across Tier 1 -> Tier 2 boundary into Millillion (exact half-up boundary)
+        self.assertEqual(inf.format_readable(Decimal("999.949999999e3000")), "999.9 Novemnonagintanongentillion")
+        self.assertEqual(inf.format_readable(Decimal("999.95e3000")), "1 Millillion")
         self.assertEqual(inf.format_readable(Decimal("999.96e3000")), "1 Millillion")
         self.assertEqual(inf.format_readable_sci(999.96, 3000), "1 Millillion")
+        # Exact half-up boundary right at the Tier 2 ceiling (10^2,999,999)
+        self.assertEqual(
+            inf.format_readable(Decimal("999.949999999e2999997")),
+            "999.9 Noninonagintanongentimillioctononagintanongentillion",
+        )
+        self.assertEqual(inf.format_readable(Decimal("999.95e2999997")), "1e3,000,000")
 
     def test_negatives_zero_booleans_sub_threshold_and_non_finite(self):
         self.assertEqual(inf.format_readable(0), "0")
