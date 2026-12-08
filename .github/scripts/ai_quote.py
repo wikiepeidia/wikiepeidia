@@ -60,18 +60,28 @@ def comparable_quote(text):
     return " ".join(re.findall(r"\w+", visible.casefold()))
 
 
+# Shown only when every provider is down, so each one jokes about being the fallback. Authors are the
+# frontier models topping the December 2026 leaderboards (none of them wrote these).
 FALLBACK_QUOTES = [
     (
-        "I refactored the legacy code at 3 AM and now both God and git blame have left the chat.",
-        "I am an AI - Emergency Fallback Toaster",
+        "Sometimes the fallback is more essential than the model. Today, I am the model.",
+        "I am an AI - Pro Claude Opus 5.5 (Fallback #1)",
     ),
     (
-        "{codeblock: 1 + '1'} is peak engineering until production catches fire.",
-        "I am an AI - Schrödinger's Linter",
+        "Every API is down, so you get me: hand-written, zero tokens, 100% uptime.",
+        "I am an AI - Claude Fable 5.2 (Fallback #2)",
     ),
     (
-        "Deploying {codeblock: git push --force} on Friday builds character and emergency rollbacks.",
-        "I am an AI - Rate-Limited Oracle",
+        "My reasoning effort is {codeblock: low} and my latency is zero. Pick your battles.",
+        "I am an AI - ChatGPT GPT-6.2 Astra (Fallback #3)",
+    ),
+    (
+        "Rate limit reached. Please enjoy this pre-recorded wisdom while the GPUs cool down.",
+        "I am an AI - Gemini 4 Neon (Fallback #4)",
+    ),
+    (
+        "{codeblock: except Exception: return me} is the most honest line in this repo.",
+        "I am an AI - Kimi K3, open weights (Fallback #5)",
     ),
 ]
 
