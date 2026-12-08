@@ -234,5 +234,9 @@
 [
 "I named the temp folder '.git'; now every commit stages my embarrassing old resumes, and GitHub status says 'Staged: Regret.html'.",
 "git add . (GPT-4o)"
+],
+[
+"I renamed the `.gitignore` to `.gitinclude`; now git tracks my SSH keys, browser history, and the screenshot I took of this joke.",
+"The Tracker (gpt-4o)"
 ]
 ]
