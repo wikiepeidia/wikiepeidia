@@ -16,12 +16,12 @@ from urllib.request import Request, urlopen
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-SYSTEM_PROMPT = """Write one original English programming joke for wikiepeidia's GitHub profile.
+SYSTEM_PROMPT = """Write one original programming joke for wikiepeidia's GitHub profile in any language you like — English, Chinese, French, Spanish, German, Arabic, Russian, Vietnamese, Japanese, Korean, or a funny mix of languages (fall back to English if unsure).
 Pick one specific thing a developer did and the unexpected consequence. Put the funniest detail last.
 Dry, petty, or absurd is fine. Skip stock jokes about caffeine, Friday deploys, and bugs being features.
 Code is optional. Use {codeblock: ...} for one short inline snippet only when the literal code is the punchline.
 Keep the quote under 170 characters.
-For "author", write "Nickname (Model)" in under 50 characters: a short funny nickname that fits the joke, then your actual model name in parentheses (for example: "The Unhandled Promise (GPT OSS 120B)" or "Crazy Fallback Neon (Gemini 4 Neon)"). Never start it with "I am an AI".
+For "author", write "Nickname (Model)" in under 50 characters: a short funny nickname that fits the joke, then your actual model name in parentheses — both the nickname and the model name may be in any language, localized/transliterated, or playfully mixed for extra humor (for example: "The Unhandled Promise (GPT OSS 120B)", "删库跑路专家 (千问 3.8)", or "المبرمج النائم (جيميني 4 نيون)"). Never start it with "I am an AI".
 Return only a JSON object with two strings: {"quote":"...","author":"..."}. No explanation or Markdown fences."""
 
 USER_PROMPT = "Write today's quote. Use a different premise and punchline from the recent quotes below."
@@ -62,7 +62,7 @@ def card_from_svg(svg_bytes):
         return None
     lines = []
     for text in root.iter(f"{SVG_NS}text"):
-        if text.get("class") == "author":
+        if "author" in (text.get("class") or "").split():
             continue
         parts = [text.text or ""]
         for span in text:
@@ -113,8 +113,10 @@ def choose_quote(archive, current=None, rng=None):
 
 
 def comparable_quote(text):
-    visible = "".join(value for _, value in tokenize_quote(text))
-    return " ".join(re.findall(r"\w+", visible.casefold()))
+    visible = unicodedata.normalize("NFC", "".join(value for _, value in tokenize_quote(text)))
+    # Strip combining marks (e.g. Arabic harakat) so diacritic variants compare cleanly.
+    stripped = "".join(ch for ch in unicodedata.normalize("NFD", visible) if not unicodedata.category(ch).startswith("M"))
+    return " ".join(re.findall(r"\w+", unicodedata.normalize("NFC", stripped).casefold()))
 
 
 # Shown only when every provider is down, so each one jokes about being the fallback. Authors are the
@@ -143,11 +145,12 @@ FALLBACK_QUOTES = [
 ]
 
 STYLE = """
-text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
+text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
 .mark { font: normal 700 22px Georgia, 'Times New Roman', serif; fill: #2563eb }
 .code { font: normal 600 14.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
-.author { font: italic 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #2563eb }
+.author { font: italic 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; fill: #2563eb }
+.upright { font-style: normal }
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3 }
   .surface { fill: #0d1117; stroke: #30363d }
@@ -157,11 +160,51 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-ser
 """
 
 
+_XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_QUOTE_PAIRS = (('"', '"'), ("'", "'"), ("`", "`"), ("“", "”"), ("«", "»"), ("「", "」"), ("『", "』"), ("„", "“"))
+
+
 def _strip_quotes(text):
-    cleaned = " ".join(str(text or "").split()).strip()
-    while len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in ('"', "'", "`"):
-        cleaned = cleaned[1:-1].strip()
+    raw = _XML_ILLEGAL.sub("", str(text or ""))
+    cleaned = " ".join(raw.split()).strip()
+    changed = True
+    while changed and len(cleaned) >= 2:
+        changed = False
+        for left, right in _QUOTE_PAIRS:
+            if cleaned.startswith(left) and cleaned.endswith(right):
+                cleaned = cleaned[len(left):-len(right)].strip()
+                changed = True
+                break
     return cleaned.strip("“”").strip()
+
+
+def _is_rtl_text(text):
+    """True when strong RTL scripts (Arabic/Hebrew/Persian) dominate the non-code prose."""
+    rtl = ltr = 0
+    first_strong = None
+    for ch in text:
+        bidi = unicodedata.bidirectional(ch)
+        if bidi in ("R", "AL"):
+            rtl += 1
+            first_strong = first_strong or "R"
+        elif bidi == "L":
+            ltr += 1
+            first_strong = first_strong or "L"
+    return rtl > 0 and (rtl >= ltr or (first_strong == "R" and rtl >= 3))
+
+
+def _needs_upright_font(text):
+    """Arabic, Hebrew, CJK, Thai, and Indic scripts read far cleaner upright than synthetically slanted."""
+    for ch in text:
+        bidi = unicodedata.bidirectional(ch)
+        if bidi in ("R", "AL"):
+            return True
+        if unicodedata.east_asian_width(ch) in ("W", "F"):
+            return True
+        code = ord(ch)
+        if 0x0900 <= code <= 0x0FFF:  # Indic / Thai / Lao / Tibetan
+            return True
+    return False
 
 
 def _friendly_model(model_name):
@@ -295,16 +338,25 @@ def tokenize_quote(text):
     return segments or [(False, text)]
 
 
+def _char_width(ch):
+    """Column width: 0 for combining/format marks, 2 for East-Asian wide/fullwidth, 1 otherwise."""
+    cat = unicodedata.category(ch)
+    if cat in ("Mn", "Me", "Cf"):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+
+
 def _display_width(text):
-    """Estimate monospace-column width so East-Asian wide glyphs wrap cleanly inside the 640px card."""
-    return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
+    """Estimate column width so wide CJK/emoji wrap cleanly and combining marks (Arabic/Vietnamese) weigh 0."""
+    return sum(_char_width(ch) for ch in text)
 
 
 def _split_wide(token, max_chars):
+    """Split an overlong token without detaching combining diacritics or ZWJ emoji sequences."""
     chunks, cur, width = [], [], 0
     for ch in token:
-        w = 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
-        if cur and width + w > max_chars:
+        w = _char_width(ch)
+        if cur and w > 0 and width + w > max_chars and cur[-1] != "\u200d":
             chunks.append("".join(cur))
             cur, width = [], 0
         cur.append(ch)
@@ -312,6 +364,34 @@ def _split_wide(token, max_chars):
     if cur:
         chunks.append("".join(cur))
     return chunks
+
+
+def _truncate_width(text, max_cols):
+    if _display_width(text) <= max_cols:
+        return text
+    out, width = [], 0
+    for ch in text:
+        w = _char_width(ch)
+        if width + w > max_cols - 1 and w > 0:
+            break
+        out.append(ch)
+        width += w
+    return "".join(out).rstrip() + "…"
+
+
+def _est_line_px(text, base_px=8.8):
+    px = 0.0
+    for ch in text:
+        cat = unicodedata.category(ch)
+        if cat in ("Mn", "Me", "Cf"):
+            continue
+        if unicodedata.east_asian_width(ch) in ("W", "F"):
+            px += 16.0
+        elif ch in "MW":
+            px += 12.5
+        else:
+            px += base_px
+    return px
 
 
 def _wrap_segments(segments, max_chars=66):
@@ -441,17 +521,19 @@ def fetch_ai_quote(rng=None, history=()):
 
 
 def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
-    """Render a light/dark-adaptive SVG quote card with inline code styling."""
+    """Render a light/dark-adaptive SVG quote card with inline code, multilingual fonts, and RTL support."""
     clean_quote = (_strip_quotes(quote) or FALLBACK_QUOTES[0][0])[:220]
     clean_author = (_strip_quotes(author) or FALLBACK_QUOTES[0][1])[:80]
     segments = tokenize_quote(clean_quote)
     plain_title = "".join(val for _, val in segments)
+    prose_only = "".join(val for is_code, val in segments if not is_code)
+    is_rtl = _is_rtl_text(prose_only)
+    quote_upright = _needs_upright_font(prose_only)
+    author_upright = _needs_upright_font(clean_author)
     lines = _wrap_segments(segments, max_chars=66)
-    author_line = f"- {clean_author}"
-    if len(author_line) > 58:
-        author_line = author_line[:57] + "…"
+    author_line = _truncate_width(f"- {clean_author}", 58)
 
-    line_height = 24
+    line_height = 26 if (is_rtl or quote_upright) else 24
     start_y = 42
     quote_bottom = start_y + (len(lines) - 1) * line_height
     author_y = quote_bottom + 34
@@ -466,26 +548,43 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
         f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="10"/>',
     ]
 
+    text_x = width - 26 if is_rtl else 26
+    dir_attrs = ' direction="rtl" unicode-bidi="embed" text-anchor="start"' if is_rtl else ""
+    quote_cls = ' class="upright"' if quote_upright else ""
+    open_mark, close_mark = ("”", "“") if is_rtl else ("“", "”")
+
     for idx, line_tokens in enumerate(lines):
         y = start_y + idx * line_height
         spans = []
         if idx == 0:
-            spans.append('<tspan class="mark">“</tspan>')
+            spans.append(f'<tspan class="mark">{open_mark}</tspan>')
         for is_code, part in line_tokens:
             if is_code:
-                spans.append(f'<tspan class="code">{escape(part)}</tspan>')
+                code_dir = ' direction="ltr" unicode-bidi="embed"' if is_rtl else ""
+                spans.append(f'<tspan class="code"{code_dir}>{escape(part)}</tspan>')
             else:
                 spans.append(escape(part))
         if idx == len(lines) - 1:
-            spans.append('<tspan class="mark">”</tspan>')
+            spans.append(f'<tspan class="mark">{close_mark}</tspan>')
         plain_line = "".join(part for _, part in line_tokens)
-        est_px = sum(16 if unicodedata.east_asian_width(c) in ("W", "F") else (12.5 if c in "MW" else 8.8)
-                     for c in plain_line)
-        fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if est_px > 580 else ""
-        elements.append(f'<text x="26" y="{y}"{fit}>{"".join(spans)}</text>')
+        fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if _est_line_px(plain_line) > 580 else ""
+        elements.append(f'<text x="{text_x}" y="{y}"{quote_cls}{dir_attrs}{fit}>{"".join(spans)}</text>')
 
-    elements.append(f'<text x="{width - 26}" y="{author_y}" class="author" text-anchor="end">'
-                    f'{escape(author_line)}</text>')
+    author_cls = "author upright" if author_upright else "author"
+    author_rtl = _is_rtl_text(clean_author)
+    author_x = 26 if is_rtl else width - 26
+    author_anchor = "start" if is_rtl else "end"
+    # Keep RTL author names + LTR "(Model)" parentheses properly ordered via explicit bidi direction.
+    author_dir = ' direction="rtl" unicode-bidi="plaintext"' if author_rtl else ' unicode-bidi="plaintext"'
+    if author_rtl and not is_rtl:
+        author_anchor = "start"
+        author_x = width - 26
+    elif author_rtl and is_rtl:
+        author_anchor = "end"
+        author_x = 26
+    author_fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if _est_line_px(author_line, 8.2) > 580 else ""
+    elements.append(f'<text x="{author_x}" y="{author_y}" class="{author_cls}" text-anchor="{author_anchor}"'
+                    f'{author_dir}{author_fit}>{escape(author_line)}</text>')
     elements.append("</svg>")
 
     output_path = Path(output_path)

@@ -52,6 +52,8 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         self.assertIn("wikiepeidia", aq.SYSTEM_PROMPT)
         self.assertIn("Code is optional", aq.SYSTEM_PROMPT)
         self.assertIn("GPT OSS 120B", aq.SYSTEM_PROMPT)
+        for lang in ("Chinese", "French", "Arabic", "Russian", "mix of languages", "fall back to English", "localized/transliterated"):
+            self.assertIn(lang, aq.SYSTEM_PROMPT)
 
     def test_wrong_and_malformed_json_rejected_asap(self):
         bad_json_outputs = [
@@ -167,6 +169,63 @@ class TestCodeblockTokenizationAndSvg(unittest.TestCase):
             self.assertIn('<tspan class="code">', svg_text)
             self.assertIn("…", svg_text)
             self.assertLessEqual(int(root.attrib["height"]), 220)
+
+    def test_multilingual_arabic_rtl_cjk_cyrillic_eu_and_unicode_outliers(self):
+        """Torture-test Arabic RTL, harakat diacritics, CJK, Russian, French/EU, Thai, ZWJ emoji, and control chars."""
+        # Prompt font stack covers Arabic, CJK, and emoji; .upright comes after .author so it overrides italic
+        self.assertIn("Noto Sans Arabic", aq.STYLE)
+        self.assertIn("Microsoft YaHei", aq.STYLE)
+        self.assertGreater(aq.STYLE.index(".upright"), aq.STYLE.index(".author"))
+
+        # Strip guillemets, CJK corner brackets, and XML-illegal control chars
+        self.assertEqual(aq._strip_quotes("«J'ai cassé prod»"), "J'ai cassé prod")
+        self.assertEqual(aq._strip_quotes("「删库跑路」"), "删库跑路")
+        self.assertEqual(aq._strip_quotes("\x00\x07\x1bHello\x7f"), "Hello")
+
+        # Arabic harakat combining marks have 0 display width and normalize cleanly for dedup
+        self.assertEqual(aq.comparable_quote("كَتَبْتُ كُودًا"), aq.comparable_quote("كتبت كودا"))
+        self.assertEqual(aq._display_width("كَتَبْتُ"), 4)  # 4 base letters, 4 combining marks = 0 width
+        self.assertTrue(aq._needs_upright_font("สวัสดี"))  # Thai upright
+        self.assertFalse(aq._needs_upright_font("Привет, мир!"))  # Cyrillic keeps italic
+
+        # ZWJ emoji sequence stays intact across wide splits
+        zwj = "👨‍💻" * 40
+        chunks = aq._split_wide(zwj, 10)
+        for chunk in chunks:
+            self.assertFalse(chunk.startswith("\u200d"))
+            self.assertFalse(chunk.endswith("\u200d"))
+
+        cases = [
+            ("arabic_code", "جربت تشغيل {codeblock: git push --force} على الفرع الرئيسي.", "المبرمج النائم (جيميني 4 نيون)", True, True),
+            ("arabic_ltr_author", "في النهاية {codeblock: if (x !== y) return null;} والله أعلم", "Debugger (GPT OSS 120B)", True, True),
+            ("hebrew_rtl", "מחקתי שורה אחת של {codeblock: z-index: 99999} והאתר נפל.", "המתכנת (Claude Fable 5.2)", True, True),
+            ("chinese_wide_author", "「删了一行注释，{codeblock: docker compose up} 直接炸了。」", "凌晨三点还在修生产环境架构的资深全栈删库跑路专家兼临时救火队长 (千问 3.8)", False, True),
+            ("french_eu", "«J'ai cassé prod — plötzlich ist alles kaputt, ¡qué desastre con {codeblock: rm -rf ./dist}!»", "L'Architecte (Opus 5.5)", False, False),
+            ("russian", "Удалил {codeblock: // TODO: не трогать!} — сервер ушёл в отпуск.", "Тихий Рефакторинг (Kimi K3)", False, False),
+            ("ltr_with_rtl_author", "Deployed to prod and prayed for the best.", "المبرمج (Gemini 4 Neon)", False, False),
+            ("chaos_control_xss", "\x00\x07\x1bDeploy: 老板说没问题, пока {codeblock: SELECT 1 < 2} не сказал مرحباً!", "<img onerror=1> (Neon)", False, True),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            for slug, quote, author, expect_rtl, expect_upright in cases:
+                with self.subTest(case=slug):
+                    out = Path(tmp) / f"{slug}.svg"
+                    aq.render_quote_svg(quote, author, out)
+                    raw = out.read_bytes()
+                    _parse_svg(out)  # valid XML 1.0 (no stray control chars or broken escapes)
+                    svg_text = raw.decode("utf8")
+                    if expect_rtl:
+                        self.assertIn('x="614"', svg_text)
+                        self.assertIn('direction="rtl" unicode-bidi="embed"', svg_text)
+                        self.assertIn('class="code" direction="ltr" unicode-bidi="embed"', svg_text)
+                    else:
+                        self.assertIn('x="26"', svg_text)
+                    if expect_upright:
+                        self.assertIn('class="upright"', svg_text)
+                    recovered = aq.card_from_svg(raw)
+                    self.assertIsNotNone(recovered)
+                    self.assertEqual(recovered[1], aq._strip_quotes(author)[:80])
+                    if "{codeblock:" in quote:
+                        self.assertIn("{codeblock:", recovered[0])
 
 
 class TestProviderCallsAndFailover(unittest.TestCase):
