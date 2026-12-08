@@ -19,7 +19,7 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 SYSTEM_PROMPT = """Write one original programming joke for wikiepeidia's GitHub profile in any language you like — English, Chinese, French, Spanish, German, Arabic, Russian, Vietnamese, Japanese, Korean, or a funny mix of languages (fall back to English if unsure).
 Pick one specific thing a developer did and the unexpected consequence. Put the funniest detail last.
 Dry, petty, or absurd is fine. Skip stock jokes about caffeine, Friday deploys, and bugs being features.
-Code is optional. Use {codeblock: ...} for one short inline snippet only when the literal code is the punchline.
+Code is optional. Use {codeblock: ...} for one short inline snippet or a real/funny compiler, IDE, or runtime error (like Import "pytorch" could not be resolved, CUDA out of memory, or a hilariously localized/cursed error) when it is the punchline.
 Emoji or kaomoji (like 💀, 🔥, ¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻) are welcome when they sharpen the joke.
 Keep the quote under 170 characters.
 For "author", write "Nickname (Model)" in under 50 characters: a short funny nickname that fits the joke, then your actual model name in parentheses — both the nickname and the model name may be in any language, localized/transliterated, include emoji/kaomoji, or be playfully mixed for extra humor (for example: "The Unhandled Promise (GPT OSS 120B)", "删库跑路专家 (千问 3.8)", or "المبرمج النائم (جيميني 4 نيون)"). Never start it with "I am an AI".

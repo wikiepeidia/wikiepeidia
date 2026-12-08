@@ -53,7 +53,8 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         self.assertIn("Code is optional", aq.SYSTEM_PROMPT)
         self.assertIn("GPT OSS 120B", aq.SYSTEM_PROMPT)
         for token in ("Chinese", "French", "Arabic", "Russian", "mix of languages", "fall back to English",
-                      "localized/transliterated", "Emoji or kaomoji", "¯\\_(ツ)_/¯"):
+                      "localized/transliterated", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
+                      'Import "pytorch" could not be resolved'):
             self.assertIn(token, aq.SYSTEM_PROMPT)
         # Reasoning + multilingual + emoji/kaomoji need >= 1024 output tokens to avoid mid-JSON truncation
         for model_id, extra in aq.GROQ_MODELS:
@@ -213,7 +214,7 @@ class TestCodeblockTokenizationAndSvg(unittest.TestCase):
             ("arabic_code", "جربت تشغيل {codeblock: git push --force} على الفرع الرئيسي ¯\\_(ツ)_/¯ 💀", "المبرمج النائم 🔥 (جيميني 4 نيون)", True, True),
             ("arabic_ltr_author", "في النهاية {codeblock: if (x !== y) return null;} والله أعلم", "Debugger (GPT OSS 120B)", True, True),
             ("hebrew_rtl", "מחקתי שורה אחת של {codeblock: z-index: 99999} והאתר נפל.", "המתכנת (Claude Fable 5.2)", True, True),
-            ("chinese_wide_author", "「删了一行注释，{codeblock: docker compose up} 直接炸了 (づ｡◕‿‿◕｡)づ」", "凌晨三点还在修生产环境架构的资深全栈删库跑路专家兼临时救火队长 (千问 3.8)", False, True),
+            ("chinese_wide_author", "「删了一行注释，{codeblock: 无法解析导入 \"pytorch\"} 直接炸了 (づ｡◕‿‿◕｡)づ 💀」", "凌晨三点还在修生产环境架构的资深全栈删库跑路专家兼临时救火队长 (千问 3.8)", False, True),
             ("french_eu", "«J'ai cassé prod — plötzlich ist alles kaputt, ¡qué desastre con {codeblock: rm -rf ./dist}!»", "L'Architecte (Opus 5.5)", False, False),
             ("russian_kaomoji", "Удалил {codeblock: // TODO: не трогать!} (⌐■_■) — сервер ушёл в отпуск ✅", "Тихий Рефакторинг 😎 (Кими К3)", False, True),
             ("english_emoji_italic", "Deleted one helper and three microservices caught fire 💀🔥🚀", "Chaos Gremlin 🫠 (Gemini 4 Neon)", False, False),
