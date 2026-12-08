@@ -230,5 +230,9 @@
 [
 "I set the API rate limit to 1 request per century; now the monitoring dashboard politely asks users to wait, and the status page says 'The server is thinking about it.'",
 "Self-Aware Autocomplete (GPT-4o)"
+],
+[
+"I named the temp folder '.git'; now every commit stages my embarrassing old resumes, and GitHub status says 'Staged: Regret.html'.",
+"git add . (GPT-4o)"
 ]
 ]
