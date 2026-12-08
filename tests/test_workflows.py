@@ -84,6 +84,10 @@ class TestWorkflows(unittest.TestCase):
         self.assertRegex(raw, r"ghcr\.io/lowlighter/metrics@sha256:[0-9a-f]{64}")
         # A card with a plugin error drawn into it must never be published
         self.assertIn("plugins_errors_fatal: 'yes'", raw)
+        # Keep tight cross-OS padding between metrics-overview.svg and metrics-activity.svg
+        self.assertIn("config_padding: '0, 12'", raw)
+        self.assertIn("extras_css:", raw)
+        self.assertIn("line-height: 17px !important;", raw)
 
     def test_ai_quote_workflow_config_and_secrets(self):
         wf = _load_workflow("ai-quote.yml")

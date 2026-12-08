@@ -63,11 +63,20 @@ jobs:
           retries_delay: '60'
           filename: images/metrics-overview.svg
           config_timezone: Asia/Ho_Chi_Minh
+          # Default padding is "0, 8 + 11%" (~85px blank gap on macOS/Android); pin line-heights so all OSes match.
+          config_padding: '0, 12'
           base: header, activity, community, repositories
           base_indepth: 'yes'
           repositories_affiliations: owner, collaborator, organization_member
           repositories: '500'
           repositories_batch: '25'
+          extras_css: |
+            svg { line-height: 17px !important; }
+            h1 { line-height: 24px !important; }
+            h2 { line-height: 20px !important; }
+            h3 { line-height: 18px !important; }
+            .field { line-height: 17px !important; }
+            .followup.legend .field { line-height: 15px !important; }
           extras_js: |
             const stats = ${{ steps.repositories.outputs.stats }}
             for (const field of document.querySelectorAll("div.field")) {
