@@ -186,9 +186,9 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertGreater(pa.rank_score(10**9, *counts[1:]), 50)
         self.assertEqual(pa.rank_needs(counts, 1, 50), 71)  # +71 PRs
         self.assertEqual(pa.rank_needs(counts, 4, 50), 47)  # +47 stars
-        log = io.StringIO()
+        log, body = io.StringIO(), []
         with contextlib.redirect_stdout(log):
-            pa.rank_panel([], 196, "B", counts)
+            pa.rank_panel(body, 196, "B", counts)
         self.assertIn("README rank B: 3% of the way to B+ (top 62.17%); needs +71 PRs or +47 stars", log.getvalue())
         self.assertNotIn("commits", log.getvalue())
         # A- by one stat: only stars. A by one stat: nothing; maxing both PRs and stars does it
@@ -197,6 +197,31 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual([pa.rank_needs(counts, i, 25) for i in range(6)], [None] * 6)
         self.assertEqual(pa.readme_rank(counts[0], 10**9, *counts[2:4], 10**9, counts[5]), "A")
         self.assertEqual(pa.readme_rank(*counts[:3], 10**9, *counts[4:]), "B")  # reviews are already maxed
+        # ...so the card jokes about it instead, below the real hint and still inside the 140px panel
+        text = "".join(body)
+        self.assertIn(">+1 trillion commits? Still B<", text)  # 2389 % 4 == 1
+        self.assertLess(text.index("Any one of these reaches B+"), text.index("trillion"))
+        joke_y = int(re.search(r'y="(\d+)"[^>]*>\+1 trillion', text).group(1))
+        self.assertLessEqual(joke_y, 196 + 128)
+
+    def test_commit_joke_escalates_and_stays_honest(self):
+        def joke(counts, rank):
+            with contextlib.redirect_stdout(io.StringIO()):
+                body = []
+                pa.rank_panel(body, 196, rank, counts)
+            found = re.search(r">\+1 (\w+) commits\? Still ([^<]+)<", "".join(body))
+            return found and found.groups()
+
+        rest = (18, 20, 52, 10, 2)
+        # Every new commit moves to the next number word, and the "Still B" is true even at 10**18 more
+        for commits, word, power in [(2388, "billion", 9), (2389, "trillion", 12),
+                                     (2390, "quadrillion", 15), (2391, "quintillion", 18)]:
+            with self.subTest(commits=commits):
+                self.assertEqual(joke((commits, *rest), "B"), (word, "B"))
+                self.assertEqual(pa.readme_rank(commits + 10**power, *rest), "B")
+        self.assertIsNone(joke((2237, 16, 20, 25, 10, 1), "B-"))  # +601 commits still reach B: a real hint, no joke
+        self.assertIsNone(joke((0,) * 6, "C"))  # from zero, commits alone do reach C+
+        self.assertIsNone(joke((10**9,) * 6, "S"))  # nothing left to joke about past S
 
     def test_rank_progress_outliers(self):
         def shown(rank, score):

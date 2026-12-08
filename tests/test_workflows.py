@@ -342,7 +342,11 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
             self.assertIn(f">{row}</th>", games)
         self.assertIn("&lt;/dvi", games)  # the deliberately broken snippet is escaped, not real markup
         images = re.findall(r'<img src="(images/games/[^"]+)" alt="([^"]+)" title="([^"]+)"', games)
-        self.assertEqual(len(images), 12)
+        self.assertEqual(len(images), 13)
+        rows = {row: re.findall(r'alt="([^"]+)"', cells) for row, cells in
+                re.findall(r'>([^<]+)</th><td>(.*?)</td>', games, re.S)}
+        self.assertIn("Roblox Studio", rows["Developing"])
+        self.assertEqual(rows["Sandbox playground"][0], "Roblox Studio")  # also a sandbox, so it's in both
         self.assertNotRegex(readme, r'=""\w')  # a broken attribute such as width=""72"
         for src, alt, title in images:
             with self.subTest(icon=alt):

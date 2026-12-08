@@ -188,6 +188,7 @@ Here are some ideas to get you started
     <a href="https://scratch.mit.edu/users/phamtheminh/"><img src="images/games/scratch-rare.svg" alt="Scratch (rarely used)" title="Scratch (rarely used)" width="32" height="32"></a>
   </td></tr>
   <tr><th scope="row" align="left">Sandbox playground</th><td>
+    <a href="https://create.roblox.com/"><img src="images/games/roblox-studio.svg" alt="Roblox Studio" title="Roblox Studio" width="32" height="32"></a>
     <a href="https://www.beamng.com/game/"><img src="images/games/beamng.png" alt="BeamNG.drive" title="BeamNG.drive" width="32" height="32"></a>
     <a href="https://floatingsandbox.com/"><img src="images/games/floating-sandbox.png" alt="Floating Sandbox" title="Floating Sandbox" width="32" height="32"></a>
     <a href="https://www.google.com/"><img src="images/games/google-search.svg" alt="Google Search" title="Google Search" width="32" height="32"></a>
