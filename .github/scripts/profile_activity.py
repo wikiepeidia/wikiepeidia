@@ -88,13 +88,24 @@ def _safe_sum(values):
         return sum(values)
 
 
+_NARROW = frozenset("ilI1|.,;:'! ()/\\-tfjr")
+
+
+def _fit_width(text, font_px, max_px):
+    """Return max_px only when text's calibrated width genuinely exceeds max_px (shrinks, never stretches)."""
+    scale = font_px / 16.0
+    est = sum((13.0 if c in "MWmw" else 10.2 if "A" <= c <= "Z" else 4.8 if c in _NARROW else 8.4) * scale
+              for c in str(text))
+    return max_px if est > max_px + 2 else None
+
+
 def banner(caption, value, accent="#aba9ff"):
     text = str(value)
     return ['<rect width="480" height="86" rx="14" fill="url(#ink)"/>',
             '<path d="M335 85 L403 17 L471 85 M376 85 L443 18 L480 55" '
             f'fill="none" stroke="{accent}" stroke-opacity=".26" stroke-width="3"/>',
             label(18, 28, caption, "kicker"),
-            label(18, 64, text, "hero", max_width=444 if len(text) > 26 else None)]
+            label(18, 64, text, "hero", max_width=_fit_width(text, 28, 444))]
 
 
 def clipped(value, limit):
@@ -389,8 +400,8 @@ def rank_panel(body, y, rank, counts):
     for i, (need, capped) in enumerate(needs):
         base = "capped" if (capped and upcoming) else "comparison progress"
         size = " xtight" if len(need) > 36 else (" tight" if len(need) > 28 else "")
-        body.append(label(18, y+64 + 19*i, need, base + size,
-                          max_width=264 if len(need) > 40 else None))
+        font_px = 11.5 if size == " xtight" else (13.5 if size == " tight" else (14.0 if base == "capped" else 15.0))
+        body.append(label(18, y+64 + 19*i, need, base + size, max_width=_fit_width(need, font_px, 264)))
     note = (f"Any one of these reaches {upcoming}" if finite else
             f"No single stat reaches {upcoming} alone; it takes a mix" if upcoming else
             f"Mythic ceiling  ·  beyond even {infinite_number.CAP_DISPLAY}")
@@ -436,7 +447,7 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     body = banner(f"GITHUB README RANK  ·  {TIERS.get(rank, 'UNRANKED').upper()}", f"Grade {rank}", accent)
     total_str = f"{total:,}" if total < 10**15 else compact_number(total, threshold=10**15)
     headline = f"{total_str} contributions since {joined.day} {joined:%b %Y}"
-    body.append(label(18, 116, headline, "name", max_width=444 if len(headline) > 46 else None))
+    body.append(label(18, 116, headline, "name", max_width=_fit_width(headline, 17, 444)))
     for index, grade in enumerate(("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")):
         x = 18 + index * 50
         active = grade == rank
@@ -499,8 +510,8 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     else:
         avg_x = 32
     span_label = f"Last {span} day{'s' if span > 1 else ''} · avg"
-    avg_fit = (f' textLength="{162 if best_end else 416}" lengthAdjust="spacingAndGlyphs"'
-               if len(avg_num) + 6 > (22 if best_end else 52) else "")
+    avg_limit = _fit_width(f"{avg_num} / day", 14, 162 if best_end else 416)
+    avg_fit = f' textLength="{avg_limit}" lengthAdjust="spacingAndGlyphs"' if avg_limit else ""
     body.extend([
         f'<g transform="translate({avg_x},{strip_y + 10})" fill="none" class="strip-accent-line" '
         'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -719,7 +730,7 @@ def waka_today_gauge(body, y, days, today, as_of=None):
     caption = f"{as_of:%d/%m/%Y}  ·  as of {as_of:%H:%M}" if as_of else "Today so far"
     dur_text = duration(seconds)
     body.extend([label(18, y+4, caption, "meta"),
-                 label(17, y+39, dur_text, "score", max_width=258 if len(dur_text) > 10 else None)])
+                 label(17, y+39, dur_text, "score", max_width=_fit_width(dur_text, 32, 258))])
     if not active:  # nothing to compare with yet, so no dial
         return y + 60
     # Same numbers as the dashboard: the percentage compares today with the prior active days,
@@ -739,8 +750,8 @@ def waka_today_gauge(body, y, days, today, as_of=None):
     body.extend([colour,
                  *dial(360, y+58, min(ratio, 2) / 2, {step: step * 5 for step in range(0, 41, 10)}, "#e5484d",
                        needle="heat-line"),
-                 label(360, y+84, status, "comparison heat", "middle", max_width=216 if len(status) > 26 else None),
-                 label(18, y+66, change, "comparison heat", max_width=212 if len(change) > 24 else None),
+                 label(360, y+84, status, "comparison heat", "middle", max_width=_fit_width(status, 15, 216)),
+                 label(18, y+66, change, "comparison heat", max_width=_fit_width(change, 15, 212)),
                  label(18, y+88, f"Daily average {duration(sum(week) / len(week))}", "meta")])
     return y + 112
 
@@ -787,14 +798,16 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
             x = 18 + col * 226
             val_text = str(value)
             val_class = "name number" + (" xtight" if len(val_text) > 26 else (" tight" if len(val_text) > 19 else ""))
+            val_px = 11.5 if "xtight" in val_class else (13.5 if "tight" in val_class else 17.0)
             body.extend([f'<rect x="{x}" y="{y-12}" width="3" height="{height}" rx="1.5" fill="#8175d6"/>',
                          label(x+12, y, caption, "meta"),
-                         label(x+12, y+23, val_text, val_class, max_width=208 if len(val_text) > 31 else None)])
+                         label(x+12, y+23, val_text, val_class, max_width=_fit_width(val_text, val_px, 208))])
             if detail:
                 detail_text = str(detail)
                 detail_class = "meta xtight" if len(detail_text) > 28 else "meta"
+                detail_px = 11.5 if "xtight" in detail_class else 14.0
                 body.append(label(x+12, y+42, detail_text, detail_class,
-                                  max_width=208 if len(detail_text) > 34 else None))
+                                  max_width=_fit_width(detail_text, detail_px, 208)))
         y += height + 22
 
     sections = []
@@ -849,7 +862,7 @@ def waka_bars(body, y, heading, rows):
         safe_pct = float(_finite_number(percent, 0.0))
         width = max(0, min(100, safe_pct)) * bar_max / 100
         disp_text = str(display)
-        fit = label_space if val_style == "meta xtight" and len(disp_text) > 39 else None
+        fit = _fit_width(disp_text, 11.5, label_space) if val_style == "meta xtight" else None
         body.extend([label(16, y, clipped(name, name_limit)),
                      f'<rect class="track" x="{bar_x}" y="{y-10}" width="{bar_max}" height="8" rx="4"/>',
                      f'<rect fill="{color}" x="{bar_x}" y="{y-10}" width="{width:.1f}" height="8" rx="4"/>',

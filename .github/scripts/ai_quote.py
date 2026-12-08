@@ -436,7 +436,13 @@ def _is_kaomoji_token(token):
     return any(ch in "\\_¯╯┻━◕ʕᴥ⌐■" for ch in token)
 
 
-def _est_line_px(text, base_px=8.8):
+_NARROW_CHARS = frozenset("ilI1|.,;:'!` ()[]{}/\\-tfjr")
+_WIDE_CHARS = frozenset("MWmw@%&")
+
+
+def _est_line_px(text, font_px=16.0, is_code=False):
+    """Calibrated rendered width estimator; stays conservative so textLength only shrinks and never stretches."""
+    scale = font_px / 16.0
     px = 0.0
     for cluster in _graphemes(text):
         w = _cluster_width(cluster)
@@ -444,14 +450,26 @@ def _est_line_px(text, base_px=8.8):
             continue
         first = cluster[0]
         if _is_regional_indicator(first) or "\ufe0f" in cluster or "\u200d" in cluster or ord(first) >= 0x1F000:
-            px += 21.0
+            px += 21.5 * scale
         elif w == 2:
-            px += 16.5
-        elif 0x2500 <= ord(first) <= 0x25FF or first in "MW":
-            px += 12.5
+            px += 16.0 * scale
+        elif is_code:
+            px += 8.0 * scale
+        elif first == "W":
+            px += 14.5 * scale
+        elif first in _WIDE_CHARS or 0x2500 <= ord(first) <= 0x25FF:
+            px += 12.8 * scale
+        elif "A" <= first <= "Z":
+            px += 10.2 * scale
+        elif first in _NARROW_CHARS:
+            px += 4.6 * scale
         else:
-            px += base_px
+            px += 8.2 * scale
     return px
+
+
+def _est_tokens_px(line_tokens):
+    return sum(_est_line_px(part, 16.0, is_code=is_code) for is_code, part in line_tokens)
 
 
 def _wrap_segments(segments, max_chars=66):
@@ -629,8 +647,8 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
                 spans.append(escape(part))
         if idx == len(lines) - 1:
             spans.append(f'<tspan class="mark">{close_mark}</tspan>')
-        plain_line = "".join(part for _, part in line_tokens)
-        fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if _est_line_px(plain_line) > 580 else ""
+        # Only clamp when estimated width genuinely exceeds 592px so normal lines are never stretched.
+        fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if _est_tokens_px(line_tokens) > 592 else ""
         elements.append(f'<text x="{text_x}" y="{y}"{quote_cls}{dir_attrs}{fit}>{"".join(spans)}</text>')
 
     author_cls = "author upright" if author_upright else "author"
@@ -645,7 +663,7 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
     elif author_rtl and is_rtl:
         author_anchor = "end"
         author_x = 26
-    author_fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if _est_line_px(author_line, 8.2) > 580 else ""
+    author_fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if _est_line_px(author_line, 15.0) > 592 else ""
     elements.append(f'<text x="{author_x}" y="{author_y}" class="{author_cls}" text-anchor="{author_anchor}"'
                     f'{author_dir}{author_fit}>{escape(author_line)}</text>')
     elements.append("</svg>")
