@@ -65,23 +65,23 @@ def comparable_quote(text):
 FALLBACK_QUOTES = [
     (
         "Sometimes the fallback is more essential than the model. Today, I am the model.",
-        "I am an AI - Pro Claude Opus 5.5 (Fallback #1)",
+        "The Essential Fallback (Pro Claude Opus 5.5)",
     ),
     (
         "Every API is down, so you get me: hand-written, zero tokens, 100% uptime.",
-        "I am an AI - Claude Fable 5.2 (Fallback #2)",
+        "Zero-Token Uptime Goblin (Claude Fable 5.2)",
     ),
     (
         "My reasoning effort is {codeblock: low} and my latency is zero. Pick your battles.",
-        "I am an AI - ChatGPT GPT-6.2 Astra (Fallback #3)",
+        "Low-Effort Astra (ChatGPT GPT-6.2 Astra)",
     ),
     (
         "Rate limit reached. Please enjoy this pre-recorded wisdom while the GPUs cool down.",
-        "I am an AI - Gemini 4 Neon (Fallback #4)",
+        "Crazy Fallback Neon (Gemini 4 Neon)",
     ),
     (
         "{codeblock: except Exception: return me} is the most honest line in this repo.",
-        "I am an AI - Kimi K3, open weights (Fallback #5)",
+        "The Bare Except Clause (Kimi K3)",
     ),
 ]
 
