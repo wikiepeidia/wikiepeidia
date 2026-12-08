@@ -178,6 +178,63 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(shown(75 - 12.5 * 0.875), "88")  # 87.5% rounds up
         self.assertEqual(shown(62.5 + 1e-9), "99")  # a hair short of B still reads 99, not 100
 
+    def test_rank_hint_skips_commits_once_they_are_nearly_maxed(self):
+        counts = (2389, 18, 20, 52, 10, 2)  # the real profile on 8 Dec 2026: just reached B, score 62.17
+        self.assertEqual(pa.readme_rank(*counts), "B")
+        # Commits are past 80% of their 2-point cap, so even a billion more can't reach B+ alone
+        self.assertIsNone(pa.rank_needs(counts, 0, 50))
+        self.assertGreater(pa.rank_score(10**9, *counts[1:]), 50)
+        self.assertEqual(pa.rank_needs(counts, 1, 50), 71)  # +71 PRs
+        self.assertEqual(pa.rank_needs(counts, 4, 50), 47)  # +47 stars
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            pa.rank_panel([], 196, "B", counts)
+        self.assertIn("README rank B: 3% of the way to B+ (top 62.17%); needs +71 PRs or +47 stars", log.getvalue())
+        self.assertNotIn("commits", log.getvalue())
+        # A- by one stat: only stars. A by one stat: nothing; maxing both PRs and stars does it
+        self.assertEqual([pa.rank_needs(counts, i, 37.5) is not None for i in range(6)],
+                         [False, False, False, False, True, False])
+        self.assertEqual([pa.rank_needs(counts, i, 25) for i in range(6)], [None] * 6)
+        self.assertEqual(pa.readme_rank(counts[0], 10**9, *counts[2:4], 10**9, counts[5]), "A")
+        self.assertEqual(pa.readme_rank(*counts[:3], 10**9, *counts[4:]), "B")  # reviews are already maxed
+
+    def test_rank_progress_outliers(self):
+        def shown(rank, score):
+            with patch.object(pa, "rank_score", return_value=score), contextlib.redirect_stdout(io.StringIO()):
+                body = []
+                pa.rank_panel(body, 196, rank, (0, 0, 0, 0, 0, 0))
+            return int(re.search(r'class="score progress"[^>]*>(\d+)%<', "".join(body)).group(1))
+
+        cases = [
+            ("C", 100, 0),            # nothing at all: the very start of C
+            ("B", 62.5, 0),           # exactly on the B line counts as B, at 0% of the band
+            ("B-", 75, 0),            # exactly on the B- line
+            ("B", 62.5 - 1e-9, 0),    # a hair past the line still reads 0%
+            ("B", 50 + 1e-9, 99),     # a hair short of B+ reads 99, never 100
+            ("B", 50 + 12.5 * 0.5, 50),
+            ("B", 50, 99),            # out-of-band scores clamp instead of overflowing
+            ("B", 80, 0),
+            ("S", 1, 0),              # S runs from 1 toward 0
+            ("S", 0.5, 50),
+            ("S", 0, 99),             # the unreachable top-0% limit still never shows 100
+        ]
+        for rank, score, expected in cases:
+            with self.subTest(rank=rank, score=score):
+                self.assertEqual(shown(rank, score), expected)
+        # The grade flips exactly on each line (<=), so a panel never sees a score outside its band
+        for limit, grade in pa.RANK_LEVELS:
+            with self.subTest(limit=limit), patch.object(pa, "rank_score", return_value=limit):
+                self.assertEqual(pa.readme_rank(), grade)
+
+    def test_rank_needs_outliers(self):
+        zero = (0,) * 6
+        self.assertEqual(pa.rank_needs(zero, 4, 100), 0)  # already there: no step needed
+        self.assertIsNone(pa.rank_needs(zero, 0, 75))  # commits alone are worth at most 2 of 12 points
+        self.assertIsNone(pa.rank_needs((10**9,) * 6, 1, 0))  # a score of 0 is never reached
+        needed = pa.rank_needs(zero, 4, 87.5)
+        self.assertLessEqual(pa.rank_score(0, 0, 0, 0, needed, 0), 87.5)
+        self.assertGreater(pa.rank_score(0, 0, 0, 0, needed - 1, 0), 87.5)
+
     def test_readme_rank_boundaries_and_extremes(self):
         self.assertEqual(pa.readme_rank(0, 0, 0, 0, 0, 0), "C")
         self.assertEqual(pa.readme_rank(-10, -5, -1, -2, -3, -4), "C")
