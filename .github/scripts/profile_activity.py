@@ -7,11 +7,13 @@ import subprocess
 import time
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation, localcontext
 from html import escape
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import infinite_number
 import wakatime_archive
 
 
@@ -19,6 +21,7 @@ STYLE = """
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
 .heading { font-size: 21px; font-weight: 650 }
 .name { font-size: 17px; font-weight: 600 }
+.tight { font-size: 13.5px } .xtight { font-size: 11.5px }
 .meta { font-size: 14px; fill: #59636e }
 .surface { fill: #f6f8fa } .track { fill: #dce4ed }
 .hero { fill: white; font-size: 28px; font-weight: 700 }
@@ -37,8 +40,9 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 """
 
 
-def label(x, y, value, style="", anchor="start"):
-    return (f'<text x="{x}" y="{y}" class="{style}" text-anchor="{anchor}">'
+def label(x, y, value, style="", anchor="start", max_width=None):
+    fit = f' textLength="{max_width}" lengthAdjust="spacingAndGlyphs"' if max_width else ""
+    return (f'<text x="{x}" y="{y}" class="{style}" text-anchor="{anchor}"{fit}>'
             f'{escape(str(value))}</text>')
 
 
@@ -63,17 +67,8 @@ def clipped(value, limit):
     return value if len(value) <= limit else value[:limit - 1] + "…"
 
 
-def compact_number(value, threshold=100_000_000_000):  # full digits up to 100B: big numbers are the fun part
-    if isinstance(value, float) and not math.isfinite(value):
-        return "0"
-    if abs(value) < threshold:
-        return f"{value:,.0f}" if isinstance(value, float) else f"{value:,}"
-    # Roblox-simulator style suffixes, quadrillion and up: Qd, Qn, Sx, Sp, Oc, No, De
-    units = ("K", "M", "B", "T", "Qd", "Qn", "Sx", "Sp", "Oc", "No", "De")
-    for unit, scale in reversed([(unit, 10**(3 * (i + 1))) for i, unit in enumerate(units)]):
-        if abs(value) >= scale:
-            return f"{value / scale:,.1f}".removesuffix(".0") + unit
-    return f"{value:,.0f}" if isinstance(value, float) else f"{value:,}"
+def compact_number(value, threshold=100_000_000_000):  # full digits up to 100B, then full -illion names
+    return infinite_number.format_readable(value, threshold=threshold)
 
 
 def profile_rank(owner):
@@ -306,9 +301,10 @@ def rank_panel(body, y, rank, counts):
     within = min(max((upper - score) / (upper - target), 0), 1)
     progress = min(99, math.floor(100 * within + 0.5))  # rounds .5 up, but never claims 100% before it flips
     goal = upcoming or "the top-0% limit"
-    # However absurd the amount (819Qn stars), it's shown; a stat that has hit its cap gets an honest +∞.
+    # Huge amounts render with full -illion names; a stat that has hit its cap shows +999 Millillion.
     levers = [(name, rank_needs(counts, i, target)) for name, i in (("PRs", 1), ("stars", 4), ("commits", 0))] if upcoming else []
-    needs = [f"+{'∞' if amount is None else compact_number(amount, threshold=1_000_000)} {name}" for name, amount in levers]
+    needs = [f"+{infinite_number.CAP_DISPLAY if amount is None else compact_number(amount, threshold=1_000_000)} {name}"
+             for name, amount in levers]
     finite = sum(amount is not None for _, amount in levers)
     # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
     print(f"::notice::README rank {rank}: {progress}% of the way to {goal} (top {score:.2f}%); "
@@ -322,7 +318,10 @@ def rank_panel(body, y, rank, counts):
                  label(376, y+110, f"Top {score:.2f}%" if not upcoming else
                        f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
     # One lever per line; any single one is enough on its own.
-    body.extend(label(18, y+66 + 20*i, need, "comparison progress") for i, need in enumerate(needs))
+    for i, need in enumerate(needs):
+        size = " xtight" if len(need) > 36 else (" tight" if len(need) > 28 else "")
+        body.append(label(18, y+66 + 20*i, need, "comparison progress" + size,
+                          max_width=264 if len(need) > 40 else None))
     note = (f"Any one of these reaches {upcoming}" if finite else
             f"No single stat reaches {upcoming} alone; it takes a mix" if upcoming else "Approaches 0% but never gets there")
     body.append(label(18, y+68 + 20*len(needs), note, "meta"))
@@ -564,7 +563,12 @@ def public_projects(projects, public_repos):
 
 
 def spend_vnd(usd):
-    if usd == 0:
+    if isinstance(usd, float) and not math.isfinite(usd):
+        return "0 VND"
+    if isinstance(usd, Decimal):
+        if not usd.is_finite() or usd.is_zero():
+            return "0 VND"
+    elif usd == 0:
         return "0 VND"
     for base in ("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest",
                  "https://latest.currency-api.pages.dev"):
@@ -572,8 +576,16 @@ def spend_vnd(usd):
             with urlopen(f"{base}/v1/currencies/usd.min.json", timeout=8) as response:
                 rate = json.load(response)["usd"]["vnd"]
             if rate > 0:
-                return f"{compact_number(usd * rate, threshold=1_000_000_000_000)} VND"
-        except (URLError, TimeoutError, KeyError, ValueError, TypeError):
+                with localcontext() as ctx:
+                    usd_dec = (usd if isinstance(usd, Decimal)
+                               else (Decimal(usd) if isinstance(usd, int) else Decimal(str(usd))))
+                    exp_need = abs(usd_dec.adjusted()) + 100
+                    if exp_need > ctx.Emax:
+                        ctx.Emax = exp_need
+                        ctx.Emin = -exp_need
+                    vnd = usd_dec * Decimal(str(rate))
+                return f"{compact_number(vnd, threshold=1_000_000_000_000)} VND"
+        except (URLError, TimeoutError, KeyError, ValueError, TypeError, InvalidOperation, ArithmeticError):
             continue
     print("::warning::USD/VND rate unavailable.")
     return "Unavailable"
@@ -634,9 +646,13 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
         if key == "ai_model_total_cost":
             # WakaTime reports USD; the VND line uses the day's live rate.
             # Whole dollars, rounding .5 up (Python's round() would send 2.5 to 2).
-            metrics.append((caption, spend_vnd(value), f"${math.floor(value + 0.5):,}"))
+            if (isinstance(value, int) or (isinstance(value, float) and math.isfinite(value))) and abs(value) < 100_000_000_000:
+                usd_display = f"${math.floor(value + 0.5):,}"
+            else:
+                usd_display = f"${compact_number(value)}"
+            metrics.append((caption, spend_vnd(value), usd_display))
         else:
-            metrics.append((caption, compact_number(value) if isinstance(value, (int, float)) else value, None))
+            metrics.append((caption, compact_number(value) if isinstance(value, (int, float, Decimal)) else value, None))
     tokens = recent_tokens if recent_tokens is not None else stats
     parts = (tokens.get("ai_input_tokens"), cached_tokens(tokens), tokens.get("ai_output_tokens"))
     suffix = " · 7 days" if recent_tokens is not None else ""
@@ -650,10 +666,16 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
         height = 54 if any(detail for _, _, detail in row) else 35
         for col, (caption, value, detail) in enumerate(row):
             x = 18 + col * 226
+            val_text = str(value)
+            val_class = "name number" + (" xtight" if len(val_text) > 26 else (" tight" if len(val_text) > 19 else ""))
             body.extend([f'<rect x="{x}" y="{y-12}" width="3" height="{height}" rx="1.5" fill="#8175d6"/>',
-                         label(x+12, y, caption, "meta"), label(x+12, y+23, value, "name number")])
+                         label(x+12, y, caption, "meta"),
+                         label(x+12, y+23, val_text, val_class, max_width=208 if len(val_text) > 31 else None)])
             if detail:
-                body.append(label(x+12, y+42, detail, "meta"))
+                detail_text = str(detail)
+                detail_class = "meta xtight" if len(detail_text) > 28 else "meta"
+                body.append(label(x+12, y+42, detail_text, detail_class,
+                                  max_width=208 if len(detail_text) > 34 else None))
         y += height + 22
 
     sections = []
@@ -663,11 +685,18 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
         sections.append(("Line changes", changes))
     sections.append(("AI model line changes", stats.get("ai_model_line_changes") or {}))
     for heading, values in sections:
-        total = sum(values.values())
-        if total:
-            rows = [(name, value*100/total, compact_number(value, threshold=1_000_000)) for name, value in
-                    sorted(values.items(), key=lambda item: -item[1])[:5]]
-            y = waka_bars(body, y, heading, rows)
+        if not values:
+            continue
+        with localcontext() as ctx:
+            max_exp = max((abs(v.adjusted()) for v in values.values() if isinstance(v, Decimal) and v.is_finite()), default=0)
+            if max_exp + 100 > ctx.Emax:
+                ctx.Emax = max_exp + 100
+                ctx.Emin = -(max_exp + 100)
+            total = sum(values.values())
+            if total:
+                rows = [(name, float(value * 100 / total), compact_number(value, threshold=1_000_000)) for name, value in
+                        sorted(values.items(), key=lambda item: -item[1])[:5]]
+                y = waka_bars(body, y, heading, rows)
     for key in ("languages", "editors", "projects", "categories", "operating_systems"):
         entries = stats.get(key) or []
         # Top five named rows, with WakaTime's catch-all "Other" always last, like "Other projects".
@@ -687,13 +716,23 @@ def waka_bars(body, y, heading, rows):
                "Categories": "#bc6941", "Operating systems": "#5270ba",
                "Line changes": "#a85492", "AI model line changes": "#765bc7"}
     color = palette.get(heading, "#8175d6")
+    max_display = max((len(str(display)) for _, _, display in rows), default=0)
+    if max_display <= 9:
+        bar_x, bar_max, name_limit, val_style = 240, 145, 24, "meta"
+    elif max_display <= 20:
+        bar_x, bar_max, name_limit, val_style = 240, max(56, 224 - int(max_display * 7.8 + 12)), 24, "meta"
+    else:
+        bar_x, bar_max, name_limit, val_style = 152, 60, 16, "meta xtight"
+    label_space = 464 - (bar_x + bar_max + 12)
     for name, percent, display in rows:
         y += 22
-        width = max(0, min(100, percent)) * 1.45
-        body.extend([label(16, y, clipped(name, 24)),
-                     f'<rect class="track" x="240" y="{y-10}" width="145" height="8" rx="4"/>',
-                     f'<rect fill="{color}" x="240" y="{y-10}" width="{width:.1f}" height="8" rx="4"/>',
-                     label(464, y, display, "meta", "end")])
+        width = max(0, min(100, percent)) * bar_max / 100
+        disp_text = str(display)
+        fit = label_space if val_style == "meta xtight" and len(disp_text) > 39 else None
+        body.extend([label(16, y, clipped(name, name_limit)),
+                     f'<rect class="track" x="{bar_x}" y="{y-10}" width="{bar_max}" height="8" rx="4"/>',
+                     f'<rect fill="{color}" x="{bar_x}" y="{y-10}" width="{width:.1f}" height="8" rx="4"/>',
+                     label(464, y, disp_text, val_style, "end", max_width=fit)])
     return y+24
 
 
