@@ -21,9 +21,16 @@ STYLE = """
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
 .heading { font-size: 21px; font-weight: 650 }
 .name { font-size: 17px; font-weight: 600 }
-.tight { font-size: 13.5px } .xtight { font-size: 11.5px }
 .meta { font-size: 14px; fill: #59636e }
+.capped { font-size: 14px; font-weight: 500; fill: #59636e }
+.tight { font-size: 13.5px } .xtight { font-size: 11.5px }
 .surface { fill: #f6f8fa } .track { fill: #dce4ed }
+.bar-track { fill: #dce4ed; stroke: #7b8794; stroke-width: 1 }
+.divider { stroke: #d0d7de; stroke-width: 1 }
+.stat-strip { fill: #eef2f6; stroke: #d0d7de; stroke-width: 1 }
+.stat-label { font-size: 12px; font-weight: 550; fill: #505a66 }
+.stat-value { font-size: 14px; font-weight: 650; fill: #1f2328; font-variant-numeric: tabular-nums }
+.stat-unit { font-size: 13px; font-weight: 500; fill: #505a66 }
 .hero { fill: white; font-size: 28px; font-weight: 700 }
 .kicker { fill: #e3eeff; font-weight: 600; letter-spacing: .7px }
 .number { font-weight: 700; font-variant-numeric: tabular-nums }
@@ -32,8 +39,12 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 .gauge { stroke: #dce4ed } .needle { stroke: #e5484d } .hub { fill: #1f2328 }
 .grade { font-size: 12px; font-weight: 650; fill: #59636e } .pointer { stroke: #1f2328 }
 @media (prefers-color-scheme: dark) {
-  text { fill: #f0f6fc } .meta { fill: #b2becb }
+  text { fill: #f0f6fc } .meta, .capped { fill: #b2becb }
   .surface { fill: #161b22 } .track { fill: #303b48 }
+  .bar-track { fill: #303b48; stroke: #6e7b8b }
+  .divider { stroke: #30363d }
+  .stat-strip { fill: #1d242e; stroke: #30363d }
+  .stat-label, .stat-unit { fill: #b2becb } .stat-value { fill: #f0f6fc }
   .comparison { fill: #fbbfd6 } .gauge { stroke: #303b48 } .hub { fill: #f0f6fc }
   .grade { fill: #b2becb } .pointer { stroke: #f0f6fc }
 }
@@ -118,6 +129,8 @@ def graphql_user(owner, query, *variables):
 
 RANK_LEVELS = [(1, "S"), (12.5, "A+"), (25, "A"), (37.5, "A-"), (50, "B+"),
                (62.5, "B"), (75, "B-"), (87.5, "C+"), (100, "C")]
+# All six inputs weighted in github-readme-stats' calculateRank.js (ordered by weight for tie-breaking).
+RANK_LEVERS = (("stars", 4), ("PRs", 1), ("commits", 0), ("issues", 2), ("reviews", 3), ("followers", 5))
 
 
 def rank_score(commits, prs, issues, reviews, stars, followers):
@@ -301,31 +314,53 @@ def rank_panel(body, y, rank, counts):
     within = min(max((upper - score) / (upper - target), 0), 1)
     progress = min(99, math.floor(100 * within + 0.5))  # rounds .5 up, but never claims 100% before it flips
     goal = upcoming or "the top-0% limit"
-    # Huge amounts render with full -illion names; a stat that has hit its cap shows +999 Millillion.
-    levers = [(name, rank_needs(counts, i, target)) for name, i in (("PRs", 1), ("stars", 4), ("commits", 0))] if upcoming else []
-    needs = [f"+{infinite_number.CAP_DISPLAY if amount is None else compact_number(amount, threshold=1_000_000)} {name}"
+    # Check all six rank inputs and sort dynamically: lowest finite requirement first, capped (+999 Millillion) last.
+    # At S (upcoming is None), top-0% is mathematically unreachable, so every stat sends into +999 Millillion.
+    levers = [(name, rank_needs(counts, i, target) if upcoming else None) for name, i in RANK_LEVERS]
+    levers.sort(key=lambda item: (item[1] is None, item[1] if item[1] is not None else 0))
+    needs = [(f"+{infinite_number.CAP_DISPLAY if amount is None else compact_number(amount, threshold=1_000_000)} {name}",
+              amount is None)
              for name, amount in levers]
-    finite = sum(amount is not None for _, amount in levers)
+    finite = sum(not capped for _, capped in needs)
     # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
     print(f"::notice::README rank {rank}: {progress}% of the way to {goal} (top {score:.2f}%); "
-          f"needs {' or '.join(needs) or 'more of everything'}")
-    # The progress text shifts from this grade's colour to the next grade's as it closes in.
-    tint = themed("progress", mix(RANK_THEMES[rank][2], RANK_THEMES[upcoming or rank][2], within),
-                  mix(RANK_THEMES[rank][1], RANK_THEMES[upcoming or rank][1], within))
-    body.extend([tint, label(18, y+4, f"Progress to {goal}", "meta"),
+          f"needs {' or '.join(text for text, _ in needs)}")
+    # The progress text and bar shift from this grade's WCAG-safe colour to the next grade's as it closes in.
+    next_grade = upcoming or rank
+    start_light, end_light = RANK_THEMES[rank][2], RANK_THEMES[next_grade][2]
+    start_dark, end_dark = RANK_THEMES[rank][1], RANK_THEMES[next_grade][1]
+    tint = themed("progress", mix(start_light, end_light, within), mix(start_dark, end_dark, within))
+    bar_x = 84 if progress < 10 else 104
+    bar_w = 276 - bar_x
+    bar_y = y + 21
+    fill_w = 0.0 if within <= 0 else max(6.0, bar_w * within)
+    bar_defs = (
+        f'<defs><linearGradient id="rank-bar" x1="0" y1="0" x2="1" y2="0">'
+        f'<stop offset="0" class="pb0"/><stop offset="1" class="pb1"/></linearGradient>'
+        f'<clipPath id="rank-bar-clip"><rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="12" rx="6"/></clipPath></defs>'
+        f'<style>.pb0 {{ stop-color: {start_light} }} .pb1 {{ stop-color: {end_light} }} '
+        f'@media (prefers-color-scheme: dark) {{ .pb0 {{ stop-color: {start_dark} }} .pb1 {{ stop-color: {end_dark} }} }}</style>'
+    )
+    dial_cy = y + 112
+    body.extend([tint, bar_defs, label(18, y+4, f"Progress to {goal}", "meta"),
                  label(17, y+39, f"{progress}%", "score progress"),
-                 *grade_dial(376, y+88, rank, within),
-                 label(376, y+110, f"Top {score:.2f}%" if not upcoming else
+                 f'<rect class="bar-track" x="{bar_x}" y="{bar_y}" width="{bar_w}" height="12" rx="6"/>',
+                 f'<rect class="bar-fill" x="{bar_x}" y="{bar_y}" width="{fill_w:.1f}" height="12" rx="6" '
+                 f'fill="url(#rank-bar)" clip-path="url(#rank-bar-clip)"/>',
+                 *grade_dial(376, dial_cy, rank, within),
+                 label(376, dial_cy + 22, f"Top {score:.2f}%" if not upcoming else
                        f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
-    # One lever per line; any single one is enough on its own.
-    for i, need in enumerate(needs):
+    # One lever per line, sorted low -> high; actionable levers (and Mythic S) stay coloured, capped levers step back.
+    for i, (need, capped) in enumerate(needs):
+        base = "capped" if (capped and upcoming) else "comparison progress"
         size = " xtight" if len(need) > 36 else (" tight" if len(need) > 28 else "")
-        body.append(label(18, y+66 + 20*i, need, "comparison progress" + size,
+        body.append(label(18, y+64 + 19*i, need, base + size,
                           max_width=264 if len(need) > 40 else None))
     note = (f"Any one of these reaches {upcoming}" if finite else
-            f"No single stat reaches {upcoming} alone; it takes a mix" if upcoming else "Approaches 0% but never gets there")
-    body.append(label(18, y+68 + 20*len(needs), note, "meta"))
-    return y + 140, f", {progress}% of the way to {goal}"
+            f"No single stat reaches {upcoming} alone; it takes a mix" if upcoming else
+            f"Mythic ceiling  ·  beyond even {infinite_number.CAP_DISPLAY}")
+    body.append(label(18, y+66 + 19*len(needs), note, "meta"))
+    return y + 192, f", {progress}% of the way to {goal}"
 
 
 def grade_dial(cx, cy, rank, within):
@@ -373,7 +408,11 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         body.append(label(x+21, 154, grade, "kicker" if active else "number", "middle"))
     # The next-grade gauge sits right under the grade row it explains; the streak section moves down.
     panel_end, progress_note = rank_panel(body, 196, rank, counts) if counts else (196, "")
-    top = 200 + (panel_end - 196 + 33 if panel_end > 196 else 0)
+    if panel_end > 196:
+        top = panel_end + 30
+        body.append(f'<line x1="18" y1="{top - 22}" x2="462" y2="{top - 22}" class="divider"/>')
+    else:
+        top = 200
     body.append(label(18, top, "Contribution streak", "heading"))
     # A record in progress (current = longest) turns both bars rainbow. Otherwise the record keeps the tier
     # colour and the current bar warms from slate toward it as it closes in.
@@ -391,20 +430,44 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         width = 245 * days / max(longest, 1)
         body.append(f'<rect fill="{color}" x="109" y="{y-11}" width="{width:.1f}" height="9" rx="4"/>')
         body.append(label(462, y, f"{days} day" if days == 1 else f"{days} days", "number", "end"))
-    if best_end:
-        best_start = best_end - timedelta(days=longest - 1)
-        body.append(label(18, top+98, f"Best streak  ·  {best_start:%d %b %Y} – {best_end:%d %b %Y}", "meta"))
-    # Replaces the Metrics calendar's "average per day": the last 365 days, zero days included.
+    # Recessed summary strip for the best-streak date window and rolling daily pace.
     since = max(joined, today - timedelta(days=364))
     span = max((today - since).days + 1, 1)
     average = sum(history.get(since + timedelta(days=i), 0) for i in range(span)) / span
-    body.append(label(18, top+120, f"Last {span} day{'s' if span > 1 else ''}  ·  {average:.2f} contributions a day",
-                      "meta"))
+    avg_num = f"{average:.2f}" if average < 10_000 else compact_number(average, threshold=10_000)
+    strip_y = top + 86
+    body.extend([themed("strip-accent", badge, accent),
+                 f'<rect class="stat-strip" x="18" y="{strip_y}" width="444" height="56" rx="10"/>'])
+    if best_end:
+        best_start = best_end - timedelta(days=longest - 1)
+        body.extend([
+            f'<g transform="translate(32,{strip_y + 10})" fill="none" class="strip-accent-line" '
+            'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            '<rect x="1" y="2.5" width="11" height="9.5" rx="2"/><line x1="1" y1="6" x2="12" y2="6"/>'
+            '<line x1="4" y1="1" x2="4" y2="3.5"/><line x1="9" y1="1" x2="9" y2="3.5"/></g>',
+            label(50, strip_y + 21, "Best streak", "stat-label"),
+            label(32, strip_y + 42, f"{best_start:%d %b %Y} – {best_end:%d %b %Y}", "stat-value"),
+            f'<line x1="272" y1="{strip_y + 11}" x2="272" y2="{strip_y + 45}" class="divider"/>',
+        ])
+        avg_x = 288
+    else:
+        avg_x = 32
+    span_label = f"Last {span} day{'s' if span > 1 else ''} · avg"
+    body.extend([
+        f'<g transform="translate({avg_x},{strip_y + 10})" fill="none" class="strip-accent-line" '
+        'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<polyline points="1,7 3.5,7 5.2,2.5 7.8,11 9.5,7 12,7"/></g>',
+        label(avg_x + 18, strip_y + 21, span_label, "stat-label"),
+        f'<text x="{avg_x}" y="{strip_y + 42}" class="stat-value" text-anchor="start">'
+        f'<tspan class="number">{escape(avg_num)}</tspan>'
+        f'<tspan class="stat-unit"> / day</tspan></text>',
+    ])
+    card_height = strip_y + 74
     if rank == "S":
-        body.extend(mythic(top+141))
+        body.extend(mythic(card_height))
     save("metrics-activity.svg", f"README rank {rank} ({TIERS.get(rank, 'unranked')}){progress_note}, "
          f"current streak {current} days, best {longest} days, {average:.2f} contributions a day",
-         body, top+141, gradient)
+         body, card_height, gradient)
 
 
 def waka_data(endpoint, token):
