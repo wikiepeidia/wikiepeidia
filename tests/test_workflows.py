@@ -340,12 +340,22 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
         start = readme.index('<th align="left">Frameworks &amp; libraries</th>')
         self.assertLess(readme.index('<th align="left">Backend</th>'), start)
         row = readme[start:readme.index('<th align="left">Database</th>')]
-        images = re.findall(r'<img src="([^"]+)" alt="([^"]+)" title="([^"]+)" width="32" height="32">', row)
+        images = re.findall(r'<img src="([^"]+)" alt="([^"]+)" title="([^"]+)" width="\d+" height="32">', row)
         self.assertEqual([alt for _, alt, _ in images], ["PyTorch", "TensorFlow", "Hugging Face Transformers", "Spring Boot",
                                                          "Node.js", "npm", "Flask", "Elasticsearch"])
         for src, alt, title in images:
             self.assertEqual(alt, title)
             self.assertTrue(src.startswith("https://raw.githubusercontent.com/devicons/devicon/v2.18.0/") or (REPO_ROOT / src).is_file())
+        # Transformers gets its own wordmark (light/dark), so it can't be mistaken for the Hugging Face profile below
+        self.assertIn('<source media="(prefers-color-scheme: dark)" srcset="images/transformers-dark-mode.svg">'
+                      '<img src="images/transformers-light-mode.svg" alt="Hugging Face Transformers"', row)
+        self.assertNotIn("hugging-face-tile.svg", row)
+        # Near-black wordmark text for light mode, white for dark mode
+        self.assertIn('fill="#121212"', (REPO_ROOT / "images" / "transformers-light-mode.svg").read_text(encoding="utf8"))
+        self.assertNotIn("#121212", (REPO_ROOT / "images" / "transformers-dark-mode.svg").read_text(encoding="utf8"))
+        # Node.js is the green JS hexagon, not devicon's plain green hexagon
+        self.assertIn('<img src="images/nodejs.svg" alt="Node.js"', row)
+        self.assertIn('fill="#5FA04E"', (REPO_ROOT / "images" / "nodejs.svg").read_text(encoding="utf8"))
         # Flask's logo is black, so it sits on a light tile to stay visible in dark mode
         self.assertIn('<rect width="32" height="32" rx="7" fill="#F1F5F9"/>', (REPO_ROOT / "images" / "flask-tile.svg").read_text(encoding="utf8"))
 
