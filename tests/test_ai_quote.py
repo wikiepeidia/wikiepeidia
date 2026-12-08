@@ -88,7 +88,7 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         # Non-string author in JSON falls back cleanly to friendly model alias
         self.assertEqual(
             aq.parse_quote_payload('{"quote": "Shipped at 3AM", "author": ["not", "str"]}', "openai/gpt-oss-120b"),
-            ("Shipped at 3AM", "I am an AI - GPT OSS 120B"),
+            ("Shipped at 3AM", "Anonymous Autocomplete (GPT OSS 120B)"),
         )
 
         # Plain-text response starting with {codeblock: ...} must NOT be misread as JSON
@@ -115,7 +115,7 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         )
         self.assertEqual(
             aq.parse_quote_payload("Tabs vs spaces ended in YAML.", "meta-llama/llama-3.3-70b-instruct:free"),
-            ("Tabs vs spaces ended in YAML.", "I am an AI - Llama 3.3 70B Instruct"),
+            ("Tabs vs spaces ended in YAML.", "Anonymous Autocomplete (Llama 3.3 70B Instruct)"),
         )
 
 
@@ -197,7 +197,7 @@ class TestProviderCallsAndFailover(unittest.TestCase):
             quote, author, from_api = aq.fetch_ai_quote()
 
         self.assertTrue(from_api)
-        self.assertEqual((quote, author), ("My weights are heavy.", "I am an AI - GPT OSS 120B"))
+        self.assertEqual((quote, author), ("My weights are heavy.", "Self-Aware Autocomplete (GPT OSS 120B)"))  # old-style byline fixed
         self.assertEqual(captured["url"], aq.GROQ_URL)
         self.assertEqual(captured["auth"], "Bearer gsk_test_key")
         self.assertTrue(captured["ua"].startswith("wikiepeidia-"))
@@ -228,7 +228,7 @@ class TestProviderCallsAndFailover(unittest.TestCase):
 
         self.assertTrue(from_api)
         self.assertEqual(quote, "Free tokens taste sweetest.")
-        self.assertEqual(author, "I am an AI - Gemma 3 27B It")
+        self.assertEqual(author, "Anonymous Autocomplete (Gemma 3 27B It)")
         self.assertEqual(captured["url"], aq.OPENROUTER_URL)
         self.assertEqual(captured["auth"], "Bearer sk-or-test")
         self.assertIn("github.com", captured["referer"])
@@ -351,6 +351,73 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         self.assertIn((quote, author), aq.FALLBACK_QUOTES)
 
 
+class TestBylineAndRotation(unittest.TestCase):
+    def test_prompt_asks_for_nickname_model_never_i_am_an_ai(self):
+        self.assertIn('"Nickname (Model)"', aq.SYSTEM_PROMPT)
+        self.assertIn('Never start it with "I am an AI"', aq.SYSTEM_PROMPT)
+        self.assertNotIn('"I am an AI -', aq.SYSTEM_PROMPT)
+
+    def test_byline_keeps_good_ones_and_fixes_the_rest(self):
+        cases = [
+            ("Crazy Fallback Neon (Gemini 4 Neon)", "x", "Crazy Fallback Neon (Gemini 4 Neon)"),
+            ("", "openai/gpt-oss-20b", "Anonymous Autocomplete (GPT OSS 20B)"),
+            ("   ", "", "Anonymous Autocomplete (Mystery Neural Net)"),
+            ("I am an AI - GPT OSS 120B", "", "Self-Aware Autocomplete (GPT OSS 120B)"),
+            ("i am an ai: Qwen 3", "", "Self-Aware Autocomplete (Qwen 3)"),
+            ("I am an AI", "qwen/qwen3-32b", "Self-Aware Autocomplete (Qwen3 32B)"),
+            ("I am an AI - The Null Pointer (Kimi K3)", "", "The Null Pointer (Kimi K3)"),  # already has a nickname
+            ("I am Groot", "", "I am Groot"),  # only the exact old prefix is rewritten
+        ]
+        for author, model, expected in cases:
+            with self.subTest(author=author):
+                self.assertEqual(aq._byline(author, model), expected)
+
+    def test_card_round_trips_back_to_its_quote(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for quote, author in [("Plain words only.", "Plain Byline (GPT OSS 120B)"),
+                                  ("{codeblock: rm -rf /} was the fastest cleanup in history, said nobody twice.", "Root (Qwen 3)"),
+                                  *aq.FALLBACK_QUOTES]:
+                path = aq.render_quote_svg(quote, author, Path(tmp) / "card.svg")
+                self.assertEqual(aq.card_from_svg(path.read_bytes()), (quote, author))
+        self.assertIsNone(aq.card_from_svg(b"<svg"))
+        self.assertIsNone(aq.card_from_svg(b'<svg xmlns="http://www.w3.org/2000/svg"><title>no byline</title></svg>'))
+
+    def test_rotation_mostly_reuses_and_sometimes_asks_for_new(self):
+        archive = [(f"Archived joke number {n}.", f"Bot {n} (GPT OSS 120B)") for n in range(30)]
+        with patch.object(aq, "fetch_ai_quote", return_value=("Fresh joke.", "Fresh (Kimi K3)", True)) as fetch:
+            sources = [aq.choose_quote(list(archive), archive[0][0], random.Random(seed))[2] for seed in range(2000)]
+        self.assertEqual(set(sources), {"new", "rotated"})
+        self.assertAlmostEqual(sources.count("new") / len(sources), aq.NEW_QUOTE_CHANCE, delta=0.03)
+        self.assertEqual(fetch.call_count, sources.count("new"))  # API calls only for new quotes
+        # A rotation never re-shows the card that's up right now
+        with patch.object(aq, "fetch_ai_quote") as fetch:
+            for seed in range(300):
+                rng = random.Random(seed)
+                rng.random = lambda: 0.99  # always rotate
+                self.assertNotEqual(aq.choose_quote(list(archive), archive[5][0], rng)[0], archive[5][0])
+            fetch.assert_not_called()
+
+    def test_new_quotes_are_archived_and_failures_fall_back_to_rotation(self):
+        small = [("Only joke.", "Solo (GPT OSS 120B)")]
+        archive = list(small)
+        with patch.object(aq, "fetch_ai_quote", return_value=("Fresh joke.", "Fresh (Kimi K3)", True)):
+            self.assertEqual(aq.choose_quote(archive, None, random.Random(0)), ("Fresh joke.", "Fresh (Kimi K3)", "new"))
+        self.assertEqual(archive[-1], ("Fresh joke.", "Fresh (Kimi K3)"))  # under MIN_ARCHIVE: always grows
+        fallback = (*aq.FALLBACK_QUOTES[0], False)
+        with patch.object(aq, "fetch_ai_quote", return_value=fallback):
+            self.assertEqual(aq.choose_quote(list(small), None, random.Random(0))[2], "rotated")  # API down: reuse
+            self.assertEqual(aq.choose_quote([], None, random.Random(0))[2], "fallback")  # nothing to reuse
+
+    def test_prompt_shows_last_24_but_repeats_are_checked_against_all(self):
+        history = [f"Old joke {n} about a very specific bug." for n in range(100)]
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), patch.object(
+            aq, "call_provider", side_effect=[("Old joke 3 about a very specific bug!", "Copycat (X)"),
+                                             ("A brand new idea.", "Original (Y)")]
+        ) as provider:
+            self.assertEqual(aq.fetch_ai_quote(history=history)[0], "A brand new idea.")
+        self.assertEqual(provider.call_args_list[0].args[5], history[-24:])
+
+
 class TestMainIntegration(unittest.TestCase):
     def test_main_renders_ai_quote_svg_and_sets_github_output(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -367,13 +434,16 @@ class TestMainIntegration(unittest.TestCase):
                 svg_text = svg_path.read_text(encoding="utf8")
                 self.assertIn("404 Sleep Not Found", svg_text)
                 self.assertIn("- I am an AI - GPT OSS 120B", svg_text)
-                self.assertEqual(gh_out.read_text(encoding="utf8").strip(), "from_api=true")
+                self.assertEqual(gh_out.read_text(encoding="utf8").split(), ["from_api=true", "publish=true"])
+                self.assertEqual(json.loads(Path("images/ai-quotes.json").read_text(encoding="utf8")),
+                                 [["404 Sleep Not Found", "I am an AI - GPT OSS 120B"]])
 
                 gh_out.write_text("", encoding="utf8")
                 with patch.dict(os.environ, {"GITHUB_OUTPUT": str(gh_out)}), \
                      patch.object(aq, "fetch_ai_quote", return_value=("{codeblock: 1 + '1'}", "Bot", False)):
                     aq.main()
-                self.assertEqual(gh_out.read_text(encoding="utf8").strip(), "from_api=false")
+                # No API quote and nothing archived (no git here): the built-in fallback, which the workflow won't publish
+                self.assertEqual(gh_out.read_text(encoding="utf8").split(), ["from_api=false", "publish=false"])
                 self.assertIn('<tspan class="code">1 + &#x27;1&#x27;</tspan>', svg_path.read_text(encoding="utf8"))
 
                 # Run without GITHUB_OUTPUT set
