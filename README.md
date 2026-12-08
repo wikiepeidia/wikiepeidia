@@ -57,10 +57,10 @@ Here are some ideas to get you started
     <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/css/css-original.svg" alt="CSS" title="CSS" width="32" height="32"></a>
     <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/javascript/javascript-original.svg" alt="JavaScript" title="JavaScript" width="32" height="32"></a>
     <a href="https://www.typescriptlang.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/typescript/typescript-original.svg" alt="TypeScript" title="TypeScript" width="32" height="32"></a>
-    <a href="https://vuejs.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/vuejs/vuejs-original.svg" alt="Vue" title="Vue" width="32" height="32"></a>
+    <a href="https://vuejs.org/"><img src="images/vue-tile.svg" alt="Vue" title="Vue" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Backend</th><td>
-    <a href="https://www.python.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/python/python-original.svg" alt="Python" title="Python" width="32" height="32"></a>
+    <a href="https://www.python.org/"><img src="images/python-tile.svg" alt="Python" title="Python" width="32" height="32"></a>
     <a href="https://dev.java/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/java/java-original.svg" alt="Java" title="Java" width="32" height="32"></a>
     <a href="https://kotlinlang.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/kotlin/kotlin-original.svg" alt="Kotlin" title="Kotlin" width="32" height="32"></a>
     <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/csharp/csharp-original.svg" alt="C#" title="C#" width="32" height="32"></a>
@@ -69,11 +69,11 @@ Here are some ideas to get you started
   </td></tr>
   <tr><th align="left">Database</th><td>
     <a href="https://www.postgresql.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/postgresql/postgresql-original.svg" alt="PostgreSQL" title="PostgreSQL" width="32" height="32"></a>
-    <a href="https://neon.com/"><img src="images/neon.svg" alt="Neon Postgres" title="Neon Postgres" width="32" height="32"></a>
-    <a href="https://www.sqlite.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/sqlite/sqlite-original.svg" alt="SQLite" title="SQLite" width="32" height="32"></a>
+    <a href="https://neon.com/"><img src="images/neon-tile.svg" alt="Neon Postgres" title="Neon Postgres" width="32" height="32"></a>
+    <a href="https://www.sqlite.org/"><img src="images/sqlite-tile.svg" alt="SQLite" title="SQLite" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Testing</th><td>
-    <a href="https://docs.pytest.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/pytest/pytest-original.svg" alt="pytest" title="pytest" width="32" height="32"></a>
+    <a href="https://docs.pytest.org/"><img src="images/pytest-tile.svg" alt="pytest" title="pytest" width="32" height="32"></a>
     <a href="https://junit.org/junit5/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/junit/junit-original.svg" alt="JUnit 5" title="JUnit 5" width="32" height="32"></a>
     <a href="https://gradle.org/"><img src="images/gradle-tile.svg" alt="Gradle" title="Gradle" width="32" height="32"></a>
     <a href="https://vitest.dev/"><img src="images/vitest-tile.svg" alt="Vitest" title="Vitest" width="32" height="32"></a>
@@ -101,26 +101,26 @@ Here are some ideas to get you started
     <a href="https://www.gnu.org/software/bash/"><img src="images/bash-tile.svg" alt="Bash" title="Bash (.sh)" width="32" height="32"></a>
     <a href="https://www.zsh.org/"><img src="images/zsh-tile.svg" alt="Zsh" title="Zsh" width="32" height="32"></a>
     <a href="https://pubs.opengroup.org/onlinepubs/9699919799/utilities/sh.html"><img src="images/sh-tile.svg" alt="POSIX Shell (.sh)" title="POSIX Shell (.sh)" width="32" height="32"></a>
-    <a href="https://learn.microsoft.com/powershell/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/powershell/powershell-original.svg" alt="PowerShell 7 (.ps1)" title="PowerShell 7 (.ps1)" width="32" height="32"></a>
+    <a href="https://learn.microsoft.com/powershell/"><img src="images/powershell-tile.svg" alt="PowerShell 7 (.ps1)" title="PowerShell 7 (.ps1)" width="32" height="32"></a>
     <a href="https://learn.microsoft.com/windows-server/administration/windows-commands/cmd"><img src="images/cmd-tile.svg" alt="Command Prompt / Batch (.cmd, .bat)" title="Command Prompt / Batch (.cmd, .bat)" width="32" height="32"></a>
-    <a href="https://gitforwindows.org/"><img src="images/git-bash.png" alt="Git Bash" title="Git Bash" width="32" height="32"></a>
+    <a href="https://gitforwindows.org/"><img src="images/git-bash-tile.svg" alt="Git Bash" title="Git Bash" width="32" height="32"></a>
     <a href="https://termux.dev/"><img src="images/termux-tile.svg" alt="Termux" title="Termux" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">AI tools</th><td>
-    <a href="https://chatgpt.com/codex"><img src="images/codex.svg" alt="ChatGPT Codex" title="ChatGPT Codex" width="32" height="32"></a>
+    <a href="https://chatgpt.com/codex"><img src="images/codex-tile.svg" alt="ChatGPT Codex" title="ChatGPT Codex" width="32" height="32"></a>
     <a href="https://gemini.google.com/"><img src="images/gemini.svg" alt="Gemini" title="Gemini" width="32" height="32"></a>
     <a href="https://claude.com/product/claude-code"><img src="images/claudecode.svg" alt="Claude Code" title="Claude Code" width="32" height="32"></a>
-    <a href="https://opencode.ai/"><img src="images/opencode.svg" alt="OpenCode" title="OpenCode" width="32" height="32"></a>
+    <a href="https://opencode.ai/"><img src="images/opencode-tile.svg" alt="OpenCode" title="OpenCode" width="32" height="32"></a>
     <a href="https://github.com/features/copilot"><img src="images/github-copilot-tile.svg" alt="GitHub Copilot" title="GitHub Copilot" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Local AI models</th><td>
     <a href="https://huggingface.co/Qwen"><img src="images/qwen-tile.svg" alt="Qwen" title="Qwen" width="32" height="32"></a> <a href="https://www.llama.com/"><img src="images/llama-tile.svg" alt="Meta Llama" title="Meta Llama" width="32" height="32"></a> <a href="https://huggingface.co/microsoft/Florence-2-base"><img src="images/florence-2-tile.svg" alt="Florence-2 (vision)" title="Florence-2 (vision)" width="32" height="32"></a> <a href="https://huggingface.co/microsoft/Phi-3-mini-4k-instruct"><img src="images/phi-3-tile.svg" alt="Phi-3" title="Phi-3" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Local AI tooling</th><td>
-    <a href="https://ollama.com/"><img src="images/ollama-rare-tile.svg" alt="Ollama (rarely used)" title="Ollama (rarely used)" width="32" height="32"></a> <a href="https://github.com/ggml-org/llama.cpp"><img src="images/llama-cpp-tile.svg" alt="llama.cpp" title="llama.cpp" width="32" height="32"></a> <a href="https://huggingface.co/docs/hub/gguf"><img src="images/gguf-tile.svg" alt="GGUF" title="GGUF" width="32" height="32"></a> <a href="https://github.com/unslothai/unsloth"><img src="images/unsloth-sticker.png" alt="Unsloth" title="Unsloth" width="32" height="32"></a> <a href="https://github.com/huggingface/peft"><img src="images/lora-tile.svg" alt="LoRA / QLoRA (PEFT)" title="LoRA / QLoRA fine-tuning (PEFT)" width="32" height="32"></a> <a href="https://pytorch.org/docs/stable/generated/torch.optim.AdamW.html"><img src="images/adamw-tile.svg" alt="AdamW optimizer" title="AdamW optimizer" width="32" height="32"></a>
+    <a href="https://ollama.com/"><img src="images/ollama-rare-tile.svg" alt="Ollama (rarely used)" title="Ollama (rarely used)" width="32" height="32"></a> <a href="https://github.com/ggml-org/llama.cpp"><img src="images/llama-cpp-tile.svg" alt="llama.cpp" title="llama.cpp" width="32" height="32"></a> <a href="https://huggingface.co/docs/hub/gguf"><img src="images/gguf-tile.svg" alt="GGUF" title="GGUF" width="32" height="32"></a> <a href="https://github.com/unslothai/unsloth"><img src="images/unsloth-tile.svg" alt="Unsloth" title="Unsloth" width="32" height="32"></a> <a href="https://github.com/huggingface/peft"><img src="images/lora-tile.svg" alt="LoRA / QLoRA (PEFT)" title="LoRA / QLoRA fine-tuning (PEFT)" width="32" height="32"></a> <a href="https://pytorch.org/docs/stable/generated/torch.optim.AdamW.html"><img src="images/adamw-tile.svg" alt="AdamW optimizer" title="AdamW optimizer" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Cloud GPU &amp; compute</th><td>
-    <a href="https://colab.research.google.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/googlecolab/googlecolab-original.svg" alt="Google Colab" title="Google Colab" width="32" height="32"></a>
+    <a href="https://colab.research.google.com/"><img src="images/colab-tile.svg" alt="Google Colab" title="Google Colab" width="32" height="32"></a>
     <a href="https://vast.ai/"><img src="images/vast-ai-tile.svg" alt="Vast.ai" title="Vast.ai" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Containers &amp; virtualization</th><td>
@@ -190,7 +190,7 @@ Here are some ideas to get you started
   <tr><th scope="row" align="left">Sandbox playground</th><td>
     <a href="https://create.roblox.com/"><img src="images/games/roblox-studio.svg" alt="Roblox Studio" title="Roblox Studio" width="32" height="32"></a>
     <a href="https://www.beamng.com/game/"><img src="images/games/beamng.png" alt="BeamNG.drive" title="BeamNG.drive" width="32" height="32"></a>
-    <a href="https://floatingsandbox.com/"><img src="images/games/floating-sandbox.png" alt="Floating Sandbox" title="Floating Sandbox" width="32" height="32"></a>
+    <a href="https://floatingsandbox.com/"><img src="images/games/floating-sandbox-tile.svg" alt="Floating Sandbox" title="Floating Sandbox" width="32" height="32"></a>
     <a href="https://www.google.com/"><img src="images/games/google-search.svg" alt="Google Search" title="Google Search" width="32" height="32"></a>
     <a href="https://images.google.com/"><img src="images/games/google-images.svg" alt="Google Images" title="Google Images" width="72" height="32"></a>
     <a href="https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin"><img src="images/games/gboard.svg" alt="Gboard" title="Gboard" width="32" height="32"></a>
@@ -199,6 +199,11 @@ Here are some ideas to get you started
   </td></tr>
   <tr><th scope="row" align="left">Nostalgic</th><td>
     <a href="https://www.roblox.com/games/1537690962/Bee-Swarm-Simulator"><img src="images/games/bee-swarm.png" alt="Bee Swarm Simulator" title="Bee Swarm Simulator" width="32" height="32"></a>
+    <a href="https://www.beamng.com/game/"><img src="images/games/beamng.png" alt="BeamNG.drive" title="BeamNG.drive" width="32" height="32"></a>
+    <a href="https://web.archive.org/web/2011/http://game.24h.com.vn/"><img src="images/games/game-24h.svg" alt="Game 24h (2,574 Flash games saved)" title="Game 24h (2,574 Flash games saved)" width="32" height="32"></a>
+    <a href="https://www.algodoo.com/"><img src="images/games/algodoo-rare.svg" alt="Algodoo (rarely used)" title="Algodoo (rarely used)" width="72" height="32"></a>
+    <a href="https://gmod.facepunch.com/"><img src="images/games/garrys-mod-rare.svg" alt="Garry's Mod (rarely used)" title="Garry's Mod (rarely used)" width="32" height="32"></a>
+    <a href="https://www.king.com/game/petrescue"><img src="images/games/pet-rescue-saga-rare.svg" alt="Pet Rescue Saga (rarely used)" title="Pet Rescue Saga (rarely used)" width="32" height="32"></a>
   </td></tr>
 </table>
 
