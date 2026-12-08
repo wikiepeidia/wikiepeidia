@@ -20,8 +20,9 @@ SYSTEM_PROMPT = """Write one original programming joke for wikiepeidia's GitHub 
 Pick one specific thing a developer did and the unexpected consequence. Put the funniest detail last.
 Dry, petty, or absurd is fine. Skip stock jokes about caffeine, Friday deploys, and bugs being features.
 Code is optional. Use {codeblock: ...} for one short inline snippet only when the literal code is the punchline.
+Emoji or kaomoji (like 💀, 🔥, ¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻) are welcome when they sharpen the joke.
 Keep the quote under 170 characters.
-For "author", write "Nickname (Model)" in under 50 characters: a short funny nickname that fits the joke, then your actual model name in parentheses — both the nickname and the model name may be in any language, localized/transliterated, or playfully mixed for extra humor (for example: "The Unhandled Promise (GPT OSS 120B)", "删库跑路专家 (千问 3.8)", or "المبرمج النائم (جيميني 4 نيون)"). Never start it with "I am an AI".
+For "author", write "Nickname (Model)" in under 50 characters: a short funny nickname that fits the joke, then your actual model name in parentheses — both the nickname and the model name may be in any language, localized/transliterated, include emoji/kaomoji, or be playfully mixed for extra humor (for example: "The Unhandled Promise (GPT OSS 120B)", "删库跑路专家 (千问 3.8)", or "المبرمج النائم (جيميني 4 نيون)"). Never start it with "I am an AI".
 Return only a JSON object with two strings: {"quote":"...","author":"..."}. No explanation or Markdown fences."""
 
 USER_PROMPT = "Write today's quote. Use a different premise and punchline from the recent quotes below."
@@ -29,12 +30,13 @@ USER_PROMPT = "Write today's quote. Use a different premise and punchline from t
 # Live Groq model IDs passed by the workflow; Groq retires IDs often (llama-3.3-70b-versatile 404s since Aug 2026).
 GROQ_AVAILABLE = os.environ.get("GROQ_AVAILABLE_MODELS", "").split()
 
+# 1024 output tokens gives reasoning models headroom for non-English scripts, emoji, and kaomoji without mid-JSON cutoffs.
 GROQ_MODELS = (
-    ("openai/gpt-oss-120b", {"max_completion_tokens": 512, "reasoning_effort": "low"}),
-    ("openai/gpt-oss-20b", {"max_completion_tokens": 512, "reasoning_effort": "low"}),
+    ("openai/gpt-oss-120b", {"max_completion_tokens": 1024, "reasoning_effort": "low"}),
+    ("openai/gpt-oss-20b", {"max_completion_tokens": 1024, "reasoning_effort": "low"}),
     # Qwen IDs on Groq are previews that get renamed; take the newest one this key can use.
     (max((m for m in GROQ_AVAILABLE if m.startswith("qwen/qwen3")), default="qwen/qwen3.8-27b"),
-     {"max_completion_tokens": 512}),
+     {"max_completion_tokens": 1024}),
 )
 
 
@@ -73,6 +75,7 @@ def card_from_svg(svg_bytes):
             parts.append(span.tail or "")
         lines.append("".join(parts).strip())
     quote = " ".join(line for line in lines if line)
+    quote = quote.translate(str.maketrans("", "", "\u2066\u2067\u2068\u2069"))
     return (quote, title.rsplit(" — ", 1)[1]) if quote else None
 
 
@@ -116,7 +119,8 @@ def comparable_quote(text):
     visible = unicodedata.normalize("NFC", "".join(value for _, value in tokenize_quote(text)))
     # Strip combining marks (e.g. Arabic harakat) so diacritic variants compare cleanly.
     stripped = "".join(ch for ch in unicodedata.normalize("NFD", visible) if not unicodedata.category(ch).startswith("M"))
-    return " ".join(re.findall(r"\w+", unicodedata.normalize("NFC", stripped).casefold()))
+    words = " ".join(re.findall(r"\w+", unicodedata.normalize("NFC", stripped).casefold()))
+    return words or visible.strip()
 
 
 # Shown only when every provider is down, so each one jokes about being the fallback. Authors are the
@@ -145,11 +149,11 @@ FALLBACK_QUOTES = [
 ]
 
 STYLE = """
-text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
+text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
 .mark { font: normal 700 22px Georgia, 'Times New Roman', serif; fill: #2563eb }
 .code { font: normal 600 14.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
-.author { font: italic 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; fill: #2563eb }
+.author { font: italic 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #2563eb }
 .upright { font-style: normal }
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3 }
@@ -194,15 +198,20 @@ def _is_rtl_text(text):
 
 
 def _needs_upright_font(text):
-    """Arabic, Hebrew, CJK, Thai, and Indic scripts read far cleaner upright than synthetically slanted."""
+    """Arabic, Hebrew, CJK, Indic/Thai, and box-drawing kaomoji read far cleaner upright than slanted."""
     for ch in text:
         bidi = unicodedata.bidirectional(ch)
         if bidi in ("R", "AL"):
             return True
-        if unicodedata.east_asian_width(ch) in ("W", "F"):
-            return True
         code = ord(ch)
-        if 0x0900 <= code <= 0x0FFF:  # Indic / Thai / Lao / Tibetan
+        if (0x0900 <= code <= 0x0FFF          # Indic / Thai / Lao / Tibetan
+                or 0x2500 <= code <= 0x25FF   # Box drawing & geometric kaomoji (╯, ┻, ━, ■, ◕)
+                or 0x3000 <= code <= 0x9FFF   # CJK punctuation, Hiragana, Katakana, Hanzi
+                or 0xAC00 <= code <= 0xD7AF   # Hangul
+                or 0xF900 <= code <= 0xFAFF
+                or 0xFE30 <= code <= 0xFE4F   # CJK compatibility forms (︵)
+                or 0xFF00 <= code <= 0xFFEF   # Fullwidth forms
+                or 0x20000 <= code <= 0x2FA1F):
             return True
     return False
 
@@ -273,7 +282,7 @@ def parse_quote_payload(raw_content, model_name=""):
             return None
         raw_author = obj.get("author")
         author = _strip_quotes(raw_author) if isinstance(raw_author, str) else ""
-        return quote[:220], _byline(author, model_name)[:80]
+        return _safe_slice(quote, 260), _safe_slice(_byline(author, model_name), 100)
 
     # Fallback: plain text "Quote — Author"
     lines = [line.strip() for line in candidate.splitlines() if line.strip()]
@@ -291,7 +300,7 @@ def parse_quote_payload(raw_content, model_name=""):
         author = ""
     if not quote:
         return None
-    return quote[:220], _byline(author, model_name)[:80]
+    return _safe_slice(quote, 260), _safe_slice(_byline(author, model_name), 100)
 
 
 def tokenize_quote(text):
@@ -338,28 +347,69 @@ def tokenize_quote(text):
     return segments or [(False, text)]
 
 
-def _char_width(ch):
-    """Column width: 0 for combining/format marks, 2 for East-Asian wide/fullwidth, 1 otherwise."""
-    cat = unicodedata.category(ch)
-    if cat in ("Mn", "Me", "Cf"):
+def _is_regional_indicator(ch):
+    return 0x1F1E6 <= ord(ch) <= 0x1F1FF
+
+
+def _is_skin_tone(ch):
+    return 0x1F3FB <= ord(ch) <= 0x1F3FF
+
+
+def _graphemes(text):
+    """Group combining marks, ZWJ emoji sequences, skin-tone modifiers, and flag pairs into indivisible clusters."""
+    clusters = []
+    ri_open = False
+    for ch in text:
+        cat = unicodedata.category(ch)
+        if clusters and (cat in ("Mn", "Me") or ch == "\u200d" or _is_skin_tone(ch) or clusters[-1].endswith("\u200d")):
+            clusters[-1] += ch
+            ri_open = False
+        elif _is_regional_indicator(ch) and ri_open and clusters:
+            clusters[-1] += ch
+            ri_open = False
+        else:
+            clusters.append(ch)
+            ri_open = _is_regional_indicator(ch)
+    return clusters
+
+
+def _cluster_width(cluster):
+    """Column width of one grapheme cluster: 2 for emoji/flags/wide CJK, 1 for standard symbols/Latin."""
+    first = cluster[0]
+    if unicodedata.category(first) in ("Mn", "Me", "Cf"):
         return 0
-    return 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+    if _is_regional_indicator(first) or "\ufe0f" in cluster or "\u200d" in cluster:
+        return 2
+    return 2 if unicodedata.east_asian_width(first) in ("W", "F") else 1
+
+
+def _safe_slice(text, max_codepoints):
+    """Trim to at most max_codepoints without cutting inside a ZWJ emoji, flag pair, or combining mark."""
+    if len(text) <= max_codepoints:
+        return text
+    out, total = [], 0
+    for cluster in _graphemes(text):
+        if total + len(cluster) > max_codepoints:
+            break
+        out.append(cluster)
+        total += len(cluster)
+    return "".join(out)
 
 
 def _display_width(text):
-    """Estimate column width so wide CJK/emoji wrap cleanly and combining marks (Arabic/Vietnamese) weigh 0."""
-    return sum(_char_width(ch) for ch in text)
+    """Estimate column width across grapheme clusters (ZWJ emoji/flags = 2, combining marks = 0)."""
+    return sum(_cluster_width(cluster) for cluster in _graphemes(text))
 
 
 def _split_wide(token, max_chars):
-    """Split an overlong token without detaching combining diacritics or ZWJ emoji sequences."""
+    """Split an overlong token on grapheme-cluster boundaries (never splitting ZWJ emoji, flags, or harakat)."""
     chunks, cur, width = [], [], 0
-    for ch in token:
-        w = _char_width(ch)
-        if cur and w > 0 and width + w > max_chars and cur[-1] != "\u200d":
+    for cluster in _graphemes(token):
+        w = _cluster_width(cluster)
+        if cur and w > 0 and width + w > max_chars:
             chunks.append("".join(cur))
             cur, width = [], 0
-        cur.append(ch)
+        cur.append(cluster)
         width += w
     if cur:
         chunks.append("".join(cur))
@@ -370,24 +420,34 @@ def _truncate_width(text, max_cols):
     if _display_width(text) <= max_cols:
         return text
     out, width = [], 0
-    for ch in text:
-        w = _char_width(ch)
+    for cluster in _graphemes(text):
+        w = _cluster_width(cluster)
         if width + w > max_cols - 1 and w > 0:
             break
-        out.append(ch)
+        out.append(cluster)
         width += w
     return "".join(out).rstrip() + "…"
 
 
+def _is_kaomoji_token(token):
+    """True for LTR kaomoji tokens (e.g. ¯\\_(ツ)_/¯, (╯°□°)╯) so RTL paragraphs don't mirror their arms."""
+    if len(token) < 3 or any(unicodedata.bidirectional(ch) in ("R", "AL") for ch in token):
+        return False
+    return any(ch in "\\_¯╯┻━◕ʕᴥ⌐■" for ch in token)
+
+
 def _est_line_px(text, base_px=8.8):
     px = 0.0
-    for ch in text:
-        cat = unicodedata.category(ch)
-        if cat in ("Mn", "Me", "Cf"):
+    for cluster in _graphemes(text):
+        w = _cluster_width(cluster)
+        if w == 0:
             continue
-        if unicodedata.east_asian_width(ch) in ("W", "F"):
-            px += 16.0
-        elif ch in "MW":
+        first = cluster[0]
+        if _is_regional_indicator(first) or "\ufe0f" in cluster or "\u200d" in cluster or ord(first) >= 0x1F000:
+            px += 21.0
+        elif w == 2:
+            px += 16.5
+        elif 0x2500 <= ord(first) <= 0x25FF or first in "MW":
             px += 12.5
         else:
             px += base_px
@@ -521,9 +581,9 @@ def fetch_ai_quote(rng=None, history=()):
 
 
 def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
-    """Render a light/dark-adaptive SVG quote card with inline code, multilingual fonts, and RTL support."""
-    clean_quote = (_strip_quotes(quote) or FALLBACK_QUOTES[0][0])[:220]
-    clean_author = (_strip_quotes(author) or FALLBACK_QUOTES[0][1])[:80]
+    """Render a light/dark-adaptive SVG quote card with inline code, multilingual fonts, emoji/kaomoji, and RTL."""
+    clean_quote = _safe_slice(_strip_quotes(quote) or FALLBACK_QUOTES[0][0], 260)
+    clean_author = _safe_slice(_strip_quotes(author) or FALLBACK_QUOTES[0][1], 100)
     segments = tokenize_quote(clean_quote)
     plain_title = "".join(val for _, val in segments)
     prose_only = "".join(val for is_code, val in segments if not is_code)
@@ -560,8 +620,11 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
             spans.append(f'<tspan class="mark">{open_mark}</tspan>')
         for is_code, part in line_tokens:
             if is_code:
-                code_dir = ' direction="ltr" unicode-bidi="embed"' if is_rtl else ""
-                spans.append(f'<tspan class="code"{code_dir}>{escape(part)}</tspan>')
+                # Use Unicode LRI/PDI isolates inside RTL lines so Blink never mis-anchors an LTR <tspan> past x=614.
+                inner = f"\u2066{escape(part)}\u2069" if is_rtl else escape(part)
+                spans.append(f'<tspan class="code">{inner}</tspan>')
+            elif is_rtl and _is_kaomoji_token(part):
+                spans.append(f"\u2066{escape(part)}\u2069")
             else:
                 spans.append(escape(part))
         if idx == len(lines) - 1:
