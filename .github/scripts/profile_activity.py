@@ -67,11 +67,34 @@ def save(filename, title, body, height, gradient=("#153f78", "#55328b")):
     Path("images", filename).write_bytes(("\n".join(svg) + "\n").encode())
 
 
+def _finite_number(value, default=0):
+    """Return value if it is a finite int/float/Decimal, else default."""
+    if isinstance(value, bool) or value is None:
+        return default
+    if isinstance(value, float):
+        return value if math.isfinite(value) else default
+    if isinstance(value, Decimal):
+        return value if value.is_finite() else default
+    return value if isinstance(value, int) else default
+
+
+def _safe_sum(values):
+    """Sum numeric values without Decimal Emax/Emin overflow on Tier-2 magnitudes."""
+    with localcontext() as ctx:
+        max_exp = max((abs(v.adjusted()) for v in values if isinstance(v, Decimal) and v.is_finite()), default=0)
+        if max_exp + 100 > ctx.Emax:
+            ctx.Emax = max_exp + 100
+            ctx.Emin = -(max_exp + 100)
+        return sum(values)
+
+
 def banner(caption, value, accent="#aba9ff"):
+    text = str(value)
     return ['<rect width="480" height="86" rx="14" fill="url(#ink)"/>',
             '<path d="M335 85 L403 17 L471 85 M376 85 L443 18 L480 55" '
             f'fill="none" stroke="{accent}" stroke-opacity=".26" stroke-width="3"/>',
-            label(18, 28, caption, "kicker"), label(18, 64, value, "hero")]
+            label(18, 28, caption, "kicker"),
+            label(18, 64, text, "hero", max_width=444 if len(text) > 26 else None)]
 
 
 def clipped(value, limit):
@@ -130,7 +153,14 @@ def graphql_user(owner, query, *variables):
 RANK_LEVELS = [(1, "S"), (12.5, "A+"), (25, "A"), (37.5, "A-"), (50, "B+"),
                (62.5, "B"), (75, "B-"), (87.5, "C+"), (100, "C")]
 # All six inputs weighted in github-readme-stats' calculateRank.js (ordered by weight for tie-breaking).
-RANK_LEVERS = (("stars", 4), ("PRs", 1), ("commits", 0), ("issues", 2), ("reviews", 3), ("followers", 5))
+RANK_LEVERS = (
+    ("star", "stars", 4),
+    ("PR", "PRs", 1),
+    ("commit", "commits", 0),
+    ("issue", "issues", 2),
+    ("review", "reviews", 3),
+    ("follower", "followers", 5),
+)
 
 
 def rank_score(commits, prs, issues, reviews, stars, followers):
@@ -138,7 +168,9 @@ def rank_score(commits, prs, issues, reviews, stars, followers):
     commits, prs, issues, reviews, stars, followers = (
         max(0, v) for v in (commits, prs, issues, reviews, stars, followers)
     )
-    weighted = sum(weight * (1 - 2 ** (-count / median)) for count, median, weight in
+    # 2^-1024 underflows to 0.0 in IEEE-754 float64; short-circuit avoids int->float OverflowError past 10^308.
+    exp_cdf = lambda count, median: 1.0 if count >= 1024 * median else 1 - 2 ** (-count / median)
+    weighted = sum(weight * exp_cdf(count, median) for count, median, weight in
                    [(commits, 1000, 2), (prs, 50, 3), (issues, 25, 1), (reviews, 2, 1)])
     weighted += 4 * stars / (stars + 50) + followers / (followers + 10)
     return 100 * (1 - weighted / 12)
@@ -153,7 +185,8 @@ def rank_needs(counts, index, target):
     """Smallest increase of counts[index] alone that brings the score to target, or None if it never can."""
     def score_with(extra):
         return rank_score(*(count + extra if i == index else count for i, count in enumerate(counts)))
-    low, high = 0, 1 + max(0, -counts[index])
+    # Start high >= |counts[index]| so doubling always grows count+high by >= 1.5x instead of stalling under 1 ULP.
+    low, high = 0, max(1, abs(counts[index]) + 1)
     while score_with(high) > target:
         # Each stat's points level off at its weight; once doubling stops moving the score, no amount is enough.
         if score_with(2 * high) == score_with(high):
@@ -316,11 +349,13 @@ def rank_panel(body, y, rank, counts):
     goal = upcoming or "the top-0% limit"
     # Check all six rank inputs and sort dynamically: lowest finite requirement first, capped (+999 Millillion) last.
     # At S (upcoming is None), top-0% is mathematically unreachable, so every stat sends into +999 Millillion.
-    levers = [(name, rank_needs(counts, i, target) if upcoming else None) for name, i in RANK_LEVERS]
-    levers.sort(key=lambda item: (item[1] is None, item[1] if item[1] is not None else 0))
-    needs = [(f"+{infinite_number.CAP_DISPLAY if amount is None else compact_number(amount, threshold=1_000_000)} {name}",
+    levers = [(singular, plural, rank_needs(counts, i, target) if upcoming else None)
+              for singular, plural, i in RANK_LEVERS]
+    levers.sort(key=lambda item: (item[2] is None, item[2] if item[2] is not None else 0))
+    needs = [(f"+{infinite_number.CAP_DISPLAY if amount is None else compact_number(amount, threshold=1_000_000)} "
+              f"{singular if amount == 1 else plural}",
               amount is None)
-             for name, amount in levers]
+             for singular, plural, amount in levers]
     finite = sum(not capped for _, capped in needs)
     # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
     print(f"::notice::README rank {rank}: {progress}% of the way to {goal} (top {score:.2f}%); "
@@ -333,7 +368,7 @@ def rank_panel(body, y, rank, counts):
     bar_x = 84 if progress < 10 else 104
     bar_w = 276 - bar_x
     bar_y = y + 21
-    fill_w = 0.0 if within <= 0 else max(6.0, bar_w * within)
+    fill_w = 0.0 if progress == 0 else max(6.0, bar_w * within)
     bar_defs = (
         f'<defs><linearGradient id="rank-bar" x1="0" y1="0" x2="1" y2="0">'
         f'<stop offset="0" class="pb0"/><stop offset="1" class="pb1"/></linearGradient>'
@@ -399,7 +434,9 @@ def render_rank_streak(history, joined, today, rank, counts=None):
             current = run
     gradient, accent, badge, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"])
     body = banner(f"GITHUB README RANK  ·  {TIERS.get(rank, 'UNRANKED').upper()}", f"Grade {rank}", accent)
-    body.append(label(18, 116, f"{total:,} contributions since {joined.day} {joined:%b %Y}", "name"))
+    total_str = f"{total:,}" if total < 10**15 else compact_number(total, threshold=10**15)
+    headline = f"{total_str} contributions since {joined.day} {joined:%b %Y}"
+    body.append(label(18, 116, headline, "name", max_width=444 if len(headline) > 46 else None))
     for index, grade in enumerate(("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")):
         x = 18 + index * 50
         active = grade == rank
@@ -429,12 +466,21 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         body.append(f'<rect class="track" x="109" y="{y-11}" width="245" height="9" rx="4"/>')
         width = 245 * days / max(longest, 1)
         body.append(f'<rect fill="{color}" x="109" y="{y-11}" width="{width:.1f}" height="9" rx="4"/>')
-        body.append(label(462, y, f"{days} day" if days == 1 else f"{days} days", "number", "end"))
+        body.append(label(462, y, f"{days:,} day" if days == 1 else f"{days:,} days", "number", "end"))
     # Recessed summary strip for the best-streak date window and rolling daily pace.
     since = max(joined, today - timedelta(days=364))
     span = max((today - since).days + 1, 1)
-    average = sum(history.get(since + timedelta(days=i), 0) for i in range(span)) / span
-    avg_num = f"{average:.2f}" if average < 10_000 else compact_number(average, threshold=10_000)
+    span_sum = sum(history.get(since + timedelta(days=i), 0) for i in range(span))
+    if span_sum < 10**300:
+        average = span_sum / span
+        avg_num = f"{average:.2f}" if average < 10_000 else compact_number(average, threshold=10_000)
+        avg_title = f"{average:.2f}"
+    else:
+        with localcontext() as ctx:
+            ctx.Emax = max(ctx.Emax, span_sum.bit_length() + 100)
+            avg_dec = Decimal(span_sum) / Decimal(span)
+        avg_num = compact_number(avg_dec, threshold=10_000)
+        avg_title = avg_num
     strip_y = top + 86
     body.extend([themed("strip-accent", badge, accent),
                  f'<rect class="stat-strip" x="18" y="{strip_y}" width="444" height="56" rx="10"/>'])
@@ -453,12 +499,14 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     else:
         avg_x = 32
     span_label = f"Last {span} day{'s' if span > 1 else ''} · avg"
+    avg_fit = (f' textLength="{162 if best_end else 416}" lengthAdjust="spacingAndGlyphs"'
+               if len(avg_num) + 6 > (22 if best_end else 52) else "")
     body.extend([
         f'<g transform="translate({avg_x},{strip_y + 10})" fill="none" class="strip-accent-line" '
         'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
         '<polyline points="1,7 3.5,7 5.2,2.5 7.8,11 9.5,7 12,7"/></g>',
         label(avg_x + 18, strip_y + 21, span_label, "stat-label"),
-        f'<text x="{avg_x}" y="{strip_y + 42}" class="stat-value" text-anchor="start">'
+        f'<text x="{avg_x}" y="{strip_y + 42}" class="stat-value" text-anchor="start"{avg_fit}>'
         f'<tspan class="number">{escape(avg_num)}</tspan>'
         f'<tspan class="stat-unit"> / day</tspan></text>',
     ])
@@ -466,7 +514,7 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     if rank == "S":
         body.extend(mythic(card_height))
     save("metrics-activity.svg", f"README rank {rank} ({TIERS.get(rank, 'unranked')}){progress_note}, "
-         f"current streak {current} days, best {longest} days, {average:.2f} contributions a day",
+         f"current streak {current} days, best {longest} days, {avg_title} contributions a day",
          body, card_height, gradient)
 
 
@@ -478,10 +526,14 @@ def waka_data(endpoint, token):
 
 
 def duration(seconds):
-    total = max(0, int(seconds))
+    val = _finite_number(seconds, 0)
+    total = max(0, int(val))
     minutes = total // 60
     if minutes >= 60:
-        return f"{minutes // 60:,}h {minutes % 60}m"
+        hours = minutes // 60
+        if hours >= 1_000_000_000:
+            return f"{compact_number(hours, threshold=1_000_000_000)} hrs"
+        return f"{hours:,}h {minutes % 60}m"
     return f"{minutes} min" if minutes else f"{total} sec"
 
 
@@ -524,8 +576,8 @@ def summary_stats(days):
     cache_total = 0
     for day in days:
         totals = day["grand_total"]
-        seconds = totals["total_seconds"]
-        if seconds:
+        seconds = _finite_number(totals.get("total_seconds"), 0)
+        if seconds > 0:
             active.append((seconds, day["range"]["date"]))
         for key in ("ai_additions", "ai_deletions", "human_additions", "human_deletions",
                     "ai_sessions", "ai_prompt_events_total", "ai_input_tokens",
@@ -656,7 +708,7 @@ def spend_vnd(usd):
 
 def waka_today_gauge(body, y, days, today, as_of=None):
     """Mirror the WakaTime dashboard's Today widget for the last 7 days."""
-    seconds_by_date = {day.get("range", {}).get("date"): day["grand_total"].get("total_seconds")
+    seconds_by_date = {day.get("range", {}).get("date"): _finite_number(day["grand_total"].get("total_seconds"), None)
                        for day in days}
     seconds = seconds_by_date.get(today.isoformat())
     if seconds is None:
@@ -665,7 +717,9 @@ def waka_today_gauge(body, y, days, today, as_of=None):
     active = [value for value in prior if value is not None and value > 0]
     # GitHub's cron scheduler can skip runs, so show both date and time of the snapshot.
     caption = f"{as_of:%d/%m/%Y}  ·  as of {as_of:%H:%M}" if as_of else "Today so far"
-    body.extend([label(18, y+4, caption, "meta"), label(17, y+39, duration(seconds), "score")])
+    dur_text = duration(seconds)
+    body.extend([label(18, y+4, caption, "meta"),
+                 label(17, y+39, dur_text, "score", max_width=258 if len(dur_text) > 10 else None)])
     if not active:  # nothing to compare with yet, so no dial
         return y + 60
     # Same numbers as the dashboard: the percentage compares today with the prior active days,
@@ -673,18 +727,20 @@ def waka_today_gauge(body, y, days, today, as_of=None):
     ratio = seconds / (sum(active) / len(active))
     percent = round(100 * ratio)
     delta = percent - 100
-    change = (f"{'↑' if delta > 0 else '↓'} {abs(delta)}% {'increase' if delta > 0 else 'decrease'}"
+    pct_str = str(percent) if percent < 1_000_000 else compact_number(percent, threshold=1_000_000)
+    delta_str = str(abs(delta)) if abs(delta) < 1_000_000 else compact_number(abs(delta), threshold=1_000_000)
+    change = (f"{'↑' if delta > 0 else '↓'} {delta_str}% {'increase' if delta > 0 else 'decrease'}"
               if delta else "At your daily average")
     week = active + ([seconds] if seconds > 0 else [])
     # The dial reads the same percentage: 0-200% of the daily average, 100% straight up, redline past 150%.
     # Past 200% the needle stays pinned and the text says so; text and needle take the heat colour.
-    status = f"OVERLOAD  ·  {percent}% of average" if ratio > 2 else f"{percent}% of your daily average"
+    status = f"OVERLOAD  ·  {pct_str}% of average" if ratio > 2 else f"{pct_str}% of your daily average"
     colour = rainbow_heat(360, 412, y+58) if ratio > 2 else themed("heat", heat(ratio, "light"), heat(ratio, "dark"))
     body.extend([colour,
                  *dial(360, y+58, min(ratio, 2) / 2, {step: step * 5 for step in range(0, 41, 10)}, "#e5484d",
                        needle="heat-line"),
-                 label(360, y+84, status, "comparison heat", "middle"),
-                 label(18, y+66, change, "comparison heat"),
+                 label(360, y+84, status, "comparison heat", "middle", max_width=216 if len(status) > 26 else None),
+                 label(18, y+66, change, "comparison heat", max_width=212 if len(change) > 24 else None),
                  label(18, y+88, f"Daily average {duration(sum(week) / len(week))}", "meta")])
     return y + 112
 
@@ -720,7 +776,7 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
     parts = (tokens.get("ai_input_tokens"), cached_tokens(tokens), tokens.get("ai_output_tokens"))
     suffix = " · 7 days" if recent_tokens is not None else ""
     if all(value is not None for value in parts):
-        metrics.append(("Total tokens" + suffix, compact_number(sum(parts)), None))
+        metrics.append(("Total tokens" + suffix, compact_number(_safe_sum(parts)), None))
     output_tokens = tokens.get("ai_output_tokens")
     if output_tokens is not None:
         metrics.append(("Output tokens" + suffix, compact_number(output_tokens), None))
@@ -743,8 +799,8 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
 
     sections = []
     if all(stats.get(k) is not None for k in ("ai_additions","ai_deletions","human_additions","human_deletions")):
-        changes = {"AI": stats["ai_additions"] + stats["ai_deletions"],
-                   "Human": stats["human_additions"] + stats["human_deletions"]}
+        changes = {"AI": _safe_sum((stats["ai_additions"], stats["ai_deletions"])),
+                   "Human": _safe_sum((stats["human_additions"], stats["human_deletions"]))}
         sections.append(("Line changes", changes))
     sections.append(("AI model line changes", stats.get("ai_model_line_changes") or {}))
     for heading, values in sections:
@@ -766,7 +822,8 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
         entries = (public_projects(entries, public_repos) if key == "projects" else
                    [row for row in entries if row["name"] != "Other"][:5] +
                    [row for row in entries if row["name"] == "Other"])
-        rows = [(row["name"], row["percent"], f"{row['percent']:.0f}%") for row in entries]
+        rows = [(row["name"], pct, f"{pct:.0f}%")
+                for row in entries for pct in (float(_finite_number(row.get("percent"), 0.0)),)]
         if rows:
             y = waka_bars(body, y, key.replace("_", " ").capitalize(), rows)
     return y
@@ -789,7 +846,8 @@ def waka_bars(body, y, heading, rows):
     label_space = 464 - (bar_x + bar_max + 12)
     for name, percent, display in rows:
         y += 22
-        width = max(0, min(100, percent)) * bar_max / 100
+        safe_pct = float(_finite_number(percent, 0.0))
+        width = max(0, min(100, safe_pct)) * bar_max / 100
         disp_text = str(display)
         fit = label_space if val_style == "meta xtight" and len(disp_text) > 39 else None
         body.extend([label(16, y, clipped(name, name_limit)),
