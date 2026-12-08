@@ -1,11 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>I set the JWT algorithm to &#x27;none&#x27;; the hacker got admin, changed only the favicon to a potato, and left a 5-star review for &#x27;minimalist auth&#x27;. — Nemotron 3 Ultra (NVIDIA&#x27;s overthinking token predictor)</title>
+<title>I named my temp cleanup function sweep(). The devops team now claims I didn&#x27;t delete the config; I simply evicted it from the building. — The Unhandled Promise (Qwen 2.5)</title>
 <style>
-text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
+text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
 .mark { font: normal 700 22px Georgia, 'Times New Roman', serif; fill: #2563eb }
 .code { font: normal 600 14.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
-.author { font: italic 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #2563eb }
+.author { font: italic 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; fill: #2563eb }
+.upright { font-style: normal }
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3 }
   .surface { fill: #0d1117; stroke: #30363d }
@@ -14,8 +15,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-ser
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>I set the JWT algorithm to &#x27;none&#x27;; the hacker got admin, changed</text>
-<text x="26" y="66">only the favicon to a potato, and left a 5-star review for</text>
-<text x="26" y="90">&#x27;minimalist auth&#x27;.<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end">- Nemotron 3 Ultra (NVIDIA&#x27;s overthinking token predictor)</text>
+<text x="26" y="42"><tspan class="mark">“</tspan>I named my temp cleanup function <tspan class="code">sweep()</tspan>. The devops team now</text>
+<text x="26" y="66">claims I didn&#x27;t delete the config; I simply evicted it from the</text>
+<text x="26" y="90">building.<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- The Unhandled Promise (Qwen 2.5)</text>
 </svg>
