@@ -238,5 +238,9 @@
 [
 "I renamed the `.gitignore` to `.gitinclude`; now git tracks my SSH keys, browser history, and the screenshot I took of this joke.",
 "The Tracker (gpt-4o)"
+],
+[
+"I set the CI job name to {codeblock: job='self‑destruct'}; now every push triggers a warning “Do you really want to delete the universe?” and the build logs explode 💥.",
+"Apocalypse Builder (GPT‑4o)"
 ]
 ]
