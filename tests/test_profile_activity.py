@@ -165,7 +165,8 @@ class TestFormattingAndRank(unittest.TestCase):
         text = "".join(body)
         self.assertIn("No single stat reaches A alone; it takes a mix", text)
         self.assertNotIn("Approaches 0%", text)  # that note is only for S
-        self.assertNotIn('class="comparison progress"', text)  # no empty lever lines
+        # Every lever is capped, so each one reads +∞ and the note says it takes a mix
+        self.assertEqual(re.findall(r'class="comparison progress"[^>]*>([^<]+)<', text), ["+∞ PRs", "+∞ stars", "+∞ commits"])
 
     def test_rank_progress_rounds_half_up_but_never_shows_100_early(self):
         def shown(score):
@@ -190,7 +191,7 @@ class TestFormattingAndRank(unittest.TestCase):
         with contextlib.redirect_stdout(log):
             pa.rank_panel(body, 196, "B", counts)
         self.assertIn("README rank B: 3% of the way to B+ (top 62.17%); needs +71 PRs or +47 stars", log.getvalue())
-        self.assertNotIn("commits", log.getvalue())
+        self.assertIn("needs +71 PRs or +47 stars or +∞ commits", log.getvalue())
         # A- by one stat: only stars. A by one stat: nothing; maxing both PRs and stars does it
         self.assertEqual([pa.rank_needs(counts, i, 37.5) is not None for i in range(6)],
                          [False, False, False, False, True, False])
@@ -198,7 +199,8 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(pa.readme_rank(counts[0], 10**9, *counts[2:4], 10**9, counts[5]), "A")
         self.assertEqual(pa.readme_rank(*counts[:3], 10**9, *counts[4:]), "B")  # reviews are already maxed
         self.assertIn(">+71 PRs<", "".join(body))
-        self.assertNotIn("commits", "".join(body))  # never reachable alone, so the line is gone
+        self.assertIn(">+∞ commits<", "".join(body))  # capped: no number of commits does it alone
+        self.assertIn("Any one of these reaches B+ (∞ = never, lol)", "".join(body))
 
     def test_rank_hint_shows_absurd_amounts_in_short_scale(self):
         # An A+ profile one hair from S: only stars can still close the gap, and it takes 12 billion of them
@@ -212,12 +214,23 @@ class TestFormattingAndRank(unittest.TestCase):
         log, body = io.StringIO(), []
         with contextlib.redirect_stdout(log):
             pa.rank_panel(body, 196, "A+", counts)
-        self.assertIn("needs +12.2B stars", log.getvalue())
+        self.assertIn("needs +∞ PRs or +12.2B stars or +∞ commits", log.getvalue())
         text = "".join(body)
         self.assertIn(">+12.2B stars<", text)
         self.assertIn("Any one of these reaches S", text)
-        self.assertNotIn("PRs<", text)  # PRs are maxed: no amount helps, so no line
-        self.assertNotIn("commits<", text)
+        self.assertIn(">+∞ PRs<", text)  # PRs are maxed: no amount helps
+        self.assertIn(">+∞ commits<", text)
+
+    def test_commits_jump_from_infinity_to_a_real_number_as_prs_close_the_gap(self):
+        commits, rest = 2389, (20, 52, 10, 2)  # issues, reviews, stars, followers from 8 Dec 2026
+        needs = {prs: pa.rank_needs((commits, prs, *rest), 0, 50) for prs in range(18, 120)}
+        self.assertIsNone(needs[18])  # today: +∞ commits
+        flip = min(prs for prs, amount in needs.items() if amount is not None)
+        self.assertIsNone(needs[flip - 1])
+        self.assertLess(needs[flip], 60_000)  # no giant number in between: ∞, then tens of thousands at most
+        finite = [needs[prs] for prs in range(flip, 120)]
+        self.assertEqual(finite, sorted(finite, reverse=True))  # each extra PR only ever lowers it
+        self.assertEqual(finite[-1], 0)  # enough PRs reach B+ by themselves
 
     def test_rank_needs_finite_vs_never(self):
         zero = (0,) * 6
@@ -362,7 +375,7 @@ class TestRankStreakRendering(unittest.TestCase):
         def contrast(a, b):
             def luminance(colour):
                 rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
-                rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+                rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
                 return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
             high, low = sorted((luminance(a), luminance(b)), reverse=True)
             return (high + 0.05) / (low + 0.05)
@@ -663,7 +676,7 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         def contrast(fg, bg):
             def luminance(colour):
                 rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
-                rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+                rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
                 return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
             high, low = sorted((luminance(fg), luminance(bg)), reverse=True)
             return (high + 0.05) / (low + 0.05)

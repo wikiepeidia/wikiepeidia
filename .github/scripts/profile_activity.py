@@ -306,9 +306,10 @@ def rank_panel(body, y, rank, counts):
     within = min(max((upper - score) / (upper - target), 0), 1)
     progress = min(99, math.floor(100 * within + 0.5))  # rounds .5 up, but never claims 100% before it flips
     goal = upcoming or "the top-0% limit"
-    # However absurd the amount (819Qn stars), it's shown; a stat that can never get there on its own is left out.
-    needs = [f"+{compact_number(amount, threshold=1_000_000)} {name}" for name, i in (("PRs", 1), ("stars", 4), ("commits", 0))
-             if upcoming and (amount := rank_needs(counts, i, target)) is not None]
+    # However absurd the amount (819Qn stars), it's shown; a stat that has hit its cap gets an honest +∞.
+    levers = [(name, rank_needs(counts, i, target)) for name, i in (("PRs", 1), ("stars", 4), ("commits", 0))] if upcoming else []
+    needs = [f"+{'∞' if amount is None else compact_number(amount, threshold=1_000_000)} {name}" for name, amount in levers]
+    finite = sum(amount is not None for _, amount in levers)
     # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
     print(f"::notice::README rank {rank}: {progress}% of the way to {goal} (top {score:.2f}%); "
           f"needs {' or '.join(needs) or 'more of everything'}")
@@ -322,7 +323,7 @@ def rank_panel(body, y, rank, counts):
                        f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
     # One lever per line; any single one is enough on its own.
     body.extend(label(18, y+66 + 20*i, need, "comparison progress") for i, need in enumerate(needs))
-    note = (f"Any one of these reaches {upcoming}" if needs else
+    note = (f"Any one of these reaches {upcoming}" + (" (∞ = never, lol)" if finite < len(levers) else "") if finite else
             f"No single stat reaches {upcoming} alone; it takes a mix" if upcoming else "Approaches 0% but never gets there")
     body.append(label(18, y+68 + 20*len(needs), note, "meta"))
     return y + 140, f", {progress}% of the way to {goal}"

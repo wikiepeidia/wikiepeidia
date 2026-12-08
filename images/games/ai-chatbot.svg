@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <title>AI chatbots (all of them)</title>
-  <rect width="32" height="32" rx="7" fill="#FCE7F3"/>
+  <rect width="32" height="32" rx="7" fill="#312E81"/>
   <style>
     .eye { transform-box: fill-box; transform-origin: center; animation: blink 4s infinite }
     @keyframes blink { 0%, 93%, 100% { transform: scaleY(1) } 96% { transform: scaleY(0.1) } }
