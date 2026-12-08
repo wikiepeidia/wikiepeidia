@@ -319,6 +319,11 @@ def rank_panel(body, y, rank, counts):
     note = (f"Any one of these reaches {upcoming}" if needs else
             f"No single stat reaches {upcoming} alone; it takes a mix" if upcoming else "Approaches 0% but never gets there")
     body.append(label(18, y+68 + 20*len(needs), note, "meta"))
+    if upcoming and rank_needs(counts, 0, target) is None:
+        # Commits have nearly hit their 2-point cap; the joke's number changes with every new commit.
+        # If commits alone can't reach the next grade, the grade stays put no matter how many more there are.
+        word = ("billion", "trillion", "quadrillion", "quintillion")[counts[0] % 4]
+        body.append(label(18, y+88 + 20*len(needs), f"+1 {word} commits? Still {rank}", "meta"))
     return y + 140, f", {progress}% of the way to {goal}"
 
 
