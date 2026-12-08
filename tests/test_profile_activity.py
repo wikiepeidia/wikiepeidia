@@ -1155,9 +1155,12 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         self.assertIn("Noninonagintanongentimillioctononagintanongentillion", t2_svg)
 
         rank_body = []
-        with patch.object(pa, "rank_needs", side_effect=[5 * 10**15000, 10, None, None, None, None]):
+        with patch.object(pa, "rank_needs", side_effect=[5 * 10**15000, Decimal("1e2999999"), 10, None, None, None]):
             pa.rank_panel(rank_body, 196, "A+", (5000, 100, 2, 0, 200, 50))
-        self.assertIn('textLength="264" lengthAdjust="spacingAndGlyphs"', "\n".join(rank_body))
+        rank_svg = "\n".join(rank_body)
+        # 47-char lever fits naturally (~250px < 264px) without stretching; 63-char Tier-2 ceiling shrinks to 264px
+        self.assertIn('class="comparison progress xtight" text-anchor="start">+5 Quadrimillinovemnonagintanongentillion stars<', rank_svg)
+        self.assertIn('textLength="264" lengthAdjust="spacingAndGlyphs">+100 Noninonagintanongentimillioctononagintanongentillion PRs<', rank_svg)
 
         # Mega-overload today gauge (1s yesterday vs 10h today = 3.6 Million%) + NaN prior day & Decimal("1e2999999") sums
         today = date(2026, 12, 8)

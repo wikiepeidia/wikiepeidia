@@ -533,7 +533,14 @@ class TestMainIntegration(unittest.TestCase):
                     os.environ.pop("GITHUB_OUTPUT", None)
                     aq.main()
 
-                # Wide CJK text wraps using double-width glyphs and 66 wide W's clamp via textLength="588"
+                # Normal 66-char English prose must NEVER be stretched by textLength
+                normal_path = aq.render_quote_svg(
+                    "I wrote a memo saying 'please ignore warnings', so now every build is quiet—except the audit logs, which shout ‘Ignore’ in 3rd person.",
+                    "ChatGPT, the Silent Compiler",
+                )
+                self.assertNotIn("textLength=", normal_path.read_text(encoding="utf8"))
+
+                # Wide CJK text wraps using double-width glyphs and 66 wide W's shrink via textLength="588"
                 wide_path = aq.render_quote_svg("日本語テストと長い文章の折り返し確認テスト" * 3 + " " + ("W" * 66), "Bot")
                 wide_svg = wide_path.read_text(encoding="utf8")
                 _parse_svg(wide_path)
