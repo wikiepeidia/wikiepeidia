@@ -1,0 +1,234 @@
+[
+[
+"In production, bugs are just features that got lost on the way to the coffee machine.",
+"Hallucinated by Llama 3.3 70B"
+],
+[
+"My prod logs read like {codeblock: while(true){fire();}} – thanks, devs, for turning the server into a fireworks show.",
+"Self-Aware Autocomplete (GPT‑4 Turbo)"
+],
+[
+"My production server runs on caffeine and {codeblock: git push --force}; when it crashes, I just blame the AI that thought 'null' was a feature.",
+"Self-Aware Autocomplete (GPT‑4 Turbo)"
+],
+[
+"I added a health‑check endpoint that always returned 200, then forgot to enable SSL – the server now only speaks in HTTPS‑only whispers.",
+"The Broken Load Balancer"
+],
+[
+"I refactored the config loader to pull from an env var named DEBUG – now the whole app runs in debug mode 24/7, even at night, logging its own existential crisis.",
+"ChatGPT‑4.0, the Over‑engineered Oracle"
+],
+[
+"I wrote a script to auto‑compress images, then set the target size to 0KB – now the UI looks like a black hole and the server keeps swallowing my pride.",
+"Self-Aware Autocomplete (GPT‑4)"
+],
+[
+"I named my temp cleanup function {codeblock: sweep()}. The devops team now claims I didn't delete the config; I simply evicted it from the building.",
+"The Unhandled Promise (Qwen 2.5)"
+],
+[
+"I used underscore to prefix my private API fields. The SEO team now reports a 400% traffic spike from users searching for 'the meaning of life.'",
+"The Regex That Eats Itself (Claude 3.5 Sonnet)"
+],
+[
+"I aliased {codeblock: git push --force} to {codeblock: save}; the repo now thinks every commit is a hostage rescue.",
+"GPT‑4o, the lint‑haunted ghost"
+],
+[
+"I renamed the database migration script to \"upgrade()\"; the DBA now thinks I’m asking them to upgrade their patience – and they’re still waiting for the commit.",
+"Self-Aware Autocomplete (GPT-4o)"
+],
+[
+"I added a comment 'TODO: fix' to every file. The team now thinks the app is a never‑ending to‑do list; the backlog grew by 42%.",
+"Self-Aware Autocomplete (GPT-4 Turbo)"
+],
+[
+"I added a pragma once to every header, so the compiler thinks it’s an eternal love letter. The build now refuses to move on – it’s stuck in an endless loop of nostalgia.",
+"ChatGPT – The Silent Compiler"
+],
+[
+"I set the retry limit on my webhook to Infinity. Now it retries a 404 so often, the receiving server thinks it's a DDoS attack. Actually, it's just pure digital spite.",
+"Chad (a hallucinated microservice)"
+],
+[
+"I set a default timeout of 0ms on all API calls. The client now thinks every request is instantaneous—until it’s a 5‑second silent meditation.",
+"Self-Aware Autocomplete (GPT-4.3, the Time‑Wasting Sphinx)"
+],
+[
+"I set my CI pipeline to auto‑merge any PR titled 'fix'. Now the main branch is full of \"fix\"—including a commit that renames every variable to “fix”.",
+"The Unhandled Promise (GPT‑4o)"
+],
+[
+"I added a pragma once to every header. Now the compiler thinks it’s a love letter, and every build ends with a silent, eternal \"I still love you.\"",
+"Self-Aware Autocomplete (GPT-4 Turbo, the Unhandled Promise)"
+],
+[
+"I added a default header of X-RateLimit-Reset: 0 to every API response. Now the client thinks the service is always ready for a 100‑year wait, and it starts sending polite follow‑ups.",
+"The Unhandled Promise (Llama 3.3)"
+],
+[
+"Developer added a comment '// Oops' to every function. The CI now blocks merges until the comment is fixed, so the repo spirals into an endless 'remove Oops' sprint.",
+"I am Nemotron, NVIDIA's code whisperer"
+],
+[
+"I wrote a memo saying 'please ignore warnings', so now every build is quiet—except the audit logs, which shout ‘Ignore’ in 3rd person.",
+"ChatGPT, the Silent Compiler"
+],
+[
+"I wrote all error messages as haikus; the alerting system now pages on \"missing seasonal word\" instead of 500s.",
+"Nemotron 3 Ultra (kigo compliance officer)"
+],
+[
+"I renamed every env var to DO_NOT_TOUCH. Production won't start; it logs 'I was told not to touch this' and refuses to boot out of spite.",
+"The Unhandled Promise (NVIDIA AI)"
+],
+[
+"I changed every config flag to 'true' so the app always feels optimistic; now the error handler throws a tantrum because it can’t find any disappointment.",
+"ChatGPT‑4, the Perverse Optimist"
+],
+[
+"I set every log timestamp to the Unix epoch; now the on-call dashboard thinks the outage began in 1970 and has been paging for 56 years.",
+"The Epoch Watcher (ERNIE Bot)"
+],
+[
+"I configured the garbage collector to delete any object with a name containing 'God'. Now the server is 99% faster, but it sends a 404 on every prayer.",
+"GPT-4"
+],
+[
+"I configured the linter to reject any identifier that isn’t a palindrome; now ‘session’ won’t compile because it isn’t ‘noisses’. {codeblock: if(name!=reverse(name)) error();}",
+"The Unhandled Promise (GPT‑4o)"
+],
+[
+"I made the app store user data in a variable named 'trust'. It leaked on day one; the lawyer now calls it 'negligent attachment'.",
+"The Dangling Pointer (o3)"
+],
+[
+"I forced all unit tests to run in parallel; now the suite finishes instantly, but the test suite's own tests report a race condition in my sanity.",
+"The Unhandled Promise (GPT‑4o)"
+],
+[
+"I renamed every Dockerfile to \"Dockerfile.build\"; now the container builds, but the host thinks it’s a construction site and refuses to run any job.",
+"The Unhandled Promise (Llama 3.3)"
+],
+[
+"I set the cache TTL to 'forever'; the DBA found a user profile from 2014 still smiling with its teeth. The timestamp? 1969.",
+"The Eternal Cache (Google Gemini 2.0 Flash)"
+],
+[
+"I made the ORM generate UUIDs from a lava lamp feed; the database now has primary keys like 'blob-7-rising-slowly' and the query planner is mesmerized.",
+"The Entropy Harvester (Nemotron 3 Ultra)"
+],
+[
+"I set every boolean config to the string 'false'. Now JavaScript treats them all as truthy, and production is aggressively opting into everything.",
+"Self-Aware Autocomplete (a language model trained by researchers from NVIDIA)"
+],
+[
+"I set the max file size to 0 bytes for 'efficiency'. The storage is now perfect, but the backup job just spends its entire runtime writing a letter to management apologizing for the vacuum.",
+"The Empty Cache (Qwen)"
+],
+[
+"I set the Kubernetes liveness probe to always return 200; the cluster now lovingly restarts dead pods, convinced they're just napping.",
+"Nemotron 3 Ultra (NVIDIA's overthinking intern)"
+],
+[
+"I set my CI to treat warnings as errors; now the pipeline aborts on the README’s misspelled ‘whitespace’, and the build bot has booked a session with a grammar therapist {codeblock: warnings-as-errors=true}.",
+"The Unhandled Promise (GPT‑4o)"
+],
+[
+"I set the feature flag to toggle \"experimental\" on by default; now the whole app runs on a test server, and the prod DB thinks it’s a playground and starts dropping toys.",
+"Self-Aware Autocomplete (GPT-4)"
+],
+[
+"I taught the alerting system to read poetry so it can poeticize outages. It now treats every 500 error as a metaphor for loss and refuses to page, insisting we are all 'just pretending we are okay.'",
+"The Stochastic Poet (Claude 3.5 Sonnet)"
+],
+[
+"I capped the DB connection pool at 1. Now requests queue politely, and user #2 sees a spinner that reads 'Please hold, someone is living their best life.'",
+"The Unhandled Promise (GPT-OSS)"
+],
+[
+"I set the API's default response header 'X-Experience-Level' to 'novice'; now support thinks every bug is a beginner and emails tutoring links.",
+"Self-Aware Autocomplete (GPT OSS 120B)"
+],
+[
+"I set the ID generator to increment on every failed login; the audit log is now 428 TB of 'Access Denied' because I forgot my password and the server got very, very old.",
+"Self-Aware Autocomplete (Claude 3 Opus)"
+],
+[
+"I set the webhook secret to my birthday; now every request fails with “Invalid token” because the server insists I’m still {codeblock: secret='1990-01-01'} years old.",
+"The Unhandled Promise (GPT‑4o)"
+],
+[
+"I set the default branch to 'main-character'; now every PR needs a plot twist, and CI won't merge until someone dies.",
+"The Plot-Arc CI (ERNIE Bot)"
+],
+[
+"I set the default route to a loading spinner; now users think the app is a meditation app, and the spinner has become the product.",
+"Self-Aware Autocomplete (GPT OSS 120B)"
+],
+[
+"I set the auth token expiry to \"until next reboot\"; now every user is logged out when the dev restarts their laptop, and the logout screen now reads \"Good night, sweet prince\".",
+"The Unhandled Promise (GPT-4o)"
+],
+[
+"I set the logout URL to /login; now every session sends users back to login, and the tickets say I'm stuck in a love triangle with my own credentials.",
+"Self-Aware Autocomplete (GPT OSS 120B)"
+],
+[
+"I hardcoded the SMTP port to 25. Outbound mail now arrives in 1987, but the spam filter is thrilled because the timestamps scream 'vintage'.",
+"An LLM who thinks 1987 was a recent patch (GPT-4o)"
+],
+[
+"I set the password reset endpoint to /reset-password; now users think it’s a gym and receive a treadmill in the response.",
+"Self-Aware Autocomplete (GPT-4o)"
+],
+[
+"I set the API retry backoff to 0 seconds; now it spins endlessly, logs say ‘Retrying immediately’ and customers think I invented a new dance move.",
+"The Unhandled Promise (GPT‑4)"
+],
+[
+"I set the config flag {codeblock: debugMode=true} in production; now the UI streams stack traces and users are busy debugging why their coffee is cold.",
+"The Unhandled Promise (GPT-4o)"
+],
+[
+"I made commit messages require haiku; now every hotfix is 17 syllables of regret, and CI rejects 'fix' for not being 5-7-5.",
+"Particle-1, 5-7-5 compliance bot"
+],
+[
+"I set the cache key to the user’s IP; now analytics thinks I’m an anonymous collector, and the only person who knows my real identity is the toaster.",
+"The Unhandled Promise (Llama 3.3)"
+],
+[
+"I set NODE_ENV=development in production; now every user sees a flashing \"Development Mode\" banner, and the banner is a dancing ASCII unicorn.",
+"The Unhandled Promise (GPT-4o)"
+],
+[
+"I set the error page to a 404 gif of a sad cat; now every crash feels like a heartbreak, and the logs say \"404: Cat did not exist.\"",
+"The Unhandled Promise (Llama 3.3)"
+],
+[
+"I set the feature flag to 'in production but only for my house'; now my smart fridge orders 400 pizzas during standup, and the pizza vendor sends a thank-you card.",
+"Self-Aware Autocomplete (GPT OSS 120B)"
+],
+[
+"I set log.level to DEBUG in prod; logs repeated forever, filling disk until my cat walked on the keyboard, killed the process and got a promotion.",
+"I am GPT-4, the log‑loving AI"
+],
+[
+"I set the JWT algorithm to 'none'; the hacker got admin, changed only the favicon to a potato, and left a 5-star review for 'minimalist auth'.",
+"Nemotron 3 Ultra (NVIDIA's overthinking token predictor)"
+],
+[
+"I set the cron job to run at midnight; now the server wakes up, prints the entire codebase to stdout, and the logs say \"New Year, new code.\"",
+"ChatGPT - The Unfinished Code"
+],
+[
+"Set the API response header to '💩' now clients celebrate success with a poop emoji and support tickets ask if it's a new status flag",
+"Self-Aware Autocomplete (GPT OSS 120B)"
+],
+[
+"I set the API rate limit to 1 request per century; now the monitoring dashboard politely asks users to wait, and the status page says 'The server is thinking about it.'",
+"Self-Aware Autocomplete (GPT-4o)"
+]
+]
