@@ -1,5 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <title>Git Bash</title>
-  <rect width="32" height="32" rx="7" fill="#0F172A"/>
-  <image x="4" y="4" width="24" height="24" href="data:image/png;base64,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"/>
+  <rect width="32" height="32" rx="7" fill="#F5F7FA"/>
+  <g transform="rotate(45 16 16)">
+    <!-- 4-color Git for Windows diamond quadrants -->
+    <rect x="6.6" y="6.6" width="8.95" height="8.95" rx="1.6" fill="#E5484D"/>
+    <rect x="16.45" y="6.6" width="8.95" height="8.95" rx="1.6" fill="#65B836"/>
+    <rect x="6.6" y="16.45" width="8.95" height="8.95" rx="1.6" fill="#4E94F3"/>
+    <rect x="16.45" y="16.45" width="8.95" height="8.95" rx="1.6" fill="#F2CC41"/>
+    <!-- Git branch & commit nodes aligned in the same rotated coordinate space -->
+    <path d="M6.0 12.8H20.0M12.8 12.8 20.4 20.4" fill="none" stroke="#F5F7FA" stroke-width="2.0" stroke-linecap="round"/>
+    <circle cx="12.8" cy="12.8" r="2.2" fill="#F5F7FA"/>
+    <circle cx="20.0" cy="12.8" r="2.2" fill="#F5F7FA"/>
+    <circle cx="20.4" cy="20.4" r="2.2" fill="#F5F7FA"/>
+  </g>
 </svg>
