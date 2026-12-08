@@ -346,13 +346,9 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
         for src, alt, title in images:
             self.assertEqual(alt, title)
             self.assertTrue(src.startswith("https://raw.githubusercontent.com/devicons/devicon/v2.18.0/") or (REPO_ROOT / src).is_file())
-        # Transformers gets its own wordmark (light/dark), so it can't be mistaken for the Hugging Face profile below
-        self.assertIn('<source media="(prefers-color-scheme: dark)" srcset="images/transformers-dark-mode.svg">'
-                      '<img src="images/transformers-light-mode.svg" alt="Hugging Face Transformers"', row)
+        # Transformers is a party Robo Bear (Bee Swarm Simulator): a robot, and not the Hugging Face icon in Socials
+        self.assertIn('<img src="images/robo-bear.png" alt="Hugging Face Transformers"', row)
         self.assertNotIn("hugging-face-tile.svg", row)
-        # Near-black wordmark text for light mode, white for dark mode
-        self.assertIn('fill="#121212"', (REPO_ROOT / "images" / "transformers-light-mode.svg").read_text(encoding="utf8"))
-        self.assertNotIn("#121212", (REPO_ROOT / "images" / "transformers-dark-mode.svg").read_text(encoding="utf8"))
         # Node.js is the green JS hexagon, not devicon's plain green hexagon
         self.assertIn('<img src="images/nodejs.svg" alt="Node.js"', row)
         self.assertIn('fill="#5FA04E"', (REPO_ROOT / "images" / "nodejs.svg").read_text(encoding="utf8"))
