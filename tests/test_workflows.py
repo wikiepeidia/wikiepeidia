@@ -335,6 +335,20 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
                 self.assertTrue((REPO_ROOT / "images" / src).is_file())
         self.assertIn("<!-- Crossed-out icon: I know it, but rarely use it. -->", readme)  # legend for code readers only
 
+    def test_frameworks_row_sits_between_backend_and_database(self):
+        readme = README_PATH.read_text(encoding="utf8")
+        start = readme.index('<th align="left">Frameworks &amp; libraries</th>')
+        self.assertLess(readme.index('<th align="left">Backend</th>'), start)
+        row = readme[start:readme.index('<th align="left">Database</th>')]
+        images = re.findall(r'<img src="([^"]+)" alt="([^"]+)" title="([^"]+)" width="32" height="32">', row)
+        self.assertEqual([alt for _, alt, _ in images], ["PyTorch", "TensorFlow", "Hugging Face Transformers", "Spring Boot",
+                                                         "Node.js", "npm", "Flask", "Elasticsearch"])
+        for src, alt, title in images:
+            self.assertEqual(alt, title)
+            self.assertTrue(src.startswith("https://raw.githubusercontent.com/devicons/devicon/v2.18.0/") or (REPO_ROOT / src).is_file())
+        # Flask's logo is black, so it sits on a light tile to stay visible in dark mode
+        self.assertIn('<rect width="32" height="32" rx="7" fill="#F1F5F9"/>', (REPO_ROOT / "images" / "flask-tile.svg").read_text(encoding="utf8"))
+
     def test_games_section_sits_after_socials_with_accessible_icons(self):
         readme = README_PATH.read_text(encoding="utf8")
         self.assertLess(readme.index("## Socials"), readme.index("## Games"))
