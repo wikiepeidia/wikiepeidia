@@ -121,18 +121,30 @@ class TestFormattingAndRank(unittest.TestCase):
         log = io.StringIO()
         with contextlib.redirect_stdout(log):
             pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "B-", counts)
-        # Each refresh writes the numbers to the Actions run summary
+        # Each refresh writes all six levers (sorted low -> high, capped last) to the Actions run summary
         self.assertIn("::notice::README rank B-: 90% of the way to B (top 63.70%); "
-                      "needs +5 PRs or +3 stars or +601 commits", log.getvalue())
+                      "needs +3 stars or +3 followers or +5 PRs or +11 issues or +601 commits or +999 Millillion reviews",
+                      log.getvalue())
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
         root = _parse_svg(Path("images/metrics-activity.svg"))
         self.assertIn("Progress to B", svg_text)
         self.assertIn(">90%<", svg_text)  # (75 - 63.7) / 12.5 of the B- band
-        # One lever per line, stacked under the percentage, then the "any one" note
-        lines = [(int(y), text) for y, text in re.findall(r'<text x="18" y="(\d+)" class="comparison progress"[^>]*>([^<]+)<',
-                                                          svg_text)]
-        self.assertEqual([text for _, text in lines], ["+5 PRs", "+3 stars", "+601 commits"])
-        self.assertEqual([b - a for (a, _), (b, _) in zip(lines, lines[1:])], [20, 20])
+        # Progress bar next to 90% uses double-digit offset (x=104, width=172) and themed gradient fill
+        self.assertIn('<rect class="bar-track" x="104" y="217" width="172" height="12" rx="6"/>', svg_text)
+        self.assertIn('class="bar-fill" x="104" y="217"', svg_text)
+        self.assertIn('fill="url(#rank-bar)" clip-path="url(#rank-bar-clip)"', svg_text)
+        # All six levers stacked low -> high; actionable levers coloured, capped levers muted
+        lines = [(int(y), cls, text) for y, cls, text in re.findall(
+            r'<text x="18" y="(\d+)" class="(comparison progress|capped)[^"]*"[^>]*>([^<]+)<', svg_text)]
+        self.assertEqual([(cls, text) for _, cls, text in lines], [
+            ("comparison progress", "+3 stars"),
+            ("comparison progress", "+3 followers"),
+            ("comparison progress", "+5 PRs"),
+            ("comparison progress", "+11 issues"),
+            ("comparison progress", "+601 commits"),
+            ("capped", "+999 Millillion reviews"),
+        ])
+        self.assertEqual([b - a for (a, _, _), (b, _, _) in zip(lines, lines[1:])], [19, 19, 19, 19, 19])
         self.assertIn("Any one of these reaches B", svg_text)
         self.assertIn("Top 63.7%  ·  B at 62.5%", svg_text)
         self.assertIn("90% of the way to B", root.findtext("{http://www.w3.org/2000/svg}title"))
@@ -141,37 +153,55 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual([colour for colour, _ in slices],
                          [pa.RANK_THEMES[g][3] for g in ("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")])
         self.assertEqual([width for _, width in slices].count("12"), 1)  # only the current grade is bold
-        # The needle sits inside the B- slice (third of nine), 90% of the way across it
+        # The needle sits inside the B- slice (third of nine), 90% of the way across it (cy = 196 + 112 = 308)
         x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
-        along = (1 - math.atan2(284 - y2, x2 - 376) / math.pi) * 9
+        along = (1 - math.atan2(308 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 2 + (75 - pa.rank_score(*counts)) / 12.5, places=1)
-        self.assertEqual(root.attrib["height"], "514")  # streak section moved below the gauge
-        # S: the only goal left is a score of 0, which can be approached but never reached
+        self.assertEqual(root.attrib["height"], "578")  # streak section + redesigned footer strip below 6-lever panel
+        # S: top-0% is unreachable, so all six stats send into +999 Millillion in Mythic styling
         s_counts = (99999, 9999, 9999, 999, 99999, 99999)
         with contextlib.redirect_stdout(io.StringIO()):
             pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "S", s_counts)
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
         self.assertIn("Progress to the top-0% limit", svg_text)
-        self.assertIn("Approaches 0% but never gets there", svg_text)
-        self.assertNotIn("Any one of these", svg_text)  # no lever list past S
+        self.assertIn("Mythic ceiling  ·  beyond even 999 Millillion", svg_text)
+        self.assertNotIn("Any one of these", svg_text)
+        self.assertEqual(
+            re.findall(r'<text x="18" y="\d+" class="comparison progress[^"]*"[^>]*>([^<]+)<', svg_text),
+            [
+                "+999 Millillion stars",
+                "+999 Millillion PRs",
+                "+999 Millillion commits",
+                "+999 Millillion issues",
+                "+999 Millillion reviews",
+                "+999 Millillion followers",
+            ],
+        )
         x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
-        along = (1 - math.atan2(284 - y2, x2 - 376) / math.pi) * 9
+        along = (1 - math.atan2(308 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 8 + (1 - pa.rank_score(*s_counts)), places=1)  # inside the S slice
 
     def test_rank_panel_says_when_no_single_stat_is_enough(self):
-        counts = (10**6, 10**6, 0, 0, 10**9, 0)  # commits, PRs and stars maxed; issues, reviews, followers empty
-        self.assertEqual(pa.readme_rank(*counts), "A-")  # a hair above the A line
-        self.assertEqual([pa.rank_needs(counts, i, 25) for i in (0, 1, 4)], [None, None, None])
+        counts = (2000, 100, 50, 20, 200, 40)  # upstream Grade A profile (20.84%); every stat's remaining headroom < gap to A+
+        self.assertEqual(pa.readme_rank(*counts), "A")
+        self.assertEqual([pa.rank_needs(counts, i, 12.5) for i in range(6)], [None] * 6)
         with contextlib.redirect_stdout(io.StringIO()):
             body = []
-            pa.rank_panel(body, 196, "A-", counts)
+            pa.rank_panel(body, 196, "A", counts)
         text = "".join(body)
-        self.assertIn("No single stat reaches A alone; it takes a mix", text)
+        self.assertIn("No single stat reaches A+ alone; it takes a mix", text)
         self.assertNotIn("Approaches 0%", text)  # that note is only for S
-        # Every lever is capped, so each one reads +999 Millillion and the note says it takes a mix
+        # Every lever is capped, so all six read +999 Millillion in muted .capped style
         self.assertEqual(
-            re.findall(r'class="comparison progress[^"]*"[^>]*>([^<]+)<', text),
-            ["+999 Millillion PRs", "+999 Millillion stars", "+999 Millillion commits"],
+            re.findall(r'class="capped[^"]*"[^>]*>([^<]+)<', text),
+            [
+                "+999 Millillion stars",
+                "+999 Millillion PRs",
+                "+999 Millillion commits",
+                "+999 Millillion issues",
+                "+999 Millillion reviews",
+                "+999 Millillion followers",
+            ],
         )
 
     def test_rank_progress_rounds_half_up_but_never_shows_100_early(self):
@@ -196,18 +226,23 @@ class TestFormattingAndRank(unittest.TestCase):
         log, body = io.StringIO(), []
         with contextlib.redirect_stdout(log):
             pa.rank_panel(body, 196, "B", counts)
-        self.assertIn("README rank B: 3% of the way to B+ (top 62.17%); needs +71 PRs or +47 stars", log.getvalue())
-        self.assertIn("needs +71 PRs or +47 stars or +999 Millillion commits", log.getvalue())
+        # Dynamic sort: +47 stars sits above +71 PRs, followed by the four capped stats
+        self.assertIn("README rank B: 3% of the way to B+ (top 62.17%); needs +47 stars or +71 PRs", log.getvalue())
+        self.assertIn("needs +47 stars or +71 PRs or +999 Millillion commits or +999 Millillion issues "
+                      "or +999 Millillion reviews or +999 Millillion followers", log.getvalue())
         # A- by one stat: only stars. A by one stat: nothing; maxing both PRs and stars does it
         self.assertEqual([pa.rank_needs(counts, i, 37.5) is not None for i in range(6)],
                          [False, False, False, False, True, False])
         self.assertEqual([pa.rank_needs(counts, i, 25) for i in range(6)], [None] * 6)
         self.assertEqual(pa.readme_rank(counts[0], 10**9, *counts[2:4], 10**9, counts[5]), "A")
         self.assertEqual(pa.readme_rank(*counts[:3], 10**9, *counts[4:]), "B")  # reviews are already maxed
-        self.assertIn(">+71 PRs<", "".join(body))
-        self.assertIn(">+999 Millillion commits<", "".join(body))
-        self.assertNotIn("+∞", "".join(body))
-        self.assertIn(">Any one of these reaches B+<", "".join(body))
+        joined = "".join(body)
+        # Single-digit 3% progress bar sits at x=84, width=192 with visible minimum sliver (>= 6.0)
+        self.assertIn('<rect class="bar-track" x="84" y="217" width="192" height="12" rx="6"/>', joined)
+        self.assertLess(joined.index(">+47 stars<"), joined.index(">+71 PRs<"))
+        self.assertLess(joined.index(">+71 PRs<"), joined.index(">+999 Millillion commits<"))
+        self.assertNotIn("+∞", joined)
+        self.assertIn(">Any one of these reaches B+<", joined)
 
     def test_rank_hint_shows_absurd_amounts_in_full_illion_names(self):
         # An A+ profile one hair from S: only stars can still close the gap, and it takes 12.2 Billion of them
@@ -221,22 +256,29 @@ class TestFormattingAndRank(unittest.TestCase):
         log, body = io.StringIO(), []
         with contextlib.redirect_stdout(log):
             pa.rank_panel(body, 196, "A+", counts)
-        self.assertIn("needs +999 Millillion PRs or +12.2 Billion stars or +999 Millillion commits", log.getvalue())
+        self.assertIn("needs +12.2 Billion stars or +999 Millillion PRs or +999 Millillion commits", log.getvalue())
         text = "".join(body)
         self.assertIn(">+12.2 Billion stars<", text)
         self.assertIn("Any one of these reaches S", text)
         self.assertIn(">+999 Millillion PRs<", text)
         self.assertIn(">+999 Millillion commits<", text)
 
-        # Outlier: 999 Sextillion PRs & 600 Centillion stars render cleanly in rank_panel
-        with patch.object(pa, "rank_needs", side_effect=[999 * 10**21, 600 * 10**303, None]), \
+        # Dynamic sort: PRs < stars puts PRs on top, and calculable 79 Sextillion / 39 Millillion stay above capped 999 Millillion
+        # RANK_LEVERS order: (stars, PRs, commits, issues, reviews, followers)
+        with patch.object(pa, "rank_needs", side_effect=[49, 12, 39 * 10**3003, 79 * 10**21, None, None]), \
              contextlib.redirect_stdout(io.StringIO()):
             outlier_body = []
             pa.rank_panel(outlier_body, 196, "B", counts)
         outlier_text = "".join(outlier_body)
-        self.assertIn(">+999 Sextillion PRs<", outlier_text)
-        self.assertIn(">+600 Centillion stars<", outlier_text)
-        self.assertIn(">+999 Millillion commits<", outlier_text)
+        shown = re.findall(r'<text x="18" y="\d+" class="(?:comparison progress|capped)[^"]*"[^>]*>([^<]+)<', outlier_text)
+        self.assertEqual(shown, [
+            "+12 PRs",
+            "+49 stars",
+            "+79 Sextillion issues",
+            "+39 Millillion commits",
+            "+999 Millillion reviews",
+            "+999 Millillion followers",
+        ])
 
     def test_commits_jump_from_infinity_to_a_real_number_as_prs_close_the_gap(self):
         commits, rest = 2389, (20, 52, 10, 2)  # issues, reviews, stars, followers from 8 Dec 2026
@@ -394,12 +436,14 @@ class TestRankStreakRendering(unittest.TestCase):
         def contrast(a, b):
             def luminance(colour):
                 rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
-                rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+                rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
                 return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
             high, low = sorted((luminance(a), luminance(b)), reverse=True)
             return (high + 0.05) / (low + 0.05)
 
-        for grade, (gradient, accent, badge, longest) in pa.RANK_THEMES.items():
+        grades = list(pa.RANK_THEMES)
+        for i, (grade, (gradient, accent, badge, longest)) in enumerate(pa.RANK_THEMES.items()):
+            next_grade = grades[i + 1] if i + 1 < len(grades) else grade
             with self.subTest(grade=grade):
                 self.assertGreaterEqual(contrast(badge, "#f6f8fa"), 4.5)  # progress text, light card
                 self.assertGreaterEqual(contrast("#e3eeff", badge), 4.5)  # grade letter on its active badge
@@ -407,6 +451,26 @@ class TestRankStreakRendering(unittest.TestCase):
                 self.assertGreaterEqual(contrast("#ffffff", gradient[0]), 4.5)  # banner kicker
                 self.assertGreaterEqual(contrast("#ffffff", gradient[1]), 3)  # 28px bold "Grade X"
                 self.assertGreaterEqual(contrast(longest, "#dce4ed"), 1.5)  # bar stands out from its track
+                # Rank progress bar WCAG 2.1 SC 1.4.11 (>= 3.0:1, actually >= 4.5:1) in light and dark modes
+                for t in (0.0, 0.5, 1.0):
+                    light_fill = pa.mix(badge, pa.RANK_THEMES[next_grade][2], t)
+                    dark_fill = pa.mix(accent, pa.RANK_THEMES[next_grade][1], t)
+                    self.assertGreaterEqual(contrast(light_fill, "#dce4ed"), 4.5)
+                    self.assertGreaterEqual(contrast(light_fill, "#f6f8fa"), 4.5)
+                    self.assertGreaterEqual(contrast(dark_fill, "#303b48"), 4.5)
+                    self.assertGreaterEqual(contrast(dark_fill, "#161b22"), 4.5)
+                # Footer strip icon contrast on recessed strip (light #eef2f6, dark #1d242e)
+                self.assertGreaterEqual(contrast(badge, "#eef2f6"), 4.5)
+                self.assertGreaterEqual(contrast(accent, "#1d242e"), 4.5)
+        # Empty progress bar track border (>= 3.0:1) and redesigned footer strip typography (>= 4.5:1)
+        self.assertGreaterEqual(contrast("#7b8794", "#f6f8fa"), 3.0)
+        self.assertGreaterEqual(contrast("#6e7b8b", "#161b22"), 3.0)
+        self.assertGreaterEqual(contrast("#1f2328", "#eef2f6"), 4.5)
+        self.assertGreaterEqual(contrast("#505a66", "#eef2f6"), 4.5)
+        self.assertGreaterEqual(contrast("#f0f6fc", "#1d242e"), 4.5)
+        self.assertGreaterEqual(contrast("#b2becb", "#1d242e"), 4.5)
+        self.assertGreaterEqual(contrast("#59636e", "#f6f8fa"), 4.5)  # .capped light
+        self.assertGreaterEqual(contrast("#b2becb", "#161b22"), 4.5)  # .capped dark
 
     def test_unknown_rank_falls_back_to_jade(self):
         today = date(2026, 4, 6)
@@ -470,14 +534,18 @@ class TestRankStreakRendering(unittest.TestCase):
         pa.render_rank_streak(history, joined, today, "B-")
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
         self.assertIn("current streak 3 days, best 3 days", svg_text)
-        self.assertIn("Last 10 days  ·  0.60 contributions a day", svg_text)  # 6 over 10 days since joining
+        self.assertIn("Last 10 days · avg", svg_text)
+        self.assertIn('>0.60</tspan><tspan class="stat-unit"> / day</tspan>', svg_text)  # 6 over 10 days since joining
+        self.assertIn("07 Apr 2026 – 09 Apr 2026", svg_text)
 
     def test_daily_average_covers_only_the_last_365_days(self):
         today = date(2026, 11, 29)
         history = {date(2020, 1, 1): 1000, today - timedelta(days=364): 365, today: 365}
         pa.render_rank_streak(history, date(2018, 9, 9), today, "B-")
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
-        self.assertIn("Last 365 days  ·  2.00 contributions a day", svg_text)  # the 2020 spike is outside the window
+        self.assertIn("Last 365 days · avg", svg_text)
+        self.assertIn('>2.00</tspan><tspan class="stat-unit"> / day</tspan>', svg_text)  # 2020 spike outside window
+        self.assertIn("2.00 contributions a day", svg_text)
 
     def test_streak_broken_two_days_ago(self):
         today = date(2026, 4, 10)
@@ -502,6 +570,7 @@ class TestRankStreakRendering(unittest.TestCase):
         _parse_svg(Path("images/metrics-activity.svg"))
         self.assertIn(">1 day<", svg_text)
         self.assertIn("999,000,000,000,000 contributions", svg_text)
+        self.assertIn(">999 Trillion</tspan>", svg_text)
 
 
 class TestWakaTimeAPIAndSecrets(unittest.TestCase):
@@ -1012,7 +1081,7 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         self.assertIn("Noninonagintanongentimillioctononagintanongentillion", t2_svg)
 
         rank_body = []
-        with patch.object(pa, "rank_needs", side_effect=[5 * 10**15000, 10, None]):
+        with patch.object(pa, "rank_needs", side_effect=[5 * 10**15000, 10, None, None, None, None]):
             pa.rank_panel(rank_body, 196, "A+", (5000, 100, 2, 0, 200, 50))
         self.assertIn('textLength="264" lengthAdjust="spacingAndGlyphs"', "\n".join(rank_body))
 
