@@ -70,9 +70,9 @@ Here are some ideas to get you started
   <tr><th align="left">Frameworks &amp; libraries</th><td>
     <a href="https://pytorch.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/pytorch/pytorch-original.svg" alt="PyTorch" title="PyTorch" width="32" height="32"></a>
     <a href="https://www.tensorflow.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/tensorflow/tensorflow-original.svg" alt="TensorFlow" title="TensorFlow" width="32" height="32"></a>
-    <a href="https://huggingface.co/docs/transformers"><img src="images/hugging-face-tile.svg" alt="Hugging Face Transformers" title="Hugging Face Transformers" width="32" height="32"></a>
+    <a href="https://huggingface.co/docs/transformers"><picture><source media="(prefers-color-scheme: dark)" srcset="images/transformers-dark-mode.svg"><img src="images/transformers-light-mode.svg" alt="Hugging Face Transformers" title="Hugging Face Transformers" width="191" height="32"></picture></a>
     <a href="https://spring.io/projects/spring-boot"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/spring/spring-original.svg" alt="Spring Boot" title="Spring Boot" width="32" height="32"></a>
-    <a href="https://nodejs.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/nodejs/nodejs-original.svg" alt="Node.js" title="Node.js" width="32" height="32"></a>
+    <a href="https://nodejs.org/"><img src="images/nodejs.svg" alt="Node.js" title="Node.js" width="32" height="32"></a>
     <a href="https://www.npmjs.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/npm/npm-original-wordmark.svg" alt="npm" title="npm" width="32" height="32"></a>
     <a href="https://flask.palletsprojects.com/"><img src="images/flask-tile.svg" alt="Flask" title="Flask" width="32" height="32"></a>
     <a href="https://www.elastic.co/elasticsearch"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/elasticsearch/elasticsearch-original.svg" alt="Elasticsearch" title="Elasticsearch" width="32" height="32"></a>
