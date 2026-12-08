@@ -58,12 +58,15 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(pa.compact_number(1234.6), "1,235")
         self.assertEqual(pa.compact_number(999_999_999), "999,999,999")
         self.assertEqual(pa.compact_number(99_999_999_999), "99,999,999,999")  # full digits up to 100B
-        self.assertEqual(pa.compact_number(100_000_000_000), "100B")
-        self.assertEqual(pa.compact_number(999_000_000_000_000), "999T")
-        self.assertEqual(pa.compact_number(5_000_000_000_000_000), "5Qd")
-        self.assertEqual(pa.compact_number(2_500_000, threshold=1_000_000), "2.5M")
-        self.assertEqual(pa.compact_number(1_500, threshold=1_000), "1.5K")
-        # Threshold < 1000 falls through scale loop cleanly
+        self.assertEqual(pa.compact_number(100_000_000_000), "100 Billion")
+        self.assertEqual(pa.compact_number(999_000_000_000_000), "999 Trillion")
+        self.assertEqual(pa.compact_number(5_000_000_000_000_000), "5 Quadrillion")
+        self.assertEqual(pa.compact_number(999 * 10**21), "999 Sextillion")
+        self.assertEqual(pa.compact_number(600 * 10**303), "600 Centillion")
+        self.assertEqual(pa.compact_number(999 * 10**3003), "999 Millillion")
+        self.assertEqual(pa.compact_number(2_500_000, threshold=1_000_000), "2.5 Million")
+        self.assertEqual(pa.compact_number(1_500, threshold=1_000), "1.5 Thousand")
+        # Threshold < 1000 falls through cleanly
         self.assertEqual(pa.compact_number(500, threshold=100), "500")
         self.assertEqual(pa.compact_number(500.4, threshold=100), "500")
         # Non-finite floats never render "nan" or "inf"
@@ -165,8 +168,11 @@ class TestFormattingAndRank(unittest.TestCase):
         text = "".join(body)
         self.assertIn("No single stat reaches A alone; it takes a mix", text)
         self.assertNotIn("Approaches 0%", text)  # that note is only for S
-        # Every lever is capped, so each one reads +∞ and the note says it takes a mix
-        self.assertEqual(re.findall(r'class="comparison progress"[^>]*>([^<]+)<', text), ["+∞ PRs", "+∞ stars", "+∞ commits"])
+        # Every lever is capped, so each one reads +999 Millillion and the note says it takes a mix
+        self.assertEqual(
+            re.findall(r'class="comparison progress[^"]*"[^>]*>([^<]+)<', text),
+            ["+999 Millillion PRs", "+999 Millillion stars", "+999 Millillion commits"],
+        )
 
     def test_rank_progress_rounds_half_up_but_never_shows_100_early(self):
         def shown(score):
@@ -191,7 +197,7 @@ class TestFormattingAndRank(unittest.TestCase):
         with contextlib.redirect_stdout(log):
             pa.rank_panel(body, 196, "B", counts)
         self.assertIn("README rank B: 3% of the way to B+ (top 62.17%); needs +71 PRs or +47 stars", log.getvalue())
-        self.assertIn("needs +71 PRs or +47 stars or +∞ commits", log.getvalue())
+        self.assertIn("needs +71 PRs or +47 stars or +999 Millillion commits", log.getvalue())
         # A- by one stat: only stars. A by one stat: nothing; maxing both PRs and stars does it
         self.assertEqual([pa.rank_needs(counts, i, 37.5) is not None for i in range(6)],
                          [False, False, False, False, True, False])
@@ -199,11 +205,12 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(pa.readme_rank(counts[0], 10**9, *counts[2:4], 10**9, counts[5]), "A")
         self.assertEqual(pa.readme_rank(*counts[:3], 10**9, *counts[4:]), "B")  # reviews are already maxed
         self.assertIn(">+71 PRs<", "".join(body))
-        self.assertIn(">+∞ commits<", "".join(body))  # capped: no number of commits does it alone
-        self.assertIn(">Any one of these reaches B+<", "".join(body))  # no "(∞ = never)" aside
+        self.assertIn(">+999 Millillion commits<", "".join(body))
+        self.assertNotIn("+∞", "".join(body))
+        self.assertIn(">Any one of these reaches B+<", "".join(body))
 
-    def test_rank_hint_shows_absurd_amounts_in_short_scale(self):
-        # An A+ profile one hair from S: only stars can still close the gap, and it takes 12 billion of them
+    def test_rank_hint_shows_absurd_amounts_in_full_illion_names(self):
+        # An A+ profile one hair from S: only stars can still close the gap, and it takes 12.2 Billion of them
         counts = (4295, 10**6, 10**6, 10**6, 100, 542)
         self.assertEqual(pa.readme_rank(*counts), "A+")
         needed = pa.rank_needs(counts, 4, 1)
@@ -214,12 +221,22 @@ class TestFormattingAndRank(unittest.TestCase):
         log, body = io.StringIO(), []
         with contextlib.redirect_stdout(log):
             pa.rank_panel(body, 196, "A+", counts)
-        self.assertIn("needs +∞ PRs or +12.2B stars or +∞ commits", log.getvalue())
+        self.assertIn("needs +999 Millillion PRs or +12.2 Billion stars or +999 Millillion commits", log.getvalue())
         text = "".join(body)
-        self.assertIn(">+12.2B stars<", text)
+        self.assertIn(">+12.2 Billion stars<", text)
         self.assertIn("Any one of these reaches S", text)
-        self.assertIn(">+∞ PRs<", text)  # PRs are maxed: no amount helps
-        self.assertIn(">+∞ commits<", text)
+        self.assertIn(">+999 Millillion PRs<", text)
+        self.assertIn(">+999 Millillion commits<", text)
+
+        # Outlier: 999 Sextillion PRs & 600 Centillion stars render cleanly in rank_panel
+        with patch.object(pa, "rank_needs", side_effect=[999 * 10**21, 600 * 10**303, None]), \
+             contextlib.redirect_stdout(io.StringIO()):
+            outlier_body = []
+            pa.rank_panel(outlier_body, 196, "B", counts)
+        outlier_text = "".join(outlier_body)
+        self.assertIn(">+999 Sextillion PRs<", outlier_text)
+        self.assertIn(">+600 Centillion stars<", outlier_text)
+        self.assertIn(">+999 Millillion commits<", outlier_text)
 
     def test_commits_jump_from_infinity_to_a_real_number_as_prs_close_the_gap(self):
         commits, rest = 2389, (20, 52, 10, 2)  # issues, reviews, stars, followers from 8 Dec 2026
@@ -253,18 +270,20 @@ class TestFormattingAndRank(unittest.TestCase):
         fmt = lambda n: pa.compact_number(n, threshold=1_000_000)
         self.assertEqual(fmt(601), "601")
         self.assertEqual(fmt(999_999), "999,999")  # full digits below a million
-        self.assertEqual(fmt(1_000_000), "1M")
-        self.assertEqual(fmt(100 * 10**9), "100B")
-        self.assertEqual(fmt(900 * 10**12), "900T")
-        self.assertEqual(fmt(5 * 10**15), "5Qd")
-        self.assertEqual(fmt(819 * 10**18), "819Qn")
-        self.assertEqual(fmt(12 * 10**21), "12Sx")
-        self.assertEqual(fmt(3 * 10**24), "3Sp")
-        self.assertEqual(fmt(4 * 10**27), "4Oc")
-        self.assertEqual(fmt(7 * 10**30), "7No")
-        self.assertEqual(fmt(2 * 10**33), "2De")
-        self.assertEqual(fmt(10**36), "1,000De")  # past decillion it just keeps counting decillions
-        self.assertEqual(fmt(12_179_758_695), "12.2B")
+        self.assertEqual(fmt(1_000_000), "1 Million")
+        self.assertEqual(fmt(100 * 10**9), "100 Billion")
+        self.assertEqual(fmt(900 * 10**12), "900 Trillion")
+        self.assertEqual(fmt(5 * 10**15), "5 Quadrillion")
+        self.assertEqual(fmt(819 * 10**18), "819 Quintillion")
+        self.assertEqual(fmt(999 * 10**21), "999 Sextillion")
+        self.assertEqual(fmt(3 * 10**24), "3 Septillion")
+        self.assertEqual(fmt(4 * 10**27), "4 Octillion")
+        self.assertEqual(fmt(7 * 10**30), "7 Nonillion")
+        self.assertEqual(fmt(2 * 10**33), "2 Decillion")
+        self.assertEqual(fmt(10**36), "1 Undecillion")
+        self.assertEqual(fmt(600 * 10**303), "600 Centillion")
+        self.assertEqual(fmt(999 * 10**3003), "999 Millillion")
+        self.assertEqual(fmt(12_179_758_695), "12.2 Billion")
 
     def test_rank_progress_outliers(self):
         def shown(rank, score):
@@ -904,7 +923,7 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         stats = pa.summary_stats(days)
         self.assertEqual(len(stats["projects"]), 100)
         body = pa.banner("WAKATIME  ·  ALL TIME", "10h 0m tracked")
-        with patch.object(pa, "spend_vnd", return_value="1.3Qd VND"):
+        with patch.object(pa, "spend_vnd", return_value="1.3 Quadrillion VND"):
             public = {f"project-<special>&-{i:03d}-".casefold() + "x" * 30 for i in range(10)}
             y = pa.waka_breakdown(body, 118, stats,
                                   public_repos=public)
@@ -913,9 +932,9 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         svg_path = Path("images/metrics-wakatime.svg")
         root = _parse_svg(svg_path)
         svg_text = svg_path.read_text(encoding="utf8")
-        self.assertIn("3Qd", svg_text)
-        self.assertIn("999T", svg_text)
-        self.assertIn("1.3Qd VND", svg_text)
+        self.assertIn("3 Quadrillion", svg_text)
+        self.assertIn("999 Trillion", svg_text)
+        self.assertIn("1.3 Quadrillion VND", svg_text)
         self.assertIn('class="meta" text-anchor="start">$50,000,000,000<', svg_text)  # USD as WakaTime reports it
         # Whole dollars with ordinary half-up rounding
         for usd, shown in [(89152.30, "$89,152"), (89152.50, "$89,153"), (2.5, "$3"), (0.49, "$0"), (0.5, "$1")]:
@@ -934,6 +953,68 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         self.assertIn("model-004", svg_text)
         self.assertNotIn("model-005", svg_text)
         self.assertLess(int(root.attrib["height"]), 1800)
+
+    def test_waka_extreme_centillion_and_millillion_outliers(self):
+        """Outlier test: 600 Centillion VND spend, 999 Sextillion prompts, 999 Millillion tokens."""
+        from decimal import Decimal
+        # 2.4e301 USD * 25,000 VND/USD = 600e303 = 600 Centillion VND
+        with patch.object(pa, "urlopen", side_effect=lambda *a, **kw: _json_response({"usd": {"vnd": 25000}})):
+            self.assertEqual(pa.spend_vnd(12.5), "312,500 VND")
+            self.assertEqual(pa.spend_vnd(Decimal("2.4e301")), "600 Centillion VND")
+            # Past int_max_str_digits (int) and past Decimal default Emax (1e2999999)
+            self.assertEqual(pa.spend_vnd(4 * 10**5000), "10 Milliseptensexagintasescentillion VND")
+            self.assertEqual(pa.spend_vnd(Decimal("4e2999999")), "1e3,000,004 VND")
+        self.assertEqual(pa.spend_vnd(float("nan")), "0 VND")
+        self.assertEqual(pa.spend_vnd(Decimal("NaN")), "0 VND")
+        self.assertEqual(pa.spend_vnd(Decimal(0)), "0 VND")
+
+        stats = {
+            "ai_model_total_cost": Decimal("2.4e301"),
+            "ai_sessions": 999 * 10**21,
+            "ai_prompt_events_total": 600 * 10**303,
+            "ai_input_tokens": 333 * 10**3003,
+            "ai_cached_input_tokens": 333 * 10**3003,
+            "ai_output_tokens": 333 * 10**3003,
+            "ai_additions": 600 * 10**303,
+            "ai_deletions": 0,
+            "human_additions": 100,
+            "human_deletions": 0,
+        }
+        body = pa.banner("WAKATIME  ·  ALL TIME", "999h 0m tracked")
+        with patch.object(pa, "urlopen", return_value=_json_response({"usd": {"vnd": 25000}})):
+            y = pa.waka_breakdown(body, 118, stats)
+        pa.save("metrics-wakatime.svg", "WakaTime · centillion outlier", body, y + 20)
+        svg_text = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
+        _parse_svg(Path("images/metrics-wakatime.svg"))
+        self.assertIn(">600 Centillion VND<", svg_text)
+        self.assertIn(">$24 Novemnonagintillion<", svg_text)
+        self.assertIn(">999 Sextillion<", svg_text)
+        self.assertIn(">999 Millillion<", svg_text)
+        # Bar track shrinks below 145px to leave clean room for "600 Centillion" on the right
+        self.assertIn('width="103" height="8"', svg_text)
+
+        # Ultra-long Tier 2 stress test: bars shift left (x=152) and long tiles/levers clamp via textLength
+        tier2_stats = {
+            "ai_model_total_cost": 5 * 10**15000,
+            "ai_sessions": 5 * 10**15000,
+            "ai_model_line_changes": {
+                "tier2-ceiling": Decimal("1e2999999"),
+                "gpt-5.4": 5 * 10**15000,
+            },
+        }
+        t2_body = []
+        with patch.object(pa, "spend_vnd", return_value="10 Milliseptensexagintasescentillion VND"):
+            pa.waka_breakdown(t2_body, 118, tier2_stats)
+        t2_svg = "\n".join(t2_body)
+        self.assertIn('x="152"', t2_svg)
+        self.assertIn('textLength="208" lengthAdjust="spacingAndGlyphs"', t2_svg)
+        self.assertIn('textLength="240" lengthAdjust="spacingAndGlyphs"', t2_svg)
+        self.assertIn("Noninonagintanongentimillioctononagintanongentillion", t2_svg)
+
+        rank_body = []
+        with patch.object(pa, "rank_needs", side_effect=[5 * 10**15000, 10, None]):
+            pa.rank_panel(rank_body, 196, "A+", (5000, 100, 2, 0, 200, 50))
+        self.assertIn('textLength="264" lengthAdjust="spacingAndGlyphs"', "\n".join(rank_body))
 
     def test_other_language_goes_last_after_the_top_five(self):
         names = ["Markdown", "Other", "Python", "JSON", "Git Config", "YAML", "Rust"]
