@@ -67,6 +67,16 @@ Here are some ideas to get you started
     <a href="https://www.rust-lang.org/"><img src="images/rust-rare-tile.svg" alt="Rust (rarely used)" title="Rust (rarely used)" width="32" height="32"></a>
     <a href="https://www.lua.org/"><img src="images/lua-rare-tile.svg" alt="Lua (rarely used)" title="Lua (rarely used)" width="32" height="32"></a>
   </td></tr>
+  <tr><th align="left">Frameworks &amp; libraries</th><td>
+    <a href="https://pytorch.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/pytorch/pytorch-original.svg" alt="PyTorch" title="PyTorch" width="32" height="32"></a>
+    <a href="https://www.tensorflow.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/tensorflow/tensorflow-original.svg" alt="TensorFlow" title="TensorFlow" width="32" height="32"></a>
+    <a href="https://huggingface.co/docs/transformers"><img src="images/hugging-face-tile.svg" alt="Hugging Face Transformers" title="Hugging Face Transformers" width="32" height="32"></a>
+    <a href="https://spring.io/projects/spring-boot"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/spring/spring-original.svg" alt="Spring Boot" title="Spring Boot" width="32" height="32"></a>
+    <a href="https://nodejs.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/nodejs/nodejs-original.svg" alt="Node.js" title="Node.js" width="32" height="32"></a>
+    <a href="https://www.npmjs.com/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/npm/npm-original-wordmark.svg" alt="npm" title="npm" width="32" height="32"></a>
+    <a href="https://flask.palletsprojects.com/"><img src="images/flask-tile.svg" alt="Flask" title="Flask" width="32" height="32"></a>
+    <a href="https://www.elastic.co/elasticsearch"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/elasticsearch/elasticsearch-original.svg" alt="Elasticsearch" title="Elasticsearch" width="32" height="32"></a>
+  </td></tr>
   <tr><th align="left">Database</th><td>
     <a href="https://www.postgresql.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/postgresql/postgresql-original.svg" alt="PostgreSQL" title="PostgreSQL" width="32" height="32"></a>
     <a href="https://neon.com/"><img src="images/neon.svg" alt="Neon Postgres" title="Neon Postgres" width="32" height="32"></a>
