@@ -20,4 +20,3 @@ htmlcov/
 
 # Cards the workflows render; the published copies live on the output branches
 images/metrics-*.svg
-images/.contrast-sheet.html

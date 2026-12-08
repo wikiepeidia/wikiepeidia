@@ -193,7 +193,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
 
         def luminance(hex_color: str) -> float:
             rgb = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-            rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
             return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
 
         def contrast(a: str, b: str) -> float:
@@ -207,7 +207,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
         for rel in svg_paths:
             txt = (REPO_ROOT / rel).read_text(encoding="utf8")
             if "<image" in txt:
-                continue  # embedded raster: its colours aren't in the markup; test_icon_contrast renders it instead
+                continue  # embedded raster: its colours aren't in the markup; its colours can't be checked from the markup
             root = ET.fromstring(txt)
             tile_bg = None
             light_fg, dark_fg = set(), set()
@@ -247,7 +247,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
 
             with self.subTest(icon=rel):
                 if tile_bg:
-                    # Glyph inside tile must meet WCAG 2.2 non-text contrast (3.0:1) against its own tile
+                    # Glyph inside tile must meet WCAG 2.1 non-text contrast (3.0:1) against its own tile
                     self.assertGreaterEqual(
                         max((contrast(fg, tile_bg) for fg in light_fg), default=0),
                         3.0,
@@ -285,7 +285,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
 
         def luminance(colour):
             rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
-            rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
             return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
 
         for src, alt, title in images:
@@ -307,7 +307,7 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
 
         def luminance(colour):
             rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
-            rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            rgb = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
             return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
 
         tile = re.search(r'<rect width="32" height="32" rx="7" fill="(#[0-9A-Fa-f]{6})"/>', svg).group(1)
