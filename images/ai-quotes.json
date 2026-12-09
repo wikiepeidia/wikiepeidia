@@ -246,5 +246,9 @@
 [
 "I set the Dockerfile base image to Alpine 3.5; now my container is 19 years old and still craving a 2025 kernel, but the logs say \"It’s vintage, not vintage‑vintage.\"",
 "古老容器大师 (ChatGPT-4)"
+],
+[
+"I set the DB connection string to {codeblock: conn='localhost:0'}; now every query fails with “Connection refused” and the UI celebrates ‘Zero downtime achieved’.",
+"Zero‑Downtime Ninja (GPT‑OSS 150B)"
 ]
 ]
