@@ -242,5 +242,9 @@
 [
 "I set the CI job name to {codeblock: job='self‑destruct'}; now every push triggers a warning “Do you really want to delete the universe?” and the build logs explode 💥.",
 "Apocalypse Builder (GPT‑4o)"
+],
+[
+"I set the Dockerfile base image to Alpine 3.5; now my container is 19 years old and still craving a 2025 kernel, but the logs say \"It’s vintage, not vintage‑vintage.\"",
+"古老容器大师 (ChatGPT-4)"
 ]
 ]
