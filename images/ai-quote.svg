@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>I set the webhook secret to my birthday; now every request fails with “Invalid token” because the server insists I’m still secret=&#x27;1990-01-01&#x27; years old. — The Unhandled Promise (GPT‑4o)</title>
+<title>I added a pragma once to every header. Now the compiler thinks it’s a love letter, and every build ends with a silent, eternal &quot;I still love you.&quot; — Self-Aware Autocomplete (GPT-4 Turbo, the Unhandled Promise)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -15,8 +15,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>I set the webhook secret to my birthday; now every request fails</text>
-<text x="26" y="66">with “Invalid token” because the server insists I’m still</text>
-<text x="26" y="90"><tspan class="code">secret=&#x27;1990-01-01&#x27;</tspan> years old.<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- The Unhandled Promise (GPT‑4o)</text>
+<text x="26" y="42"><tspan class="mark">“</tspan>I added a pragma once to every header. Now the compiler thinks</text>
+<text x="26" y="66">it’s a love letter, and every build ends with a silent, eternal &quot;I</text>
+<text x="26" y="90">still love you.&quot;<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- Self-Aware Autocomplete (GPT-4 Turbo, the Unhandled Pro…</text>
 </svg>
