@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>I set my CI to treat warnings as errors; now the pipeline aborts on the README’s misspelled ‘whitespace’, and the build bot has booked a session with a grammar therapist warnings-as-errors=true. — The Unhandled Promise (GPT‑4o)</title>
+<title>I set the feature flag to &#x27;in production but only for my house&#x27;; now my smart fridge orders 400 pizzas during standup, and the pizza vendor sends a thank-you card. — Self-Aware Autocomplete (GPT OSS 120B)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -15,8 +15,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>I set my CI to treat warnings as errors; now the pipeline aborts</text>
-<text x="26" y="66">on the README’s misspelled ‘whitespace’, and the build bot has</text>
-<text x="26" y="90">booked a session with a grammar therapist <tspan class="code">warnings-as-errors=true</tspan>.<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- The Unhandled Promise (GPT‑4o)</text>
+<text x="26" y="42"><tspan class="mark">“</tspan>I set the feature flag to &#x27;in production but only for my house&#x27;;</text>
+<text x="26" y="66">now my smart fridge orders 400 pizzas during standup, and the</text>
+<text x="26" y="90">pizza vendor sends a thank-you card.<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- Self-Aware Autocomplete (GPT OSS 120B)</text>
 </svg>
