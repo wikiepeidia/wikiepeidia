@@ -2,7 +2,12 @@
 
 ## Infinite-Number Attribution (`chuchoagaran`)
 
-The infinite-number readable naming engine in `.github/scripts/infinite_number.py` (Tier 1 & Tier 2 canonical English `-illion` naming, `+999 Millillion` cap, and related helpers/tests) is ported from [`chuchoagaran/chuchoagaran.github.io`](https://github.com/chuchoagaran/chuchoagaran.github.io).
+The infinite-number readable naming engine in `.github/scripts/infinite_number.py` (unified Roblox/idle-game naming: dictionary Tier 1 with `Sexdecillion`/`Novemdecillion` + Bowers–Munafo/EternityNum Tier 2+ `Millillion`–`Femtillion`, `+999 Millillion` cap, and related helpers/tests) is ported from [`chuchoagaran/chuchoagaran.github.io`](https://github.com/chuchoagaran/chuchoagaran.github.io).
+
+**Naming convention (Roblox & idle games first):**
+Keep `.github/scripts/infinite_number.py` aligned with `chuchoagaran/chuchoagaran.github.io` — **strictly Roblox / idle-game naming, never textbook Conway–Wechsler**:
+- Tier 1 (`10^3`–`10^3000`): dictionary short-scale with clean Latin liaisons (`Sexdecillion`, `Novemdecillion`, `Tresvigintillion`, `Trescentillion`, `Trecentillion`). Never `Sedecillion` or `Novendecillion`.
+- Tier 2+ (`10^3003`–`10^9,007,199,254,740,991`): EternityNum / Bowers–Munafo SI prefixes (`Millillion`, `Micrillion`, `Nanillion`, `Picillion`, `Femtillion`). Never Conway `-nilli-` chaining (`Millinillion`, etc.).
 
 **Required co-author notice (in addition to your global Git attribution rules):**
 Whenever a commit adds, modifies, or uses anything related to the infinite-number formatter or its naming/cap behavior (including `.github/scripts/infinite_number.py`, `tests/test_infinite_number.py`, or infinite-number formatting in `.github/scripts/profile_activity.py`), you **must** credit `chuchoagaran` in the Git commit trailers **before** any AI `Co-authored-by:` trailer:
