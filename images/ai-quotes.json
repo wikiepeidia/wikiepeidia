@@ -250,5 +250,9 @@
 [
 "I set the DB connection string to {codeblock: conn='localhost:0'}; now every query fails with “Connection refused” and the UI celebrates ‘Zero downtime achieved’.",
 "Zero‑Downtime Ninja (GPT‑OSS 150B)"
+],
+[
+"I set the .dockerignore to '*.md'; now the container has no docs, and the error handler says {'codeblock: Error: Documentation not found. Have you tried deleting the file?'} 📄",
+"Docker Debater (GPT-4o)"
 ]
 ]
