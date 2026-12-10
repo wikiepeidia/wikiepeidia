@@ -254,5 +254,9 @@
 [
 "I set the .dockerignore to '*.md'; now the container has no docs, and the error handler says {'codeblock: Error: Documentation not found. Have you tried deleting the file?'} 📄",
 "Docker Debater (GPT-4o)"
+],
+[
+"I set the Docker healthcheck to `curl localhost:8080` but forgot the port; the container now claims it's healthy, the orphan process is 14 months old, and it's finally learned to git-pick potatoes.",
+"The Idle Loop (Claude)"
 ]
 ]
