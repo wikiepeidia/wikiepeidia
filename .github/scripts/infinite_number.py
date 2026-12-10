@@ -1,8 +1,13 @@
 """Canonical infinite-number readable formatter ported from chuchoagaran.github.io.
 
-Supports Tier 1 (Thousand through Nongentinonagintanonillion, 10^3..10^3000) and
-Tier 2 (Millillion through Noningentinonagintanonimilli..., 10^3003..10^2999999)
-without IEEE-754 float overflow or Python int-to-str digit limits.
+Uses the unified Roblox / idle-game naming system from chuchoagaran.github.io:
+- Tier 1 (10^3..10^3000): standard dictionary short-scale names with Latin
+  liaisons (Sexdecillion, Novemdecillion, Tresvigintillion, Trescentillion,
+  Trecentillion).
+- Tier 2+ (10^3003..10^9,007,199,254,740,991): Roblox EternityNum /
+  Bowers-Munafo SI-style prefixes (Millillion, Micrillion, Nanillion,
+  Picillion, Femtillion) without IEEE-754 float overflow or Python int-to-str
+  digit limits.
 """
 
 from __future__ import annotations
@@ -15,72 +20,108 @@ BASICS = (
     "Quintillion", "Sextillion", "Septillion", "Octillion", "Nonillion",
 )
 
-UNITS = ("", "Un", "Duo", "Tre", "Quattuor", "Quin", "Sex", "Septen", "Octo", "Novem")
-TENS = ("", "Deci", "Viginti", "Triginta", "Quadraginta", "Quinquaginta",
-        "Sexaginta", "Septuaginta", "Octoginta", "Nonaginta")
-HUNDREDS = ("", "Centi", "Ducenti", "Trecenti", "Quadringenti", "Quingenti",
-            "Sescenti", "Septingenti", "Octingenti", "Nongenti")
+TIER1_UNITS = ("", "un", "duo", "tre", "quattuor", "quin", "se", "septe", "octo", "nove")
+TIER1_TENS = (
+    "", "deci", "viginti", "triginta", "quadraginta", "quinquaginta",
+    "sexaginta", "septuaginta", "octoginta", "nonaginta",
+)
+TIER1_TENS_FLAGS = ("", "N", "MS", "NS", "NS", "NS", "N", "N", "MX", "")
+TIER1_HUNDREDS = (
+    "", "centi", "ducenti", "trecenti", "quadringenti", "quingenti",
+    "sescenti", "septingenti", "octingenti", "nongenti",
+)
+TIER1_HUNDREDS_FLAGS = ("", "NX", "N", "NS", "NS", "NS", "N", "N", "MX", "")
+
 MILLI_ONES = ("", "un", "du", "tri", "quadri", "quin", "sex", "septi", "octi", "noni")
+TIER_PREFIXES = ("", "milli", "micro", "nano", "pico", "femto")
 
-# Maximum exponent covered by Tier 1 + Tier 2 naming (suffix_index = 999,998).
-MAX_NAMED_EXPONENT = 2_999_999
+# Maximum exponent covered by upstream chuchoagaran.github.io (JS MAX_SAFE_INTEGER, inside Femtillion).
+MAX_NAMED_EXPONENT = 2**53 - 1
 
 
-def get_tier1_name(index: int) -> str:
-    """Return canonical Tier 1 English -illion name for 1-based group index (1..1000)."""
-    if index <= 10:
-        return BASICS[index] if 0 <= index < len(BASICS) else "Decillion"
+def _get_liaison(unit_digit: int, next_flags: str) -> str:
+    if not next_flags:
+        return ""
+    if unit_digit == 3:
+        return "s" if ("S" in next_flags or "X" in next_flags) else ""
+    if unit_digit == 6:
+        if "S" in next_flags:
+            return "s"
+        if "X" in next_flags:
+            return "x"
+        return ""
+    if unit_digit in (7, 9):
+        if "M" in next_flags:
+            return "m"
+        if "N" in next_flags:
+            return "n"
+        return ""
+    return ""
 
-    number = index - 1
+
+def get_tier1_root(number: int) -> str:
+    """Return lowercase Latin root for 10..999 with dictionary 16/19 overrides."""
+    if number == 16:
+        return "sexdeci"
+    if number == 19:
+        return "novemdeci"
+
     units = number % 10
     tens = (number // 10) % 10
     hundreds = (number // 100) % 10
 
-    stem = UNITS[units] + TENS[tens] + HUNDREDS[hundreds]
-    stem = stem.replace("ii", "i").replace("aa", "a").replace("oo", "o").replace("ao", "o")
-    if stem and stem[-1].lower() in "aeiou":
-        stem = stem[:-1]
-
-    name = stem + "illion"
-    return name[:1].upper() + name[1:].lower()
+    next_flags = TIER1_TENS_FLAGS[tens] if tens > 0 else TIER1_HUNDREDS_FLAGS[hundreds]
+    liaison = _get_liaison(units, next_flags) if units > 0 else ""
+    return TIER1_UNITS[units] + liaison + TIER1_TENS[tens] + TIER1_HUNDREDS[hundreds]
 
 
-def get_milli_prefix(t2_index: int) -> str:
-    """Return canonical Tier 2 milli-prefix for t2_index (1..999)."""
-    if t2_index <= 0:
+def get_tier1_name(index: int) -> str:
+    """Return canonical Tier 1 English -illion name for 1-based group index (1..1000)."""
+    if index <= 0:
         return ""
-    if t2_index == 1:
-        return "milli"
-    if t2_index < 10:
-        return MILLI_ONES[t2_index] + "milli"
+    if index <= 10:
+        return BASICS[index]
 
-    ones = t2_index % 10
-    tens = (t2_index // 10) % 10
-    hundreds = (t2_index // 100) % 10
+    stem = get_tier1_root(index - 1)
+    if stem and stem[-1] in "ai":
+        stem = stem[:-1]
+    return stem[:1].upper() + stem[1:] + "illion"
 
-    prefix = MILLI_ONES[ones] + TENS[tens].lower() + HUNDREDS[hundreds].lower()
-    prefix = prefix.replace("ii", "i").replace("aa", "a")
-    return prefix + "milli"
+
+def get_tier_multiplier(chunk: int) -> str:
+    """Return Roblox/Bowers-Munafo multiplier prefix for an upper-tier chunk (1..999)."""
+    if chunk <= 1:
+        return ""
+    if chunk < 10:
+        return MILLI_ONES[chunk]
+    return get_tier1_root(chunk)
 
 
 def get_full_name_from_exponent(exponent: int) -> str:
     """Return the canonical English scale name for 10**exponent (matches chuchoagaran.github.io)."""
     if exponent < 3:
         return "Under a Thousand"
+    if exponent > MAX_NAMED_EXPONENT:
+        return f"10^{exponent:,}"
 
     suffix_index = exponent // 3 - 1
     if suffix_index < 1000:
         return get_tier1_name(suffix_index + 1)
 
-    t2_index = suffix_index // 1000
-    if t2_index >= 1000:
-        return f"10^{exponent:,}"
+    upper, low = divmod(suffix_index, 1000)
+    parts: list[str] = []
+    tier = 1
+    while upper:
+        upper, chunk = divmod(upper, 1000)
+        if chunk:
+            parts.append(get_tier_multiplier(chunk) + TIER_PREFIXES[tier])
+        tier += 1
 
-    t1_index = suffix_index % 1000
-    prefix = get_milli_prefix(t2_index)
-    suffix = "llion" if t1_index == 0 else get_tier1_name(t1_index + 1).lower()
-
-    name = prefix + suffix
+    name = "".join(reversed(parts))
+    if low:
+        name += get_tier1_name(low + 1).lower()
+    else:
+        name = name[:-1] + "illion"
     return name[:1].upper() + name[1:]
 
 
@@ -189,9 +230,11 @@ def format_readable(value: int | float | Decimal, threshold: int = 100_000_000_0
     # Below threshold: render exact comma-separated integer
     if threshold > 0:
         if isinstance(value, (int, float)) and abs(value) < threshold:
-            return f"{value:,.0f}" if isinstance(value, float) else f"{value:,}"
+            text = f"{value:,.0f}" if isinstance(value, float) else f"{value:,}"
+            return "0" if text == "-0" else text
         if isinstance(value, Decimal) and group_exp <= _int_log10(threshold) and value.copy_abs() < threshold:
-            return f"{value:,.0f}"
+            text = f"{value:,.0f}"
+            return "0" if text == "-0" else text
 
     return _format_scaled(neg, scaled, group_exp)
 

@@ -14,15 +14,39 @@ import infinite_number as inf
 
 class TestChuchoagaranCanonicalParity(unittest.TestCase):
     def test_canonical_formatter_vectors_match_chuchoagaran(self):
-        """Reference examples from the original upstream formatter used by the profile."""
+        """All canonical vectors from chuchoagaran/chuchoagaran.github.io formatter_vectors.json."""
         vectors = [
             (1, 3, "1 Thousand"),
             (1, 6, "1 Million"),
             (1, 33, "1 Decillion"),
+            (1, 51, "1 Sexdecillion"),
+            (1, 60, "1 Novemdecillion"),
+            (1, 72, "1 Tresvigintillion"),
+            (1, 261, "1 Sexoctogintillion"),
+            (1, 312, "1 Trescentillion"),
+            (1, 321, "1 Sexcentillion"),
+            (1, 903, "1 Trecentillion"),
+            (1, 1803, "1 Sescentillion"),
             (1, 3003, "1 Millillion"),
             (1, 3006, "1 Millimillion"),
             (1, 6003, "1 Dumillillion"),
+            (1, 30003, "1 Decimillillion"),
             (1, 3005, "100 Millillion"),
+            (1, 3000003, "1 Micrillion"),
+            (1, 3000006, "1 Micromillion"),
+            (1, 3000012, "1 Microtrillion"),
+            (1, 3003003, "1 Micromillillion"),
+            (1, 6000003, "1 Dumicrillion"),
+            (1, 3000000003, "1 Nanillion"),
+            (1, 3000000000003, "1 Picillion"),
+            (1, 3000000000000003, "1 Femtillion"),
+            (1, 3000000003000006, "1 Femtomicromillion"),
+            (1, 3312, "1 Millitrescentillion"),
+            (1, 3903, "1 Millitrecentillion"),
+            (1, 3000312, "1 Microtrescentillion"),
+            (1, 306003, "1 Duocentimillillion"),
+            (1, 600003, "1 Ducentimillillion"),
+            (1, 2999999, "100 Novenonagintanongentimillioctononagintanongentillion"),
         ]
         for mantissa, exp, expected in vectors:
             with self.subTest(mantissa=mantissa, exp=exp):
@@ -49,7 +73,16 @@ class TestChuchoagaranCanonicalParity(unittest.TestCase):
         self.assertEqual(fmt(10**63), "1 Vigintillion")
         self.assertEqual(fmt(600 * 10**303), "600 Centillion")
         self.assertEqual(fmt(Decimal("600e303")), "600 Centillion")
-        self.assertEqual(inf.get_full_name_from_exponent(3000), "Novemnonagintanongentillion")
+        self.assertEqual(inf.get_full_name_from_exponent(3000), "Novenonagintanongentillion")
+        # Liaison edge cases documented in upstream AGENTS.md
+        self.assertEqual(inf.get_full_name_from_exponent(69), "Duovigintillion")
+        self.assertEqual(inf.get_full_name_from_exponent(135), "Quattuorquadragintillion")
+        self.assertEqual(inf.get_full_name_from_exponent(249), "Duooctogintillion")
+        self.assertEqual(inf.get_full_name_from_exponent(267), "Octooctogintillion")
+        self.assertEqual(inf.get_full_name_from_exponent(282), "Trenonagintillion")
+        self.assertEqual(inf.get_full_name_from_exponent(285), "Quattuornonagintillion")
+        self.assertEqual(inf.get_full_name_from_exponent(264), "Septemoctogintillion")
+        self.assertEqual(inf.get_full_name_from_exponent(81), "Sesvigintillion")
 
 
 class TestOutliersAndBoundaries(unittest.TestCase):
@@ -61,26 +94,32 @@ class TestOutliersAndBoundaries(unittest.TestCase):
         self.assertEqual(inf.format_readable(10**6003), "1 Dumillillion")
         self.assertEqual(inf.format_readable(10**30003), "1 Decimillillion")
         self.assertEqual(inf.format_readable(5 * 10**15003), "5 Quinmillillion")
-        self.assertEqual(inf.format_readable(5 * 10**15000), "5 Quadrimillinovemnonagintanongentillion")
+        self.assertEqual(inf.format_readable(5 * 10**15000), "5 Quadrimillinovenonagintanongentillion")
 
-    def test_tier2_ceiling_and_beyond_never_crash(self):
-        # Ceiling of Tier 2 (10^2,999,999)
-        ceiling = inf.format_readable(Decimal("1e2999999"))
-        self.assertTrue(ceiling.startswith("100 "))
-        self.assertIn("milli", ceiling.lower())
-        self.assertTrue(ceiling.endswith("illion"))
-        # Negative Tier 2 ceiling & extreme tiny Decimal (bypassing Emax/Emin)
-        self.assertTrue(inf.format_readable(Decimal("-1e2999999")).startswith("-100 "))
+    def test_higher_tiers_and_safe_int_ceiling_never_crash(self):
+        # Former Tier 2 ceiling (10^2,999,999) and Tier 3+ Roblox/Bowers-Munafo names
+        self.assertEqual(
+            inf.format_readable(Decimal("1e2999999")),
+            "100 Novenonagintanongentimillioctononagintanongentillion",
+        )
+        self.assertEqual(inf.format_readable(Decimal("-1e2999999")), "-100 Novenonagintanongentimillioctononagintanongentillion")
         self.assertEqual(inf.format_readable(Decimal("1e-2000000")), "0")
         self.assertEqual(inf.format_readable(Decimal("-0.0")), "0")
+        self.assertEqual(inf.format_readable(Decimal("1e3000000")), "1 Novenonagintanongentimillinovenonagintanongentillion")
+        self.assertEqual(inf.format_readable(Decimal("1e3000003")), "1 Micrillion")
+        self.assertEqual(inf.format_readable(Decimal("123e3000003")), "123 Micrillion")
+        self.assertEqual(inf.format_readable(Decimal("999.96e3000000")), "1 Micrillion")
+        self.assertEqual(inf.format_readable_sci(50, 3_000_000_003), "50 Nanillion")
+        self.assertEqual(inf.format_readable_sci(1, 3_000_000_000_003), "1 Picillion")
+        self.assertEqual(inf.format_readable_sci(1, 3_000_000_000_000_003), "1 Femtillion")
 
-        # Past Tier 2 ceiling: clean scientific fallback, zero IndexError
-        self.assertEqual(inf.format_readable(Decimal("1e3000003")), "1e3,000,003")
-        self.assertEqual(inf.format_readable(Decimal("123e3000003")), "1.2e3,000,005")
-        self.assertEqual(inf.format_readable(Decimal("999.96e2999997")), "1e3,000,000")
-        self.assertEqual(inf.format_readable_sci(50, 10_000_000), "5e10,000,001")
-        self.assertEqual(inf.format_readable_sci(Decimal("1e2999999"), 10), "1e3,000,009")
-        self.assertEqual(inf.get_full_name_from_exponent(3_000_003), "10^3,000,003")
+        # Exact upstream ceiling (JS MAX_SAFE_INTEGER = 2^53 - 1) and clean scientific fallback past it
+        max_exp = inf.MAX_NAMED_EXPONENT
+        self.assertTrue(inf.get_full_name_from_exponent(max_exp).startswith("Trifemto"))
+        self.assertEqual(inf.get_full_name_from_exponent(max_exp + 1), f"10^{max_exp + 1:,}")
+        self.assertEqual(inf.format_readable_sci(1, max_exp + 1), f"1e{max_exp + 1:,}")
+        self.assertEqual(inf.format_readable_sci(123, max_exp + 1), f"1.2e{max_exp + 3:,}")
+        self.assertEqual(inf.format_readable_sci(Decimal("999.96"), max_exp - 1), f"1e{max_exp + 2:,}")
 
     def test_rounding_rollover_never_prints_1000_of_tier(self):
         # 999.99T rounds up to 1 Quadrillion, not "1000 Trillion"
@@ -88,27 +127,36 @@ class TestOutliersAndBoundaries(unittest.TestCase):
         # Rolls cleanly across Centillion -> Uncentillion
         self.assertEqual(inf.format_readable(Decimal("999.96e303")), "1 Uncentillion")
         # Rolls cleanly across Tier 1 -> Tier 2 boundary into Millillion (exact half-up boundary)
-        self.assertEqual(inf.format_readable(Decimal("999.949999999e3000")), "999.9 Novemnonagintanongentillion")
+        self.assertEqual(inf.format_readable(Decimal("999.949999999e3000")), "999.9 Novenonagintanongentillion")
         self.assertEqual(inf.format_readable(Decimal("999.95e3000")), "1 Millillion")
         self.assertEqual(inf.format_readable(Decimal("999.96e3000")), "1 Millillion")
         self.assertEqual(inf.format_readable_sci(999.96, 3000), "1 Millillion")
-        # Exact half-up boundary right at the Tier 2 ceiling (10^2,999,999)
+        # Exact half-up boundary right at the Tier 2 -> Tier 3 (Micrillion) boundary (10^3,000,000 -> 10^3,000,003)
         self.assertEqual(
-            inf.format_readable(Decimal("999.949999999e2999997")),
-            "999.9 Noninonagintanongentimillioctononagintanongentillion",
+            inf.format_readable(Decimal("999.949999999e3000000")),
+            "999.9 Novenonagintanongentimillinovenonagintanongentillion",
         )
-        self.assertEqual(inf.format_readable(Decimal("999.95e2999997")), "1e3,000,000")
+        self.assertEqual(inf.format_readable(Decimal("999.95e3000000")), "1 Micrillion")
 
-    def test_profile_keeps_legacy_spellings(self):
-        for exp, name in [(51, "Sexdecillion"), (60, "Novemdecillion"), (3003, "Millillion")]:
+    def test_profile_keeps_roblox_idle_game_spellings(self):
+        for exp, name in [
+            (51, "Sexdecillion"),
+            (60, "Novemdecillion"),
+            (3003, "Millillion"),
+            (3_000_003, "Micrillion"),
+            (3_000_000_003, "Nanillion"),
+            (3_000_000_000_003, "Picillion"),
+            (3_000_000_000_000_003, "Femtillion"),
+        ]:
             with self.subTest(exp=exp):
                 self.assertEqual(inf.format_readable_sci(1, exp), "1 " + name)
 
     def test_rounding_carry_and_scientific_precision(self):
+        over = inf.MAX_NAMED_EXPONENT + 1
         self.assertEqual(inf.format_readable_sci(Decimal("-999.5"), 0), "-1 Thousand")
-        self.assertEqual(inf.format_readable_sci(125, 3_000_003), "1.3e3,000,005")
-        self.assertEqual(inf.format_readable_sci(Decimal("-9.9499"), 3_000_003), "-9.9e3,000,003")
-        self.assertEqual(inf.format_readable_sci(Decimal("9.95"), 3_000_003), "1e3,000,004")
+        self.assertEqual(inf.format_readable_sci(125, over), f"1.3e{over + 2:,}")
+        self.assertEqual(inf.format_readable_sci(Decimal("-9.9499"), over), f"-9.9e{over:,}")
+        self.assertEqual(inf.format_readable_sci(Decimal("9.95"), over), f"1e{over + 1:,}")
 
     def test_compact_display_is_independent_of_caller_decimal_precision(self):
         with localcontext() as ctx:
@@ -119,6 +167,8 @@ class TestOutliersAndBoundaries(unittest.TestCase):
     def test_negatives_zero_booleans_sub_threshold_and_non_finite(self):
         self.assertEqual(inf.format_readable(0), "0")
         self.assertEqual(inf.format_readable(Decimal(0)), "0")
+        self.assertEqual(inf.format_readable(-0.4), "0")
+        self.assertEqual(inf.format_readable(Decimal("-0.4")), "0")
         self.assertEqual(inf.format_readable(True), "1")
         self.assertEqual(inf.format_readable(-999 * 10**21), "-999 Sextillion")
         self.assertEqual(inf.format_readable(Decimal("-600e303")), "-600 Centillion")
@@ -139,9 +189,12 @@ class TestOutliersAndBoundaries(unittest.TestCase):
         self.assertEqual(inf.format_readable_sci(42, 0), "42")
         self.assertEqual(inf.format_readable_sci(-5, 21), "-5 Sextillion")
         self.assertEqual(inf.get_full_name_from_exponent(0), "Under a Thousand")
-        self.assertEqual(inf.get_milli_prefix(0), "")
-        self.assertEqual(inf.get_milli_prefix(15), "quindecimilli")
-        self.assertEqual(inf.get_milli_prefix(123), "triviginticentimilli")
+        self.assertEqual(inf.get_tier1_name(0), "")
+        self.assertEqual(inf.get_tier_multiplier(0), "")
+        self.assertEqual(inf.get_tier_multiplier(1), "")
+        self.assertEqual(inf.get_tier_multiplier(2), "du")
+        self.assertEqual(inf.get_tier_multiplier(15), "quindeci")
+        self.assertEqual(inf.get_tier_multiplier(123), "tresviginticenti")
 
 
 if __name__ == "__main__":
