@@ -358,8 +358,8 @@ def rank_panel(body, y, rank, counts):
     within = min(max((upper - score) / (upper - target), 0), 1)
     progress = min(99, math.floor(100 * within + 0.5))  # rounds .5 up, but never claims 100% before it flips
     goal = upcoming or "the top-0% limit"
-    # Check all six rank inputs and sort dynamically: lowest finite requirement first, capped (+999 Millinillion) last.
-    # At S (upcoming is None), top-0% is mathematically unreachable, so every stat sends into +999 Millinillion.
+    # Check all six rank inputs and sort dynamically: lowest finite requirement first, capped (+999 Millillion) last.
+    # At S (upcoming is None), top-0% is mathematically unreachable, so every stat sends into +999 Millillion.
     levers = [(singular, plural, rank_needs(counts, i, target) if upcoming else None)
               for singular, plural, i in RANK_LEVERS]
     levers.sort(key=lambda item: (item[2] is None, item[2] if item[2] is not None else 0))
