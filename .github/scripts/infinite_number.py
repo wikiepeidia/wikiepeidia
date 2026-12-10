@@ -1,87 +1,69 @@
-"""Canonical infinite-number readable formatter ported from chuchoagaran.github.io.
+"""Conway–Wechsler scale names for the profile's compact number display.
 
-Supports Tier 1 (Thousand through Nongentinonagintanonillion, 10^3..10^3000) and
-Tier 2 (Millillion through Noningentinonagintanonimilli..., 10^3003..10^2999999)
-without IEEE-754 float overflow or Python int-to-str digit limits.
+Naming reference: chuchoagaran/chuchoagaran.github.io at f58fa4e2e9.
+Integers and Decimals are normalized without converting their magnitude to float.
 """
 
 from __future__ import annotations
 
 import math
-from decimal import Decimal
+from decimal import Context, Decimal, ROUND_HALF_UP
 
-BASICS = (
-    "", "Thousand", "Million", "Billion", "Trillion", "Quadrillion",
-    "Quintillion", "Sextillion", "Septillion", "Octillion", "Nonillion",
-)
+# Each group of three digits in the illion index contributes one stem.
+SHORT_STEMS = ("nilli", "milli", "billi", "trilli", "quadrilli",
+               "quintilli", "sextilli", "septilli", "octilli", "nonilli")
+UNITS = ("", "un", "duo", "tre", "quattuor", "quin", "se", "septe", "octo", "nove")
+TENS = ("", "deci", "viginti", "triginta", "quadraginta", "quinquaginta",
+        "sexaginta", "septuaginta", "octoginta", "nonaginta")
+HUNDREDS = ("", "centi", "ducenti", "trecenti", "quadringenti", "quingenti",
+            "sescenti", "septingenti", "octingenti", "nongenti")
+TENS_FLAGS = ("", "N", "MS", "NS", "NS", "NS", "N", "N", "MX", "")
+HUNDREDS_FLAGS = ("", "NX", "N", "NS", "NS", "NS", "N", "N", "MX", "")
+MAX_NAMED_EXPONENT = 2**53 - 1
 
-UNITS = ("", "Un", "Duo", "Tre", "Quattuor", "Quin", "Sex", "Septen", "Octo", "Novem")
-TENS = ("", "Deci", "Viginti", "Triginta", "Quadraginta", "Quinquaginta",
-        "Sexaginta", "Septuaginta", "Octoginta", "Nonaginta")
-HUNDREDS = ("", "Centi", "Ducenti", "Trecenti", "Quadringenti", "Quingenti",
-            "Sescenti", "Septingenti", "Octingenti", "Nongenti")
-MILLI_ONES = ("", "un", "du", "tri", "quadri", "quin", "sex", "septi", "octi", "noni")
 
-# Maximum exponent covered by Tier 1 + Tier 2 naming (suffix_index = 999,998).
-MAX_NAMED_EXPONENT = 2_999_999
+def _chunk_stem(chunk: int) -> str:
+    if chunk < 10:
+        return SHORT_STEMS[chunk]
+
+    hundreds, remainder = divmod(chunk, 100)
+    tens, units = divmod(remainder, 10)
+    flags = TENS_FLAGS[tens] if tens else HUNDREDS_FLAGS[hundreds]
+    unit = UNITS[units]
+    if units == 3 and ("S" in flags or "X" in flags):
+        unit += "s"
+    elif units == 6:
+        unit += "s" if "S" in flags else "x" if "X" in flags else ""
+    elif units in (7, 9):
+        unit += "m" if "M" in flags else "n" if "N" in flags else ""
+    stem = unit + TENS[tens] + HUNDREDS[hundreds]
+    return stem[:-1] + "illi"  # Every tens/hundreds stem ends in a vowel.
 
 
 def get_tier1_name(index: int) -> str:
-    """Return canonical Tier 1 English -illion name for 1-based group index (1..1000)."""
-    if index <= 10:
-        return BASICS[index] if 0 <= index < len(BASICS) else "Decillion"
-
-    number = index - 1
-    units = number % 10
-    tens = (number // 10) % 10
-    hundreds = (number // 100) % 10
-
-    stem = UNITS[units] + TENS[tens] + HUNDREDS[hundreds]
-    stem = stem.replace("ii", "i").replace("aa", "a").replace("oo", "o").replace("ao", "o")
-    if stem and stem[-1].lower() in "aeiou":
-        stem = stem[:-1]
-
-    name = stem + "illion"
-    return name[:1].upper() + name[1:].lower()
+    """Name a 1-based engineering group (1 is Thousand)."""
+    return get_full_name_from_exponent(index * 3) if index > 0 else ""
 
 
 def get_milli_prefix(t2_index: int) -> str:
-    """Return canonical Tier 2 milli-prefix for t2_index (1..999)."""
-    if t2_index <= 0:
-        return ""
-    if t2_index == 1:
-        return "milli"
-    if t2_index < 10:
-        return MILLI_ONES[t2_index] + "milli"
-
-    ones = t2_index % 10
-    tens = (t2_index // 10) % 10
-    hundreds = (t2_index // 100) % 10
-
-    prefix = MILLI_ONES[ones] + TENS[tens].lower() + HUNDREDS[hundreds].lower()
-    prefix = prefix.replace("ii", "i").replace("aa", "a")
-    return prefix + "milli"
+    """Leading Conway stem for a nonzero base-1000 chunk (1..999)."""
+    return _chunk_stem(t2_index) if t2_index > 0 else ""
 
 
 def get_full_name_from_exponent(exponent: int) -> str:
-    """Return the canonical English scale name for 10**exponent (matches chuchoagaran.github.io)."""
+    """Name the short-scale group containing 10**exponent."""
     if exponent < 3:
         return "Under a Thousand"
-
-    suffix_index = exponent // 3 - 1
-    if suffix_index < 1000:
-        return get_tier1_name(suffix_index + 1)
-
-    t2_index = suffix_index // 1000
-    if t2_index >= 1000:
+    if exponent > MAX_NAMED_EXPONENT:
         return f"10^{exponent:,}"
-
-    t1_index = suffix_index % 1000
-    prefix = get_milli_prefix(t2_index)
-    suffix = "llion" if t1_index == 0 else get_tier1_name(t1_index + 1).lower()
-
-    name = prefix + suffix
-    return name[:1].upper() + name[1:]
+    index = exponent // 3 - 1
+    if index == 0:
+        return "Thousand"
+    stems = []
+    while index:
+        index, chunk = divmod(index, 1000)
+        stems.append(_chunk_stem(chunk))
+    return "".join(reversed(stems)).capitalize() + "on"
 
 
 def _int_log10(abs_int: int) -> int:
@@ -143,7 +125,7 @@ def _decimal_parts(value: int | float | Decimal) -> tuple[bool, Decimal, int] | 
     # Extract 6 significant digits below the group boundary so rounding is exact without str(huge_int)
     shift = max(0, group_exp - 6)
     head = mag // (10 ** shift)
-    scaled = Decimal(head).scaleb(shift - group_exp)
+    scaled = Decimal((0, Decimal(head).as_tuple().digits, shift - group_exp))
     return neg, scaled, group_exp
 
 
@@ -151,28 +133,29 @@ def _format_scaled(neg: bool, scaled: Decimal, group_exp: int) -> str:
     """Format a normalized (neg, scaled, group_exp) tuple with full English -illion names."""
     sign = "-" if neg else ""
     if group_exp < 3:
-        rounded = int((scaled + Decimal("0.5")).to_integral_value(rounding="ROUND_FLOOR"))
-        return "0" if rounded == 0 else f"{sign}{rounded:,}"
+        rounded = int(scaled.to_integral_value(rounding=ROUND_HALF_UP))
+        if rounded == 1000:
+            return f"{sign}1 Thousand"
+        return "0" if rounded == 0 else f"{sign}{rounded}"
 
-    # Round half-up to 1 decimal place (e.g. 12.179 -> 12.2, 999.96 -> rolls over to 1 next tier)
-    tenths = int((scaled * 10 + Decimal("0.5")).to_integral_value(rounding="ROUND_FLOOR"))
-    if tenths >= 10_000:
-        tenths //= 1000
+    magnitude = group_exp + scaled.adjusted()
+    precision = Context(prec=16, rounding=ROUND_HALF_UP)
+    if magnitude > MAX_NAMED_EXPONENT:
+        coefficient = scaled.scaleb(-scaled.adjusted(), context=precision)
+        rounded = coefficient.quantize(Decimal(".1"), context=precision)
+        if rounded == 10:
+            rounded = Decimal(1)
+            magnitude += 1
+        return f"{sign}{rounded.normalize(context=precision):f}e{magnitude:,}"
+
+    rounded = scaled.quantize(Decimal(".1"), context=precision)
+    if rounded == 1000:
+        rounded = Decimal(1)
         group_exp += 3
-
-    whole, frac = divmod(tenths, 10)
-    if group_exp > MAX_NAMED_EXPONENT:
-        # Beyond Tier 2 ceiling (10^3,000,000+): stay clean and never crash
-        exp_shift = 0
-        while whole >= 10:
-            frac = whole % 10
-            whole //= 10
-            exp_shift += 1
-        sci_num = f"{whole}.{frac}" if frac else str(whole)
-        return f"{sign}{sci_num}e{group_exp + exp_shift:,}"
-
-    num_str = f"{whole}.{frac}" if frac else str(whole)
-    return f"{sign}{num_str} {get_full_name_from_exponent(group_exp)}"
+    rounded_magnitude = group_exp + rounded.adjusted()
+    if rounded_magnitude > MAX_NAMED_EXPONENT:
+        return f"{sign}1e{rounded_magnitude:,}"
+    return f"{sign}{rounded.normalize(context=precision):f} {get_full_name_from_exponent(group_exp)}"
 
 
 def format_readable(value: int | float | Decimal, threshold: int = 100_000_000_000) -> str:
@@ -218,4 +201,4 @@ def format_readable_sci(mantissa: int | float | Decimal, exponent: int) -> str:
 
 
 # Canonical display value replacing "+∞" for mathematically unreachable rank levers (999 Mi).
-CAP_DISPLAY = format_readable_sci(999, 3003)  # "999 Millillion"
+CAP_DISPLAY = format_readable_sci(999, 3003)  # "999 Millinillion"
