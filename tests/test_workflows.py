@@ -364,11 +364,11 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
         self.assertLess(readme.index("## Socials"), readme.index("## Games"))
         self.assertLess(readme.index("## Games"), readme.index("## Support Me"))
         games = readme[readme.index("## Games"):readme.index("## Support Me")]
-        for row in ("正在玩什么", "Developing", "Sandbox playground", "Nostalgic"):
+        for row in ("Currently playing", "Developing", "Sandbox playground", "Nostalgic"):
             self.assertIn(f">{row}</th>", games)
-        playing = games.split(">正在玩什么</th>", 1)[1].split("</td>", 1)[0]
+        playing = games.split(">Currently playing</th>", 1)[1].split("</td>", 1)[0]
         self.assertNotRegex(playing, r"<(?:pre|code)\b")
-        self.assertIn("正在玩的游戏.蟒蛇", playing)
+        self.assertIn("正在玩的游戏.藤藤蛇", playing)
         self.assertIn("&lt;模块&gt;", playing)
         self.assertIn("打印(游戏.标题)", playing)
         self.assertIn("属性错误：“空值类型”对象没有“标题”属性", playing)
