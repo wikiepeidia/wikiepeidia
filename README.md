@@ -184,9 +184,9 @@ Here are some ideas to get you started
 ## Games
 
 <table>
-  <tr lang="zh-Hans"><th scope="row" align="left">正在玩什么</th><td>
+  <tr><th scope="row" align="left">Currently playing</th><td lang="zh-Hans">
     调用栈回溯（最近一次调用在最后）：<br>
-    &nbsp;&nbsp;文件“正在玩的游戏.蟒蛇”，第 2 行，位于 &lt;模块&gt;<br>
+    &nbsp;&nbsp;文件“正在玩的游戏.藤藤蛇”，第 2 行，位于 &lt;模块&gt;<br>
     &nbsp;&nbsp;&nbsp;&nbsp;打印(游戏.标题)<br>
     属性错误：“空值类型”对象没有“标题”属性
   </td></tr>
