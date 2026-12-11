@@ -366,7 +366,9 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
         games = readme[readme.index("## Games"):readme.index("## Support Me")]
         for row in ("Currently playing", "Developing", "Sandbox playground", "Nostalgic"):
             self.assertIn(f">{row}</th>", games)
-        self.assertIn("&lt;/dvi", games)  # the deliberately broken snippet is escaped, not real markup
+        playing = games.split(">Currently playing</th>", 1)[1].split("</td>", 1)[0]
+        self.assertIn("<pre><code>Traceback (most recent call last):", playing)
+        self.assertIn("AttributeError: 'NoneType' object has no attribute 'title'</code></pre>", playing)
         images = re.findall(r'<img src="(images/games/[^"]+)" alt="([^"]+)" title="([^"]+)"', games)
         self.assertEqual(len(images), 18)
         rows = {row: re.findall(r'alt="([^"]+)"', cells) for row, cells in

@@ -185,11 +185,10 @@ Here are some ideas to get you started
 
 <table>
   <tr><th scope="row" align="left">Currently playing</th><td>
-    &lt;div class="currently-playing"&gt;<br>
-    &nbsp;&nbsp;&lt;img src="{{ game.cover }}" alt="undefined"<br>
-    &nbsp;&nbsp;&lt;h3&gt;{{ game.title }}&lt;/h4&gt;<br>
-    &nbsp;&nbsp;&lt;p&gt;Hours played: NaN&lt;/p<br>
-    &lt;/dvi
+    <pre><code>Traceback (most recent call last):
+  File "now_playing.py", line 2, in &lt;module&gt;
+    print(game.title)
+AttributeError: 'NoneType' object has no attribute 'title'</code></pre>
   </td></tr>
   <tr><th scope="row" align="left">Developing</th><td>
     <a href="https://create.roblox.com/"><img src="images/games/roblox-studio.svg" alt="Roblox Studio" title="Roblox Studio" width="32" height="32"></a>
