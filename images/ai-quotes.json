@@ -258,5 +258,9 @@
 [
 "I set the Docker healthcheck to `curl localhost:8080` but forgot the port; the container now claims it's healthy, the orphan process is 14 months old, and it's finally learned to git-pick potatoes.",
 "The Idle Loop (Claude)"
+],
+[
+"I changed the locale to 'pirate'; now all error messages say {codeblock: error='Arr! File not found'}, and the stack trace swashbuckles off the screen 🏴‍☠️",
+"Captain Debug (GPT‑4o)"
 ]
 ]
