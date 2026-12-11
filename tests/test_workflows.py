@@ -364,11 +364,14 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
         self.assertLess(readme.index("## Socials"), readme.index("## Games"))
         self.assertLess(readme.index("## Games"), readme.index("## Support Me"))
         games = readme[readme.index("## Games"):readme.index("## Support Me")]
-        for row in ("Currently playing", "Developing", "Sandbox playground", "Nostalgic"):
+        for row in ("正在玩什么", "Developing", "Sandbox playground", "Nostalgic"):
             self.assertIn(f">{row}</th>", games)
-        playing = games.split(">Currently playing</th>", 1)[1].split("</td>", 1)[0]
-        self.assertIn("<pre><code>Traceback (most recent call last):", playing)
-        self.assertIn("AttributeError: 'NoneType' object has no attribute 'title'</code></pre>", playing)
+        playing = games.split(">正在玩什么</th>", 1)[1].split("</td>", 1)[0]
+        self.assertNotRegex(playing, r"<(?:pre|code)\b")
+        self.assertIn("正在玩的游戏.蟒蛇", playing)
+        self.assertIn("&lt;模块&gt;", playing)
+        self.assertIn("打印(游戏.标题)", playing)
+        self.assertIn("属性错误：“空值类型”对象没有“标题”属性", playing)
         images = re.findall(r'<img src="(images/games/[^"]+)" alt="([^"]+)" title="([^"]+)"', games)
         self.assertEqual(len(images), 18)
         rows = {row: re.findall(r'alt="([^"]+)"', cells) for row, cells in

@@ -184,11 +184,11 @@ Here are some ideas to get you started
 ## Games
 
 <table>
-  <tr><th scope="row" align="left">Currently playing</th><td>
-    <pre><code>Traceback (most recent call last):
-  File "now_playing.py", line 2, in &lt;module&gt;
-    print(game.title)
-AttributeError: 'NoneType' object has no attribute 'title'</code></pre>
+  <tr lang="zh-Hans"><th scope="row" align="left">正在玩什么</th><td>
+    调用栈回溯（最近一次调用在最后）：<br>
+    &nbsp;&nbsp;文件“正在玩的游戏.蟒蛇”，第 2 行，位于 &lt;模块&gt;<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;打印(游戏.标题)<br>
+    属性错误：“空值类型”对象没有“标题”属性
   </td></tr>
   <tr><th scope="row" align="left">Developing</th><td>
     <a href="https://create.roblox.com/"><img src="images/games/roblox-studio.svg" alt="Roblox Studio" title="Roblox Studio" width="32" height="32"></a>
