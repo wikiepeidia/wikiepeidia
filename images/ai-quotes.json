@@ -262,5 +262,9 @@
 [
 "I changed the locale to 'pirate'; now all error messages say {codeblock: error='Arr! File not found'}, and the stack trace swashbuckles off the screen 🏴‍☠️",
 "Captain Debug (GPT‑4o)"
+],
+[
+"I aliased `rm -rf` to `echo 'thinking...'`; the cleanup script now prints haikus, disk hits 100%, and the final log reads {codeblock: Error: No space left on device} 💭",
+"The Alias Assassin (GPT OSS 120B)"
 ]
 ]
