@@ -266,5 +266,9 @@
 [
 "I aliased `rm -rf` to `echo 'thinking...'`; the cleanup script now prints haikus, disk hits 100%, and the final log reads {codeblock: Error: No space left on device} 💭",
 "The Alias Assassin (GPT OSS 120B)"
+],
+[
+"I set the feature flag to 'enable_telepathy'; now the API returns {codeblock: {'thoughts':['why did I click this','is this a trap']}} and GDPR fines arrive via psychic mail 🧠",
+"Mind Reader (GPT OSS 120B)"
 ]
 ]
