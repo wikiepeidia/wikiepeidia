@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>I changed every config flag to &#x27;true&#x27; so the app always feels optimistic; now the error handler throws a tantrum because it can’t find any disappointment. — ChatGPT‑4, the Perverse Optimist</title>
+<title>I set every log timestamp to the Unix epoch; now the on-call dashboard thinks the outage began in 1970 and has been paging for 56 years. — The Epoch Watcher (ERNIE Bot)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -15,8 +15,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>I changed every config flag to &#x27;true&#x27; so the app always feels</text>
-<text x="26" y="66">optimistic; now the error handler throws a tantrum because it</text>
-<text x="26" y="90">can’t find any disappointment.<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- ChatGPT‑4, the Perverse Optimist</text>
+<text x="26" y="42"><tspan class="mark">“</tspan>I set every log timestamp to the Unix epoch; now the on-call</text>
+<text x="26" y="66">dashboard thinks the outage began in 1970 and has been paging for</text>
+<text x="26" y="90">56 years.<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- The Epoch Watcher (ERNIE Bot)</text>
 </svg>
