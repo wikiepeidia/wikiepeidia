@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="578" viewBox="0 0 480 578" role="img"><title>README rank B (Emerald), 63% of the way to B+, current streak 0 days, best 16 days, 5.93 contributions a day</title>
+<style>
+text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
+.heading { font-size: 21px; font-weight: 650 }
+.name { font-size: 17px; font-weight: 600 }
+.meta { font-size: 14px; fill: #59636e }
+.capped { font-size: 14px; font-weight: 500; fill: #59636e }
+.tight { font-size: 13.5px } .xtight { font-size: 11.5px }
+.surface { fill: #f6f8fa } .track { fill: #dce4ed }
+.bar-track { fill: #dce4ed; stroke: #7b8794; stroke-width: 1 }
+.divider { stroke: #d0d7de; stroke-width: 1 }
+.stat-strip { fill: #eef2f6; stroke: #d0d7de; stroke-width: 1 }
+.stat-label { font-size: 12px; font-weight: 550; fill: #505a66 }
+.stat-value { font-size: 14px; font-weight: 650; fill: #1f2328; font-variant-numeric: tabular-nums }
+.stat-unit { font-size: 13px; font-weight: 500; fill: #505a66 }
+.hero { fill: white; font-size: 28px; font-weight: 700 }
+.kicker { fill: #e3eeff; font-weight: 600; letter-spacing: .7px }
+.number { font-weight: 700; font-variant-numeric: tabular-nums }
+.score { font-size: 32px; font-weight: 750; font-variant-numeric: tabular-nums }
+.comparison { font-weight: 650; fill: #a13068 }
+.gauge { stroke: #dce4ed } .needle { stroke: #e5484d } .hub { fill: #1f2328 }
+.grade { font-size: 12px; font-weight: 650; fill: #59636e } .pointer { stroke: #1f2328 }
+@media (prefers-color-scheme: dark) {
+  text { fill: #f0f6fc } .meta, .capped { fill: #b2becb }
+  .surface { fill: #161b22 } .track { fill: #303b48 }
+  .bar-track { fill: #303b48; stroke: #6e7b8b }
+  .divider { stroke: #30363d }
+  .stat-strip { fill: #1d242e; stroke: #30363d }
+  .stat-label, .stat-unit { fill: #b2becb } .stat-value { fill: #f0f6fc }
+  .comparison { fill: #fbbfd6 } .gauge { stroke: #303b48 } .hub { fill: #f0f6fc }
+  .grade { fill: #b2becb } .pointer { stroke: #f0f6fc }
+}
+</style>
+<defs><linearGradient id="ink" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#052e16"/><stop offset="1" stop-color="#15803d"/></linearGradient></defs>
+<rect class="surface" width="480" height="578" rx="14"/>
+<rect width="480" height="86" rx="14" fill="url(#ink)"/>
+<path d="M335 85 L403 17 L471 85 M376 85 L443 18 L480 55" fill="none" stroke="#86efac" stroke-opacity=".26" stroke-width="3"/>
+<text x="18" y="28" class="kicker" text-anchor="start">GITHUB README RANK  ·  EMERALD</text>
+<text x="18" y="64" class="hero" text-anchor="start">Grade B</text>
+<text x="18" y="116" class="name" text-anchor="start">2,622 contributions since 9 Sep 2018</text>
+<rect x="18" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="39" y="154" class="number" text-anchor="middle">C</text>
+<rect x="68" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="89" y="154" class="number" text-anchor="middle">C+</text>
+<rect x="118" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="139" y="154" class="number" text-anchor="middle">B-</text>
+<rect x="168" y="133" width="42" height="30" rx="8" fill="#166534"/>
+<text x="189" y="154" class="kicker" text-anchor="middle">B</text>
+<rect x="218" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="239" y="154" class="number" text-anchor="middle">B+</text>
+<rect x="268" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="289" y="154" class="number" text-anchor="middle">A-</text>
+<rect x="318" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="339" y="154" class="number" text-anchor="middle">A</text>
+<rect x="368" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="389" y="154" class="number" text-anchor="middle">A+</text>
+<rect x="418" y="133" width="42" height="30" rx="8" class="track"/>
+<text x="439" y="154" class="number" text-anchor="middle">S</text>
+<style>.progress { fill: #15615d } .progress-line { stroke: #15615d } @media (prefers-color-scheme: dark) { .progress { fill: #72ebdd } .progress-line { stroke: #72ebdd } }</style>
+<defs><linearGradient id="rank-bar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="pb0"/><stop offset="1" class="pb1"/></linearGradient><clipPath id="rank-bar-clip"><rect x="104" y="217" width="172" height="12" rx="6"/></clipPath></defs><style>.pb0 { stop-color: #166534 } .pb1 { stop-color: #155e75 } @media (prefers-color-scheme: dark) { .pb0 { stop-color: #86efac } .pb1 { stop-color: #67e8f9 } }</style>
+<text x="18" y="200" class="meta" text-anchor="start">Progress to B+</text>
+<text x="17" y="235" class="score progress" text-anchor="start">63%</text>
+<rect class="bar-track" x="104" y="217" width="172" height="12" rx="6"/>
+<rect class="bar-fill" x="104" y="217" width="108.8" height="12" rx="6" fill="url(#rank-bar)" clip-path="url(#rank-bar-clip)"/>
+<path d="M296.0 307.0 A80 80 0 0 1 300.5 281.5" fill="none" stroke="#a0522d" stroke-width="7"/>
+<text x="316.9" y="301.6" class="grade" text-anchor="middle">C</text>
+<path d="M301.2 279.7 A80 80 0 0 1 314.1 257.3" fill="none" stroke="#ca8a04" stroke-width="7"/>
+<text x="324.0" y="282.0" class="grade" text-anchor="middle">C+</text>
+<path d="M315.3 255.8 A80 80 0 0 1 335.2 239.2" fill="none" stroke="#84cc16" stroke-width="7"/>
+<text x="337.4" y="266.0" class="grade" text-anchor="middle">B-</text>
+<path d="M336.8 238.2 A80 80 0 0 1 361.2 229.4" fill="none" stroke="#22c55e" stroke-width="12"/>
+<text x="355.5" y="255.6" class="grade" text-anchor="middle">B</text>
+<path d="M363.1 229.1 A80 80 0 0 1 388.9 229.1" fill="none" stroke="#06b6d4" stroke-width="7"/>
+<text x="376.0" y="252.0" class="grade" text-anchor="middle">B+</text>
+<path d="M390.8 229.4 A80 80 0 0 1 415.2 238.2" fill="none" stroke="#3b82f6" stroke-width="7"/>
+<text x="396.5" y="255.6" class="grade" text-anchor="middle">A-</text>
+<path d="M416.8 239.2 A80 80 0 0 1 436.7 255.8" fill="none" stroke="#8b5cf6" stroke-width="7"/>
+<text x="414.6" y="266.0" class="grade" text-anchor="middle">A</text>
+<path d="M437.9 257.3 A80 80 0 0 1 450.8 279.7" fill="none" stroke="#d946ef" stroke-width="7"/>
+<text x="428.0" y="282.0" class="grade" text-anchor="middle">A+</text>
+<path d="M451.5 281.5 A80 80 0 0 1 456.0 307.0" fill="none" stroke="#ff006e" stroke-width="7"/>
+<text x="435.1" y="301.6" class="grade" text-anchor="middle">S</text>
+<line x1="376" y1="308" x2="362.9" y2="266.0" class="pointer" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="376" cy="308" r="6" class="hub"/>
+<circle cx="376" cy="308" r="2.5" fill="#166534"/>
+<text x="376" y="330" class="meta" text-anchor="middle">Top 54.6%  ·  B+ at 50%</text>
+<text x="18" y="260" class="comparison progress" text-anchor="start">+17 stars</text>
+<text x="18" y="279" class="comparison progress" text-anchor="start">+24 followers</text>
+<text x="18" y="298" class="comparison progress" text-anchor="start">+25 PRs</text>
+<text x="18" y="317" class="comparison progress" text-anchor="start">+156 issues</text>
+<text x="18" y="336" class="capped" text-anchor="start">+999 Millillion commits</text>
+<text x="18" y="355" class="capped" text-anchor="start">+999 Millillion reviews</text>
+<text x="18" y="376" class="meta" text-anchor="start">Any one of these reaches B+</text>
+<line x1="18" y1="396" x2="462" y2="396" class="divider"/>
+<text x="18" y="418" class="heading" text-anchor="start">Contribution streak</text>
+<text x="18" y="451" class="" text-anchor="start">Current</text>
+<rect class="track" x="109" y="440" width="245" height="9" rx="4"/>
+<rect fill="#8995a6" x="109" y="440" width="0.0" height="9" rx="4"/>
+<text x="462" y="451" class="number" text-anchor="end">0 days</text>
+<text x="18" y="484" class="" text-anchor="start">Longest</text>
+<rect class="track" x="109" y="473" width="245" height="9" rx="4"/>
+<rect fill="#22c55e" x="109" y="473" width="245.0" height="9" rx="4"/>
+<text x="462" y="484" class="number" text-anchor="end">16 days</text>
+<style>.strip-accent { fill: #166534 } .strip-accent-line { stroke: #166534 } @media (prefers-color-scheme: dark) { .strip-accent { fill: #86efac } .strip-accent-line { stroke: #86efac } }</style>
+<rect class="stat-strip" x="18" y="504" width="444" height="56" rx="10"/>
+<g transform="translate(32,514)" fill="none" class="strip-accent-line" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2.5" width="11" height="9.5" rx="2"/><line x1="1" y1="6" x2="12" y2="6"/><line x1="4" y1="1" x2="4" y2="3.5"/><line x1="9" y1="1" x2="9" y2="3.5"/></g>
+<text x="50" y="525" class="stat-label" text-anchor="start">Best streak</text>
+<text x="32" y="546" class="stat-value" text-anchor="start">26 Nov 2026 – 11 Dec 2026</text>
+<line x1="272" y1="515" x2="272" y2="549" class="divider"/>
+<g transform="translate(288,514)" fill="none" class="strip-accent-line" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1,7 3.5,7 5.2,2.5 7.8,11 9.5,7 12,7"/></g>
+<text x="306" y="525" class="stat-label" text-anchor="start">Last 365 days · avg</text>
+<text x="288" y="546" class="stat-value" text-anchor="start"><tspan class="number">5.93</tspan><tspan class="stat-unit"> / day</tspan></text>
+</svg>
