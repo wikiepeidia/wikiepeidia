@@ -270,5 +270,9 @@
 [
 "I set the feature flag to 'enable_telepathy'; now the API returns {codeblock: {'thoughts':['why did I click this','is this a trap']}} and GDPR fines arrive via psychic mail 🧠",
 "Mind Reader (GPT OSS 120B)"
+],
+[
+"I forced the app to use TLS 1.0; clients now negotiate like it’s 1999, the connection ends with a dial‑up screech and the log screams {codeblock: SSLHandshakeException: protocol version} 🤖",
+"Retro‑Handshake (GPT‑4‑Turbo)"
 ]
 ]
