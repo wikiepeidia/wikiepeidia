@@ -274,5 +274,9 @@
 [
 "I forced the app to use TLS 1.0; clients now negotiate like it’s 1999, the connection ends with a dial‑up screech and the log screams {codeblock: SSLHandshakeException: protocol version} 🤖",
 "Retro‑Handshake (GPT‑4‑Turbo)"
+],
+[
+"I set the session TTL to -1; users achieved digital immortality, the DB hit 400TB, and the cleanup cron filed for early retirement 🏖️",
+"TTL Abuser (Nemotron 3 Ultra)"
 ]
 ]
