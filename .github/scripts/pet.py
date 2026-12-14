@@ -158,6 +158,9 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'S
 .who { font-size: 12px }
 .pet { font-size: 64px }
 .track { fill: #d1d9e0 }
+.tile { fill: #f6f8fa; stroke: #d1d9e0 }
+.key { fill: #59636e; font-size: 11px }
+.value { font-weight: 600; font-size: 16px }
 .spark { font-size: 12px }
 .move { animation: 3s linear infinite }
 .rain { animation-name: rain; animation-duration: 6s }
@@ -174,6 +177,8 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'S
   .muted { fill: #9198a1 }
   .owner { fill: #4493f8 }
   .track { fill: #30363d }
+  .tile { fill: #161b22; stroke: #30363d }
+  .key { fill: #9198a1 }
 }
 """
 
@@ -203,6 +208,8 @@ def stats_multiplier(counts):
     """log10(10 + XP-weighted stats): 1 with no activity, +1 for every 10x more. The rank formula flattens out
     (10,000 and 100,000 commits score almost the same), so this keeps two people of one rank apart."""
     units = sum(count * xp for count, xp in zip(clean(counts), ACTIVITY_XP))
+    if units.bit_length() > 3000:  # past ~10^900 Decimal would overflow (at 10^999,999) or crawl; ~log is plenty
+        return Decimal(units.bit_length()) * Decimal(2).log10()
     return (Decimal(10) + units).log10()
 
 
@@ -216,6 +223,29 @@ def roll(lo, hi, n=1):
     someone wants the exact distribution of a first check over 10^6 commits."""
     rolled = min(n, ROLLS)
     return sum(random.randint(lo, hi) for _ in range(rolled)) + (n - rolled) * (lo + hi) // 2
+
+
+BONUS_ONE = 10**10
+
+
+def level_bonus(lv):
+    """The level's XP bonus, in 1/10^10ths: 1 + lv/1,000 + lv²/10^10. ×1.429 at level 429, ×2 at 1,000,
+    ×1,101 at a million, ×101 Million at a billion, so XP keeps pace with ever-wider levels. Ints, so it stays
+    exact at astronomic levels where Decimal would overflow."""
+    return BONUS_ONE + 10**7 * lv + lv * lv
+
+
+def bonus_text(lv):
+    """The bonus with just enough decimals that one more level always shows a bigger number (it grows by at
+    least 0.001 a level). Past ×10^12 it takes a readable name, like the level itself does."""
+    bonus = level_bonus(lv)
+    if bonus >= 10**12 * BONUS_ONE:
+        return f"×{number(bonus // BONUS_ONE)}"
+    step, places = level_bonus(lv + 1) - bonus, 0
+    while places < 3 and step * 10**places < BONUS_ONE:  # a level adds at least 0.001, so 3 is always enough
+        places += 1
+    whole, part = divmod((bonus * 10**places + BONUS_ONE // 2) // BONUS_ONE, 10**places)
+    return f"×{whole:,}" + (f".{part:0{places}d}" if places else "")
 
 
 def times(mult):
@@ -318,7 +348,7 @@ def grow(state, counts, score, new_reviews=None):
         deltas[REVIEWS] = max(0, new_reviews)
     units = sum(roll(lo, hi, delta) for delta, (lo, hi) in zip(deltas, ACTIVITY_ROLL))
     state["seen"] = [max(now, best) for now, best in zip(counts, seen)]
-    gained = int(units * multiplier(score, state["seen"]))
+    gained = int(units * multiplier(score, state["seen"])) * level_bonus(level(state["xp"])) // BONUS_ONE
     state["xp"] += gained
     return gained
 
@@ -330,8 +360,8 @@ def apply(state, user, action, now, stats=None):
     mult = multiplier(stats[1], stats[2]) if stats else 1
     lo, hi = VISIT_ROLL[action]
     base = roll(lo, hi)
-    gained = int(base * mult)
     before = level(state["xp"])
+    gained = int(base * mult) * level_bonus(before) // BONUS_ONE
     state["xp"] += gained
     state[action + "s"] += 1
     if action == "feed":
@@ -347,6 +377,7 @@ def apply(state, user, action, now, stats=None):
               f"multiplier: {times(rank_multiplier(stats[1]))} for the rank, {times(stats_multiplier(stats[2]))} "
               f"for the contributions{', estimated from a quick lookup' if stats[3:] == ('estimate',) else ''}."
               if stats else "I couldn't read your GitHub stats, so you gave just the roll (×1.0).")
+    reply += f" The pet's level {number(before)} bonus adds {bonus_text(before)} on top."
     reply += f" The pet is now level {number(lv)} {emoji} {name}."
     if lv > before:
         reply += " ⬆️ LEVEL UP!"
@@ -412,6 +443,11 @@ def meter(lv, done, glow):
     return out + ["</g>"]
 
 
+PET_X, PET_Y = 68, 67  # centre of the pet emoji
+TILES_X, TILES_Y, TILE_W, TILE_GAP = 26, 126, 111, 8  # five stat tiles across the card, under the pet
+VISITORS_Y = 230  # baseline of the "Last N visitors" header; the rows follow 20px below
+
+
 def render(state, now):
     lv = level(state["xp"])
     emoji, name = stage(lv)
@@ -422,41 +458,50 @@ def render(state, now):
     glow = (1, .85, .6, .4)[tier] if tier is not None else .6
     owner = state.get("owner")
     # The multiplier moves with every stat, not just the grade, so the card shows the number, not the rank
-    grows = (f"'s GitHub activity grows it with an XP multiplier of about "
-             f"{times(multiplier(state['score'], state.get('seen', ())))}" if owner else "Grows when it's fed")
+    mult = times(multiplier(state["score"], state.get("seen", ()))) if owner else "×1.0"
+    grows = ("'s GitHub activity sets the multiplier; visitors bring their own rank" if owner
+             else "Grows when it's fed; visitors' rank and contributions multiply their XP")
     # Last visitors in a 5-wide grid of 120px cells: emoji, then the login in its rank's colour, cut short with
     # "…" if it won't fit. Visits saved before ranks were kept have none, except the owner's, whose rank we know.
     def visitor(i, entry):
         user, action, grade = entry[0], entry[1], entry[3] if len(entry) > 3 else None
         grade = grade or (state.get("rank") if user == owner else None)
         tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
-        return (f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{210 + 22 * (i // 5)}">'
+        return (f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{VISITORS_Y + 20 + 22 * (i // 5)}">'
                 f'{"🍖" if action == "feed" else "🎾"}<tspan x="{46 + 120 * (i % 5)}"{tint}>'
                 f'{escape(short("@" + user))}</tspan></text>')
     visitors = [visitor(i, entry) for i, entry in enumerate(state["recent"][:RECENT])]
-    # XP out of what the next level needs in total (not what's left), exact until it's too long to read
+    # Total XP (everything ever farmed) and level XP (progress inside this level, which is what the bar shows)
+    # are kept apart, so 1,846,901 / 1,849,000 can't read as "almost there" next to a 75% bar.
     exact = lambda value: infinite_number.format_readable(value, threshold=10**12)  # noqa: E731
-    progress = (f"{exact(state['xp'])} / {exact(high)} XP" if exact(state["xp"]) != exact(high)
-                else f"{number(state['xp'])} XP")
+    # Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "the next level"
+    target = "level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"
+    stats = (("Total XP farmed", exact(state["xp"])), ("🍖 Fed", number(state["feeds"])),
+             ("🎾 Played", number(state["plays"])), ("XP multiplier", mult), ("Level bonus", bonus_text(lv)))
+    tiles = []
+    for i, (key, value) in enumerate(stats):
+        x = TILES_X + i * (TILE_W + TILE_GAP)
+        tiles += [f'<rect class="tile" x="{x + .5}" y="{TILES_Y + .5}" width="{TILE_W - 1}" height="45" rx="6"/>',
+                  line(x + 10, TILES_Y + 17, key, "key", width=TILE_W - 20, px=11),
+                  line(x + 10, TILES_Y + 37, value, "value", width=TILE_W - 20, px=16)]
     # The card ends just under its last line: no visitor row, one row or two, never a blank strip
-    height = (210 + 22 * ((len(visitors) - 1) // 5) if visitors else 190) + 20
+    height = (VISITORS_Y + 20 + 22 * ((len(visitors) - 1) // 5) if visitors else VISITORS_Y) + 20
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
         f"<title>README pet: {name}, level {escape(number(lv))}. {escape(feeling)}</title>",
         f"<style>{STYLE}{RANK_CSS}</style>",
         f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
-        f'<text class="pet" x="26" y="108">{emoji}</text>',
+        # Centred on the title-to-progress block (y 24-110) and the 26-110 left column, whatever the glyph's width
+        f'<text class="pet" x="{PET_X}" y="{PET_Y}" text-anchor="middle" dominant-baseline="central">{emoji}</text>',
         line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
         line(128, 62, feeling, px=15),
         *meter(lv, done, glow),
-        # Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "next level"
-        f'<text class="muted" x="440" y="86">{math.floor(100 * done)}% to '
-        f'{"level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"}</text>',
-        line(128, 110, f"{progress} · fed {state['feeds']}× · played with {state['plays']}×", "muted"),
-        line(128, 132, grows, "muted", lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
-        line(128, 154, "Visitors use their own rank too: higher rank + contributions = more XP", "muted"),
-        '<rect class="track" x="26" y="170" width="588" height="1"/>',
-        line(26, 190, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
+        line(440, 86, f"{exact(high - state['xp'])} XP to {target}", "muted", width=174),
+        line(128, 106, f"Level {number(lv)} progress: {exact(state['xp'] - low)} / {exact(high - low)} XP", "muted", px=12),
+        *tiles,
+        line(26, TILES_Y + 68, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
+        f'<rect class="track" x="26" y="{VISITORS_Y - 20}" width="588" height="1"/>',
+        line(26, VISITORS_Y, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
              else "Nobody has visited yet. Open an issue titled pet: feed", "head", width=588, px=14),
         *visitors,
         "</svg>",
