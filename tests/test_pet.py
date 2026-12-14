@@ -50,7 +50,9 @@ class TestPet(unittest.TestCase):
         self.assertEqual(pet.stage(0)[1], "Unhatched Ticket")
         self.assertEqual(pet.stage(6)[1], "Feature")
         self.assertEqual(pet.stage(24)[1], "Legacy System")
-        self.assertEqual(pet.stage(99)[1], "Monolith")
+        self.assertEqual(pet.stage(49)[1], "Monolith")
+        self.assertEqual(pet.stage(99)[1], "Slow Query")
+        self.assertEqual(pet.stage(360)[1], "Rewrite in Rust")
         self.assertEqual(pet.stage(10**303)[1], "The Infinite Loop")
         self.assertEqual(pet.stage(10**9999)[1], "Heat Death of the Universe")
 
@@ -170,7 +172,7 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("+100 Quadrillion XP", reply)
         self.assertIn("Your GitHub rank S (top 1.00%) and your contributions give a ×10 Quadrillion multiplier: "
                       "×10 Quadrillion for the rank, ×1.0 for the contributions.", reply)
-        self.assertIn("evolved into a Rogue AGI", reply)
+        self.assertIn("evolved into a Satellite Constellation", reply)
         state = new_pet()
         reply = pet.apply(state, "newbie", "play", 0, stats("C", 99.9))
         self.assertEqual(state["xp"], 5)
@@ -467,14 +469,14 @@ class TestRankXP(unittest.TestCase):
     def test_the_higher_the_stage_the_fancier_the_bar(self):
         now = 10**6
         marks = {"gradient": None, "gloss": 'class="gloss"', "shimmer": 'class="move shine"',
-                 "glow": 'filter="url(#glow)"', "rainbow": 'class="move rain"'}
+                 "glow": 'filter="url(#glow)"', "pulse": 'class="move pulse"', "rainbow": 'class="move rain"'}
         fanciness = []
         for i, (lv, emoji, name) in enumerate(pet.STAGES):
             state = dict(new_pet(), xp=10 * lv * lv + 10 * (2 * lv + 1) // 2, last_fed=now)  # half way
             svg = pet.render(state, now)
             ET.fromstring(svg)
             stops = re.findall(r'<stop offset="[\d.]+" stop-color="(#[0-9a-f]{6})"/>', svg)
-            unlocked = {fx for fx, at in pet.BAR_FX.items() if i >= at}
+            unlocked = {fx for fx, at in pet.BAR_FX.items() if lv >= at}
             nxt = pet.STAGES[min(i + 1, len(pet.STAGES) - 1)][2]
             if "rainbow" in unlocked:
                 self.assertEqual(stops, list(pet.RAINBOW), name)
@@ -518,6 +520,39 @@ class TestRankXP(unittest.TestCase):
             ET.fromstring(svg)
             for x in re.findall(r'class="move spark" x="(\d+)"', svg):
                 self.assertTrue(128 <= int(x) <= 428 - 5, x)
+
+    # One-call estimates of real accounts (last year's commits, top 100 repos' stars), December 2026
+    TOP_ACCOUNTS = {
+        "chuchoagaran": (18, 0, 0, 12, 0, 1), "wikiepeidia": (2050, 39, 24, 60, 19, 2),
+        "ruanyf": (429, 14, 90, 0, 225728, 88215), "karpathy": (233, 79, 39, 0, 514656, 237673),
+        "torvalds": (3903, 87, 10, 2, 271690, 334819), "yyx990803": (1323, 292, 475, 10, 16390, 111774),
+        "antfu": (3194, 2199, 647, 587, 64466, 41008), "sindresorhus": (5586, 2581, 4718, 76, 1000193, 85806),
+        "kentcdodds": (7800, 6261, 2118, 103, 49806, 35963),
+    }
+
+    def owner_level(self, counts):
+        units = sum(c * xp for c, xp in zip(counts, pet.ACTIVITY_XP))
+        return pet.level(int(units * pet.multiplier(pa.rank_score(*counts), counts)))
+
+    def test_real_accounts_spread_across_the_realistic_stages(self):
+        found = {login: pet.stage(self.owner_level(c))[1] for login, c in self.TOP_ACCOUNTS.items()}
+        expect = {"chuchoagaran": "Known Issue", "wikiepeidia": "Rewrite in Rust", "ruanyf": "Big Data Whale",
+                  "karpathy": "Open Source Shark", "torvalds": "Rogue AGI", "yyx990803": "Hive Mind",
+                  "antfu": "Planet-Scale Service", "sindresorhus": "Galaxy-Brained Architecture",
+                  "kentcdodds": "Galaxy-Brained Architecture"}
+        self.assertEqual(found, expect)
+        # Nobody real comes near the cosmology stages, even fed by the strongest visitor we measured
+        best = max(self.TOP_ACCOUNTS.values(), key=self.owner_level)
+        xp = 10 * self.owner_level(best) ** 2 + 100 * int(10 * pet.multiplier(pa.rank_score(*best), best))  # +100 feeds
+        self.assertLess(pet.level(xp), 10**21)
+        self.assertNotIn(pet.stage(pet.level(xp))[1], {"Black Hole of Tech Debt", "Googol-Deep Recursion"})
+
+    def test_no_big_gaps_between_stages_people_can_reach(self):
+        # Up to 10^21 every next stage is at most 1,000x away (usually 10x), so a real pet keeps evolving
+        reachable = [lv for lv, _, _ in pet.STAGES if lv <= 10**21]
+        for low, high in zip(reachable[1:], reachable[2:]):
+            self.assertLessEqual(high / low, 1000, (low, high))
+        self.assertEqual((len(reachable), len(pet.STAGES)), (23, 27))
 
     def test_stages_are_ordered_and_distinct(self):
         levels = [lv for lv, _, _ in pet.STAGES]
