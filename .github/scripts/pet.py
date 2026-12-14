@@ -91,6 +91,9 @@ RECENT = 10
 COMMAND = re.compile(r"(?i)^\s*pet\s*:\s*(\w+)")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
+# The higher the pet's stage, the fancier its XP bar: the stage index each effect unlocks at
+BAR_FX = {"gradient": 2, "gloss": 4, "shimmer": 6, "glow": 8, "rainbow": 11}
+RAINBOW = ("#ef4444", "#f59e0b", "#eab308", "#22c55e", "#06b6d4", "#6366f1", "#d946ef", "#ef4444")
 STYLE = """
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -100,6 +103,15 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'S
 .who { font-size: 12px }
 .pet { font-size: 64px }
 .track { fill: #d1d9e0 }
+.spark { font-size: 12px }
+.move { animation: 3s linear infinite }
+.rain { animation-name: rain; animation-duration: 6s }
+.shine { animation-name: sweep; animation-timing-function: ease-in-out }
+.spark { animation-name: twinkle; animation-duration: 1.6s }
+@keyframes rain { to { transform: translateX(-300px) } }
+@keyframes sweep { 70%, 100% { transform: translateX(420px) } }
+@keyframes twinkle { 50% { opacity: .15 } }
+@media (prefers-reduced-motion: reduce) { .move { animation: none } }
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3 }
   .surface { fill: #0d1117; stroke: #30363d }
@@ -247,15 +259,55 @@ def short(text, px=12, width=84):  # a little under the 100px left in a cell: re
     return text
 
 
+def meter(lv, done, glow):
+    """The XP bar. A Bug gets a flat bar in its colour; each stage up unlocks a gradient toward the next stage's
+    colour, then a gloss, a shimmer, a glow, and finally a scrolling rainbow with sparkles. Hunger dims it all."""
+    idx = sum(1 for s in STAGES if s[0] <= lv) - 1
+    fx = {effect for effect, at in BAR_FX.items() if idx >= at}
+    start = LOOKS[STAGES[idx][2]][0]
+    end = LOOKS[STAGES[min(idx + 1, len(STAGES) - 1)][2]][0] if "gradient" in fx else start
+    colours = RAINBOW if "rainbow" in fx else (start, end)
+    stops = "".join(f'<stop offset="{i / (len(colours) - 1):.3g}" stop-color="{c}"/>' for i, c in enumerate(colours))
+    width = round(300 * done)
+    bar = f'x="128" y="76" width="{width}" height="10" rx="5"'
+    out = [
+        "<defs>",
+        f'<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" '
+        f'spreadMethod="repeat">{stops}</linearGradient>',
+        '<linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+        '<stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>'
+        "</linearGradient>",
+        f"<clipPath id=\"fill\"><rect {bar}/></clipPath>",
+        '<filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>',
+        "</defs>",
+        '<rect class="track" x="128" y="76" width="300" height="10" rx="5"/>',
+        f'<g class="meter" opacity="{glow}">',
+    ]
+    if "glow" in fx:
+        out.append(f'<rect {bar} fill="url(#grow)" filter="url(#glow)"/>')
+    out.append(f'<rect class="bar" {bar} fill="url(#grow)"/>')
+    # The moving layers sit in a clipped group: a clip on the moving rect itself would slide along with it
+    layers = []
+    if "rainbow" in fx:
+        layers.append('<rect class="move rain" x="128" y="76" width="600" height="10" fill="url(#grow)"/>')
+    if "gloss" in fx:
+        layers.append(f'<rect class="gloss" x="128" y="77" width="{width}" height="3" fill="#fff" fill-opacity=".35"/>')
+    if "shimmer" in fx:
+        layers.append('<rect class="move shine" x="68" y="76" width="60" height="10" fill="url(#shine)"/>')
+    if layers:
+        out += ['<g clip-path="url(#fill)">', *layers, "</g>"]
+    if "rainbow" in fx and width >= 30:
+        out += [f'<text class="move spark" x="{128 + round(width * f) - 6}" y="86" style="animation-delay:-{d}s">✨</text>'
+                for f, d in ((.2, 0), (.5, .5), (.8, 1.1))]
+    return out + ["</g>"]
+
+
 def render(state, now):
     lv = level(state["xp"])
     emoji, name = stage(lv)
     low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
     done = (state["xp"] - low) / (high - low)
     feeling = mood(state, now)
-    # The bar starts in this stage's colour and fades toward the next stage's as XP fills it; hunger dims it
-    later = [s for s in STAGES if s[0] > lv]
-    start, end = LOOKS[name][0], LOOKS[later[0][2] if later else name][0]
     tier = hunger(state, now)
     glow = (1, .85, .6, .4)[tier] if tier is not None else .6
     owner = state.get("owner")
@@ -274,11 +326,7 @@ def render(state, now):
         f'<text class="pet" x="26" y="108">{emoji}</text>',
         line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
         line(128, 62, feeling, px=15),
-        f'<defs><linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0">'
-        f'<stop offset="0" stop-color="{start}"/><stop offset="1" stop-color="{end}"/></linearGradient></defs>',
-        '<rect class="track" x="128" y="76" width="300" height="10" rx="5"/>',
-        f'<rect class="bar" x="128" y="76" width="{round(300 * done)}" height="10" rx="5" fill="url(#grow)" '
-        f'fill-opacity="{glow}"/>',
+        *meter(lv, done, glow),
         # Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "next level"
         f'<text class="muted" x="440" y="86">{math.floor(100 * done)}% to '
         f'{"level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"}</text>',

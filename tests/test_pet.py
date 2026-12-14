@@ -464,26 +464,60 @@ class TestRankXP(unittest.TestCase):
         self.assertNotIn("Full and smug", pet.mood(dict(new_pet(), xp=10 * 10**12, last_fed=now), now))
         self.assertEqual(pet.mood(dict(new_pet(), xp=10**9), now), "Waiting for its first snack")
 
-    def test_progress_bar_takes_the_stage_colour_and_fades_toward_the_next(self):
+    def test_the_higher_the_stage_the_fancier_the_bar(self):
         now = 10**6
+        marks = {"gradient": None, "gloss": 'class="gloss"', "shimmer": 'class="move shine"',
+                 "glow": 'filter="url(#glow)"', "rainbow": 'class="move rain"'}
+        fanciness = []
         for i, (lv, emoji, name) in enumerate(pet.STAGES):
-            state = dict(new_pet(), xp=10 * lv * lv + 5, last_fed=now)
+            state = dict(new_pet(), xp=10 * lv * lv + 10 * (2 * lv + 1) // 2, last_fed=now)  # half way
             svg = pet.render(state, now)
-            stops = re.findall(r'<stop offset="[01]" stop-color="(#[0-9a-f]{6})"/>', svg)
-            nxt = pet.STAGES[i + 1][2] if i + 1 < len(pet.STAGES) else name
-            self.assertEqual(stops, [pet.LOOKS[name][0], pet.LOOKS[nxt][0]], name)
-            self.assertIn('fill="url(#grow)"', svg)
-        # A hungrier pet has a dimmer bar; one that was never fed sits in the middle
-        state = dict(new_pet(), xp=1000)
+            ET.fromstring(svg)
+            stops = re.findall(r'<stop offset="[\d.]+" stop-color="(#[0-9a-f]{6})"/>', svg)
+            unlocked = {fx for fx, at in pet.BAR_FX.items() if i >= at}
+            nxt = pet.STAGES[min(i + 1, len(pet.STAGES) - 1)][2]
+            if "rainbow" in unlocked:
+                self.assertEqual(stops, list(pet.RAINBOW), name)
+                self.assertEqual(svg.count("✨"), 3)
+            elif "gradient" in unlocked:
+                self.assertEqual(stops, [pet.LOOKS[name][0], pet.LOOKS[nxt][0]], name)  # fades toward the next stage
+            else:
+                self.assertEqual(stops, [pet.LOOKS[name][0]] * 2, name)  # a flat bar in its own colour
+            for fx, mark in marks.items():
+                if mark:
+                    self.assertEqual(mark in svg, fx in unlocked, (name, fx))
+            fanciness.append(len(unlocked))
+        self.assertEqual(fanciness, sorted(fanciness))  # never less fancy as it grows
+        self.assertEqual((fanciness[0], fanciness[-1]), (0, len(pet.BAR_FX)))
+        # Reachable stages already show it off: the Monolith has a gloss, a Microservice Swarm shimmers
+        self.assertIn('class="gloss"', pet.render(dict(new_pet(), xp=10 * 25 ** 2), now))
+        self.assertIn('class="move shine"', pet.render(dict(new_pet(), xp=10 * 100 ** 2), now))
+
+    def test_fancy_bar_respects_reduced_motion_hunger_and_tiny_widths(self):
+        now = 10**6
+        self.assertIn("@media (prefers-reduced-motion: reduce) { .move { animation: none } }", pet.STYLE)
+        self.assertNotIn(".bar {", pet.STYLE)  # CSS would override the gradient
+        top = 10 * pet.STAGES[-1][0] ** 2
+        # A hungrier pet has a dimmer bar, effects and all; one that was never fed sits in the middle
         glows = []
         for hours in (1, 10, 30, 100):
-            state["last_fed"] = now - hours * 3600
-            glows.append(float(re.search(r'fill-opacity="([\d.]+)"', pet.render(state, now))[1]))
+            svg = pet.render(dict(new_pet(), xp=top, last_fed=now - hours * 3600), now)
+            glows.append(float(re.search(r'<g class="meter" opacity="([\d.]+)">', svg)[1]))
         self.assertEqual(glows, sorted(glows, reverse=True))
         self.assertEqual(len(set(glows)), 4)
-        state["last_fed"] = None
-        self.assertEqual(float(re.search(r'fill-opacity="([\d.]+)"', pet.render(state, now))[1]), 0.6)
-        self.assertNotIn(".bar {", pet.STYLE)  # CSS would override the gradient
+        svg = pet.render(dict(new_pet(), xp=top), now)
+        self.assertEqual(float(re.search(r'<g class="meter" opacity="([\d.]+)">', svg)[1]), 0.6)
+        # Right after a level up the bar is nearly empty: no sparkles floating off it, everything still clipped
+        svg = pet.render(dict(new_pet(), xp=top, last_fed=now), now)
+        self.assertNotIn("✨", svg)
+        self.assertRegex(svg, r'<clipPath id="fill"><rect x="128" y="76" width="0" ')
+        for frac in (0, .1, .5, .99):
+            lv = 10**3003
+            xp = 10 * lv * lv + 10 * (2 * lv + 1) * int(frac * 100) // 100
+            svg = pet.render(dict(new_pet(), xp=xp, last_fed=now), now)
+            ET.fromstring(svg)
+            for x in re.findall(r'class="move spark" x="(\d+)"', svg):
+                self.assertTrue(128 <= int(x) <= 428 - 5, x)
 
     def test_stages_are_ordered_and_distinct(self):
         levels = [lv for lv, _, _ in pet.STAGES]
