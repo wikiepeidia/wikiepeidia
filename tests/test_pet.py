@@ -182,7 +182,7 @@ class TestRankXP(unittest.TestCase):
 
         issues = [{"number": n, "title": t, "author": {"login": who}} for n, t, who in
                   [(1, "pet: feed", "star-dev"), (2, "pet: play", "fresh"), (3, "pet: feed", "star-dev"),
-                   (4, "pet: feed", "nobody")]]
+                   (4, "pet: feed", "nobody"), (5, "pet: dance", "spammer"), (6, "pet: pat", "spammer")]]
         cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
             os.chdir(tmp)
@@ -195,7 +195,10 @@ class TestRankXP(unittest.TestCase):
                 ET.fromstring(svg)
             finally:
                 os.chdir(cwd)
-        self.assertEqual(calls, ["wikiepeidia", "star-dev", "fresh", "nobody"])  # each visitor looked up once
+        # Each visitor looked up once; invalid commands never cost a lookup but still get an answer
+        self.assertEqual(calls, ["wikiepeidia", "star-dev", "fresh", "nobody"])
+        self.assertIn("only understands", replies[5])
+        self.assertIn("only understands", replies[6])
         units = 2453 + 35 * 5 + 21 * 3 + 60 * 3 + 17 * 10 + 2 * 20
         expected = (int(units * pet.multiplier(53.3)) + 2 * int(10 * pet.multiplier(10.0)) + 5 + 10)
         self.assertEqual(state["xp"], expected)

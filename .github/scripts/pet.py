@@ -196,10 +196,11 @@ def main(stats=fetch_stats):
     for issue in sorted(issues, key=lambda issue: issue["number"]):
         command = COMMAND.match(issue["title"])
         if command:
-            login = issue["author"]["login"]
-            if login not in visitors:
+            login, action = issue["author"]["login"], command[1].lower()
+            # Each lookup costs several API calls, so only valid commands get one, once per visitor
+            if action in VISIT_XP and login not in visitors:
                 visitors[login] = stats(login)
-            replies.append([issue["number"], apply(state, login, command[1].lower(), now, visitors[login])])
+            replies.append([issue["number"], apply(state, login, action, now, visitors.get(login))])
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
     SVG_PATH.write_text(render(state, now), encoding="utf8")
