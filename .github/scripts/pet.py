@@ -5,6 +5,7 @@ import calendar
 import json
 import math
 import os
+import random
 import re
 import subprocess
 import sys
@@ -25,9 +26,14 @@ STATE_PATH = Path("images/pet.json")
 SVG_PATH = Path("images/pet.svg")
 ISSUES_PATH = Path("pet-issues.json")
 REPLIES_PATH = Path("pet-replies.json")
-VISIT_XP = {"feed": 10, "play": 5}
-# Base XP per unit of each rank input, in profile_activity's counts order (commits, PRs, issues, reviews, stars, followers)
-ACTIVITY_XP = (1, 5, 3, 3, 10, 20)
+# Base XP is rolled like a simulator game: each visit and each unit of activity pays a random amount in a range.
+# Every range is centred on the old fixed amount (the *_XP averages), so levels grow just as fast on average.
+VISIT_ROLL = {"feed": (5, 15), "play": (1, 9)}
+# Per unit of each rank input, in profile_activity's counts order (commits, PRs, issues, reviews, stars, followers)
+ACTIVITY_ROLL = ((0, 2), (1, 9), (1, 5), (1, 5), (1, 19), (1, 39))
+VISIT_XP = {action: (lo + hi) // 2 for action, (lo, hi) in VISIT_ROLL.items()}
+ACTIVITY_XP = tuple((lo + hi) // 2 for lo, hi in ACTIVITY_ROLL)
+ROLLS = 1000  # dice rolled per input per check; units past that pay the average
 # A bug grows into a feature, then legacy code, then something cosmology has opinions about. Stages sit close
 # together up to ~10^21, the range real people reach: an estimate of top accounts' own activity puts torvalds
 # near level 2 Million, antfu near 8 Billion and the top S ranks in the Trillions, and a famous visitor's feed
@@ -203,6 +209,14 @@ def multiplier(score, counts=()):
     return rank_multiplier(score) * stats_multiplier(counts)
 
 
+def roll(lo, hi, n=1):
+    """XP for n units, each a random int in lo..hi (like math.random(lo, hi)).
+    shortcut: past ROLLS units the rest pay the average, which a sum of that many rolls is anyway; fine unless
+    someone wants the exact distribution of a first check over 10^6 commits."""
+    rolled = min(n, ROLLS)
+    return sum(random.randint(lo, hi) for _ in range(rolled)) + (n - rolled) * (lo + hi) // 2
+
+
 def times(mult):
     return f"×{mult:.1f}" if mult < 1000 else f"×{number(mult)}"
 
@@ -301,7 +315,7 @@ def grow(state, counts, score, new_reviews=None):
     deltas = [max(0, now - best) for now, best in zip(counts, seen)]
     if new_reviews is not None and state.get("seen"):
         deltas[REVIEWS] = max(0, new_reviews)
-    units = sum(delta * xp for delta, xp in zip(deltas, ACTIVITY_XP))
+    units = sum(roll(lo, hi, delta) for delta, (lo, hi) in zip(deltas, ACTIVITY_ROLL))
     state["seen"] = [max(now, best) for now, best in zip(counts, seen)]
     gained = int(units * multiplier(score, state["seen"]))
     state["xp"] += gained
@@ -313,7 +327,9 @@ def apply(state, user, action, now, stats=None):
     if action not in VISIT_XP:
         return f"🤔 The pet only understands `pet: feed` and `pet: play`, not `pet: {action}`."
     mult = multiplier(stats[1], stats[2]) if stats else 1
-    gained = int(VISIT_XP[action] * mult)
+    lo, hi = VISIT_ROLL[action]
+    base = roll(lo, hi)
+    gained = int(base * mult)
     before = level(state["xp"])
     state["xp"] += gained
     state[action + "s"] += 1
@@ -323,11 +339,13 @@ def apply(state, user, action, now, stats=None):
     lv = level(state["xp"])
     emoji, name = stage(lv)
     sounds = SOUNDS[action]
-    reply = f"{sounds[(state[action + 's'] - 1) % len(sounds)]}! +{number(gained)} XP. "
+    luck = " 🎰 Max roll!" if base == hi else " 🥲 Min roll." if base == lo else ""
+    reply = (f"{sounds[(state[action + 's'] - 1) % len(sounds)]}! +{number(gained)} XP. "
+             f"🎲 You rolled {base} base XP ({lo}–{hi} for a {action}).{luck} ")
     reply += (f"Your GitHub rank {stats[0]} (top {stats[1]:.2f}%) and your contributions give a {times(mult)} "
               f"multiplier: {times(rank_multiplier(stats[1]))} for the rank, {times(stats_multiplier(stats[2]))} "
               f"for the contributions{', estimated from a quick lookup' if stats[3:] == ('estimate',) else ''}."
-              if stats else "I couldn't read your GitHub stats, so you gave the base amount (×1.0).")
+              if stats else "I couldn't read your GitHub stats, so you gave just the roll (×1.0).")
     reply += f" The pet is now level {number(lv)} {emoji} {name}."
     if lv > before:
         reply += " ⬆️ LEVEL UP!"

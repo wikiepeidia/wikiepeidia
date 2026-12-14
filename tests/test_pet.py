@@ -22,6 +22,18 @@ spec.loader.exec_module(pet)
 import profile_activity as pa  # noqa: E402
 from html import escape as escape_xml  # noqa: E402
 
+REAL_ROLL = pet.roll
+_average = patch.object(pet, "roll", lambda lo, hi, n=1: n * (lo + hi) // 2)
+
+
+def setUpModule():
+    # Most tests pin exact XP, so there the dice always land on the average; TestRandomXP rolls for real
+    _average.start()
+
+
+def tearDownModule():
+    _average.stop()
+
 
 def new_pet():
     return {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
@@ -790,6 +802,103 @@ class TestRankXP(unittest.TestCase):
             last = state["xp"]
             self.assertEqual(state["seen"], [max(a, b) for a, b in zip(state["seen"], counts)])
         ET.fromstring(pet.render(dict(state, owner="x", rank="S", score=1e-9), 0))
+
+
+class TestRandomXP(unittest.TestCase):
+    """Base XP is rolled like math.random(lo, hi) in a simulator game."""
+
+    def setUp(self):
+        real = patch.object(pet, "roll", REAL_ROLL)
+        real.start()
+        self.addCleanup(real.stop)
+        random.seed(423)
+
+    def test_ranges_are_centred_on_the_old_fixed_xp(self):
+        # Same average as before, so the level pace doesn't change; even sums keep the average an exact int
+        self.assertEqual(pet.VISIT_XP, {"feed": 10, "play": 5})
+        self.assertEqual(pet.ACTIVITY_XP, (1, 5, 3, 3, 10, 20))
+        for lo, hi in [*pet.VISIT_ROLL.values(), *pet.ACTIVITY_ROLL]:
+            self.assertTrue(0 <= lo < hi and (lo + hi) % 2 == 0, (lo, hi))
+
+    def test_every_roll_stays_in_range_and_every_face_comes_up(self):
+        for lo, hi in [*pet.VISIT_ROLL.values(), *pet.ACTIVITY_ROLL]:
+            with self.subTest(range=(lo, hi)):
+                rolls = [pet.roll(lo, hi) for _ in range(3000)]
+                self.assertEqual(set(rolls), set(range(lo, hi + 1)))  # min, max and everything between
+                self.assertAlmostEqual(sum(rolls) / len(rolls), (lo + hi) / 2, delta=(hi - lo) / 20)
+
+    def test_many_units_roll_up_to_the_cap_then_pay_the_average(self):
+        self.assertEqual(pet.roll(5, 15, 0), 0)
+        for n in (1, 7, pet.ROLLS, pet.ROLLS + 1, 123_456, 10**30):
+            with self.subTest(n=n):
+                rolled, rest = min(n, pet.ROLLS), n - min(n, pet.ROLLS)
+                got = pet.roll(1, 39, n)
+                self.assertGreaterEqual(got, rolled * 1 + rest * 20)
+                self.assertLessEqual(got, rolled * 39 + rest * 20)
+        # A thousand dice land close to their average: a big first check isn't a lottery
+        self.assertAlmostEqual(pet.roll(1, 39, 10**6) / 10**6, 20, delta=0.05)
+
+    def test_visits_pay_a_roll_times_the_visitor_multiplier(self):
+        state, total, luck = new_pet(), 0, set()
+        for i in range(600):
+            action = "feed" if i % 3 else "play"
+            who = stats("S", 1) if i % 2 else None
+            before = state["xp"]
+            reply = pet.apply(state, f"user{i}", action, i, who)
+            base = int(re.search(r"You rolled (\d+) base XP", reply)[1])
+            lo, hi = pet.VISIT_ROLL[action]
+            self.assertTrue(lo <= base <= hi, reply)
+            mult = pet.multiplier(1, (0,) * 6) if who else 1
+            self.assertEqual(state["xp"] - before, int(base * mult))
+            self.assertIn(f"+{pet.number(int(base * mult))} XP", reply)
+            self.assertIn(f"({lo}–{hi} for a {action})", reply)
+            self.assertEqual("🎰 Max roll!" in reply, base == hi)
+            self.assertEqual("🥲 Min roll." in reply, base == lo)
+            luck.add(base - lo if base in (lo, hi) else None)
+            total += int(base * mult)
+        self.assertEqual(state["xp"], total)
+        self.assertEqual((state["feeds"], state["plays"]), (400, 200))
+        self.assertEqual(luck, {None, 0, 10, 8})  # min and max of both a feed and a play: the giggles do happen
+
+    def test_two_identical_visits_can_pay_differently(self):
+        gains = set()
+        for _ in range(50):
+            state = new_pet()
+            pet.apply(state, "alice", "feed", 0)
+            gains.add(state["xp"])
+        self.assertGreater(len(gains), 5)
+        self.assertTrue(gains <= set(range(5, 16)))
+
+    def test_owner_activity_rolls_per_commit_pr_and_star(self):
+        counts = (10, 3, 2, 4, 5, 1)
+        lows = sum(c * lo for c, (lo, _) in zip(counts, pet.ACTIVITY_ROLL))
+        highs = sum(c * hi for c, (_, hi) in zip(counts, pet.ACTIVITY_ROLL))
+        results = set()
+        for _ in range(200):
+            state = new_pet()
+            gained = pet.grow(state, counts, 100)  # rank C: ×1 for the rank
+            mult = pet.stats_multiplier(counts)
+            self.assertTrue(int(lows * mult) <= gained <= int(highs * mult), gained)
+            self.assertEqual(state["seen"], list(counts))
+            results.add(gained)
+            self.assertEqual(pet.grow(state, counts, 100), 0)  # nothing new: no free rolls
+        self.assertGreater(len(results), 20)
+        # A single commit is a 0, 1 or 2 roll: sometimes it pays nothing, which is part of the fun
+        state = new_pet()
+        pet.grow(state, counts, 100)
+        one_more = (11, 3, 2, 4, 5, 1)
+        seen = {pet.grow(dict(state, seen=list(counts)), one_more, 100) for _ in range(200)}
+        self.assertEqual(seen, {int(r * pet.stats_multiplier(one_more)) for r in (0, 1, 2)})
+
+    def test_seeded_runs_repeat_exactly(self):
+        def run():
+            random.seed(7)
+            state = new_pet()
+            pet.grow(state, (2454, 35, 21, 60, 17, 2), 3)
+            for i in range(30):
+                pet.apply(state, f"v{i}", "play" if i % 2 else "feed", i, stats("B", 30))
+            return state["xp"]
+        self.assertEqual(run(), run())
 
 
 if __name__ == "__main__":
