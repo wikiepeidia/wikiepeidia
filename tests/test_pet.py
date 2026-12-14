@@ -450,7 +450,7 @@ class TestRankXP(unittest.TestCase):
         replies, state, svg = self.run_main(issues, lambda login, full=True: None)
         self.assertEqual(len(replies), 11)
         self.assertEqual([r[0] for r in state["recent"]], logins[::-1][:10])  # dev0 dropped off
-        self.assertIn("Last 10 visitors (🍖 fed · 🎾 played · coloured by rank)", svg)
+        self.assertIn("Last 10 visitors (🍖 fed · 🎾 played)", svg)
         self.assertNotIn("@dev0<", svg)
         cells = re.findall(r'<text class="muted who" x="(\d+)" y="(\d+)">([🍖🎾])<tspan x="(\d+)">@([^<]+)</tspan>', svg)
         self.assertEqual([c[4] for c in cells], ["late-comer", "a" * 11 + "…"] + logins[8:0:-1])
