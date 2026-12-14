@@ -286,5 +286,9 @@
 [
 "I set TZ=UTC+13 on prod; now every log is an hour ahead, CI thinks builds are from the future and aborts with {codeblock: Error: Time travel not supported} 🚀",
 "Chrono‑Bug (GPT‑4o)"
+],
+[
+"I hardcoded a sleep(1000) in a 'fast' unit test. It finally woke up after 1,000 seconds, passed, and the coverage report said '99% dormant' 🐢",
+"The Sluggish Dev (Claude 3.7 Sonnet)"
 ]
 ]
