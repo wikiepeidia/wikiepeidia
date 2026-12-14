@@ -550,8 +550,12 @@ class TestRankXP(unittest.TestCase):
         self.assertTrue(xp_line(1_790_512).startswith("1,790,512 / 1,797,760 XP (7,248 to go) · fed"))
         self.assertTrue(xp_line(10 * 10**10).startswith("100,000,000,000 / 100,002,000,010 XP (2,000,010 to go)"))
         # Once both sides would read the same ("1 Quintillion / 1 Quintillion"), just the XP
-        self.assertTrue(xp_line(10**18).startswith("1 Quintillion XP · fed"))
-        self.assertTrue(xp_line(10 * (10**3003) ** 2).startswith("10 Dumillimillion XP"))
+        # ...but what's left is always there (Codex: 10^12 XP still has 1,479,840 to go)
+        self.assertTrue(xp_line(10**12).startswith("1 Trillion XP (1,479,840 to go) · fed"))
+        self.assertTrue(xp_line(10**18).startswith("1 Quintillion XP (6,218,062,890 to go) · fed"))
+        self.assertTrue(xp_line(10 * (10**3003) ** 2).startswith("10 Dumillimillion XP ("))
+        for xp in (10**12, 10**30, 10**700, 10 * (10**3003) ** 2 - 1):
+            self.assertIn(" to go) · fed", xp_line(xp))
 
     def test_bar_measures_this_level_so_a_near_total_can_still_be_75_percent(self):
         # The live card at level 429: 99.9% of the total looks almost done, but the level spans
