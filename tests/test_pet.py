@@ -85,7 +85,7 @@ class TestPet(unittest.TestCase):
             os.chdir(tmp)
             try:
                 Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
-                pet.main(stats=lambda login: None)
+                pet.main(stats=lambda login, full=True: None)
                 replies = json.loads(Path("pet-replies.json").read_text(encoding="utf8"))
                 state = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
                 ET.fromstring(Path("images/pet.svg").read_text(encoding="utf8"))
@@ -183,7 +183,7 @@ class TestRankXP(unittest.TestCase):
                  "star-dev": stats("A+", 10.0), "fresh": stats("C", 100.0)}
         calls = []
 
-        def fake(login):
+        def fake(login, full=True):
             calls.append(login)
             return ranks.get(login)
 
@@ -289,6 +289,34 @@ class TestRankXP(unittest.TestCase):
         # The API returns junk counts: cleaned, not crashed
         with patch.object(pa, "profile_rank", return_value=(None, "C", (None, "3", -1, 2.5, 0, None))):
             self.assertEqual(pet.fetch_stats("weird")[2], [0, 3, 0, 2, 0, 0])
+
+    def test_big_sweep_downgrades_lookups_instead_of_timing_out(self):
+        # 40 different visitors; every lookup "takes" 10 seconds on a fake clock
+        clock = [0.0]
+        calls = []
+
+        def slow(login, full=True):
+            calls.append((login, full))
+            clock[0] += 10
+            return ("B", 50.0, (100, 1, 1, 1, 1, 1), "full" if full else "estimate")
+
+        issues = [{"number": n, "title": "pet: feed", "author": {"login": f"user{n}"}} for n in range(1, 41)]
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+                pet.main(stats=slow, clock=lambda: clock[0])
+                replies = dict(json.loads(Path("pet-replies.json").read_text(encoding="utf8")))
+            finally:
+                os.chdir(cwd)
+        modes = [full for login, full in calls if login != "wikiepeidia"]
+        # The owner's lookup (10s) counts too: full lookups until 120s, estimates until 240s, then none
+        self.assertEqual(modes, [True] * 11 + [False] * 12)
+        self.assertEqual(len(replies), 40)  # everyone still gets an answer
+        self.assertIn("estimated from a quick lookup", replies[20])
+        self.assertIn("couldn't read your GitHub stats", replies[40])
+        self.assertEqual(pet.FULL_BUDGET + 120, pet.QUICK_BUDGET)
 
     def test_stages_are_ordered_and_distinct(self):
         levels = [lv for lv, _, _ in pet.STAGES]
