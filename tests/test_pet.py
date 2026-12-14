@@ -281,7 +281,10 @@ class TestRankXP(unittest.TestCase):
             quick.assert_not_called()
             full.assert_called_once_with("ok")
         with patch.object(pa, "profile_rank", side_effect=boom), patch.object(pa, "graphql_user", return_value=quick_user):
-            counts = [321, 9, 2, 5, 42, 4]
+            # 321 commits this year count as 1,284 in the all-time formula: the grade github-stats-extended's
+            # default card (last year's commits, median 250) gives the same numbers
+            counts = [321 * 4, 9, 2, 5, 42, 4]
+            self.assertEqual(pa.readme_rank(*counts), "B")
             self.assertEqual(pet.fetch_stats("slow"), (pa.readme_rank(*counts), pa.rank_score(*counts), counts, "estimate"))
             state = new_pet()
             reply = pet.apply(state, "slow", "feed", 0, pet.fetch_stats("slow"))
@@ -521,7 +524,8 @@ class TestRankXP(unittest.TestCase):
             for x in re.findall(r'class="move spark" x="(\d+)"', svg):
                 self.assertTrue(128 <= int(x) <= 428 - 5, x)
 
-    # One-call estimates of real accounts (last year's commits, top 100 repos' stars), December 2026
+    # One-call estimates of real accounts (last year's commits, top 100 repos' stars), December 2026, raw:
+    # quick_counts scales the commits the way github-stats-extended's default card does
     TOP_ACCOUNTS = {
         "chuchoagaran": (18, 0, 0, 12, 0, 1), "wikiepeidia": (2050, 39, 24, 60, 19, 2),
         "ruanyf": (429, 14, 90, 0, 225728, 88215), "karpathy": (233, 79, 39, 0, 514656, 237673),
@@ -530,21 +534,29 @@ class TestRankXP(unittest.TestCase):
         "kentcdodds": (7800, 6261, 2118, 103, 49806, 35963),
     }
 
+    @staticmethod
+    def scaled(counts):
+        return (pet.YEAR_COMMITS_SCALE * counts[0], *counts[1:])
+
     def owner_level(self, counts):
+        counts = self.scaled(counts)
         units = sum(c * xp for c, xp in zip(counts, pet.ACTIVITY_XP))
         return pet.level(int(units * pet.multiplier(pa.rank_score(*counts), counts)))
 
     def test_real_accounts_spread_across_the_realistic_stages(self):
         found = {login: pet.stage(self.owner_level(c))[1] for login, c in self.TOP_ACCOUNTS.items()}
-        expect = {"chuchoagaran": "Known Issue", "wikiepeidia": "Rewrite in Rust", "ruanyf": "Big Data Whale",
-                  "karpathy": "Open Source Shark", "torvalds": "Rogue AGI", "yyx990803": "Hive Mind",
-                  "antfu": "Planet-Scale Service", "sindresorhus": "Galaxy-Brained Architecture",
-                  "kentcdodds": "Galaxy-Brained Architecture"}
+        expect = {"chuchoagaran": "Feature", "wikiepeidia": "Hive of Cron Jobs", "ruanyf": "Open Source Shark",
+                  "karpathy": "Open Source Shark", "torvalds": "Rogue AGI", "yyx990803": "Dyson Sphere Datacenter",
+                  "antfu": "Multiverse Monorepo", "sindresorhus": "Omniscient Linter",
+                  "kentcdodds": "Multiverse Monorepo"}
         self.assertEqual(found, expect)
-        # Nobody real comes near the cosmology stages, even fed by the strongest visitor we measured
+        # The busiest real account lands on the last realistic stage; even feeding itself 100 times on top,
+        # cosmology (Black Hole of Tech Debt and up) stays out of reach
         best = max(self.TOP_ACCOUNTS.values(), key=self.owner_level)
-        xp = 10 * self.owner_level(best) ** 2 + 100 * int(10 * pet.multiplier(pa.rank_score(*best), best))  # +100 feeds
-        self.assertLess(pet.level(xp), 10**21)
+        top = self.scaled(best)
+        xp = 10 * self.owner_level(best) ** 2 + 100 * int(10 * pet.multiplier(pa.rank_score(*top), top))
+        self.assertEqual(pet.stage(pet.level(xp))[1], "Omniscient Linter")
+        self.assertLess(pet.level(xp), 10**33)
         self.assertNotIn(pet.stage(pet.level(xp))[1], {"Black Hole of Tech Debt", "Googol-Deep Recursion"})
 
     def test_no_big_gaps_between_stages_people_can_reach(self):
