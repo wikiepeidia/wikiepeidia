@@ -165,6 +165,56 @@ class TestRankXP(unittest.TestCase):
         self.assertEqual(state["xp"], first + int(256 * pet.stats_multiplier(one_commit))
                          + int(10 * pet.multiplier(75, one_star)))
 
+    def test_new_reviews_pay_even_when_the_rolling_year_total_stays_flat(self):
+        state = new_pet()
+        counts = (100, 5, 5, 60, 10, 2)
+        pet.grow(state, counts, 100)
+        before = state["xp"]
+        # 4 reviews aged out of the past year and 4 new ones came in: the total stays 60, the new ones still pay
+        self.assertEqual(pet.grow(state, counts, 100, new_reviews=4), int(4 * 3 * pet.stats_multiplier(counts)))
+        # Unknown (lookup failed): fall back to the total going up
+        self.assertEqual(pet.grow(state, (100, 5, 5, 62, 10, 2), 100, new_reviews=None),
+                         int(2 * 3 * pet.stats_multiplier((100, 5, 5, 62, 10, 2))))
+        # The very first check is back pay from the totals; a since-count there would double count
+        fresh = new_pet()
+        self.assertEqual(pet.grow(fresh, counts, 100, new_reviews=50), before)
+        self.assertEqual(pet.grow(new_pet(), counts, 100, new_reviews=-3), before)  # junk can't subtract XP
+        with patch.object(pa, "graphql_user", return_value={"contributionsCollection": {"totalPullRequestReviewContributions": 9}}) as q:
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T00:00:00Z", "2026-12-14T06:00:00Z"), 9)
+            self.assertIn("from=2026-12-14T00:00:00Z", q.call_args.args)
+            self.assertIn("to=2026-12-14T06:00:00Z", q.call_args.args)
+        # A gap over a year, an outage, a missing user: None, so grow falls back to the totals
+        for failure in (RuntimeError("from and to must be within a year"), TypeError("NoneType")):
+            with patch.object(pa, "graphql_user", side_effect=failure):
+                self.assertIsNone(pet.reviews_since("me", "2020-01-01T00:00:00Z", "2026-12-14T00:00:00Z"))
+
+    def test_main_asks_for_reviews_since_the_last_check(self):
+        asked = []
+
+        def since(login, iso, until):
+            asked.append((login, iso))
+            self.assertGreaterEqual(until, iso)
+            return 7
+
+        owner = (500, 10, 10, 30, 5, 1)
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with patch.object(pet.subprocess, "run") as run:
+                    run.return_value.returncode = 1  # no saved pet yet: first run back-pays, asks nothing
+                    pet.main(stats=lambda login, full=True: ("C", 100.0, owner, "full"), since=since)
+                    first = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual(asked, [])
+                    self.assertRegex(first["checked"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+                    run.return_value.returncode, run.return_value.stdout = 0, json.dumps(first).encode()
+                    pet.main(stats=lambda login, full=True: ("C", 100.0, owner, "full"), since=since)
+                    second = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(asked, [("wikiepeidia", first["checked"])])
+        self.assertEqual(second["xp"] - first["xp"], int(7 * 3 * pet.stats_multiplier(owner)))
+
     def test_visitors_pay_their_own_rank(self):
         state = new_pet()
         reply = pet.apply(state, "legend", "feed", 0, stats("S", 1))

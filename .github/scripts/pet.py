@@ -250,11 +250,32 @@ def fetch_stats(login, full=True):
     return None
 
 
-def grow(state, counts, score):
+REVIEWS = 3  # index of reviews in the counts: GitHub only reports the past year's, a rolling window
+SINCE_QUERY = """query($login:String!, $from:DateTime!, $to:DateTime!) { user(login:$login) {
+  contributionsCollection(from: $from, to: $to) { totalPullRequestReviewContributions } } }"""
+
+
+def reviews_since(login, iso, until):
+    """Reviews made between two ISO times, or None if GitHub won't say. Without an explicit `to` GitHub
+    quietly counts a year from `from`, so a stale `from` would read 0 instead of failing."""
+    try:
+        return int(pa.graphql_user(login, SINCE_QUERY, f"from={iso}", f"to={until}")["contributionsCollection"]
+                   ["totalPullRequestReviewContributions"])
+    except Exception as error:
+        print(f"::warning::Couldn't count @{login}'s new reviews ({type(error).__name__}).")
+        return None
+
+
+def grow(state, counts, score, new_reviews=None):
     """XP for the owner's activity since the last check. Only counts above their best so far pay, so
-    unstarring and restarring a repo farms nothing. The first check pays for all past activity."""
+    unstarring and restarring a repo farms nothing. The first check pays for all past activity.
+    Reviews are a rolling year, so new ones can replace old ones without the total moving: when the caller
+    knows how many were made since the last check (new_reviews), those pay instead."""
     seen = state.get("seen") or [0] * len(ACTIVITY_XP)
-    units = sum(max(0, now - best) * xp for now, best, xp in zip(counts, seen, ACTIVITY_XP))
+    deltas = [max(0, now - best) for now, best in zip(counts, seen)]
+    if new_reviews is not None and state.get("seen"):
+        deltas[REVIEWS] = max(0, new_reviews)
+    units = sum(delta * xp for delta, xp in zip(deltas, ACTIVITY_XP))
     state["seen"] = [max(now, best) for now, best in zip(counts, seen)]
     gained = int(units * multiplier(score, state["seen"]))
     state["xp"] += gained
@@ -383,7 +404,7 @@ def render(state, now):
     ]) + "\n"
 
 
-def main(stats=fetch_stats, clock=time.monotonic):
+def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
     now, started = int(time.time()), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
     state = json.loads(json.dumps(NEW_PET))
@@ -393,8 +414,11 @@ def main(stats=fetch_stats, clock=time.monotonic):
     mine = stats(owner)
     grown = 0
     if mine:
-        state.update(owner=owner, rank=mine[0], score=mine[1])
-        grown = grow(state, mine[2], mine[1])
+        checked = state.get("checked")
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+        new_reviews = since(owner, checked, stamp) if checked and state.get("seen") else None
+        state.update(owner=owner, rank=mine[0], score=mine[1], checked=stamp)
+        grown = grow(state, mine[2], mine[1], new_reviews)
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
     replies, visitors = [], {}
     for issue in sorted(issues, key=lambda issue: issue["number"]):
