@@ -52,3 +52,12 @@ If a bot is not installed its summon does nothing, which is fine; skip it rather
   ```
 
   Give each reviewer a one-line roast or compliment about what it actually found. Never credit a bot that did not review.
+
+## Delete branches after merge
+
+Unless the user asks to keep a branch, every merged PR branch is deleted, locally and on GitHub:
+
+- Keep the repository setting on: `gh repo edit --delete-branch-on-merge` (check with `gh repo view --json deleteBranchOnMerge`). If you merge from the CLI, use `gh pr merge --delete-branch`.
+- After a merge: `git switch main && git pull && git fetch --prune`, then `git branch -d <branch>`. If `git branch -a` still lists `origin/<branch>`, delete it with `git push origin --delete <branch>`.
+- A closed, unmerged PR's branch can go too; GitHub keeps a Restore button on the PR.
+- Never delete these. They are live outputs or tooling, not leftovers: `main`, `ai-quote-output`, `metrics-output`, `pet-output`, `output` (pacman graph), `pr-previews` (PR mock renders), or a branch with an open PR (including Dependabot's).
