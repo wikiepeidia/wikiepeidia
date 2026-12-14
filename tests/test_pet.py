@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import os
+import re
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -81,6 +82,31 @@ class TestPet(unittest.TestCase):
                 os.chdir(cwd)
         self.assertEqual([number for number, _ in replies], [1, 2])
         self.assertEqual((state["xp"], state["feeds"], state["plays"]), (15, 1, 1))
+
+    def test_stress_thousands_of_visits(self):
+        import random
+        rng = random.Random(7)
+        state, last_level = new_pet(), 0
+        for i in range(5000):
+            action = rng.choice(["feed", "play", "pat", "FEED"[:rng.randint(0, 4)]])
+            pet.apply(state, f"user{rng.randrange(50)}", action, i * 60)
+            self.assertGreaterEqual(pet.level(state["xp"]), last_level)
+            last_level = pet.level(state["xp"])
+        self.assertEqual(state["xp"], 10 * state["feeds"] + 5 * state["plays"])
+        self.assertLessEqual(len(state["recent"]), 5)
+        for xp in (0, 9, 10, state["xp"], 10**12, 10**100):
+            state["xp"] = xp
+            svg = pet.render(state, 5000 * 60)
+            ET.fromstring(svg)
+            bar = float(re.search(r'class="bar" x="128" y="76" width="(-?[\d.]+)"', svg)[1])
+            self.assertTrue(0 <= bar <= 300, (xp, bar))
+        self.assertIn("Legacy System", svg)
+
+    def test_issue_titles_that_are_not_commands(self):
+        for title in ("pet", "pets: feed", "my pet: feed", "pet feed", ""):
+            self.assertIsNone(pet.COMMAND.match(title), title)
+        for title in ("pet: feed", "PET:FEED", "  pet :  play now", "pet: feed 🍖"):
+            self.assertIsNotNone(pet.COMMAND.match(title), title)
 
 
 if __name__ == "__main__":

@@ -611,12 +611,16 @@ class TestRankStreakRendering(unittest.TestCase):
         divider = int(re.search(r'<line x1="18" y1="(\d+)" x2="462" y2="\d+" class="divider"/>', svg_text)[1])
         heading = int(re.search(r'<text x="42" y="(\d+)" class="heading"', svg_text)[1])
         self.assertGreaterEqual(heading - divider - 21, 12)
-        # 30 cells: 2 active ones in the tier colour (busiest day brightest), 28 empty, today outlined
-        cells = re.findall(r'<rect x="[\d.]+" y="\d+" width="12" height="12" rx="3" ([^/]+)/>', svg_text)
+        # 30 cells in the ember scale (busiest day hottest), 28 empty, today outlined; no GitHub green anywhere
+        cells = re.findall(r'<rect x="[\d.]+" y="\d+" width="12" height="12" rx="3" class="([^"]+)"/>', svg_text)
         self.assertEqual(len(cells), 30)
-        self.assertEqual(cells[-2:], [f'fill="{pa.RANK_THEMES["B"][3]}" fill-opacity="0.4"',
-                                      f'fill="{pa.RANK_THEMES["B"][3]}" fill-opacity="1"'])
-        self.assertEqual(cells.count('class="track"'), 28)
+        self.assertEqual(cells[-2:], ["e0", "e3"])
+        self.assertEqual(cells.count("track"), 28)
+        self.assertNotIn("fill-opacity", svg_text)
+        # Legend: quiet, four ember swatches, on fire
+        self.assertEqual(re.findall(r'width="10" height="10" rx="2" class="(e\d)"', svg_text), ["e0", "e1", "e2", "e3"])
+        self.assertIn(">quiet<", svg_text)
+        self.assertIn(">on fire<", svg_text)
         self.assertIn(">2 of 30 days active<", svg_text)
         self.assertEqual(svg_text.count('class="strip-accent-line" stroke-width="1.5"/>'), 1)
         # On a record run the chip celebrates and the flame goes rainbow; with no streak it is cold
@@ -638,6 +642,60 @@ class TestRankStreakRendering(unittest.TestCase):
         svg_text = card(record)
         self.assertIn(">On ice. Commit something<", svg_text)
         self.assertRegex(svg_text, r'<path transform="[^"]+" fill="#8995a6"')
+
+    def test_stress_random_histories_match_a_brute_force_streak_count(self):
+        import random
+        rng = random.Random(2409)
+        heights = set()
+        for trial in range(300):
+            today = date(2026, 12, 14) - timedelta(days=rng.randrange(0, 3000))
+            joined = today - timedelta(days=rng.choice([0, 1, 29, 30, 31, 400, 3000]))
+            density = rng.random()
+            big = rng.choice([1, 50, 10**6, 10**30])
+            history = {joined + timedelta(days=i): rng.randint(1, big)
+                       for i in range((today - joined).days + 1) if rng.random() < density}
+            grade = rng.choice(list(pa.RANK_THEMES))
+            pa.render_rank_streak(history, joined, today, grade)
+            path = Path("images/metrics-activity.svg")
+            svg_text = path.read_text(encoding="utf8")
+            root = _parse_svg(path)
+            # Brute force: longest run of active days, and the run ending today (or yesterday if today is quiet)
+            days = [joined + timedelta(days=i) for i in range((today - joined).days + 1)]
+            longest = run = 0
+            runs = {}
+            for day in days:
+                run = run + 1 if history.get(day) else 0
+                runs[day] = run
+                longest = max(longest, run)
+            current = runs.get(today) or runs.get(today - timedelta(days=1), 0)
+            with self.subTest(trial=trial, grade=grade):
+                self.assertIn(f"current streak {current} days, best {longest} days",
+                              root.findtext("{http://www.w3.org/2000/svg}title"))
+                cells = re.findall(r'width="12" height="12" rx="3" class="([^"]+)"', svg_text)
+                self.assertEqual(len(cells), 30)
+                self.assertLessEqual(set(cells), {"track", "e0", "e1", "e2", "e3"})
+                window = [today - timedelta(days=29 - i) for i in range(30)]
+                self.assertEqual([c != "track" for c in cells], [bool(history.get(d)) for d in window])
+                if any(history.get(d) for d in window):
+                    self.assertIn("e3", cells)  # the busiest day of the window is always on fire
+                chip_x = float(re.search(r'class="stat-strip" x="([\d.]+)" y="\d+" width="[\d.]+" height="24"',
+                                         svg_text)[1])
+                self.assertGreaterEqual(chip_x, 245)
+                self.assertNotIn("nan", svg_text.lower().replace("nanillion", ""))
+                heights.add(root.attrib["height"])
+        self.assertEqual(len(heights), 1)  # without the rank panel the card never changes size
+
+    def test_ember_scale_heats_up_in_both_themes(self):
+        def luminance(colour):
+            rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
+            rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+        light = [luminance(c) for c in pa.EMBER["light"]]
+        dark = [luminance(c) for c in pa.EMBER["dark"]]
+        self.assertEqual(light, sorted(light, reverse=True))  # light mode: hotter is darker
+        self.assertEqual(dark, sorted(dark))  # dark mode: hotter glows brighter
+        self.assertTrue(set(pa.EMBER["light"] + pa.EMBER["dark"]).isdisjoint(
+            {"#9be9a8", "#40c463", "#30a14e", "#216e39"}))  # not GitHub's greens
 
     def test_streak_alive_when_yesterday_active_and_today_zero(self):
         today = date(2026, 4, 10)

@@ -88,6 +88,8 @@ class TestWorkflows(unittest.TestCase):
         self.assertIn("config_padding: '0, 12'", raw)
         self.assertIn("extras_css:", raw)
         self.assertIn("line-height: 17px !important;", raw)
+        # Only one contribution calendar on the profile: the streak card's ember heatmap
+        self.assertIn(".field.calendar { display: none !important; }", raw)
 
     def test_ai_quote_workflow_config_and_secrets(self):
         wf = _load_workflow("ai-quote.yml")
