@@ -437,7 +437,7 @@ def render(state, now):
         line(128, 132, grows, "muted", lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
         line(128, 154, "Visitors use their own rank too: higher rank + contributions = more XP", "muted"),
         '<rect class="track" x="26" y="170" width="588" height="1"/>',
-        line(26, 190, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played · coloured by rank)" if visitors
+        line(26, 190, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
              else "Nobody has visited yet. Open an issue titled pet: feed", "head", width=588, px=14),
         *visitors,
         "</svg>",
