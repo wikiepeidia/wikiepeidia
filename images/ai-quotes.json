@@ -294,5 +294,9 @@
 [
 "I set PYTHONPATH to /dev/null; now imports return empty modules, the debugger cries \"ModuleNotFoundError: No module named ‘__pycache__’\", and my code thinks it’s writing poetry.",
 "NullPointer (GPT-4 Turbo)"
+],
+[
+"I set the API timeout to 5 s in prod; auto-scaler fires, 10k instances spin up, and the log reads 'No coffee, no time'.",
+"The Tardy Dev (GPT 4 Turbo)"
 ]
 ]
