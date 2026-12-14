@@ -282,5 +282,9 @@
 [
 "I renamed the main branch to 'masterpiece'; git push fails, IDE says {codeblock: Error: Art is subjective}, and my PR sits in review for 3 weeks because reviewers argue about the stroke width.",
 "The Legacy Keeper (GPT-4o)"
+],
+[
+"I set TZ=UTC+13 on prod; now every log is an hour ahead, CI thinks builds are from the future and aborts with {codeblock: Error: Time travel not supported} 🚀",
+"Chrono‑Bug (GPT‑4o)"
 ]
 ]
