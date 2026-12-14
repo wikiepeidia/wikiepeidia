@@ -431,11 +431,23 @@ def grade_dial(cx, cy, rank, within):
     return parts
 
 
-# Heatmap levels, quiet to on fire. Light mode darkens as it heats up; dark mode glows brighter (white-hot amber).
-EMBER = {"light": ("#fdba74", "#f97316", "#dc2626", "#9f1239"), "dark": ("#7c2d12", "#c2410c", "#f97316", "#fbbf24")}
-EMBER_STYLE = ("<style>" + " ".join(f".e{i} {{ fill: {c} }}" for i, c in enumerate(EMBER["light"])) +
-               " @media (prefers-color-scheme: dark) { " +
-               " ".join(f".e{i} {{ fill: {c} }}" for i, c in enumerate(EMBER["dark"])) + " }</style>")
+# The 30-day heatmap's palette follows how many of those days had any activity: a rare month is dull ash,
+# a steady one glows ember, and 26+ active days burn inferno red. Within a palette the four levels run quiet to
+# hottest: darker in light mode, brighter (white-hot) in dark mode.
+HEAT_PALETTES = [  # (fewest active days, legend word, light levels, dark levels)
+    (0, "meh", ("#d6cbb8", "#b5a184", "#8a7356", "#5e4b36"), ("#4a3f33", "#665441", "#86704f", "#a88c66")),
+    (10, "on fire", ("#fdba74", "#f97316", "#dc2626", "#9f1239"), ("#7c2d12", "#c2410c", "#f97316", "#fbbf24")),
+    (26, "INFERNO", ("#fca5a5", "#ef4444", "#b91c1c", "#7f1d1d"), ("#7f1d1d", "#b91c1c", "#ef4444", "#fecaca")),
+]
+
+
+def heat_palette(active_days):
+    return [palette for palette in HEAT_PALETTES if palette[0] <= active_days][-1]
+
+
+def heat_style(light, dark):
+    levels = lambda colours: " ".join(f".e{i} {{ fill: {c} }}" for i, c in enumerate(colours))
+    return f"<style>{levels(light)} @media (prefers-color-scheme: dark) {{ {levels(dark)} }}</style>"
 
 
 def render_rank_streak(history, joined, today, rank, counts=None):
@@ -504,17 +516,18 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         f'<rect class="stat-strip" x="{462 - chip_w:.1f}" y="{top - 20}" width="{chip_w:.1f}" height="24" rx="12"/>',
         label(462 - chip_w / 2, top - 4, status, "stat-label", "middle"),
     ])
-    # Last 30 days in our own "ember" scale (not GitHub green): busier days burn hotter, today is outlined.
+    # Last 30 days in our own palette (never GitHub green): busier days burn hotter, today is outlined.
     heat_y = top + 92
     window = [today - timedelta(days=29 - i) for i in range(30)]
     counts_30 = [history.get(day, 0) for day in window]
     peak = max(counts_30) or 1
     active = sum(count > 0 for count in counts_30)
-    body.extend([EMBER_STYLE, label(18, heat_y, "Last 30 days", "stat-label"),
+    _, heat_word, heat_light, heat_dark = heat_palette(active)
+    body.extend([heat_style(heat_light, heat_dark), label(18, heat_y, "Last 30 days", "stat-label"),
                  label(180, heat_y, "quiet", "stat-label", "end"),
                  *(f'<rect x="{186 + 14 * i}" y="{heat_y - 9}" width="10" height="10" rx="2" class="e{i}"/>'
                    for i in range(4)),
-                 label(244, heat_y, "on fire", "stat-label"),
+                 label(244, heat_y, heat_word, "stat-label"),
                  label(462, heat_y, f"{active} of 30 days active", "stat-label", "end")])
     for i, count in enumerate(counts_30):
         level = f"e{min(3, (4 * count - 1) // peak)}" if count > 0 else "track"
