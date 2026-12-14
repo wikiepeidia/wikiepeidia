@@ -162,7 +162,7 @@ class TestFormattingAndRank(unittest.TestCase):
         x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
         along = (1 - math.atan2(308 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 2 + (75 - pa.rank_score(*counts)) / 12.5, places=1)
-        self.assertEqual(root.attrib["height"], "578")  # streak section + redesigned footer strip below 6-lever panel
+        self.assertEqual(root.attrib["height"], "630")  # streak section, 30-day heatmap and footer strip below the panel
         # S: top-0% is unreachable, so all six stats send into +999 Millillion in Mythic styling
         s_counts = (99999, 9999, 9999, 999, 99999, 99999)
         with contextlib.redirect_stdout(io.StringIO()):
@@ -590,6 +590,153 @@ class TestRankStreakRendering(unittest.TestCase):
         self.assertEqual((current, longest), ("#8995a6", gold))
         self.assertNotIn("rainbow", svg_text)
         self.assertEqual(re.findall(r'<rect fill="[^"]+" x="109" y="\d+" width="([\d.]+)"', svg_text), ["0.0", "0.0"])
+
+    def test_streak_header_chip_and_30_day_heatmap(self):
+        today = date(2026, 12, 1)
+
+        def card(history):
+            with contextlib.redirect_stdout(io.StringIO()):
+                pa.render_rank_streak(history, date(2026, 1, 1), today, "B", (2395, 18, 20, 52, 10, 2))
+            svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+            _parse_svg(Path("images/metrics-activity.svg"))
+            # The chip must stay clear of the "Contribution streak" heading, which ends near x=240
+            chip_x = float(re.search(r'<rect class="stat-strip" x="([\d.]+)" y="\d+" width="[\d.]+" height="24"', svg_text)[1])
+            self.assertGreaterEqual(chip_x, 245)
+            return svg_text
+
+        record = {date(2026, 3, 1) + timedelta(days=i): 1 for i in range(12)}
+        svg_text = card({**record, today: 8, today - timedelta(days=1): 2})
+        self.assertIn(">11 days to a new record<", svg_text)
+        # The heading clears the divider above it by more than the old 5px squeeze
+        divider = int(re.search(r'<line x1="18" y1="(\d+)" x2="462" y2="\d+" class="divider"/>', svg_text)[1])
+        heading = int(re.search(r'<text x="42" y="(\d+)" class="heading"', svg_text)[1])
+        self.assertGreaterEqual(heading - divider - 21, 12)
+        # 30 cells in the ember scale (busiest day hottest), 28 empty, today outlined; no GitHub green anywhere
+        cells = re.findall(r'<rect x="[\d.]+" y="\d+" width="12" height="12" rx="3" class="([^"]+)"/>', svg_text)
+        self.assertEqual(len(cells), 30)
+        self.assertEqual(cells[-2:], ["e0", "e3"])
+        self.assertEqual(cells.count("track"), 28)
+        self.assertNotIn("fill-opacity", svg_text)
+        # Legend: quiet, four swatches, then the palette's word (2 active days is a "meh" month)
+        self.assertEqual(re.findall(r'width="10" height="10" rx="2" class="(e\d)"', svg_text), ["e0", "e1", "e2", "e3"])
+        self.assertIn(">quiet<", svg_text)
+        self.assertIn(">meh<", svg_text)
+        self.assertIn(">2 of 30 days active<", svg_text)
+        self.assertEqual(svg_text.count('class="strip-accent-line" stroke-width="1.5"/>'), 1)
+        # On a record run the chip celebrates and the flame goes rainbow; with no streak it is cold
+        svg_text = card({today - timedelta(days=i): 1 for i in range(13)} | record)
+        self.assertIn(">New record!<", svg_text)
+        self.assertRegex(svg_text, r'<path transform="[^"]+" fill="url\(#rainbow\)"')
+        # Still a new record when today is quiet but the run ended yesterday
+        svg_text = card({today - timedelta(days=i): 1 for i in range(1, 14)} | record)
+        self.assertIn(">New record!<", svg_text)
+        # Matching the old record is a tie, not a new one (the flame still goes rainbow)
+        svg_text = card({today - timedelta(days=i): 1 for i in range(12)} | record)
+        self.assertIn(">Tied! 1 more day beats it<", svg_text)
+        self.assertNotIn("New record", svg_text)
+        self.assertRegex(svg_text, r'<path transform="[^"]+" fill="url\(#rainbow\)"')
+        # Building up: the flame warms from slate toward the tier colour, same as the current bar
+        svg_text = card({today - timedelta(days=i): 1 for i in range(6)} | record)
+        warm = pa.mix("#8995a6", pa.RANK_THEMES["B"][3], 6 / 12)
+        self.assertIn(f'fill="{warm}" aria-hidden="true"', svg_text)
+        svg_text = card(record)
+        self.assertIn(">On ice. Commit something<", svg_text)
+        self.assertRegex(svg_text, r'<path transform="[^"]+" fill="#8995a6"')
+
+    def test_stress_random_histories_match_a_brute_force_streak_count(self):
+        import random
+        rng = random.Random(2409)
+        heights = set()
+        for trial in range(300):
+            today = date(2026, 12, 14) - timedelta(days=rng.randrange(0, 3000))
+            joined = today - timedelta(days=rng.choice([0, 1, 29, 30, 31, 400, 3000]))
+            density = rng.random()
+            big = rng.choice([1, 50, 10**6, 10**30])
+            history = {joined + timedelta(days=i): rng.randint(1, big)
+                       for i in range((today - joined).days + 1) if rng.random() < density}
+            grade = rng.choice(list(pa.RANK_THEMES))
+            pa.render_rank_streak(history, joined, today, grade)
+            path = Path("images/metrics-activity.svg")
+            svg_text = path.read_text(encoding="utf8")
+            root = _parse_svg(path)
+            # Brute force: longest run of active days, and the run ending today (or yesterday if today is quiet)
+            days = [joined + timedelta(days=i) for i in range((today - joined).days + 1)]
+            longest = run = 0
+            runs = {}
+            for day in days:
+                run = run + 1 if history.get(day) else 0
+                runs[day] = run
+                longest = max(longest, run)
+            current = runs.get(today) or runs.get(today - timedelta(days=1), 0)
+            with self.subTest(trial=trial, grade=grade):
+                self.assertIn(f"current streak {current} days, best {longest} days",
+                              root.findtext("{http://www.w3.org/2000/svg}title"))
+                cells = re.findall(r'width="12" height="12" rx="3" class="([^"]+)"', svg_text)
+                self.assertEqual(len(cells), 30)
+                self.assertLessEqual(set(cells), {"track", "e0", "e1", "e2", "e3"})
+                window = [today - timedelta(days=29 - i) for i in range(30)]
+                self.assertEqual([c != "track" for c in cells], [bool(history.get(d)) for d in window])
+                if any(history.get(d) for d in window):
+                    self.assertIn("e3", cells)  # the busiest day of the window is always on fire
+                _, word, light, dark = pa.heat_palette(sum(bool(history.get(d)) for d in window))
+                self.assertIn(pa.heat_style(light, dark), svg_text)
+                self.assertIn(f">{word}<", svg_text)
+                chip_x = float(re.search(r'class="stat-strip" x="([\d.]+)" y="\d+" width="[\d.]+" height="24"',
+                                         svg_text)[1])
+                self.assertGreaterEqual(chip_x, 245)
+                self.assertNotIn("nan", svg_text.lower().replace("nanillion", ""))
+                heights.add(root.attrib["height"])
+        self.assertEqual(len(heights), 1)  # without the rank panel the card never changes size
+
+    def test_heat_palettes_heat_up_in_both_themes_and_get_angrier_with_activity(self):
+        def luminance(colour):
+            rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
+            rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+        def saturation(colour):
+            return colorsys.rgb_to_hls(*(int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)))[2]
+
+        self.assertEqual([p[0] for p in pa.HEAT_PALETTES], [0, 10, 26])
+        for start, word, light, dark in pa.HEAT_PALETTES:
+            with self.subTest(palette=word):
+                self.assertEqual([luminance(c) for c in light], sorted(map(luminance, light), reverse=True))
+                self.assertEqual([luminance(c) for c in dark], sorted(map(luminance, dark)))
+                self.assertTrue(set(light + dark).isdisjoint({"#9be9a8", "#40c463", "#30a14e", "#216e39"}))
+        # A rare month is dull: every ash colour is far less saturated than any ember or inferno colour
+        ash = pa.HEAT_PALETTES[0][2] + pa.HEAT_PALETTES[0][3]
+        fiery = [c for p in pa.HEAT_PALETTES[1:] for c in p[2] + p[3]]
+        self.assertLess(max(map(saturation, ash)), min(map(saturation, fiery)))
+        # Inferno is red: its hottest light-mode level has no green or blue to speak of
+        hottest = pa.HEAT_PALETTES[2][2][3]
+        self.assertGreater(int(hottest[1:3], 16), 3 * max(int(hottest[3:5], 16), int(hottest[5:7], 16)))
+
+    def test_heatmap_palette_follows_active_days_in_the_last_30(self):
+        today = date(2026, 12, 14)
+        cases = [(0, "meh"), (1, "meh"), (3, "meh"), (9, "meh"), (10, "on fire"), (18, "on fire"),
+                 (25, "on fire"), (26, "INFERNO"), (30, "INFERNO")]
+        for active_days, word in cases:
+            # Spread the active days across the window; the commit count per day doesn't pick the palette
+            history = {today - timedelta(days=d): 1 + d % 7 for d in range(0, 30)[:active_days]}
+            pa.render_rank_streak(history, date(2018, 9, 9), today, "B")
+            svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+            _parse_svg(Path("images/metrics-activity.svg"))
+            _, _, light, dark = next(p for p in pa.HEAT_PALETTES if p[1] == word)
+            with self.subTest(active_days=active_days):
+                self.assertIn(f">{word}<", svg_text)
+                self.assertIn(f">{active_days} of 30 days active<", svg_text)
+                self.assertIn(pa.heat_style(light, dark), svg_text)
+                self.assertEqual(svg_text.count(".e0 {"), 2)  # exactly one palette: light + dark rules
+        # 3 commits on 3 days is a meh month; the same 3 days with 1,000 commits each is still meh
+        history = {today - timedelta(days=d): 1000 for d in (0, 7, 14)}
+        pa.render_rank_streak(history, date(2018, 9, 9), today, "B")
+        self.assertIn(">meh<", Path("images/metrics-activity.svg").read_text(encoding="utf8"))
+        # Old activity outside the window doesn't count
+        history = {today - timedelta(days=30 + d): 5 for d in range(60)}
+        pa.render_rank_streak(history, date(2018, 9, 9), today, "B")
+        svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+        self.assertIn(">0 of 30 days active<", svg_text)
+        self.assertIn(">meh<", svg_text)
 
     def test_streak_alive_when_yesterday_active_and_today_zero(self):
         today = date(2026, 4, 10)
