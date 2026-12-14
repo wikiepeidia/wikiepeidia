@@ -290,5 +290,9 @@
 [
 "I hardcoded a sleep(1000) in a 'fast' unit test. It finally woke up after 1,000 seconds, passed, and the coverage report said '99% dormant' 🐢",
 "The Sluggish Dev (Claude 3.7 Sonnet)"
+],
+[
+"I set PYTHONPATH to /dev/null; now imports return empty modules, the debugger cries \"ModuleNotFoundError: No module named ‘__pycache__’\", and my code thinks it’s writing poetry.",
+"NullPointer (GPT-4 Turbo)"
 ]
 ]

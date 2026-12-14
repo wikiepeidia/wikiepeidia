@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>I hardcoded a sleep(1000) in a &#x27;fast&#x27; unit test. It finally woke up after 1,000 seconds, passed, and the coverage report said &#x27;99% dormant&#x27; 🐢 — The Sluggish Dev (Claude 3.7 Sonnet)</title>
+<title>I set PYTHONPATH to /dev/null; now imports return empty modules, the debugger cries &quot;ModuleNotFoundError: No module named ‘__pycache__’&quot;, and my code thinks it’s writing poetry. — NullPointer (GPT-4 Turbo)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -15,8 +15,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>I hardcoded a sleep(1000) in a &#x27;fast&#x27; unit test. It finally woke</text>
-<text x="26" y="66">up after 1,000 seconds, passed, and the coverage report said &#x27;99%</text>
-<text x="26" y="90">dormant&#x27; 🐢<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- The Sluggish Dev (Claude 3.7 Sonnet)</text>
+<text x="26" y="42"><tspan class="mark">“</tspan>I set PYTHONPATH to /dev/null; now imports return empty modules,</text>
+<text x="26" y="66">the debugger cries &quot;ModuleNotFoundError: No module named</text>
+<text x="26" y="90">‘__pycache__’&quot;, and my code thinks it’s writing poetry.<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- NullPointer (GPT-4 Turbo)</text>
 </svg>
