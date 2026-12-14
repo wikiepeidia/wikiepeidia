@@ -60,11 +60,11 @@ class TestPet(unittest.TestCase):
         self.assertIn("Starving", hours[-1])
         self.assertIn("first snack", pet.mood(new_pet(), 0))
 
-    def test_recent_keeps_last_five(self):
+    def test_recent_keeps_last_ten(self):
         state = new_pet()
-        for i in range(7):
+        for i in range(12):
             pet.apply(state, f"user{i}", "feed", i)
-        self.assertEqual([r[0] for r in state["recent"]], ["user6", "user5", "user4", "user3", "user2"])
+        self.assertEqual([r[0] for r in state["recent"]], [f"user{i}" for i in range(11, 1, -1)])
 
     def test_render_is_valid_svg_with_escaped_names(self):
         state = new_pet()
@@ -104,7 +104,7 @@ class TestPet(unittest.TestCase):
             self.assertGreaterEqual(pet.level(state["xp"]), last_level)
             last_level = pet.level(state["xp"])
         self.assertEqual(state["xp"], 10 * state["feeds"] + 5 * state["plays"])
-        self.assertLessEqual(len(state["recent"]), 5)
+        self.assertEqual(len(state["recent"]), 10)
         for xp in (0, 9, 10, state["xp"], 10**12, 10**100, 10**700, 10**7000):
             state["xp"] = xp
             svg = pet.render(state, 5000 * 60)
@@ -167,12 +167,13 @@ class TestRankXP(unittest.TestCase):
         reply = pet.apply(state, "legend", "feed", 0, stats("S", 1))
         self.assertEqual(state["xp"], 10 * 10**16)
         self.assertIn("+100 Quadrillion XP", reply)
-        self.assertIn("rank S, top 1.00%: ×10 Quadrillion, and your stats add ×1.0, so ×10 Quadrillion in all", reply)
+        self.assertIn("Your GitHub rank S (top 1.00%) and your contributions give a ×10 Quadrillion multiplier: "
+                      "×10 Quadrillion for the rank, ×1.0 for the contributions.", reply)
         self.assertIn("evolved into a Rogue AGI", reply)
         state = new_pet()
         reply = pet.apply(state, "newbie", "play", 0, stats("C", 99.9))
         self.assertEqual(state["xp"], 5)
-        self.assertIn("so ×1.0 in all", reply)
+        self.assertIn("give a ×1.0 multiplier", reply)
         self.assertNotIn("estimated", reply)
         reply = pet.apply(state, "ghost", "feed", 0, None)  # stats unavailable: base XP, and it says so
         self.assertEqual(state["xp"], 15)
@@ -213,7 +214,9 @@ class TestRankXP(unittest.TestCase):
         self.assertEqual((state["owner"], state["rank"], state["seen"]), ("wikiepeidia", "B", [2453, 35, 21, 60, 17, 2]))
         self.assertIn("rank A+", replies[1])
         self.assertIn("couldn't read", replies[4])
-        self.assertIn("Grows with @wikiepeidia&#x27;s GitHub: rank B (top 53.3%)", svg)
+        mult = pet.times(pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2)))
+        self.assertIn(f"@wikiepeidia&#x27;s GitHub activity grows it: rank B = {mult} XP multiplier", svg)
+        self.assertIn("Last 4 visitors", svg)
         self.assertRegex(svg, r"% to level [\d,]+<")
 
     def test_same_rank_different_stats_get_different_multipliers(self):
@@ -236,8 +239,9 @@ class TestRankXP(unittest.TestCase):
         reply1 = pet.apply(a, "user1", "feed", 0, ("A", scores[0], user1, "full"))
         reply2 = pet.apply(b, "user2", "feed", 0, ("A", scores[1], user2, "full"))
         self.assertLess(a["xp"], b["xp"])
-        self.assertIn("rank A, top 13.37%: ×9.8 Million, and your stats add ×4.2, so ×41 Million in all", reply1)
-        self.assertIn("your stats add ×5.0", reply2)
+        self.assertIn("rank A (top 13.37%) and your contributions give a ×41 Million multiplier: "
+                      "×9.8 Million for the rank, ×4.2 for the contributions.", reply1)
+        self.assertIn("×5.0 for the contributions", reply2)
 
     def test_stress_more_of_any_stat_never_pays_less(self):
         rng = random.Random(1307)
@@ -317,6 +321,122 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("estimated from a quick lookup", replies[20])
         self.assertIn("couldn't read your GitHub stats", replies[40])
         self.assertEqual(pet.FULL_BUDGET + 120, pet.QUICK_BUDGET)
+
+    def run_main(self, issues, fake):
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+                pet.main(stats=fake)
+                replies = dict(json.loads(Path("pet-replies.json").read_text(encoding="utf8")))
+                state = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                svg = Path("images/pet.svg").read_text(encoding="utf8")
+            finally:
+                os.chdir(cwd)
+        ET.fromstring(svg)
+        return replies, state, svg
+
+    def test_ten_visitors_fill_the_card_and_the_eleventh_pushes_the_oldest_out(self):
+        long_name = "a" * 39  # GitHub's longest possible login
+        logins = [f"dev{i}" for i in range(9)] + [long_name, "late-comer"]
+        issues = [{"number": n, "title": "pet: feed" if n % 2 else "pet: play", "author": {"login": who}}
+                  for n, who in enumerate(logins, 1)]
+        replies, state, svg = self.run_main(issues, lambda login, full=True: None)
+        self.assertEqual(len(replies), 11)
+        self.assertEqual([r[0] for r in state["recent"]], logins[::-1][:10])  # dev0 dropped off
+        self.assertIn("Last 10 visitors (🍖 fed · 🎾 played)", svg)
+        self.assertNotIn("@dev0<", svg)
+        cells = re.findall(r'<text class="muted who" x="(\d+)" y="(\d+)">([🍖🎾])<tspan x="(\d+)">@([^<]+)</tspan>', svg)
+        self.assertEqual([c[4] for c in cells], ["late-comer", "a" * 11 + "…"] + logins[8:0:-1])
+        # Two rows of five, newest first; feeds (odd issue numbers) show 🍖, plays 🎾
+        self.assertEqual({(x, y) for x, y, _, _, _ in cells},
+                         {(str(26 + 120 * c), str(y)) for c in range(5) for y in (210, 232)})
+        self.assertTrue(all(int(name_x) == int(x) + 20 for x, _, _, name_x, _ in cells))
+        self.assertEqual([c[2] for c in cells], ["🍖" if n % 2 else "🎾" for n in range(11, 1, -1)])
+        # The 39-character login is cut short with "…" instead of running into its neighbour
+        self.assertNotIn(long_name, svg)
+        for name in ("@" + long_name, "@" + "W" * 39, "@weekend-coder", "@x"):
+            self.assertIsNone(pa._fit_width(pet.short(name), 12, 84), name)
+        self.assertEqual(pet.short("@x"), "@x")
+        self.assertIn("Nobody has visited yet", pet.render(new_pet(), 0))
+        one = new_pet()
+        pet.apply(one, "solo", "play", 0)
+        self.assertIn("Last 1 visitor (", pet.render(one, 0))
+
+    def test_card_explainer_lines_read_without_squeezing(self):
+        state = dict(new_pet(), owner="wikiepeidia", rank="B", score=52.85, seen=[2453, 35, 21, 60, 17, 2])
+        svg = pet.render(state, 0)
+        for text in ("@wikiepeidia&#x27;s GitHub activity grows it: rank B = ×", " XP multiplier<",
+                     "Visitors use their own rank too: higher rank + contributions = more XP"):
+            self.assertIn(text, svg)
+        for y in (132, 154):
+            self.assertNotRegex(svg, rf'y="{y}" textLength')  # fits at full size, nothing crushed
+        self.assertNotIn("per commit, PR, star", svg)
+
+    def test_stress_play_pays_half_a_feed_at_every_multiplier(self):
+        rng = random.Random(2026)
+        grades = [1, 12.5, 25, 37.5, 50, 62.5, 75, 87.5, 100]  # S through C, plus random scores between
+        for trial in range(2000):
+            score = rng.choice(grades) if trial % 3 else rng.uniform(0.5, 100)
+            counts = tuple(rng.choice([0, 3, 40, 900, 10**5, 10**9]) for _ in range(6))
+            who = ("X", score, counts, rng.choice(["full", "estimate"]))
+            mult = pet.multiplier(score, counts)
+            fed, played = dict(new_pet(), last_fed=123), dict(new_pet(), last_fed=123)
+            feed_reply = pet.apply(fed, "u", "feed", 999, who)
+            play_reply = pet.apply(played, "u", "play", 999, who)
+            self.assertEqual(fed["xp"], int(10 * mult))
+            self.assertEqual(played["xp"], int(5 * mult))
+            self.assertLessEqual(abs(2 * played["xp"] - fed["xp"]), 1)  # half, give or take rounding
+            self.assertEqual((played["last_fed"], played["plays"], played["feeds"]), (123, 1, 0))  # play isn't food
+            self.assertEqual(pet.mood(played, 999), pet.mood(dict(new_pet(), last_fed=123), 999))
+            for reply in (feed_reply, play_reply):
+                self.assertIn(f"give a {pet.times(mult)} multiplier", reply)
+                self.assertEqual("estimated from a quick lookup" in reply, who[3] == "estimate")
+            self.assertTrue(play_reply.startswith("🎾 Boing! +" + pet.number(played["xp"]) + " XP."))
+
+    def test_play_and_feed_sounds_rotate(self):
+        state = new_pet()
+        plays = [pet.apply(state, "kid", "play", t).split("!")[0] for t in range(10)]
+        feeds = [pet.apply(state, "chef", "feed", t).split("!")[0] for t in range(10)]
+        self.assertEqual(plays[:5], pet.SOUNDS["play"])
+        self.assertEqual(feeds[:5], pet.SOUNDS["feed"])
+        self.assertEqual(plays[5:], plays[:5])  # and wrap around
+        self.assertFalse(set(plays) & set(feeds))
+
+    def test_stress_random_sweeps_of_ten_visitors_add_up(self):
+        rng = random.Random(42)
+        for sweep in range(60):
+            people = {f"v{i}": tuple(rng.choice([0, 1, 30, 500, 10**4, 10**7]) for _ in range(6)) for i in range(10)}
+            people["wikiepeidia"] = (2453, 35, 21, 60, 17, 2)
+            down = set(rng.sample(sorted(people)[:-1], 2))  # two visitors whose stats lookup fails
+
+            def fake(login, full=True):
+                if login in down:
+                    return None
+                counts = people[login]
+                return pa.readme_rank(*counts), pa.rank_score(*counts), counts, "full" if full else "estimate"
+
+            issues = [{"number": n, "title": f"pet: {rng.choice(['feed', 'play', 'PLAY', 'Feed', 'nap'])}",
+                       "author": {"login": f"v{rng.randrange(10)}"}} for n in range(1, rng.randint(1, 40))]
+            replies, state, svg = self.run_main(issues, fake)
+            expected, feeds, plays = 0, 0, 0
+            for issue in issues:
+                action = issue["title"][5:].lower()
+                if action not in pet.VISIT_XP:
+                    continue
+                login = issue["author"]["login"]
+                mult = 1 if login in down else pet.multiplier(pa.rank_score(*people[login]), people[login])
+                expected += int(pet.VISIT_XP[action] * mult)
+                feeds, plays = feeds + (action == "feed"), plays + (action == "play")
+            owner = people["wikiepeidia"]
+            units = sum(c * xp for c, xp in zip(owner, pet.ACTIVITY_XP))
+            expected += int(units * pet.multiplier(pa.rank_score(*owner), owner))
+            self.assertEqual((state["xp"], state["feeds"], state["plays"]), (expected, feeds, plays))
+            self.assertEqual(len(replies), len(issues))
+            valid = [i["author"]["login"] for i in issues if i["title"][5:].lower() in pet.VISIT_XP]
+            self.assertEqual([r[0] for r in state["recent"]], valid[::-1][:10])
+            self.assertEqual(len(re.findall(r'>[🍖🎾]<tspan', svg)), min(10, len(valid)))
 
     def test_stages_are_ordered_and_distinct(self):
         levels = [lv for lv, _, _ in pet.STAGES]

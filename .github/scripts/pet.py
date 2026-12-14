@@ -47,6 +47,10 @@ STAGES = [
     (10**3003, "🫠", "Heat Death of the Universe"),
 ]
 MOODS = [(6, "Full and smug"), (24, "Content, still compiling"), (72, "Hungry. Feed me"), (math.inf, "Starving. Filing a bug report about you")]
+# Rotated so a run of visits doesn't read like a form letter
+SOUNDS = {"feed": ["🍖 Nom nom", "🍕 Chomp", "🍪 Crunch", "🍜 Slurp", "🧁 Gulp"],
+          "play": ["🎾 Boing", "🪀 Wheee", "🧶 Pounce", "🛝 Zoom", "🫧 Bloop"]}
+RECENT = 10
 COMMAND = re.compile(r"(?i)^\s*pet\s*:\s*(\w+)")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
@@ -54,7 +58,9 @@ STYLE = """
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
 .name { font-weight: 700; font-size: 18px }
+.head { font-weight: 700; font-size: 14px }
 .muted { fill: #59636e; font-size: 13px }
+.who { font-size: 12px }
 .pet { font-size: 64px }
 .track { fill: #d1d9e0 }
 .bar { fill: #2563eb }
@@ -171,15 +177,16 @@ def apply(state, user, action, now, stats=None):
     state[action + "s"] += 1
     if action == "feed":
         state["last_fed"] = now
-    state["recent"] = ([[user, action, now]] + state["recent"])[:5]
+    state["recent"] = ([[user, action, now]] + state["recent"])[:RECENT]
     lv = level(state["xp"])
     emoji, name = stage(lv)
-    reply = f"{'🍖 Nom nom' if action == 'feed' else '🎾 Boing'}! +{number(gained)} XP"
-    reply += (f" (you're GitHub rank {stats[0]}, top {stats[1]:.2f}%: {times(rank_multiplier(stats[1]))}, "
-              f"and your stats add {times(stats_multiplier(stats[2]))}, so {times(mult)} in all"
-              f"{'; estimated from a quick lookup' if stats[3:] == ('estimate',) else ''})" if stats else
-              " (I couldn't read your GitHub stats, so you get the base amount)")
-    reply += f": level {number(lv)} {emoji} {name}."
+    sounds = SOUNDS[action]
+    reply = f"{sounds[(state[action + 's'] - 1) % len(sounds)]}! +{number(gained)} XP. "
+    reply += (f"Your GitHub rank {stats[0]} (top {stats[1]:.2f}%) and your contributions give a {times(mult)} "
+              f"multiplier: {times(rank_multiplier(stats[1]))} for the rank, {times(stats_multiplier(stats[2]))} "
+              f"for the contributions{', estimated from a quick lookup' if stats[3:] == ('estimate',) else ''}."
+              if stats else "I couldn't read your GitHub stats, so you gave the base amount (×1.0).")
+    reply += f" The pet is now level {number(lv)} {emoji} {name}."
     if lv > before:
         reply += " ⬆️ LEVEL UP!"
     if stage(before) != (emoji, name):
@@ -193,22 +200,31 @@ def line(x, y, text, cls="", width=490, px=13):
     return f'<text class="{cls}" x="{x}" y="{y}"{fit}>{escape(text)}</text>'
 
 
+def short(text, px=12, width=84):  # a little under the 100px left in a cell: real glyphs run wider than the estimate
+    while pa._fit_width(text, px, width):
+        text = text[:-2] + "…"
+    return text
+
+
 def render(state, now):
     lv = level(state["xp"])
     emoji, name = stage(lv)
     low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
     done = (state["xp"] - low) / (high - low)
-    recent = ", ".join(f"@{user} {'fed' if action == 'feed' else 'played'}" for user, action, _ in state["recent"][:3])
     feeling = mood(state, now)
     owner = state.get("owner")
-    grows = (f"Grows with @{owner}'s GitHub: rank {state['rank']} (top {state['score']:.1f}%) pays "
-             f"{times(multiplier(state['score'], state.get('seen', ())))} per commit, PR, star..." if owner
+    grows = (f"@{owner}'s GitHub activity grows it: rank {state['rank']} = "
+             f"{times(multiplier(state['score'], state.get('seen', ())))} XP multiplier" if owner
              else "Grows when it's fed")
+    # Last visitors in a 5-wide grid of 120px cells: emoji, then the login cut short with "…" if it won't fit
+    visitors = [f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{210 + 22 * (i // 5)}">'
+                f'{"🍖" if action == "feed" else "🎾"}<tspan x="{46 + 120 * (i % 5)}">{escape(short("@" + user))}</tspan></text>'
+                for i, (user, action, _) in enumerate(state["recent"][:RECENT])]
     return "\n".join([
-        '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="186" viewBox="0 0 640 186" role="img">',
+        '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="246" viewBox="0 0 640 246" role="img">',
         f"<title>README pet: {name}, level {escape(number(lv))}. {escape(feeling)}</title>",
         f"<style>{STYLE}</style>",
-        '<rect class="surface" x="0.5" y="0.5" width="639" height="185" rx="10"/>',
+        '<rect class="surface" x="0.5" y="0.5" width="639" height="245" rx="10"/>',
         f'<text class="pet" x="26" y="108">{emoji}</text>',
         line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
         line(128, 62, feeling, px=15),
@@ -219,8 +235,11 @@ def render(state, now):
         f'{"level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"}</text>',
         line(128, 110, f"{number(state['xp'])} XP · fed {state['feeds']}× · played with {state['plays']}×", "muted"),
         line(128, 132, grows, "muted"),
-        line(128, 154, "Visitors pay their own rank and stats multiplier, so a top contributor is worth a lot", "muted"),
-        line(128, 174, "Last: " + recent if recent else "Nobody has visited yet", "muted"),
+        line(128, 154, "Visitors use their own rank too: higher rank + contributions = more XP", "muted"),
+        '<rect class="track" x="26" y="170" width="588" height="1"/>',
+        line(26, 190, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
+             else "Nobody has visited yet. Open an issue titled pet: feed", "head", width=588, px=14),
+        *visitors,
         "</svg>",
     ]) + "\n"
 
