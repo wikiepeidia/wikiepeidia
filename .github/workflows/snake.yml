@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Skip backup schedule if output is still fresh
         id: gate
@@ -34,7 +34,7 @@ jobs:
 
       - name: push pacman-contribution-graph.svg to the output branch
         if: steps.gate.outputs.should_run == 'true'
-        uses: crazy-max/ghaction-github-pages@v5.0.0
+        uses: crazy-max/ghaction-github-pages@v5.1.0
         with:
           target_branch: output
           build_dir: dist
