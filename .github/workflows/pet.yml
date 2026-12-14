@@ -1,0 +1,67 @@
+name: README pet
+
+on:
+  issues:
+    types: [opened]
+  schedule:
+    # Re-render so the mood drops when nobody feeds it
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/pet.yml, .github/scripts/pet.py]
+
+concurrency:
+  group: pet
+
+jobs:
+  pet:
+    # Ordinary issues are left alone; each run also sweeps "pet:" issues a cancelled queued run missed
+    if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'pet:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Skip backup schedule if pet-output is still fresh
+        id: gate
+        run: python3 .github/scripts/schedule_gate.py pet-output 18000
+
+      - name: Load pet state and open issues
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git ls-remote --exit-code --heads origin pet-output >/dev/null; then
+            git fetch --depth=1 origin +refs/heads/pet-output:refs/remotes/origin/pet-output
+          fi
+          gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title,author > pet-issues.json
+
+      - name: Update pet
+        if: steps.gate.outputs.should_run == 'true'
+        run: |
+          python3 .github/scripts/pet.py
+          mkdir -p publish/images
+          cp images/pet.svg images/pet.json publish/images/
+
+      - name: Publish pet card
+        if: steps.gate.outputs.should_run == 'true'
+        uses: crazy-max/ghaction-github-pages@v5.0.0
+        with:
+          target_branch: pet-output
+          build_dir: publish
+          keep_history: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Reply to and close pet issues
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          jq -c '.[]' pet-replies.json | while read -r row; do
+            gh issue close "$(jq -r '.[0]' <<<"$row")" --repo "$GITHUB_REPOSITORY" --comment "$(jq -r '.[1]' <<<"$row")"
+          done

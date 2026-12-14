@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # Only GitHub Actions here: the scripts use the standard library, so there is no pip manifest to watch.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
