@@ -158,6 +158,9 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'S
 .who { font-size: 12px }
 .pet { font-size: 64px }
 .track { fill: #d1d9e0 }
+.tile { fill: #f6f8fa; stroke: #d1d9e0 }
+.key { fill: #59636e; font-size: 11px }
+.value { font-weight: 600; font-size: 16px }
 .spark { font-size: 12px }
 .move { animation: 3s linear infinite }
 .rain { animation-name: rain; animation-duration: 6s }
@@ -174,6 +177,8 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'S
   .muted { fill: #9198a1 }
   .owner { fill: #4493f8 }
   .track { fill: #30363d }
+  .tile { fill: #161b22; stroke: #30363d }
+  .key { fill: #9198a1 }
 }
 """
 
@@ -412,6 +417,10 @@ def meter(lv, done, glow):
     return out + ["</g>"]
 
 
+TILE_W, TILE_GAP = 115, 8  # four stat tiles across the 486px right column
+VISITORS_Y = 220  # baseline of the "Last N visitors" header; the rows follow 20px below
+
+
 def render(state, now):
     lv = level(state["xp"])
     emoji, name = stage(lv)
@@ -422,27 +431,34 @@ def render(state, now):
     glow = (1, .85, .6, .4)[tier] if tier is not None else .6
     owner = state.get("owner")
     # The multiplier moves with every stat, not just the grade, so the card shows the number, not the rank
-    grows = (f"'s GitHub activity grows it with an XP multiplier of about "
-             f"{times(multiplier(state['score'], state.get('seen', ())))}" if owner else "Grows when it's fed")
+    mult = times(multiplier(state["score"], state.get("seen", ()))) if owner else "×1.0"
+    grows = ("'s GitHub activity sets the multiplier; visitors bring their own rank" if owner
+             else "Grows when it's fed; visitors' rank and contributions multiply their XP")
     # Last visitors in a 5-wide grid of 120px cells: emoji, then the login in its rank's colour, cut short with
     # "…" if it won't fit. Visits saved before ranks were kept have none, except the owner's, whose rank we know.
     def visitor(i, entry):
         user, action, grade = entry[0], entry[1], entry[3] if len(entry) > 3 else None
         grade = grade or (state.get("rank") if user == owner else None)
         tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
-        return (f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{210 + 22 * (i // 5)}">'
+        return (f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{VISITORS_Y + 20 + 22 * (i // 5)}">'
                 f'{"🍖" if action == "feed" else "🎾"}<tspan x="{46 + 120 * (i % 5)}"{tint}>'
                 f'{escape(short("@" + user))}</tspan></text>')
     visitors = [visitor(i, entry) for i, entry in enumerate(state["recent"][:RECENT])]
-    # XP out of what the next level needs in total, plus what's left: the bar measures this level only (low to
-    # high), so 99.9% of the total can still be 75% of the way through the level. Exact until too long to read.
+    # Total XP (everything ever farmed) and level XP (progress inside this level, which is what the bar shows)
+    # are kept apart, so 1,846,901 / 1,849,000 can't read as "almost there" next to a 75% bar.
     exact = lambda value: infinite_number.format_readable(value, threshold=10**12)  # noqa: E731
-    to_go = f"({exact(high - state['xp'])} to go)"
-    # Past 10^12 both totals can round to the same name ("1 Trillion"): then just the XP, but always what's left
-    progress = (f"{exact(state['xp'])} / {exact(high)} XP {to_go}" if exact(state["xp"]) != exact(high)
-                else f"{number(state['xp'])} XP {to_go}")
+    # Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "the next level"
+    target = "level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"
+    stats = (("Total XP farmed", exact(state["xp"])), ("🍖 Fed", number(state["feeds"])),
+             ("🎾 Played", number(state["plays"])), ("XP multiplier", mult))
+    tiles = []
+    for i, (key, value) in enumerate(stats):
+        x = 128 + i * (TILE_W + TILE_GAP)
+        tiles += [f'<rect class="tile" x="{x + .5}" y="118.5" width="{TILE_W - 1}" height="45" rx="6"/>',
+                  line(x + 10, 135, key, "key", width=TILE_W - 20, px=11),
+                  line(x + 10, 155, value, "value", width=TILE_W - 20, px=16)]
     # The card ends just under its last line: no visitor row, one row or two, never a blank strip
-    height = (210 + 22 * ((len(visitors) - 1) // 5) if visitors else 190) + 20
+    height = (VISITORS_Y + 20 + 22 * ((len(visitors) - 1) // 5) if visitors else VISITORS_Y) + 20
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
         f"<title>README pet: {name}, level {escape(number(lv))}. {escape(feeling)}</title>",
@@ -452,14 +468,12 @@ def render(state, now):
         line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
         line(128, 62, feeling, px=15),
         *meter(lv, done, glow),
-        # Integer maths: floor(100 * 0.58) is 57 in floats. Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "next level"
-        f'<text class="muted" x="440" y="86">{100 * (state["xp"] - low) // (high - low)}% to '
-        f'{"level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"}</text>',
-        line(128, 110, f"{progress} · fed {state['feeds']}× · played with {state['plays']}×", "muted"),
-        line(128, 132, grows, "muted", lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
-        line(128, 154, "Visitors use their own rank too: higher rank + contributions = more XP", "muted"),
-        '<rect class="track" x="26" y="170" width="588" height="1"/>',
-        line(26, 190, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
+        line(440, 86, f"{exact(high - state['xp'])} XP to {target}", "muted", width=174),
+        line(128, 106, f"Level {number(lv)} progress: {exact(state['xp'] - low)} / {exact(high - low)} XP", "muted", px=12),
+        *tiles,
+        line(128, 184, grows, "muted", lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
+        f'<rect class="track" x="26" y="{VISITORS_Y - 20}" width="588" height="1"/>',
+        line(26, VISITORS_Y, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
              else "Nobody has visited yet. Open an issue titled pet: feed", "head", width=588, px=14),
         *visitors,
         "</svg>",
