@@ -617,10 +617,10 @@ class TestRankStreakRendering(unittest.TestCase):
         self.assertEqual(cells[-2:], ["e0", "e3"])
         self.assertEqual(cells.count("track"), 28)
         self.assertNotIn("fill-opacity", svg_text)
-        # Legend: quiet, four ember swatches, on fire
+        # Legend: quiet, four swatches, then the palette's word (2 active days is a "meh" month)
         self.assertEqual(re.findall(r'width="10" height="10" rx="2" class="(e\d)"', svg_text), ["e0", "e1", "e2", "e3"])
         self.assertIn(">quiet<", svg_text)
-        self.assertIn(">on fire<", svg_text)
+        self.assertIn(">meh<", svg_text)
         self.assertIn(">2 of 30 days active<", svg_text)
         self.assertEqual(svg_text.count('class="strip-accent-line" stroke-width="1.5"/>'), 1)
         # On a record run the chip celebrates and the flame goes rainbow; with no streak it is cold
@@ -678,6 +678,9 @@ class TestRankStreakRendering(unittest.TestCase):
                 self.assertEqual([c != "track" for c in cells], [bool(history.get(d)) for d in window])
                 if any(history.get(d) for d in window):
                     self.assertIn("e3", cells)  # the busiest day of the window is always on fire
+                _, word, light, dark = pa.heat_palette(sum(bool(history.get(d)) for d in window))
+                self.assertIn(pa.heat_style(light, dark), svg_text)
+                self.assertIn(f">{word}<", svg_text)
                 chip_x = float(re.search(r'class="stat-strip" x="([\d.]+)" y="\d+" width="[\d.]+" height="24"',
                                          svg_text)[1])
                 self.assertGreaterEqual(chip_x, 245)
@@ -685,17 +688,55 @@ class TestRankStreakRendering(unittest.TestCase):
                 heights.add(root.attrib["height"])
         self.assertEqual(len(heights), 1)  # without the rank panel the card never changes size
 
-    def test_ember_scale_heats_up_in_both_themes(self):
+    def test_heat_palettes_heat_up_in_both_themes_and_get_angrier_with_activity(self):
         def luminance(colour):
             rgb = [int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)]
             rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
             return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
-        light = [luminance(c) for c in pa.EMBER["light"]]
-        dark = [luminance(c) for c in pa.EMBER["dark"]]
-        self.assertEqual(light, sorted(light, reverse=True))  # light mode: hotter is darker
-        self.assertEqual(dark, sorted(dark))  # dark mode: hotter glows brighter
-        self.assertTrue(set(pa.EMBER["light"] + pa.EMBER["dark"]).isdisjoint(
-            {"#9be9a8", "#40c463", "#30a14e", "#216e39"}))  # not GitHub's greens
+
+        def saturation(colour):
+            return colorsys.rgb_to_hls(*(int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)))[2]
+
+        self.assertEqual([p[0] for p in pa.HEAT_PALETTES], [0, 10, 26])
+        for start, word, light, dark in pa.HEAT_PALETTES:
+            with self.subTest(palette=word):
+                self.assertEqual([luminance(c) for c in light], sorted(map(luminance, light), reverse=True))
+                self.assertEqual([luminance(c) for c in dark], sorted(map(luminance, dark)))
+                self.assertTrue(set(light + dark).isdisjoint({"#9be9a8", "#40c463", "#30a14e", "#216e39"}))
+        # A rare month is dull: every ash colour is far less saturated than any ember or inferno colour
+        ash = pa.HEAT_PALETTES[0][2] + pa.HEAT_PALETTES[0][3]
+        fiery = [c for p in pa.HEAT_PALETTES[1:] for c in p[2] + p[3]]
+        self.assertLess(max(map(saturation, ash)), min(map(saturation, fiery)))
+        # Inferno is red: its hottest light-mode level has no green or blue to speak of
+        hottest = pa.HEAT_PALETTES[2][2][3]
+        self.assertGreater(int(hottest[1:3], 16), 3 * max(int(hottest[3:5], 16), int(hottest[5:7], 16)))
+
+    def test_heatmap_palette_follows_active_days_in_the_last_30(self):
+        today = date(2026, 12, 14)
+        cases = [(0, "meh"), (1, "meh"), (3, "meh"), (9, "meh"), (10, "on fire"), (18, "on fire"),
+                 (25, "on fire"), (26, "INFERNO"), (30, "INFERNO")]
+        for active_days, word in cases:
+            # Spread the active days across the window; the commit count per day doesn't pick the palette
+            history = {today - timedelta(days=d): 1 + d % 7 for d in range(0, 30)[:active_days]}
+            pa.render_rank_streak(history, date(2018, 9, 9), today, "B")
+            svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+            _parse_svg(Path("images/metrics-activity.svg"))
+            _, _, light, dark = next(p for p in pa.HEAT_PALETTES if p[1] == word)
+            with self.subTest(active_days=active_days):
+                self.assertIn(f">{word}<", svg_text)
+                self.assertIn(f">{active_days} of 30 days active<", svg_text)
+                self.assertIn(pa.heat_style(light, dark), svg_text)
+                self.assertEqual(svg_text.count(".e0 {"), 2)  # exactly one palette: light + dark rules
+        # 3 commits on 3 days is a meh month; the same 3 days with 1,000 commits each is still meh
+        history = {today - timedelta(days=d): 1000 for d in (0, 7, 14)}
+        pa.render_rank_streak(history, date(2018, 9, 9), today, "B")
+        self.assertIn(">meh<", Path("images/metrics-activity.svg").read_text(encoding="utf8"))
+        # Old activity outside the window doesn't count
+        history = {today - timedelta(days=30 + d): 5 for d in range(60)}
+        pa.render_rank_streak(history, date(2018, 9, 9), today, "B")
+        svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+        self.assertIn(">0 of 30 days active<", svg_text)
+        self.assertIn(">meh<", svg_text)
 
     def test_streak_alive_when_yesterday_active_and_today_zero(self):
         today = date(2026, 4, 10)
