@@ -1,16 +1,26 @@
 import importlib.util
 import json
 import os
+import random
 import re
+import sys
 import tempfile
+import time
 import unittest
 import xml.etree.ElementTree as ET
+from decimal import Decimal
 from pathlib import Path
+from unittest.mock import patch
 
-SCRIPT = Path(__file__).resolve().parents[1] / ".github" / "scripts" / "pet.py"
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / ".github" / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+SCRIPT = SCRIPTS_DIR / "pet.py"
 spec = importlib.util.spec_from_file_location("pet", SCRIPT)
 pet = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pet)
+import profile_activity as pa  # noqa: E402
+from html import escape as escape_xml  # noqa: E402
 
 
 def new_pet():
@@ -40,7 +50,12 @@ class TestPet(unittest.TestCase):
         self.assertEqual([pet.level(xp) for xp in (0, 9, 10, 39, 40, 90, 1000)], [0, 0, 1, 1, 2, 3, 10])
         self.assertEqual(pet.stage(0)[1], "Unhatched Ticket")
         self.assertEqual(pet.stage(6)[1], "Feature")
-        self.assertEqual(pet.stage(99)[1], "Legacy System")
+        self.assertEqual(pet.stage(24)[1], "Legacy System")
+        self.assertEqual(pet.stage(49)[1], "Monolith")
+        self.assertEqual(pet.stage(99)[1], "Slow Query")
+        self.assertEqual(pet.stage(360)[1], "Rewrite in Rust")
+        self.assertEqual(pet.stage(10**303)[1], "The Infinite Loop")
+        self.assertEqual(pet.stage(10**9999)[1], "Heat Death of the Universe")
 
     def test_mood_drops_over_time(self):
         state = dict(new_pet(), last_fed=0)
@@ -49,11 +64,11 @@ class TestPet(unittest.TestCase):
         self.assertIn("Starving", hours[-1])
         self.assertIn("first snack", pet.mood(new_pet(), 0))
 
-    def test_recent_keeps_last_five(self):
+    def test_recent_keeps_last_ten(self):
         state = new_pet()
-        for i in range(7):
+        for i in range(12):
             pet.apply(state, f"user{i}", "feed", i)
-        self.assertEqual([r[0] for r in state["recent"]], ["user6", "user5", "user4", "user3", "user2"])
+        self.assertEqual([r[0] for r in state["recent"]], [f"user{i}" for i in range(11, 1, -1)])
 
     def test_render_is_valid_svg_with_escaped_names(self):
         state = new_pet()
@@ -74,7 +89,7 @@ class TestPet(unittest.TestCase):
             os.chdir(tmp)
             try:
                 Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
-                pet.main()
+                pet.main(stats=lambda login, full=True: None)
                 replies = json.loads(Path("pet-replies.json").read_text(encoding="utf8"))
                 state = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
                 ET.fromstring(Path("images/pet.svg").read_text(encoding="utf8"))
@@ -93,20 +108,612 @@ class TestPet(unittest.TestCase):
             self.assertGreaterEqual(pet.level(state["xp"]), last_level)
             last_level = pet.level(state["xp"])
         self.assertEqual(state["xp"], 10 * state["feeds"] + 5 * state["plays"])
-        self.assertLessEqual(len(state["recent"]), 5)
-        for xp in (0, 9, 10, state["xp"], 10**12, 10**100):
+        self.assertEqual(len(state["recent"]), 10)
+        for xp in (0, 9, 10, state["xp"], 10**12, 10**100, 10**700, 10**7000):
             state["xp"] = xp
             svg = pet.render(state, 5000 * 60)
             ET.fromstring(svg)
             bar = float(re.search(r'class="bar" x="128" y="76" width="(-?[\d.]+)"', svg)[1])
             self.assertTrue(0 <= bar <= 300, (xp, bar))
-        self.assertIn("Legacy System", svg)
+        self.assertIn("Heat Death of the Universe", svg)
 
     def test_issue_titles_that_are_not_commands(self):
         for title in ("pet", "pets: feed", "my pet: feed", "pet feed", ""):
             self.assertIsNone(pet.COMMAND.match(title), title)
         for title in ("pet: feed", "PET:FEED", "  pet :  play now", "pet: feed 🍖"):
             self.assertIsNotNone(pet.COMMAND.match(title), title)
+
+
+def stats(rank, score, counts=(0, 0, 0, 0, 0, 0)):
+    return rank, score, counts
+
+
+class TestRankXP(unittest.TestCase):
+    def test_multiplier_climbs_steeply_with_rank_difficulty(self):
+        # Each grade's threshold (top %), from C (100%) to S (1%)
+        mults = [pet.multiplier(limit) for limit, _ in reversed(pa.RANK_LEVELS)]
+        self.assertEqual(mults, sorted(mults))
+        self.assertEqual(len(set(mults)), 9)
+        self.assertEqual(pet.multiplier(100), 1)  # C: commit 1 XP, star 10 XP
+        self.assertAlmostEqual(float(pet.multiplier(75)), 9.99, places=2)  # B-: about commit 10, star 100
+        self.assertEqual(pet.multiplier(50), 256)  # B+
+        self.assertEqual(pet.multiplier(25), 65536)  # A
+        self.assertEqual(pet.multiplier(1), Decimal(10) ** 16)  # S
+        # Each step up pays more than the step below it did (harder grades are rewarded more than linearly)
+        ratios = [b / a for a, b in zip(mults, mults[1:])]
+        self.assertTrue(all(r > 1 for r in ratios))
+        # Any percent counts, not only grade edges; nonsense scores stay finite
+        self.assertLess(pet.multiplier(53.3), pet.multiplier(53.2))
+        self.assertEqual(pet.multiplier(0), Decimal("1e2416"))
+        self.assertEqual(pet.multiplier(-5), pet.multiplier(0))
+        self.assertEqual(pet.multiplier(500), 1)
+
+    def test_owner_activity_back_pays_once_then_only_new_activity_counts(self):
+        state = new_pet()
+        counts = (2453, 35, 21, 60, 17, 2)  # commits, PRs, issues, reviews, stars, followers
+        units = 2453 * 1 + 35 * 5 + 21 * 3 + 60 * 3 + 17 * 10 + 2 * 20
+        first = int(units * pet.multiplier(100, counts))  # rank C (x1) times log10(10 + 3,081) for the stats
+        self.assertEqual(first, int(units * pet.stats_multiplier(counts)))
+        self.assertEqual(pet.grow(state, counts, 100), first)
+        self.assertEqual(pet.grow(state, counts, 100), 0)  # nothing new
+        one_commit = (2454, 35, 21, 60, 17, 2)
+        self.assertEqual(pet.grow(state, one_commit, 50), int(256 * pet.stats_multiplier(one_commit)))  # at B+
+        one_star = (2454, 35, 21, 60, 18, 2)
+        self.assertEqual(pet.grow(state, one_star, 75), int(10 * pet.multiplier(75, one_star)))
+        # Unstar then restar: the star count dips and comes back, which earns nothing
+        self.assertEqual(pet.grow(state, (2454, 35, 21, 60, 17, 2), 100), 0)
+        self.assertEqual(pet.grow(state, one_star, 100), 0)
+        self.assertEqual(state["xp"], first + int(256 * pet.stats_multiplier(one_commit))
+                         + int(10 * pet.multiplier(75, one_star)))
+
+    def test_new_reviews_pay_even_when_the_rolling_year_total_stays_flat(self):
+        state = new_pet()
+        counts = (100, 5, 5, 60, 10, 2)
+        pet.grow(state, counts, 100)
+        before = state["xp"]
+        # 4 reviews aged out of the past year and 4 new ones came in: the total stays 60, the new ones still pay
+        self.assertEqual(pet.grow(state, counts, 100, new_reviews=4), int(4 * 3 * pet.stats_multiplier(counts)))
+        # Unknown (lookup failed): fall back to the total going up
+        self.assertEqual(pet.grow(state, (100, 5, 5, 62, 10, 2), 100, new_reviews=None),
+                         int(2 * 3 * pet.stats_multiplier((100, 5, 5, 62, 10, 2))))
+        # The very first check is back pay from the totals; a since-count there would double count
+        fresh = new_pet()
+        self.assertEqual(pet.grow(fresh, counts, 100, new_reviews=50), before)
+        self.assertEqual(pet.grow(new_pet(), counts, 100, new_reviews=-3), before)  # junk can't subtract XP
+        with patch.object(pa, "graphql_user", return_value={"contributionsCollection": {"totalPullRequestReviewContributions": 9}}) as q:
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T00:00:00Z", "2026-12-14T06:00:00Z"), 9)
+            self.assertIn("from=2026-12-14T00:00:00Z", q.call_args.args)
+            self.assertIn("to=2026-12-14T06:00:00Z", q.call_args.args)
+        # A gap over a year, an outage, a missing user: None, so grow falls back to the totals
+        for failure in (RuntimeError("from and to must be within a year"), TypeError("NoneType")):
+            with patch.object(pa, "graphql_user", side_effect=failure):
+                self.assertIsNone(pet.reviews_since("me", "2020-01-01T00:00:00Z", "2026-12-14T00:00:00Z"))
+
+    def test_main_asks_for_reviews_since_the_last_check(self):
+        asked = []
+
+        def since(login, iso, until):
+            asked.append((login, iso))
+            self.assertGreaterEqual(until, iso)
+            return 7
+
+        owner = (500, 10, 10, 30, 5, 1)
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with patch.object(pet.subprocess, "run") as run:
+                    run.return_value.returncode = 1  # no saved pet yet: first run back-pays, asks nothing
+                    pet.main(stats=lambda login, full=True: ("C", 100.0, owner, "full"), since=since)
+                    first = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual(asked, [])
+                    self.assertRegex(first["checked"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+                    run.return_value.returncode, run.return_value.stdout = 0, json.dumps(first).encode()
+                    pet.main(stats=lambda login, full=True: ("C", 100.0, owner, "full"), since=since)
+                    second = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(asked, [("wikiepeidia", first["checked"])])
+        self.assertEqual(second["xp"] - first["xp"], int(7 * 3 * pet.stats_multiplier(owner)))
+
+    def run_owner(self, saved, stats, since):
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with patch.object(pet.subprocess, "run") as run:
+                    run.return_value.returncode = 0 if saved else 1
+                    run.return_value.stdout = json.dumps(saved or {}).encode()
+                    pet.main(stats=stats, since=since)
+                return json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+
+    def test_failed_review_lookup_keeps_the_checkpoint_for_a_retry(self):
+        owner = (500, 10, 10, 30, 5, 1)
+        full = lambda login, full=True: ("C", 100.0, owner, "full")  # noqa: E731
+        first = self.run_owner(None, full, lambda *a: self.fail("first run asks nothing"))
+        recent = dict(first, checked=time.strftime(pet.STAMP, time.gmtime(time.time() - 6 * 3600)))
+        # Outage: no review XP this run, and the checkpoint stays put so the next run covers the gap
+        after_outage = self.run_owner(recent, full, lambda *a: None)
+        self.assertEqual((after_outage["checked"], after_outage["xp"]), (recent["checked"], recent["xp"]))
+        asked = []
+        recovered = self.run_owner(after_outage, full, lambda login, iso, until: asked.append(iso) or 5)
+        self.assertEqual(asked, [recent["checked"]])
+        self.assertEqual(recovered["xp"] - recent["xp"], int(5 * 3 * pet.stats_multiplier(owner)))
+        self.assertNotEqual(recovered["checked"], recent["checked"])
+        # Over a year since the last check, or a garbled checkpoint: GitHub can't answer, so fall back and move on
+        for stale in ("2020-01-01T00:00:00Z", "not a date"):
+            moved = self.run_owner(dict(first, checked=stale), full, lambda *a: None)
+            self.assertNotEqual(moved["checked"], stale)
+
+    def test_owner_estimate_saves_real_commits_not_the_scaled_ones(self):
+        raw = (100, 3, 2, 1, 4, 5)
+        user = {"followers": {"totalCount": 5}, "pullRequests": {"totalCount": 3}, "issues": {"totalCount": 2},
+                "contributionsCollection": {"totalCommitContributions": 100, "totalPullRequestReviewContributions": 1},
+                "repositories": {"nodes": [{"stargazerCount": 4}]}}
+        with patch.object(pa, "profile_rank", side_effect=RuntimeError("504")), \
+                patch.object(pa, "graphql_user", return_value=user):
+            state = self.run_owner(None, pet.fetch_stats, lambda *a: None)
+        self.assertEqual(state["seen"], list(raw))  # 100 commits, not 400
+        graded = (400, 3, 2, 1, 4, 5)
+        self.assertEqual(state["rank"], pa.readme_rank(*graded))
+        units = sum(c * xp for c, xp in zip(raw, pet.ACTIVITY_XP))
+        self.assertEqual(state["xp"], int(units * pet.multiplier(pa.rank_score(*graded), raw)))
+        # A later full lookup with the real all-time total just pays the difference
+        later = self.run_owner(state, lambda login, full=True: ("B", 60.0, (130, 3, 2, 1, 4, 5), "full"), lambda *a: 0)
+        self.assertEqual(later["seen"][0], 130)
+
+    def test_visitors_pay_their_own_rank(self):
+        state = new_pet()
+        reply = pet.apply(state, "legend", "feed", 0, stats("S", 1))
+        self.assertEqual(state["xp"], 10 * 10**16)
+        self.assertIn("+100 Quadrillion XP", reply)
+        self.assertIn("Your GitHub rank S (top 1.00%) and your contributions give a ×10 Quadrillion multiplier: "
+                      "×10 Quadrillion for the rank, ×1.0 for the contributions.", reply)
+        self.assertIn("evolved into a Satellite Constellation", reply)
+        state = new_pet()
+        reply = pet.apply(state, "newbie", "play", 0, stats("C", 99.9))
+        self.assertEqual(state["xp"], 5)
+        self.assertIn("give a ×1.0 multiplier", reply)
+        self.assertNotIn("estimated", reply)
+        reply = pet.apply(state, "ghost", "feed", 0, None)  # stats unavailable: base XP, and it says so
+        self.assertEqual(state["xp"], 15)
+        self.assertIn("couldn't read your GitHub stats", reply)
+
+    def test_main_grows_from_owner_and_scales_each_visitor(self):
+        ranks = {"wikiepeidia": stats("B", 53.3, (2453, 35, 21, 60, 17, 2)),
+                 "star-dev": stats("A+", 10.0), "fresh": stats("C", 100.0)}
+        calls = []
+
+        def fake(login, full=True):
+            calls.append(login)
+            return ranks.get(login)
+
+        issues = [{"number": n, "title": t, "author": {"login": who}} for n, t, who in
+                  [(1, "pet: feed", "star-dev"), (2, "pet: play", "fresh"), (3, "pet: feed", "star-dev"),
+                   (4, "pet: feed", "nobody"), (5, "pet: dance", "spammer"), (6, "pet: pat", "spammer")]]
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+                pet.main(stats=fake)
+                replies = dict(json.loads(Path("pet-replies.json").read_text(encoding="utf8")))
+                state = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                svg = Path("images/pet.svg").read_text(encoding="utf8")
+                ET.fromstring(svg)
+            finally:
+                os.chdir(cwd)
+        # Each visitor looked up once; invalid commands never cost a lookup but still get an answer
+        self.assertEqual(calls, ["wikiepeidia", "star-dev", "fresh", "nobody"])
+        self.assertIn("only understands", replies[5])
+        self.assertIn("only understands", replies[6])
+        units = 2453 + 35 * 5 + 21 * 3 + 60 * 3 + 17 * 10 + 2 * 20
+        expected = (int(units * pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2)))
+                    + 2 * int(10 * pet.multiplier(10.0)) + 5 + 10)
+        self.assertEqual(state["xp"], expected)
+        self.assertEqual((state["owner"], state["rank"], state["seen"]), ("wikiepeidia", "B", [2453, 35, 21, 60, 17, 2]))
+        self.assertIn("rank A+", replies[1])
+        self.assertIn("couldn't read", replies[4])
+        mult = pet.times(pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2)))
+        self.assertIn(f"@wikiepeidia&#x27;s GitHub activity grows it: rank B = {mult} XP multiplier", svg)
+        self.assertIn("Last 4 visitors", svg)
+        self.assertRegex(svg, r"% to level [\d,]+<")
+
+    def test_same_rank_different_stats_get_different_multipliers(self):
+        # chuchoagaran's example: two rank-A users, one with 10 thousand commits and one with 100 thousand
+        user1 = (10_000, 100, 60, 20, 300, 100)
+        user2 = (100_000, 100, 60, 20, 300, 100)
+        user3 = (10**9, 100, 60, 20, 300, 100)
+        scores = [pa.rank_score(*u) for u in (user1, user2, user3)]
+        self.assertEqual([pa.readme_rank(*u) for u in (user1, user2, user3)], ["A", "A", "A"])
+        # The rank formula has flattened out: 100 thousand and 1 billion commits score exactly the same...
+        self.assertEqual(scores[1], scores[2])
+        self.assertEqual(pet.rank_multiplier(scores[1]), pet.rank_multiplier(scores[2]))
+        # ...but their multipliers still differ, more commits always paying more
+        m1, m2, m3 = (pet.multiplier(score, u) for score, u in zip(scores, (user1, user2, user3)))
+        self.assertLess(m1, m2)
+        self.assertLess(m2, m3)
+        self.assertGreater(m2 / m1, Decimal("1.15"))  # a 10x gap in commits is a visible gap in XP, not a rounding error
+        # Feeding: user2 gives more than user1, and both replies explain both parts
+        a, b = new_pet(), new_pet()
+        reply1 = pet.apply(a, "user1", "feed", 0, ("A", scores[0], user1, "full"))
+        reply2 = pet.apply(b, "user2", "feed", 0, ("A", scores[1], user2, "full"))
+        self.assertLess(a["xp"], b["xp"])
+        self.assertIn("rank A (top 13.37%) and your contributions give a ×41 Million multiplier: "
+                      "×9.8 Million for the rank, ×4.2 for the contributions.", reply1)
+        self.assertIn("×5.0 for the contributions", reply2)
+
+    def test_stress_more_of_any_stat_never_pays_less(self):
+        rng = random.Random(1307)
+        for trial in range(3000):
+            counts = [rng.choice([0, 1, 7, 50, 999, 10**4, 10**6, 10**12]) for _ in range(6)]
+            bumped = list(counts)
+            i = rng.randrange(6)
+            bumped[i] += rng.choice([1, 10, 10**3, 10**9])
+            before = pet.multiplier(pa.rank_score(*counts), counts)
+            after = pet.multiplier(pa.rank_score(*bumped), bumped)
+            with self.subTest(trial=trial, counts=counts, stat=i):
+                self.assertGreater(after, before)
+        # Two random users with different stats essentially never tie
+        mults = {pet.multiplier(pa.rank_score(*u), u) for u in
+                 {tuple(rng.randint(0, 10**6) for _ in range(6)) for _ in range(2000)}}
+        self.assertGreater(len(mults), 1990)
+
+    def test_stats_multiplier_shrugs_off_bad_api_values(self):
+        self.assertEqual(pet.stats_multiplier(()), 1)
+        self.assertEqual(pet.stats_multiplier((0, 0, 0, 0, 0, 0)), 1)
+        self.assertEqual(pet.stats_multiplier((None, -5, "x", 3.9, "7", 0)), pet.stats_multiplier((0, 0, 0, 3, 7, 0)))
+        self.assertEqual(pet.clean((None, -5, "x", 3.9, "7", 10**400)), [0, 0, 0, 3, 7, 10**400])
+        self.assertAlmostEqual(float(pet.stats_multiplier((10**300, 0, 0, 0, 0, 0))), 300.0, places=6)
+
+    def test_stats_fall_back_to_a_quick_estimate_then_to_base_xp(self):
+        quick_user = {"followers": {"totalCount": 4}, "pullRequests": {"totalCount": 9}, "issues": {"totalCount": 2},
+                      "contributionsCollection": {"totalCommitContributions": 321,
+                                                  "totalPullRequestReviewContributions": 5},
+                      "repositories": {"nodes": [{"stargazerCount": 30}, {"stargazerCount": 12}]}}
+        boom = RuntimeError("504")
+        with patch.object(pa, "profile_rank", return_value=(None, "B", (100, 2, 3, 4, 5, 6))) as full, \
+                patch.object(pa, "graphql_user") as quick:
+            self.assertEqual(pet.fetch_stats("ok"), (pa.readme_rank(100, 2, 3, 4, 5, 6), pa.rank_score(100, 2, 3, 4, 5, 6), [100, 2, 3, 4, 5, 6], "full"))
+            quick.assert_not_called()
+            full.assert_called_once_with("ok")
+        with patch.object(pa, "profile_rank", side_effect=boom), patch.object(pa, "graphql_user", return_value=quick_user):
+            # 321 commits this year count as 1,284 when grading (github-stats-extended's default card: last
+            # year's commits, median 250), but the activity reported back stays 321: they're real commits
+            counts, graded = [321, 9, 2, 5, 42, 4], (321 * 4, 9, 2, 5, 42, 4)
+            self.assertEqual(pa.readme_rank(*graded), "B")
+            self.assertEqual(pet.fetch_stats("slow"), ("B", pa.rank_score(*graded), counts, "estimate"))
+            state = new_pet()
+            reply = pet.apply(state, "slow", "feed", 0, pet.fetch_stats("slow"))
+            self.assertIn("estimated from a quick lookup", reply)
+            self.assertEqual(state["xp"], int(10 * pet.multiplier(pa.rank_score(*graded), counts)))
+        # Both lookups fail, or the user doesn't exist (GraphQL gives user: null): base XP, never a crash
+        for quick in (boom, TypeError("'NoneType' object is not subscriptable")):
+            with patch.object(pa, "profile_rank", side_effect=boom), patch.object(pa, "graphql_user", side_effect=quick):
+                self.assertIsNone(pet.fetch_stats("ghost"))
+        with patch.object(pa, "profile_rank", side_effect=boom), patch.object(pa, "graphql_user", return_value=None):
+            self.assertIsNone(pet.fetch_stats("deleted-user"))
+        # The API returns junk counts: cleaned, not crashed
+        with patch.object(pa, "profile_rank", return_value=(None, "C", (None, "3", -1, 2.5, 0, None))):
+            self.assertEqual(pet.fetch_stats("weird")[2], [0, 3, 0, 2, 0, 0])
+
+    def test_big_sweep_downgrades_lookups_instead_of_timing_out(self):
+        # 40 different visitors; every lookup "takes" 10 seconds on a fake clock
+        clock = [0.0]
+        calls = []
+
+        def slow(login, full=True):
+            calls.append((login, full))
+            clock[0] += 10
+            return ("B", 50.0, (100, 1, 1, 1, 1, 1), "full" if full else "estimate")
+
+        issues = [{"number": n, "title": "pet: feed", "author": {"login": f"user{n}"}} for n in range(1, 41)]
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+                pet.main(stats=slow, clock=lambda: clock[0])
+                replies = dict(json.loads(Path("pet-replies.json").read_text(encoding="utf8")))
+            finally:
+                os.chdir(cwd)
+        modes = [full for login, full in calls if login != "wikiepeidia"]
+        # The owner's lookup (10s) counts too: full lookups until 120s, estimates until 240s, then none
+        self.assertEqual(modes, [True] * 11 + [False] * 12)
+        self.assertEqual(len(replies), 40)  # everyone still gets an answer
+        self.assertIn("estimated from a quick lookup", replies[20])
+        self.assertIn("couldn't read your GitHub stats", replies[40])
+        self.assertEqual(pet.FULL_BUDGET + 120, pet.QUICK_BUDGET)
+
+    def run_main(self, issues, fake):
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+                pet.main(stats=fake)
+                replies = dict(json.loads(Path("pet-replies.json").read_text(encoding="utf8")))
+                state = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                svg = Path("images/pet.svg").read_text(encoding="utf8")
+            finally:
+                os.chdir(cwd)
+        ET.fromstring(svg)
+        return replies, state, svg
+
+    def test_ten_visitors_fill_the_card_and_the_eleventh_pushes_the_oldest_out(self):
+        long_name = "a" * 39  # GitHub's longest possible login
+        logins = [f"dev{i}" for i in range(9)] + [long_name, "late-comer"]
+        issues = [{"number": n, "title": "pet: feed" if n % 2 else "pet: play", "author": {"login": who}}
+                  for n, who in enumerate(logins, 1)]
+        replies, state, svg = self.run_main(issues, lambda login, full=True: None)
+        self.assertEqual(len(replies), 11)
+        self.assertEqual([r[0] for r in state["recent"]], logins[::-1][:10])  # dev0 dropped off
+        self.assertIn("Last 10 visitors (🍖 fed · 🎾 played)", svg)
+        self.assertNotIn("@dev0<", svg)
+        cells = re.findall(r'<text class="muted who" x="(\d+)" y="(\d+)">([🍖🎾])<tspan x="(\d+)">@([^<]+)</tspan>', svg)
+        self.assertEqual([c[4] for c in cells], ["late-comer", "a" * 11 + "…"] + logins[8:0:-1])
+        # Two rows of five, newest first; feeds (odd issue numbers) show 🍖, plays 🎾
+        self.assertEqual({(x, y) for x, y, _, _, _ in cells},
+                         {(str(26 + 120 * c), str(y)) for c in range(5) for y in (210, 232)})
+        self.assertTrue(all(int(name_x) == int(x) + 20 for x, _, _, name_x, _ in cells))
+        self.assertEqual([c[2] for c in cells], ["🍖" if n % 2 else "🎾" for n in range(11, 1, -1)])
+        # The 39-character login is cut short with "…" instead of running into its neighbour
+        self.assertNotIn(long_name, svg)
+        for name in ("@" + long_name, "@" + "W" * 39, "@weekend-coder", "@x"):
+            self.assertIsNone(pa._fit_width(pet.short(name), 12, 84), name)
+        self.assertEqual(pet.short("@x"), "@x")
+        self.assertIn("Nobody has visited yet", pet.render(new_pet(), 0))
+        one = new_pet()
+        pet.apply(one, "solo", "play", 0)
+        self.assertIn("Last 1 visitor (", pet.render(one, 0))
+
+    def test_card_explainer_lines_read_without_squeezing(self):
+        state = dict(new_pet(), owner="wikiepeidia", rank="B", score=52.85, seen=[2453, 35, 21, 60, 17, 2])
+        svg = pet.render(state, 0)
+        for text in ("@wikiepeidia&#x27;s GitHub activity grows it: rank B = ×", " XP multiplier<",
+                     "Visitors use their own rank too: higher rank + contributions = more XP"):
+            self.assertIn(text, svg)
+        for y in (132, 154):
+            self.assertNotRegex(svg, rf'y="{y}" textLength')  # fits at full size, nothing crushed
+        self.assertNotIn("per commit, PR, star", svg)
+
+    def test_stress_play_pays_half_a_feed_at_every_multiplier(self):
+        rng = random.Random(2026)
+        grades = [1, 12.5, 25, 37.5, 50, 62.5, 75, 87.5, 100]  # S through C, plus random scores between
+        for trial in range(2000):
+            score = rng.choice(grades) if trial % 3 else rng.uniform(0.5, 100)
+            counts = tuple(rng.choice([0, 3, 40, 900, 10**5, 10**9]) for _ in range(6))
+            who = ("X", score, counts, rng.choice(["full", "estimate"]))
+            mult = pet.multiplier(score, counts)
+            fed, played = dict(new_pet(), last_fed=123), dict(new_pet(), last_fed=123)
+            feed_reply = pet.apply(fed, "u", "feed", 999, who)
+            play_reply = pet.apply(played, "u", "play", 999, who)
+            self.assertEqual(fed["xp"], int(10 * mult))
+            self.assertEqual(played["xp"], int(5 * mult))
+            self.assertLessEqual(abs(2 * played["xp"] - fed["xp"]), 1)  # half, give or take rounding
+            self.assertEqual((played["last_fed"], played["plays"], played["feeds"]), (123, 1, 0))  # play isn't food
+            self.assertEqual(pet.hunger(played, 999), pet.hunger(dict(new_pet(), last_fed=123), 999))
+            for reply in (feed_reply, play_reply):
+                self.assertIn(f"give a {pet.times(mult)} multiplier", reply)
+                self.assertEqual("estimated from a quick lookup" in reply, who[3] == "estimate")
+            self.assertTrue(play_reply.startswith("🎾 Boing! +" + pet.number(played["xp"]) + " XP."))
+
+    def test_play_and_feed_sounds_rotate(self):
+        state = new_pet()
+        plays = [pet.apply(state, "kid", "play", t).split("!")[0] for t in range(10)]
+        feeds = [pet.apply(state, "chef", "feed", t).split("!")[0] for t in range(10)]
+        self.assertEqual(plays[:5], pet.SOUNDS["play"])
+        self.assertEqual(feeds[:5], pet.SOUNDS["feed"])
+        self.assertEqual(plays[5:], plays[:5])  # and wrap around
+        self.assertFalse(set(plays) & set(feeds))
+
+    def test_stress_random_sweeps_of_ten_visitors_add_up(self):
+        rng = random.Random(42)
+        for sweep in range(60):
+            people = {f"v{i}": tuple(rng.choice([0, 1, 30, 500, 10**4, 10**7]) for _ in range(6)) for i in range(10)}
+            people["wikiepeidia"] = (2453, 35, 21, 60, 17, 2)
+            down = set(rng.sample(sorted(people)[:-1], 2))  # two visitors whose stats lookup fails
+
+            def fake(login, full=True):
+                if login in down:
+                    return None
+                counts = people[login]
+                return pa.readme_rank(*counts), pa.rank_score(*counts), counts, "full" if full else "estimate"
+
+            issues = [{"number": n, "title": f"pet: {rng.choice(['feed', 'play', 'PLAY', 'Feed', 'nap'])}",
+                       "author": {"login": f"v{rng.randrange(10)}"}} for n in range(1, rng.randint(1, 40))]
+            replies, state, svg = self.run_main(issues, fake)
+            expected, feeds, plays = 0, 0, 0
+            for issue in issues:
+                action = issue["title"][5:].lower()
+                if action not in pet.VISIT_XP:
+                    continue
+                login = issue["author"]["login"]
+                mult = 1 if login in down else pet.multiplier(pa.rank_score(*people[login]), people[login])
+                expected += int(pet.VISIT_XP[action] * mult)
+                feeds, plays = feeds + (action == "feed"), plays + (action == "play")
+            owner = people["wikiepeidia"]
+            units = sum(c * xp for c, xp in zip(owner, pet.ACTIVITY_XP))
+            expected += int(units * pet.multiplier(pa.rank_score(*owner), owner))
+            self.assertEqual((state["xp"], state["feeds"], state["plays"]), (expected, feeds, plays))
+            self.assertEqual(len(replies), len(issues))
+            valid = [i["author"]["login"] for i in issues if i["title"][5:].lower() in pet.VISIT_XP]
+            self.assertEqual([r[0] for r in state["recent"]], valid[::-1][:10])
+            self.assertEqual(len(re.findall(r'>[🍖🎾]<tspan', svg)), min(10, len(valid)))
+
+    def test_every_stage_has_its_own_four_moods(self):
+        self.assertEqual(set(pet.LOOKS), {name for _, _, name in pet.STAGES})
+        all_moods = [m for _, moods in pet.LOOKS.values() for m in moods]
+        self.assertEqual(len(all_moods), 4 * len(pet.STAGES))
+        self.assertEqual(len(set(all_moods)), len(all_moods))  # no stage reuses another's line
+        for name, (colour, moods) in pet.LOOKS.items():
+            self.assertRegex(colour, r"^#[0-9a-f]{6}$", name)
+            for text in moods:
+                self.assertIsNone(pa._fit_width(text, 15, 490), text)  # fits the card unsqueezed
+
+    def test_mood_follows_the_stage_and_the_hunger(self):
+        now = 10**6
+        seen = []
+        for lv, emoji, name in pet.STAGES:
+            for tier, hours in enumerate((1, 10, 30, 100)):
+                state = dict(new_pet(), xp=10 * lv * lv, last_fed=now - hours * 3600)
+                self.assertEqual(pet.hunger(state, now), tier)
+                svg = pet.render(state, now)
+                ET.fromstring(svg)
+                self.assertIn(escape_xml(pet.LOOKS[name][1][tier]), svg)
+                seen.append(pet.mood(state, now))
+        self.assertEqual(len(set(seen)), 4 * len(pet.STAGES))
+        self.assertNotIn("Full and smug", pet.mood(dict(new_pet(), xp=10 * 10**12, last_fed=now), now))
+        self.assertEqual(pet.mood(dict(new_pet(), xp=10**9), now), "Waiting for its first snack")
+
+    def test_the_higher_the_stage_the_fancier_the_bar(self):
+        now = 10**6
+        marks = {"gradient": None, "gloss": 'class="gloss"', "shimmer": 'class="move shine"',
+                 "glow": 'filter="url(#glow)"', "pulse": 'class="move pulse"', "rainbow": 'class="move rain"'}
+        fanciness = []
+        for i, (lv, emoji, name) in enumerate(pet.STAGES):
+            state = dict(new_pet(), xp=10 * lv * lv + 10 * (2 * lv + 1) // 2, last_fed=now)  # half way
+            svg = pet.render(state, now)
+            ET.fromstring(svg)
+            stops = re.findall(r'<stop offset="[\d.]+" stop-color="(#[0-9a-f]{6})"/>', svg)
+            unlocked = {fx for fx, at in pet.BAR_FX.items() if lv >= at}
+            nxt = pet.STAGES[min(i + 1, len(pet.STAGES) - 1)][2]
+            if "rainbow" in unlocked:
+                self.assertEqual(stops, list(pet.RAINBOW), name)
+                self.assertEqual(svg.count("✨"), 3)
+            elif "gradient" in unlocked:
+                self.assertEqual(stops, [pet.LOOKS[name][0], pet.LOOKS[nxt][0]], name)  # fades toward the next stage
+            else:
+                self.assertEqual(stops, [pet.LOOKS[name][0]] * 2, name)  # a flat bar in its own colour
+            for fx, mark in marks.items():
+                if mark:
+                    self.assertEqual(mark in svg, fx in unlocked, (name, fx))
+            fanciness.append(len(unlocked))
+        self.assertEqual(fanciness, sorted(fanciness))  # never less fancy as it grows
+        self.assertEqual((fanciness[0], fanciness[-1]), (0, len(pet.BAR_FX)))
+        # Reachable stages already show it off: the Monolith has a gloss, a Microservice Swarm shimmers
+        self.assertIn('class="gloss"', pet.render(dict(new_pet(), xp=10 * 25 ** 2), now))
+        self.assertIn('class="move shine"', pet.render(dict(new_pet(), xp=10 * 100 ** 2), now))
+
+    def test_fancy_bar_respects_reduced_motion_hunger_and_tiny_widths(self):
+        now = 10**6
+        self.assertIn("@media (prefers-reduced-motion: reduce) { .move { animation: none } }", pet.STYLE)
+        self.assertNotIn(".bar {", pet.STYLE)  # CSS would override the gradient
+        top = 10 * pet.STAGES[-1][0] ** 2
+        # A hungrier pet has a dimmer bar, effects and all; one that was never fed sits in the middle
+        glows = []
+        for hours in (1, 10, 30, 100):
+            svg = pet.render(dict(new_pet(), xp=top, last_fed=now - hours * 3600), now)
+            glows.append(float(re.search(r'<g class="meter" opacity="([\d.]+)">', svg)[1]))
+        self.assertEqual(glows, sorted(glows, reverse=True))
+        self.assertEqual(len(set(glows)), 4)
+        svg = pet.render(dict(new_pet(), xp=top), now)
+        self.assertEqual(float(re.search(r'<g class="meter" opacity="([\d.]+)">', svg)[1]), 0.6)
+        # Right after a level up the bar is nearly empty: no sparkles floating off it, everything still clipped
+        svg = pet.render(dict(new_pet(), xp=top, last_fed=now), now)
+        self.assertNotIn("✨", svg)
+        self.assertRegex(svg, r'<clipPath id="fill"><rect x="128" y="76" width="0" ')
+        for frac in (0, .1, .5, .99):
+            lv = 10**3003
+            xp = 10 * lv * lv + 10 * (2 * lv + 1) * int(frac * 100) // 100
+            svg = pet.render(dict(new_pet(), xp=xp, last_fed=now), now)
+            ET.fromstring(svg)
+            for x in re.findall(r'class="move spark" x="(\d+)"', svg):
+                self.assertTrue(128 <= int(x) <= 428 - 5, x)
+
+    # One-call estimates of real accounts (last year's commits, top 100 repos' stars), December 2026, raw:
+    # quick_counts scales the commits the way github-stats-extended's default card does
+    TOP_ACCOUNTS = {
+        "chuchoagaran": (18, 0, 0, 12, 0, 1), "wikiepeidia": (2050, 39, 24, 60, 19, 2),
+        "ruanyf": (429, 14, 90, 0, 225728, 88215), "karpathy": (233, 79, 39, 0, 514656, 237673),
+        "torvalds": (3903, 87, 10, 2, 271690, 334819), "yyx990803": (1323, 292, 475, 10, 16390, 111774),
+        "antfu": (3194, 2199, 647, 587, 64466, 41008), "sindresorhus": (5586, 2581, 4718, 76, 1000193, 85806),
+        "kentcdodds": (7800, 6261, 2118, 103, 49806, 35963),
+    }
+
+    @staticmethod
+    def scaled(counts):
+        return (pet.YEAR_COMMITS_SCALE * counts[0], *counts[1:])
+
+    def owner_level(self, counts):
+        units = sum(c * xp for c, xp in zip(counts, pet.ACTIVITY_XP))
+        return pet.level(int(units * pet.multiplier(pa.rank_score(*self.scaled(counts)), counts)))
+
+    def test_real_accounts_spread_across_the_realistic_stages(self):
+        found = {login: pet.stage(self.owner_level(c))[1] for login, c in self.TOP_ACCOUNTS.items()}
+        expect = {"chuchoagaran": "Known Issue", "wikiepeidia": "Rewrite in Rust", "ruanyf": "Open Source Shark",
+                  "karpathy": "Open Source Shark", "torvalds": "Rogue AGI", "yyx990803": "Dyson Sphere Datacenter",
+                  "antfu": "Multiverse Monorepo", "sindresorhus": "Omniscient Linter",
+                  "kentcdodds": "Multiverse Monorepo"}
+        self.assertEqual(found, expect)
+        # The busiest real account lands on the last realistic stage; even feeding itself 100 times on top,
+        # cosmology (Black Hole of Tech Debt and up) stays out of reach
+        best = max(self.TOP_ACCOUNTS.values(), key=self.owner_level)
+        top = self.scaled(best)
+        xp = 10 * self.owner_level(best) ** 2 + 100 * int(10 * pet.multiplier(pa.rank_score(*top), best))
+        self.assertEqual(pet.stage(pet.level(xp))[1], "Omniscient Linter")
+        self.assertLess(pet.level(xp), 10**33)
+        self.assertNotIn(pet.stage(pet.level(xp))[1], {"Black Hole of Tech Debt", "Googol-Deep Recursion"})
+
+    def test_no_big_gaps_between_stages_people_can_reach(self):
+        # Up to 10^21 every next stage is at most 1,000x away (usually 10x), so a real pet keeps evolving
+        reachable = [lv for lv, _, _ in pet.STAGES if lv <= 10**21]
+        for low, high in zip(reachable[1:], reachable[2:]):
+            self.assertLessEqual(high / low, 1000, (low, high))
+        self.assertEqual((len(reachable), len(pet.STAGES)), (23, 27))
+
+    def test_stages_are_ordered_and_distinct(self):
+        levels = [lv for lv, _, _ in pet.STAGES]
+        self.assertEqual(levels, sorted(levels))
+        self.assertEqual(len({emoji for _, emoji, _ in pet.STAGES}), len(pet.STAGES))
+        self.assertEqual(len({name for _, _, name in pet.STAGES}), len(pet.STAGES))
+        for lv, emoji, name in pet.STAGES:
+            self.assertEqual(pet.stage(lv), (emoji, name))
+
+    def test_stress_level_999_centillion_and_beyond(self):
+        lv = 999 * 10**303
+        cases = [
+            (10 * lv * lv, "999 Centillion", "The Infinite Loop"),
+            (10 * (10**3003) ** 2, "1 Millillion", "Heat Death of the Universe"),
+            (10 * (5 * 10**3003) ** 2 + 7, "5 Millillion", "Heat Death of the Universe"),
+            (10 * (10**33) ** 2, "1 Decillion", "Black Hole of Tech Debt"),
+        ]
+        for xp, level_text, name in cases:
+            with self.subTest(level=level_text):
+                state = dict(new_pet(), xp=xp, owner="wikiepeidia", rank="S", score=0.5)
+                svg = pet.render(state, 0)
+                root = ET.fromstring(svg)
+                self.assertIn(f"{name} · level {level_text}", svg)
+                self.assertIn(f"level {level_text}", root.findtext("{http://www.w3.org/2000/svg}title"))
+                bar = float(re.search(r'class="bar" x="128" y="76" width="([\d.]+)"', svg)[1])
+                self.assertTrue(0 <= bar <= 300)
+                self.assertIn("% to the next level<", svg)
+                json.loads(json.dumps(state))  # thousands-of-digit XP still saves
+        # An S-rank owner with absurd stats: the multiplier and XP stay exact integers and the card still draws
+        state = new_pet()
+        counts = (10**50, 10**40, 10**30, 10**20, 10**60, 10**12)
+        gained = pet.grow(state, counts, 1e-200)
+        units = sum(c * xp for c, xp in zip(counts, pet.ACTIVITY_XP))
+        self.assertEqual(gained, int(units * pet.multiplier(1e-200, counts)))
+        self.assertEqual(len(str(gained)), 1679)  # (10^202)^8 x ~10^61 x log10(~10^61) = ~10^1678.8
+        self.assertEqual(json.loads(json.dumps(state))["xp"], state["xp"])
+        ET.fromstring(pet.render(dict(state, owner="x", rank="S", score=1e-200), 0))
+
+    def test_stress_random_owner_runs_never_lose_xp(self):
+        rng = random.Random(2409)
+        state, counts = new_pet(), [0] * 6
+        last = 0
+        for run in range(2000):
+            counts = [max(0, c + rng.randint(-3, 20) * 10 ** rng.randint(0, 3)) for c in counts]
+            score = rng.choice([100, 87.5, 62.5, 50, 25, 12.5, 1, 1e-9, rng.uniform(0.01, 100)])
+            gained = pet.grow(state, counts, score)
+            self.assertGreaterEqual(gained, 0)
+            self.assertEqual(state["xp"], last + gained)
+            last = state["xp"]
+            self.assertEqual(state["seen"], [max(a, b) for a, b in zip(state["seen"], counts)])
+        ET.fromstring(pet.render(dict(state, owner="x", rank="S", score=1e-9), 0))
 
 
 if __name__ == "__main__":
