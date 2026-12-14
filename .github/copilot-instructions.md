@@ -28,14 +28,14 @@ When a PR changes anything the profile shows as an image (the SVG cards from `.g
 
 ## AI reviewers and credit in Pull Requests
 
-Every PR here is reviewed by a small crowd of AI bots: a solo PR should look like a committee meeting. After opening one, summon every reviewer that is installed:
+Every PR here is reviewed by a small crowd of AI bots: a solo PR should look like a committee meeting. Codex is the default reviewer and reviews every PR. CodeRabbit is slow and rate-limited, so summon it only when necessary: the user asks for it, or the change is large or risky (security, money, data loss). Don't wait on it for routine PRs.
 
 | Reviewer | How to summon it | Co-author email |
 |---|---|---|
 | ChatGPT Codex (`chatgpt-codex-connector[bot]`, installed) | Reviews automatically on open; comment `@codex review` after new pushes | `199175422+chatgpt-codex-connector[bot]@users.noreply.github.com` |
-| CodeRabbit (`coderabbitai[bot]`) | Comment `@coderabbitai review` | `136622811+coderabbitai[bot]@users.noreply.github.com` |
+| CodeRabbit (`coderabbitai[bot]`) | Only when necessary (see above): comment `@coderabbitai review` | `136622811+coderabbitai[bot]@users.noreply.github.com` |
 
-If a bot is not installed its summon does nothing, which is fine; skip it rather than failing. Then:
+Then:
 
 - Read every bot review (`gh pr view <n> --json reviews,comments` and `gh api repos/wikiepeidia/wikiepeidia/pulls/<n>/comments`). Fix the findings that are right, reply on each thread with what changed (or why not), and resolve it.
 - Credit the reviewers. A commit that fixes a bot's finding gets that bot as a `Co-authored-by:` trailer (after any human co-authors such as `chuchoagaran`, after the primary AI). The PR description ends with one line per AI, primary author first, then one `Reviewed by` line per bot that reviewed, for example:
