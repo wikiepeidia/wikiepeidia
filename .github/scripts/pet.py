@@ -1,6 +1,7 @@
 """README pet: it grows from the owner's GitHub activity, and visitors feed or play with it by opening an issue
 titled "pet: feed" or "pet: play". Every XP grant is scaled by the giver's github-readme-stats rank."""
 
+import calendar
 import json
 import math
 import os
@@ -231,28 +232,41 @@ YEAR_COMMITS_SCALE = 4
 def quick_counts(login):
     user = pa.graphql_user(login, QUICK_QUERY)
     year = user["contributionsCollection"]
-    return (YEAR_COMMITS_SCALE * year["totalCommitContributions"], user["pullRequests"]["totalCount"], user["issues"]["totalCount"],
+    return (year["totalCommitContributions"], user["pullRequests"]["totalCount"], user["issues"]["totalCount"],
             year["totalPullRequestReviewContributions"],
             sum(repo["stargazerCount"] for repo in user["repositories"]["nodes"]), user["followers"]["totalCount"])
 
 
 def fetch_stats(login, full=True):
     """(rank, top %, counts, how) the way the README rank card works them out. Falls back to a one-call estimate,
-    then to None (base XP): a missing user, a rate limit or an outage must not lose anyone's feed."""
-    reads = (("full", lambda: pa.profile_rank(login)[2]), ("estimate", lambda: quick_counts(login)))
-    for how, read in reads if full else reads[1:]:
+    then to None (base XP): a missing user, a rate limit or an outage must not lose anyone's feed.
+    The counts stay as measured (they're activity for XP); only the grade scales an estimate's year of commits."""
+    reads = (("full", lambda: pa.profile_rank(login)[2], 1), ("estimate", lambda: quick_counts(login), YEAR_COMMITS_SCALE))
+    for how, read, scale in reads if full else reads[1:]:
         try:
             counts = clean(read())
         except Exception as error:
             print(f"::warning::Couldn't read @{login}'s GitHub stats ({how}: {type(error).__name__}).")
             continue
-        return pa.readme_rank(*counts), pa.rank_score(*counts), counts, how
+        graded = (scale * counts[0], *counts[1:])
+        return pa.readme_rank(*graded), pa.rank_score(*graded), counts, how
     return None
 
 
 REVIEWS = 3  # index of reviews in the counts: GitHub only reports the past year's, a rolling window
 SINCE_QUERY = """query($login:String!, $from:DateTime!, $to:DateTime!) { user(login:$login) {
   contributionsCollection(from: $from, to: $to) { totalPullRequestReviewContributions } } }"""
+
+
+STAMP = "%Y-%m-%dT%H:%M:%SZ"
+
+
+def stamp_time(iso):
+    """Seconds since the epoch for a saved checkpoint; a garbled one counts as ancient."""
+    try:
+        return calendar.timegm(time.strptime(iso, STAMP))
+    except (TypeError, ValueError):
+        return -math.inf
 
 
 def reviews_since(login, iso, until):
@@ -415,8 +429,12 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
     grown = 0
     if mine:
         checked = state.get("checked")
-        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+        stamp = time.strftime(STAMP, time.gmtime(now))
         new_reviews = since(owner, checked, stamp) if checked and state.get("seen") else None
+        # The lookup failed but could work next time: pay no reviews now and retry from the same checkpoint.
+        # Past a year GitHub can't answer for that window any more, so fall back to the totals and move on.
+        if checked and state.get("seen") and new_reviews is None and now - stamp_time(checked) < 360 * 86400:
+            new_reviews, stamp = 0, checked
         state.update(owner=owner, rank=mine[0], score=mine[1], checked=stamp)
         grown = grow(state, mine[2], mine[1], new_reviews)
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
