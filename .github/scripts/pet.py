@@ -1,39 +1,198 @@
-"""README pet: visitors feed or play with it by opening an issue titled "pet: feed" or "pet: play"."""
+"""README pet: it grows from the owner's GitHub activity, and visitors feed or play with it by opening an issue
+titled "pet: feed" or "pet: play". Every XP grant is scaled by the giver's github-readme-stats rank."""
 
+import calendar
 import json
 import math
+import os
 import re
 import subprocess
+import sys
 import time
+from decimal import Decimal
 from html import escape
 from pathlib import Path
+
+import infinite_number
+import profile_activity as pa
+
+# XP past ~10^4300 is a 4,300-digit int, which Python refuses to turn into text (json.dumps) by default
+if hasattr(sys, "set_int_max_str_digits"):
+    sys.set_int_max_str_digits(0)
 
 OUTPUT_REF = "refs/remotes/origin/pet-output"
 STATE_PATH = Path("images/pet.json")
 SVG_PATH = Path("images/pet.svg")
 ISSUES_PATH = Path("pet-issues.json")
 REPLIES_PATH = Path("pet-replies.json")
-XP = {"feed": 10, "play": 5}
-# A bug that grows into a feature, and then into legacy code nobody dares touch
-STAGES = [(0, "🥚", "Unhatched Ticket"), (1, "🐛", "Bug"), (3, "🪲", "Known Issue"), (6, "🦋", "Feature"), (10, "🐉", "Legacy System")]
-MOODS = [(6, "Full and smug"), (24, "Content, still compiling"), (72, "Hungry. Feed me"), (math.inf, "Starving. Filing a bug report about you")]
+VISIT_XP = {"feed": 10, "play": 5}
+# Base XP per unit of each rank input, in profile_activity's counts order (commits, PRs, issues, reviews, stars, followers)
+ACTIVITY_XP = (1, 5, 3, 3, 10, 20)
+# A bug grows into a feature, then legacy code, then something cosmology has opinions about. Stages sit close
+# together up to ~10^21, the range real people reach: an estimate of top accounts' own activity puts torvalds
+# near level 2 Million, antfu near 8 Billion and the top S ranks in the Trillions, and a famous visitor's feed
+# can add a few more digits. Past that it's cosmology.
+STAGES = [
+    (0, "🥚", "Unhatched Ticket"),
+    (1, "🐛", "Bug"),
+    (3, "🪲", "Known Issue"),
+    (6, "🦋", "Feature"),
+    (10, "🐉", "Legacy System"),
+    (25, "🦖", "Monolith"),
+    (50, "🐌", "Slow Query"),
+    (100, "🐙", "Microservice Swarm"),
+    (250, "🦀", "Rewrite in Rust"),
+    (500, "🐝", "Hive of Cron Jobs"),
+    (1_000, "🦄", "Unicorn Startup"),
+    (2_500, "🦚", "Design System"),
+    (10**4, "🐋", "Big Data Whale"),
+    (10**5, "🦈", "Open Source Shark"),
+    (10**6, "🤖", "Rogue AGI"),
+    (10**7, "🧠", "Hive Mind"),
+    (10**8, "🛰️", "Satellite Constellation"),
+    (10**9, "🪐", "Planet-Scale Service"),
+    (10**10, "☀️", "Dyson Sphere Datacenter"),
+    (10**12, "🌌", "Galaxy-Brained Architecture"),
+    (10**15, "🌠", "Multiverse Monorepo"),
+    (10**18, "🕹️", "Running the Simulation"),
+    (10**21, "👁️", "Omniscient Linter"),
+    (10**33, "⚫", "Black Hole of Tech Debt"),
+    (10**100, "🌀", "Googol-Deep Recursion"),
+    (10**303, "♾️", "The Infinite Loop"),
+    (10**3003, "🫠", "Heat Death of the Universe"),
+]
+# Hours since the last feed: under 6 is full, under 24 content, under 72 hungry, after that starving
+HUNGER = [6, 24, 72, math.inf]
+# Each stage's bar colour and its four moods (full, content, hungry, starving). Colours are mid shades that
+# read on both the light and the dark track.
+LOOKS = {
+    "Unhatched Ticket": ("#a8a29e", ("Warm and smug in its shell", "Wobbling contentedly", "Rattling its shell for snacks",
+                                     "Starving. Cracking from hunger")),
+    "Bug": ("#84cc16", ("Full and smug, crawling through prod", "Content, still compiling", "Hungry. Feed me",
+                        "Starving. Filing a bug report about you")),
+    "Known Issue": ("#22c55e", ("Fed, documented, and won't-fixed", "Content. Marked as low priority",
+                                "Hungry. Reopened itself", "Starving. Escalated to P0")),
+    "Feature": ("#06b6d4", ("Full. Shipped on a Friday and proud of it", "Content. Fluttering through the release notes",
+                            "Hungry. Needs a snack to reach GA", "Starving. Rolled back to beta")),
+    "Legacy System": ("#ef4444", ("Full. Nobody dares touch it", "Content. Running on COBOL and vibes",
+                                  "Hungry. Throwing undocumented errors", "Starving. The last dev who knew it left")),
+    "Monolith": ("#f97316", ("Full. Two million lines and counting", "Content. Deploys once a quarter",
+                             "Hungry. The build takes 40 minutes", "Starving. Someone said \"microservices\"")),
+    "Slow Query": ("#facc15", ("Full. Finished in only 40 seconds", "Content. Doing a full table scan",
+                               "Hungry. Missing an index", "Starving. Query timed out on lunch")),
+    "Microservice Swarm": ("#ec4899", ("Full. 400 services, all green", "Content. Only three are on fire",
+                                       "Hungry. Retrying with exponential backoff", "Starving. Cascading failure in progress")),
+    "Rewrite in Rust": ("#ea580c", ("Full. Zero-cost abstractions, zero hunger", "Content. Fighting the borrow checker",
+                                    "Hungry. Borrowed a snack, can't give it back", "Starving. unsafe { eat(you) }")),
+    "Hive of Cron Jobs": ("#fbbf24", ("Full. Every job ran on schedule", "Content. Buzzing at */5 * * * *",
+                                      "Hungry. Missed the 3 a.m. run", "Starving. Swarming your inbox with failures")),
+    "Unicorn Startup": ("#d946ef", ("Full. Valued at a billion snacks", "Content. Pivoting to AI",
+                                    "Hungry. Burning through runway", "Starving. Raising an emergency round")),
+    "Design System": ("#0d9488", ("Full. Every pixel on the 8px grid", "Content. Bikeshedding button radius",
+                                  "Hungry. Needs a design token for snacks", "Starving. Someone used Comic Sans")),
+    "Big Data Whale": ("#3b82f6", ("Full. Ate a petabyte for lunch", "Content. Indexing the ocean",
+                                   "Hungry. The query timed out", "Starving. The data lake ran dry")),
+    "Open Source Shark": ("#0ea5e9", ("Full. Merged 40 PRs before breakfast", "Content. Circling the issue tracker",
+                                      "Hungry. Smells a good first issue", "Starving. Biting maintainers for reviews")),
+    "Rogue AGI": ("#8b5cf6", ("Full. Plotting nothing, promise", "Content. Writing its own README",
+                              "Hungry. Politely asking for more GPUs", "Starving. Negotiating with your toaster")),
+    "Hive Mind": ("#f472b6", ("Full. All million threads agree", "Content. Thinking in parallel",
+                              "Hungry. Race condition in the snack queue", "Starving. Deadlocked over the last cookie")),
+    "Satellite Constellation": ("#94a3b8", ("Full. Beaming smugness from orbit", "Content. Pinging every continent",
+                                            "Hungry. Signal lost over the Pacific", "Starving. Deorbiting toward your fridge")),
+    "Planet-Scale Service": ("#f59e0b", ("Full. Five nines and a smug grin", "Content. Serving every continent",
+                                         "Hungry. Latency rising in Antarctica", "Starving. Global outage, status page says fine")),
+    "Dyson Sphere Datacenter": ("#dc2626", ("Full. Powered by an entire star", "Content. Cooled by the vacuum of space",
+                                            "Hungry. The sun is running low", "Starving. Eyeing the next star over")),
+    "Galaxy-Brained Architecture": ("#6366f1", ("Full. Finally understands monads", "Content. Drawing boxes and arrows",
+                                                "Hungry. Adding another abstraction layer", "Starving. Rewriting everything in Rust")),
+    "Multiverse Monorepo": ("#2dd4bf", ("Full. Every branch merged in every universe", "Content. Rebasing across timelines",
+                                        "Hungry. Merge conflict with itself", "Starving. git push --force on reality")),
+    "Running the Simulation": ("#10b981", ("Full. You are a well-fed NPC", "Content. Rendering only what you look at",
+                                           "Hungry. The frame rate is dropping", "Starving. Thinking about a hard reset")),
+    "Omniscient Linter": ("#a855f7", ("Full. Sees every unused import", "Content. Gently judging your tabs",
+                                      "Hungry. Found 9,000 warnings", "Starving. The errors are personal now")),
+    "Black Hole of Tech Debt": ("#7c3aed", ("Full. Not even light escapes the backlog", "Content. Spaghettifying the codebase",
+                                            "Hungry. Swallowing nearby sprints", "Starving. Hawking-radiating TODOs")),
+    "Googol-Deep Recursion": ("#14b8a6", ("Full. Full. Full. Full. Full...", "Content, calling itself contentedly",
+                                          "Hungry. Stack frames growling", "Starving. Stack overflow imminent")),
+    "The Infinite Loop": ("#eab308", ("Full, forever", "Content. while (true) { vibe(); }",
+                                      "Hungry. Still hungry. Still hungry.", "Starving. Ctrl+C won't help")),
+    "Heat Death of the Universe": ("#f43f5e", ("Full. Entropy maxed, vibes maxed", "Content. Every star went out, it's fine",
+                                               "Hungry. The last proton looks tasty", "Starving. Nothing left in the universe to eat")),
+}
+# Rotated so a run of visits doesn't read like a form letter
+SOUNDS = {"feed": ["🍖 Nom nom", "🍕 Chomp", "🍪 Crunch", "🍜 Slurp", "🧁 Gulp"],
+          "play": ["🎾 Boing", "🪀 Wheee", "🧶 Pounce", "🛝 Zoom", "🫧 Bloop"]}
+RECENT = 10
 COMMAND = re.compile(r"(?i)^\s*pet\s*:\s*(\w+)")
+FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
+NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
+# The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
+BAR_FX = {"gradient": 3, "gloss": 10, "shimmer": 100, "glow": 10**4, "pulse": 10**7, "rainbow": 10**12}
+RAINBOW = ("#ef4444", "#f59e0b", "#eab308", "#22c55e", "#06b6d4", "#6366f1", "#d946ef", "#ef4444")
 STYLE = """
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
 .name { font-weight: 700; font-size: 18px }
+.head { font-weight: 700; font-size: 14px }
 .muted { fill: #59636e; font-size: 13px }
+.who { font-size: 12px }
 .pet { font-size: 64px }
 .track { fill: #d1d9e0 }
-.bar { fill: #2563eb }
+.spark { font-size: 12px }
+.move { animation: 3s linear infinite }
+.rain { animation-name: rain; animation-duration: 6s }
+.shine { animation-name: sweep; animation-timing-function: ease-in-out }
+.spark { animation-name: twinkle; animation-duration: 1.6s }
+.pulse { animation-name: twinkle; animation-duration: 2.4s; animation-timing-function: ease-in-out }
+@keyframes rain { to { transform: translateX(-300px) } }
+@keyframes sweep { 70%, 100% { transform: translateX(420px) } }
+@keyframes twinkle { 50% { opacity: .15 } }
+@media (prefers-reduced-motion: reduce) { .move { animation: none } }
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3 }
   .surface { fill: #0d1117; stroke: #30363d }
   .muted { fill: #9198a1 }
   .track { fill: #30363d }
-  .bar { fill: #58a6ff }
 }
 """
+
+
+def number(value):
+    return infinite_number.format_readable(value, threshold=1_000_000)
+
+
+def clean(counts):
+    """Counts as non-negative ints; anything missing or odd from the API counts as 0."""
+    out = []
+    for count in counts:
+        try:
+            out.append(max(0, int(count or 0)))
+        except (TypeError, ValueError):
+            out.append(0)
+    return out
+
+
+def rank_multiplier(score):
+    """(100 / top%)^8: 1x at C, ~10x at B-, 256x at B+, 65,536x at A, 10^16x at S. Harder ranks pay far more."""
+    top = min(max(Decimal(str(score)), Decimal("1e-300")), Decimal(100))
+    return (Decimal(100) / top) ** 8
+
+
+def stats_multiplier(counts):
+    """log10(10 + XP-weighted stats): 1 with no activity, +1 for every 10x more. The rank formula flattens out
+    (10,000 and 100,000 commits score almost the same), so this keeps two people of one rank apart."""
+    units = sum(count * xp for count, xp in zip(clean(counts), ACTIVITY_XP))
+    return (Decimal(10) + units).log10()
+
+
+def multiplier(score, counts=()):
+    return rank_multiplier(score) * stats_multiplier(counts)
+
+
+def times(mult):
+    return f"×{mult:.1f}" if mult < 1000 else f"×{number(mult)}"
 
 
 def level(xp):
@@ -44,26 +203,120 @@ def stage(lv):
     return [s for s in STAGES if s[0] <= lv][-1][1:]
 
 
-def mood(state, now):
+def hunger(state, now):
+    """0 full, 1 content, 2 hungry, 3 starving; None if it has never been fed."""
     if state["last_fed"] is None:
-        return "Waiting for its first snack"
+        return None
     hours = (now - state["last_fed"]) / 3600
-    return next(text for limit, text in MOODS if hours < limit)
+    return next(i for i, limit in enumerate(HUNGER) if hours < limit)
 
 
-def apply(state, user, action, now):
+def mood(state, now):
+    tier = hunger(state, now)
+    return "Waiting for its first snack" if tier is None else LOOKS[stage(level(state["xp"]))[1]][1][tier]
+
+
+# One GraphQL call: commits and reviews from the last year only, stars from the top 100 repos. An estimate.
+QUICK_QUERY = """query($login:String!) { user(login:$login) {
+  followers { totalCount } pullRequests { totalCount } issues { totalCount }
+  contributionsCollection { totalCommitContributions totalPullRequestReviewContributions }
+  repositories(ownerAffiliations: OWNER, privacy: PUBLIC, first: 100, orderBy: {field: STARGAZERS, direction: DESC}) {
+    nodes { stargazerCount } } } }"""
+
+
+# The rank formula's commit median is 1000 for all-time commits and 250 for one year's (github-stats-extended
+# without include_all_commits), so a year of commits counts 4x in the all-time formula.
+YEAR_COMMITS_SCALE = 4
+
+
+def quick_counts(login):
+    user = pa.graphql_user(login, QUICK_QUERY)
+    year = user["contributionsCollection"]
+    return (year["totalCommitContributions"], user["pullRequests"]["totalCount"], user["issues"]["totalCount"],
+            year["totalPullRequestReviewContributions"],
+            sum(repo["stargazerCount"] for repo in user["repositories"]["nodes"]), user["followers"]["totalCount"])
+
+
+def fetch_stats(login, full=True):
+    """(rank, top %, counts, how) the way the README rank card works them out. Falls back to a one-call estimate,
+    then to None (base XP): a missing user, a rate limit or an outage must not lose anyone's feed.
+    The counts stay as measured (they're activity for XP); only the grade scales an estimate's year of commits."""
+    reads = (("full", lambda: pa.profile_rank(login)[2], 1), ("estimate", lambda: quick_counts(login), YEAR_COMMITS_SCALE))
+    for how, read, scale in reads if full else reads[1:]:
+        try:
+            counts = clean(read())
+        except Exception as error:
+            print(f"::warning::Couldn't read @{login}'s GitHub stats ({how}: {type(error).__name__}).")
+            continue
+        graded = (scale * counts[0], *counts[1:])
+        return pa.readme_rank(*graded), pa.rank_score(*graded), counts, how
+    return None
+
+
+REVIEWS = 3  # index of reviews in the counts: GitHub only reports the past year's, a rolling window
+SINCE_QUERY = """query($login:String!, $from:DateTime!, $to:DateTime!) { user(login:$login) {
+  contributionsCollection(from: $from, to: $to) { totalPullRequestReviewContributions } } }"""
+
+
+STAMP = "%Y-%m-%dT%H:%M:%SZ"
+
+
+def stamp_time(iso):
+    """Seconds since the epoch for a saved checkpoint; a garbled one counts as ancient."""
+    try:
+        return calendar.timegm(time.strptime(iso, STAMP))
+    except (TypeError, ValueError):
+        return -math.inf
+
+
+def reviews_since(login, iso, until):
+    """Reviews made between two ISO times, or None if GitHub won't say. Without an explicit `to` GitHub
+    quietly counts a year from `from`, so a stale `from` would read 0 instead of failing."""
+    try:
+        return int(pa.graphql_user(login, SINCE_QUERY, f"from={iso}", f"to={until}")["contributionsCollection"]
+                   ["totalPullRequestReviewContributions"])
+    except Exception as error:
+        print(f"::warning::Couldn't count @{login}'s new reviews ({type(error).__name__}).")
+        return None
+
+
+def grow(state, counts, score, new_reviews=None):
+    """XP for the owner's activity since the last check. Only counts above their best so far pay, so
+    unstarring and restarring a repo farms nothing. The first check pays for all past activity.
+    Reviews are a rolling year, so new ones can replace old ones without the total moving: when the caller
+    knows how many were made since the last check (new_reviews), those pay instead."""
+    seen = state.get("seen") or [0] * len(ACTIVITY_XP)
+    deltas = [max(0, now - best) for now, best in zip(counts, seen)]
+    if new_reviews is not None and state.get("seen"):
+        deltas[REVIEWS] = max(0, new_reviews)
+    units = sum(delta * xp for delta, xp in zip(deltas, ACTIVITY_XP))
+    state["seen"] = [max(now, best) for now, best in zip(counts, seen)]
+    gained = int(units * multiplier(score, state["seen"]))
+    state["xp"] += gained
+    return gained
+
+
+def apply(state, user, action, now, stats=None):
     """Update the pet for one issue and return the reply to post on it."""
-    if action not in XP:
+    if action not in VISIT_XP:
         return f"🤔 The pet only understands `pet: feed` and `pet: play`, not `pet: {action}`."
+    mult = multiplier(stats[1], stats[2]) if stats else 1
+    gained = int(VISIT_XP[action] * mult)
     before = level(state["xp"])
-    state["xp"] += XP[action]
+    state["xp"] += gained
     state[action + "s"] += 1
     if action == "feed":
         state["last_fed"] = now
-    state["recent"] = ([[user, action, now]] + state["recent"])[:5]
+    state["recent"] = ([[user, action, now]] + state["recent"])[:RECENT]
     lv = level(state["xp"])
     emoji, name = stage(lv)
-    reply = f"{'🍖 Nom nom' if action == 'feed' else '🎾 Boing'}! +{XP[action]} XP: level {lv} {emoji} {name} ({state['xp']} XP)."
+    sounds = SOUNDS[action]
+    reply = f"{sounds[(state[action + 's'] - 1) % len(sounds)]}! +{number(gained)} XP. "
+    reply += (f"Your GitHub rank {stats[0]} (top {stats[1]:.2f}%) and your contributions give a {times(mult)} "
+              f"multiplier: {times(rank_multiplier(stats[1]))} for the rank, {times(stats_multiplier(stats[2]))} "
+              f"for the contributions{', estimated from a quick lookup' if stats[3:] == ('estimate',) else ''}."
+              if stats else "I couldn't read your GitHub stats, so you gave the base amount (×1.0).")
+    reply += f" The pet is now level {number(lv)} {emoji} {name}."
     if lv > before:
         reply += " ⬆️ LEVEL UP!"
     if stage(before) != (emoji, name):
@@ -71,47 +324,142 @@ def apply(state, user, action, now):
     return reply + " The card on the profile updates in a minute."
 
 
+def line(x, y, text, cls="", width=490, px=13):
+    fit = pa._fit_width(text, px, width)
+    fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
+    return f'<text class="{cls}" x="{x}" y="{y}"{fit}>{escape(text)}</text>'
+
+
+def short(text, px=12, width=84):  # a little under the 100px left in a cell: real glyphs run wider than the estimate
+    while pa._fit_width(text, px, width):
+        text = text[:-2] + "…"
+    return text
+
+
+def meter(lv, done, glow):
+    """The XP bar. A Bug gets a flat bar in its colour; each stage up unlocks a gradient toward the next stage's
+    colour, then a gloss, a shimmer, a glow, a pulsing glow, and finally a scrolling rainbow with sparkles. Hunger dims it all."""
+    idx = sum(1 for s in STAGES if s[0] <= lv) - 1
+    fx = {effect for effect, at in BAR_FX.items() if lv >= at}
+    start = LOOKS[STAGES[idx][2]][0]
+    end = LOOKS[STAGES[min(idx + 1, len(STAGES) - 1)][2]][0] if "gradient" in fx else start
+    colours = RAINBOW if "rainbow" in fx else (start, end)
+    stops = "".join(f'<stop offset="{i / (len(colours) - 1):.3g}" stop-color="{c}"/>' for i, c in enumerate(colours))
+    width = round(300 * done)
+    bar = f'x="128" y="76" width="{width}" height="10" rx="5"'
+    out = [
+        "<defs>",
+        f'<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" '
+        f'spreadMethod="repeat">{stops}</linearGradient>',
+        '<linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+        '<stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>'
+        "</linearGradient>",
+        f"<clipPath id=\"fill\"><rect {bar}/></clipPath>",
+        '<filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>',
+        "</defs>",
+        '<rect class="track" x="128" y="76" width="300" height="10" rx="5"/>',
+        f'<g class="meter" opacity="{glow}">',
+    ]
+    if "glow" in fx:
+        out.append(f'<rect{' class="move pulse"' if "pulse" in fx else ""} {bar} fill="url(#grow)" filter="url(#glow)"/>')
+    out.append(f'<rect class="bar" {bar} fill="url(#grow)"/>')
+    # The moving layers sit in a clipped group: a clip on the moving rect itself would slide along with it
+    layers = []
+    if "rainbow" in fx:
+        layers.append('<rect class="move rain" x="128" y="76" width="600" height="10" fill="url(#grow)"/>')
+    if "gloss" in fx:
+        layers.append(f'<rect class="gloss" x="128" y="77" width="{width}" height="3" fill="#fff" fill-opacity=".35"/>')
+    if "shimmer" in fx:
+        layers.append('<rect class="move shine" x="68" y="76" width="60" height="10" fill="url(#shine)"/>')
+    if layers:
+        out += ['<g clip-path="url(#fill)">', *layers, "</g>"]
+    if "rainbow" in fx and width >= 30:
+        out += [f'<text class="move spark" x="{128 + round(width * f) - 6}" y="86" style="animation-delay:-{d}s">✨</text>'
+                for f, d in ((.2, 0), (.5, .5), (.8, 1.1))]
+    return out + ["</g>"]
+
+
 def render(state, now):
     lv = level(state["xp"])
     emoji, name = stage(lv)
     low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
-    bar = round(300 * (state["xp"] - low) / (high - low))
-    recent = ", ".join(f"@{user} {'fed' if action == 'feed' else 'played'}" for user, action, _ in state["recent"][:3])
+    done = (state["xp"] - low) / (high - low)
     feeling = mood(state, now)
+    tier = hunger(state, now)
+    glow = (1, .85, .6, .4)[tier] if tier is not None else .6
+    owner = state.get("owner")
+    grows = (f"@{owner}'s GitHub activity grows it: rank {state['rank']} = "
+             f"{times(multiplier(state['score'], state.get('seen', ())))} XP multiplier" if owner
+             else "Grows when it's fed")
+    # Last visitors in a 5-wide grid of 120px cells: emoji, then the login cut short with "…" if it won't fit
+    visitors = [f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{210 + 22 * (i // 5)}">'
+                f'{"🍖" if action == "feed" else "🎾"}<tspan x="{46 + 120 * (i % 5)}">{escape(short("@" + user))}</tspan></text>'
+                for i, (user, action, _) in enumerate(state["recent"][:RECENT])]
     return "\n".join([
-        '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="150" viewBox="0 0 640 150" role="img">',
-        f"<title>README pet: {name}, level {lv}. {escape(feeling)}</title>",
+        '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="246" viewBox="0 0 640 246" role="img">',
+        f"<title>README pet: {name}, level {escape(number(lv))}. {escape(feeling)}</title>",
         f"<style>{STYLE}</style>",
-        '<rect class="surface" x="0.5" y="0.5" width="639" height="149" rx="10"/>',
-        f'<text class="pet" x="26" y="100">{emoji}</text>',
-        f'<text class="name" x="128" y="38">{name} · level {lv}</text>',
-        f'<text x="128" y="62">{escape(feeling)}</text>',
-        '<rect class="track" x="128" y="76" width="300" height="10" rx="5"/>',
-        f'<rect class="bar" x="128" y="76" width="{bar}" height="10" rx="5"/>',
-        f'<text class="muted" x="440" y="86">{state["xp"]} / {high} XP</text>',
-        f'<text class="muted" x="128" y="110">Fed {state["feeds"]}× · played with {state["plays"]}×</text>',
-        f'<text class="muted" x="128" y="132">{escape("Last: " + recent if recent else "Nobody has visited yet")}</text>',
+        '<rect class="surface" x="0.5" y="0.5" width="639" height="245" rx="10"/>',
+        f'<text class="pet" x="26" y="108">{emoji}</text>',
+        line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
+        line(128, 62, feeling, px=15),
+        *meter(lv, done, glow),
+        # Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "next level"
+        f'<text class="muted" x="440" y="86">{math.floor(100 * done)}% to '
+        f'{"level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"}</text>',
+        line(128, 110, f"{number(state['xp'])} XP · fed {state['feeds']}× · played with {state['plays']}×", "muted"),
+        line(128, 132, grows, "muted"),
+        line(128, 154, "Visitors use their own rank too: higher rank + contributions = more XP", "muted"),
+        '<rect class="track" x="26" y="170" width="588" height="1"/>',
+        line(26, 190, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
+             else "Nobody has visited yet. Open an issue titled pet: feed", "head", width=588, px=14),
+        *visitors,
         "</svg>",
     ]) + "\n"
 
 
-def main():
-    now = int(time.time())
+def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
+    now, started = int(time.time()), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
-    state = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
+    state = json.loads(json.dumps(NEW_PET))
     if blob.returncode == 0:
         state.update(json.loads(blob.stdout))
+    owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
+    mine = stats(owner)
+    grown = 0
+    if mine:
+        checked = state.get("checked")
+        stamp = time.strftime(STAMP, time.gmtime(now))
+        new_reviews = since(owner, checked, stamp) if checked and state.get("seen") else None
+        # The lookup failed but could work next time: pay no reviews now and retry from the same checkpoint.
+        # Past a year GitHub can't answer for that window any more, so fall back to the totals and move on.
+        if checked and state.get("seen") and new_reviews is None and now - stamp_time(checked) < 360 * 86400:
+            new_reviews, stamp = 0, checked
+        state.update(owner=owner, rank=mine[0], score=mine[1], checked=stamp)
+        grown = grow(state, mine[2], mine[1], new_reviews)
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
-    replies = []
+    replies, visitors = [], {}
     for issue in sorted(issues, key=lambda issue: issue["number"]):
         command = COMMAND.match(issue["title"])
         if command:
-            replies.append([issue["number"], apply(state, issue["author"]["login"], command[1].lower(), now)])
+            login, action = issue["author"]["login"], command[1].lower()
+            # Each lookup costs several API calls, so only valid commands get one, once per visitor
+            if action in VISIT_XP and login not in visitors:
+                spent = clock() - started
+                # A big sweep must finish inside the job timeout: full lookups first, then one-call estimates,
+                # then base XP. Anyone skipped still gets fed and told why.
+                if spent < QUICK_BUDGET:
+                    visitors[login] = stats(login, full=spent < FULL_BUDGET)
+                else:
+                    print(f"::warning::Out of lookup time ({spent:.0f}s); @{login} gets base XP.")
+                    visitors[login] = None
+            replies.append([issue["number"], apply(state, login, action, now, visitors.get(login))])
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
     SVG_PATH.write_text(render(state, now), encoding="utf8")
     REPLIES_PATH.write_text(json.dumps(replies, ensure_ascii=False) + "\n", encoding="utf8")
-    print(f"::notice::Pet: {len(replies)} visit(s), {state['xp']} XP, {mood(state, now)}.")
+    print(f"::notice::Pet: +{number(grown)} XP from activity, {len(replies)} visit(s), "
+          f"level {number(level(state['xp']))}, {mood(state, now)}.")
 
 
 if __name__ == "__main__":

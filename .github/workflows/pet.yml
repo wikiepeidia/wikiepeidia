@@ -19,7 +19,7 @@ jobs:
     # Ordinary issues are left alone; each run also sweeps "pet:" issues a cancelled queued run missed
     if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'pet:')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
       issues: write
@@ -42,6 +42,9 @@ jobs:
 
       - name: Update pet
         if: steps.gate.outputs.should_run == 'true'
+        env:
+          # Reads the owner's and each visitor's public stats the way the README rank card does
+          GH_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
         run: |
           python3 .github/scripts/pet.py
           mkdir -p publish/images
