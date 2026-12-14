@@ -27,7 +27,10 @@ REPLIES_PATH = Path("pet-replies.json")
 VISIT_XP = {"feed": 10, "play": 5}
 # Base XP per unit of each rank input, in profile_activity's counts order (commits, PRs, issues, reviews, stars, followers)
 ACTIVITY_XP = (1, 5, 3, 3, 10, 20)
-# A bug grows into a feature, then legacy code, then something cosmology has opinions about.
+# A bug grows into a feature, then legacy code, then something cosmology has opinions about. Stages sit close
+# together up to ~10^21, the range real people reach: an estimate of top accounts' own activity puts torvalds
+# near level 2 Million, antfu near 8 Billion and the top S ranks in the Trillions, and a famous visitor's feed
+# can add a few more digits. Past that it's cosmology.
 STAGES = [
     (0, "🥚", "Unhatched Ticket"),
     (1, "🐛", "Bug"),
@@ -35,12 +38,23 @@ STAGES = [
     (6, "🦋", "Feature"),
     (10, "🐉", "Legacy System"),
     (25, "🦖", "Monolith"),
+    (50, "🐌", "Slow Query"),
     (100, "🐙", "Microservice Swarm"),
+    (250, "🦀", "Rewrite in Rust"),
+    (500, "🐝", "Hive of Cron Jobs"),
     (1_000, "🦄", "Unicorn Startup"),
+    (2_500, "🦚", "Design System"),
     (10**4, "🐋", "Big Data Whale"),
+    (10**5, "🦈", "Open Source Shark"),
     (10**6, "🤖", "Rogue AGI"),
+    (10**7, "🧠", "Hive Mind"),
+    (10**8, "🛰️", "Satellite Constellation"),
     (10**9, "🪐", "Planet-Scale Service"),
+    (10**10, "☀️", "Dyson Sphere Datacenter"),
     (10**12, "🌌", "Galaxy-Brained Architecture"),
+    (10**15, "🌠", "Multiverse Monorepo"),
+    (10**18, "🕹️", "Running the Simulation"),
+    (10**21, "👁️", "Omniscient Linter"),
     (10**33, "⚫", "Black Hole of Tech Debt"),
     (10**100, "🌀", "Googol-Deep Recursion"),
     (10**303, "♾️", "The Infinite Loop"),
@@ -63,18 +77,40 @@ LOOKS = {
                                   "Hungry. Throwing undocumented errors", "Starving. The last dev who knew it left")),
     "Monolith": ("#f97316", ("Full. Two million lines and counting", "Content. Deploys once a quarter",
                              "Hungry. The build takes 40 minutes", "Starving. Someone said \"microservices\"")),
+    "Slow Query": ("#facc15", ("Full. Finished in only 40 seconds", "Content. Doing a full table scan",
+                               "Hungry. Missing an index", "Starving. Query timed out on lunch")),
     "Microservice Swarm": ("#ec4899", ("Full. 400 services, all green", "Content. Only three are on fire",
                                        "Hungry. Retrying with exponential backoff", "Starving. Cascading failure in progress")),
+    "Rewrite in Rust": ("#ea580c", ("Full. Zero-cost abstractions, zero hunger", "Content. Fighting the borrow checker",
+                                    "Hungry. Borrowed a snack, can't give it back", "Starving. unsafe { eat(you) }")),
+    "Hive of Cron Jobs": ("#fbbf24", ("Full. Every job ran on schedule", "Content. Buzzing at */5 * * * *",
+                                      "Hungry. Missed the 3 a.m. run", "Starving. Swarming your inbox with failures")),
     "Unicorn Startup": ("#d946ef", ("Full. Valued at a billion snacks", "Content. Pivoting to AI",
                                     "Hungry. Burning through runway", "Starving. Raising an emergency round")),
+    "Design System": ("#0d9488", ("Full. Every pixel on the 8px grid", "Content. Bikeshedding button radius",
+                                  "Hungry. Needs a design token for snacks", "Starving. Someone used Comic Sans")),
     "Big Data Whale": ("#3b82f6", ("Full. Ate a petabyte for lunch", "Content. Indexing the ocean",
                                    "Hungry. The query timed out", "Starving. The data lake ran dry")),
+    "Open Source Shark": ("#0ea5e9", ("Full. Merged 40 PRs before breakfast", "Content. Circling the issue tracker",
+                                      "Hungry. Smells a good first issue", "Starving. Biting maintainers for reviews")),
     "Rogue AGI": ("#8b5cf6", ("Full. Plotting nothing, promise", "Content. Writing its own README",
                               "Hungry. Politely asking for more GPUs", "Starving. Negotiating with your toaster")),
+    "Hive Mind": ("#f472b6", ("Full. All million threads agree", "Content. Thinking in parallel",
+                              "Hungry. Race condition in the snack queue", "Starving. Deadlocked over the last cookie")),
+    "Satellite Constellation": ("#94a3b8", ("Full. Beaming smugness from orbit", "Content. Pinging every continent",
+                                            "Hungry. Signal lost over the Pacific", "Starving. Deorbiting toward your fridge")),
     "Planet-Scale Service": ("#f59e0b", ("Full. Five nines and a smug grin", "Content. Serving every continent",
                                          "Hungry. Latency rising in Antarctica", "Starving. Global outage, status page says fine")),
+    "Dyson Sphere Datacenter": ("#dc2626", ("Full. Powered by an entire star", "Content. Cooled by the vacuum of space",
+                                            "Hungry. The sun is running low", "Starving. Eyeing the next star over")),
     "Galaxy-Brained Architecture": ("#6366f1", ("Full. Finally understands monads", "Content. Drawing boxes and arrows",
                                                 "Hungry. Adding another abstraction layer", "Starving. Rewriting everything in Rust")),
+    "Multiverse Monorepo": ("#2dd4bf", ("Full. Every branch merged in every universe", "Content. Rebasing across timelines",
+                                        "Hungry. Merge conflict with itself", "Starving. git push --force on reality")),
+    "Running the Simulation": ("#10b981", ("Full. You are a well-fed NPC", "Content. Rendering only what you look at",
+                                           "Hungry. The frame rate is dropping", "Starving. Thinking about a hard reset")),
+    "Omniscient Linter": ("#a855f7", ("Full. Sees every unused import", "Content. Gently judging your tabs",
+                                      "Hungry. Found 9,000 warnings", "Starving. The errors are personal now")),
     "Black Hole of Tech Debt": ("#7c3aed", ("Full. Not even light escapes the backlog", "Content. Spaghettifying the codebase",
                                             "Hungry. Swallowing nearby sprints", "Starving. Hawking-radiating TODOs")),
     "Googol-Deep Recursion": ("#14b8a6", ("Full. Full. Full. Full. Full...", "Content, calling itself contentedly",
@@ -91,8 +127,8 @@ RECENT = 10
 COMMAND = re.compile(r"(?i)^\s*pet\s*:\s*(\w+)")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
-# The higher the pet's stage, the fancier its XP bar: the stage index each effect unlocks at
-BAR_FX = {"gradient": 2, "gloss": 4, "shimmer": 6, "glow": 8, "rainbow": 11}
+# The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
+BAR_FX = {"gradient": 3, "gloss": 10, "shimmer": 100, "glow": 10**4, "pulse": 10**7, "rainbow": 10**12}
 RAINBOW = ("#ef4444", "#f59e0b", "#eab308", "#22c55e", "#06b6d4", "#6366f1", "#d946ef", "#ef4444")
 STYLE = """
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
@@ -108,6 +144,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'S
 .rain { animation-name: rain; animation-duration: 6s }
 .shine { animation-name: sweep; animation-timing-function: ease-in-out }
 .spark { animation-name: twinkle; animation-duration: 1.6s }
+.pulse { animation-name: twinkle; animation-duration: 2.4s; animation-timing-function: ease-in-out }
 @keyframes rain { to { transform: translateX(-300px) } }
 @keyframes sweep { 70%, 100% { transform: translateX(420px) } }
 @keyframes twinkle { 50% { opacity: .15 } }
@@ -261,9 +298,9 @@ def short(text, px=12, width=84):  # a little under the 100px left in a cell: re
 
 def meter(lv, done, glow):
     """The XP bar. A Bug gets a flat bar in its colour; each stage up unlocks a gradient toward the next stage's
-    colour, then a gloss, a shimmer, a glow, and finally a scrolling rainbow with sparkles. Hunger dims it all."""
+    colour, then a gloss, a shimmer, a glow, a pulsing glow, and finally a scrolling rainbow with sparkles. Hunger dims it all."""
     idx = sum(1 for s in STAGES if s[0] <= lv) - 1
-    fx = {effect for effect, at in BAR_FX.items() if idx >= at}
+    fx = {effect for effect, at in BAR_FX.items() if lv >= at}
     start = LOOKS[STAGES[idx][2]][0]
     end = LOOKS[STAGES[min(idx + 1, len(STAGES) - 1)][2]][0] if "gradient" in fx else start
     colours = RAINBOW if "rainbow" in fx else (start, end)
@@ -284,7 +321,7 @@ def meter(lv, done, glow):
         f'<g class="meter" opacity="{glow}">',
     ]
     if "glow" in fx:
-        out.append(f'<rect {bar} fill="url(#grow)" filter="url(#glow)"/>')
+        out.append(f'<rect{' class="move pulse"' if "pulse" in fx else ""} {bar} fill="url(#grow)" filter="url(#glow)"/>')
     out.append(f'<rect class="bar" {bar} fill="url(#grow)"/>')
     # The moving layers sit in a clipped group: a clip on the moving rect itself would slide along with it
     layers = []
