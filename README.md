@@ -27,7 +27,7 @@ Here are some ideas to get you started
 
 <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood and who fed it last" /></a>
 
-It's a bug. Feed it enough and it becomes a feature. [🍖 Feed it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&body=Just+press+Create+%F0%9F%8D%96) or [🎾 play with it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&body=Just+press+Create+%F0%9F%8E%BE): this opens an issue, and a bot updates the pet and closes it.
+It's a bug that grows with my GitHub activity: every commit, PR, issue, review, star and follower feeds it, multiplied by my README rank (harder ranks pay far more). Feed it enough and it becomes a feature, then something much worse. [🍖 Feed it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&body=Just+press+Create+%F0%9F%8D%96) or [🎾 play with it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&body=Just+press+Create+%F0%9F%8E%BE): this opens an issue, and a bot updates the pet and closes it. Your own GitHub rank multiplies what you give it.
 
 ## GitHub Stats
 

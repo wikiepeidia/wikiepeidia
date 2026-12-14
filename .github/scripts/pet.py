@@ -1,23 +1,54 @@
-"""README pet: visitors feed or play with it by opening an issue titled "pet: feed" or "pet: play"."""
+"""README pet: it grows from the owner's GitHub activity, and visitors feed or play with it by opening an issue
+titled "pet: feed" or "pet: play". Every XP grant is scaled by the giver's github-readme-stats rank."""
 
 import json
 import math
+import os
 import re
 import subprocess
+import sys
 import time
+from decimal import Decimal
 from html import escape
 from pathlib import Path
+
+import infinite_number
+import profile_activity as pa
+
+# XP past ~10^4300 is a 4,300-digit int, which Python refuses to turn into text (json.dumps) by default
+if hasattr(sys, "set_int_max_str_digits"):
+    sys.set_int_max_str_digits(0)
 
 OUTPUT_REF = "refs/remotes/origin/pet-output"
 STATE_PATH = Path("images/pet.json")
 SVG_PATH = Path("images/pet.svg")
 ISSUES_PATH = Path("pet-issues.json")
 REPLIES_PATH = Path("pet-replies.json")
-XP = {"feed": 10, "play": 5}
-# A bug that grows into a feature, and then into legacy code nobody dares touch
-STAGES = [(0, "🥚", "Unhatched Ticket"), (1, "🐛", "Bug"), (3, "🪲", "Known Issue"), (6, "🦋", "Feature"), (10, "🐉", "Legacy System")]
+VISIT_XP = {"feed": 10, "play": 5}
+# Base XP per unit of each rank input, in profile_activity's counts order (commits, PRs, issues, reviews, stars, followers)
+ACTIVITY_XP = (1, 5, 3, 3, 10, 20)
+# A bug grows into a feature, then legacy code, then something cosmology has opinions about.
+STAGES = [
+    (0, "🥚", "Unhatched Ticket"),
+    (1, "🐛", "Bug"),
+    (3, "🪲", "Known Issue"),
+    (6, "🦋", "Feature"),
+    (10, "🐉", "Legacy System"),
+    (25, "🦖", "Monolith"),
+    (100, "🐙", "Microservice Swarm"),
+    (1_000, "🦄", "Unicorn Startup"),
+    (10**4, "🐋", "Big Data Whale"),
+    (10**6, "🤖", "Rogue AGI"),
+    (10**9, "🪐", "Planet-Scale Service"),
+    (10**12, "🌌", "Galaxy-Brained Architecture"),
+    (10**33, "⚫", "Black Hole of Tech Debt"),
+    (10**100, "🌀", "Googol-Deep Recursion"),
+    (10**303, "♾️", "The Infinite Loop"),
+    (10**3003, "🫠", "Heat Death of the Universe"),
+]
 MOODS = [(6, "Full and smug"), (24, "Content, still compiling"), (72, "Hungry. Feed me"), (math.inf, "Starving. Filing a bug report about you")]
 COMMAND = re.compile(r"(?i)^\s*pet\s*:\s*(\w+)")
+NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
 STYLE = """
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -36,6 +67,20 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'S
 """
 
 
+def number(value):
+    return infinite_number.format_readable(value, threshold=1_000_000)
+
+
+def multiplier(score):
+    """(100 / top%)^8: 1x at C, ~10x at B-, 256x at B+, 65,536x at A, 10^16x at S. Harder ranks pay far more."""
+    top = min(max(Decimal(str(score)), Decimal("1e-300")), Decimal(100))
+    return (Decimal(100) / top) ** 8
+
+
+def times(mult):
+    return f"×{mult:.1f}" if mult < 1000 else f"×{number(mult)}"
+
+
 def level(xp):
     return math.isqrt(xp // 10)  # 10 XP is level 1, 40 is 2, 90 is 3...
 
@@ -51,19 +96,45 @@ def mood(state, now):
     return next(text for limit, text in MOODS if hours < limit)
 
 
-def apply(state, user, action, now):
+def fetch_stats(login):
+    """(rank, top %, counts) the way the README rank card works them out, or None if GitHub won't say."""
+    try:
+        _, rank, counts = pa.profile_rank(login)
+    except Exception as error:  # a missing user, a rate limit or an outage must not lose anyone's feed
+        print(f"::warning::Couldn't read @{login}'s GitHub stats ({type(error).__name__}); using base XP.")
+        return None
+    return rank, pa.rank_score(*counts), counts
+
+
+def grow(state, counts, score):
+    """XP for the owner's activity since the last check. Only counts above their best so far pay, so
+    unstarring and restarring a repo farms nothing. The first check pays for all past activity."""
+    seen = state.get("seen") or [0] * len(ACTIVITY_XP)
+    units = sum(max(0, now - best) * xp for now, best, xp in zip(counts, seen, ACTIVITY_XP))
+    state["seen"] = [max(now, best) for now, best in zip(counts, seen)]
+    gained = int(units * multiplier(score))
+    state["xp"] += gained
+    return gained
+
+
+def apply(state, user, action, now, stats=None):
     """Update the pet for one issue and return the reply to post on it."""
-    if action not in XP:
+    if action not in VISIT_XP:
         return f"🤔 The pet only understands `pet: feed` and `pet: play`, not `pet: {action}`."
+    mult = multiplier(stats[1]) if stats else 1
+    gained = int(VISIT_XP[action] * mult)
     before = level(state["xp"])
-    state["xp"] += XP[action]
+    state["xp"] += gained
     state[action + "s"] += 1
     if action == "feed":
         state["last_fed"] = now
     state["recent"] = ([[user, action, now]] + state["recent"])[:5]
     lv = level(state["xp"])
     emoji, name = stage(lv)
-    reply = f"{'🍖 Nom nom' if action == 'feed' else '🎾 Boing'}! +{XP[action]} XP: level {lv} {emoji} {name} ({state['xp']} XP)."
+    reply = f"{'🍖 Nom nom' if action == 'feed' else '🎾 Boing'}! +{number(gained)} XP"
+    reply += (f" (you're GitHub rank {stats[0]}, top {stats[1]:.2f}%, so {times(mult)})" if stats else
+              " (I couldn't read your GitHub stats, so you get the base amount)")
+    reply += f": level {number(lv)} {emoji} {name}."
     if lv > before:
         reply += " ⬆️ LEVEL UP!"
     if stage(before) != (emoji, name):
@@ -71,47 +142,70 @@ def apply(state, user, action, now):
     return reply + " The card on the profile updates in a minute."
 
 
+def line(x, y, text, cls="", width=490, px=13):
+    fit = pa._fit_width(text, px, width)
+    fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
+    return f'<text class="{cls}" x="{x}" y="{y}"{fit}>{escape(text)}</text>'
+
+
 def render(state, now):
     lv = level(state["xp"])
     emoji, name = stage(lv)
     low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
-    bar = round(300 * (state["xp"] - low) / (high - low))
+    done = (state["xp"] - low) / (high - low)
     recent = ", ".join(f"@{user} {'fed' if action == 'feed' else 'played'}" for user, action, _ in state["recent"][:3])
     feeling = mood(state, now)
+    owner = state.get("owner")
+    grows = (f"Grows with @{owner}'s GitHub: rank {state['rank']} (top {state['score']:.1f}%) pays "
+             f"{times(multiplier(state['score']))} per commit, PR, star..." if owner else "Grows when it's fed")
     return "\n".join([
-        '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="150" viewBox="0 0 640 150" role="img">',
-        f"<title>README pet: {name}, level {lv}. {escape(feeling)}</title>",
+        '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="186" viewBox="0 0 640 186" role="img">',
+        f"<title>README pet: {name}, level {escape(number(lv))}. {escape(feeling)}</title>",
         f"<style>{STYLE}</style>",
-        '<rect class="surface" x="0.5" y="0.5" width="639" height="149" rx="10"/>',
-        f'<text class="pet" x="26" y="100">{emoji}</text>',
-        f'<text class="name" x="128" y="38">{name} · level {lv}</text>',
-        f'<text x="128" y="62">{escape(feeling)}</text>',
+        '<rect class="surface" x="0.5" y="0.5" width="639" height="185" rx="10"/>',
+        f'<text class="pet" x="26" y="108">{emoji}</text>',
+        line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
+        line(128, 62, feeling, px=15),
         '<rect class="track" x="128" y="76" width="300" height="10" rx="5"/>',
-        f'<rect class="bar" x="128" y="76" width="{bar}" height="10" rx="5"/>',
-        f'<text class="muted" x="440" y="86">{state["xp"]} / {high} XP</text>',
-        f'<text class="muted" x="128" y="110">Fed {state["feeds"]}× · played with {state["plays"]}×</text>',
-        f'<text class="muted" x="128" y="132">{escape("Last: " + recent if recent else "Nobody has visited yet")}</text>',
+        f'<rect class="bar" x="128" y="76" width="{round(300 * done)}" height="10" rx="5"/>',
+        # Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "next level"
+        f'<text class="muted" x="440" y="86">{math.floor(100 * done)}% to '
+        f'{"level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"}</text>',
+        line(128, 110, f"{number(state['xp'])} XP · fed {state['feeds']}× · played with {state['plays']}×", "muted"),
+        line(128, 132, grows, "muted"),
+        line(128, 154, "Visitors pay their own rank's multiplier, so a top-ranked feeder is worth a lot", "muted"),
+        line(128, 174, "Last: " + recent if recent else "Nobody has visited yet", "muted"),
         "</svg>",
     ]) + "\n"
 
 
-def main():
+def main(stats=fetch_stats):
     now = int(time.time())
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
-    state = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
+    state = json.loads(json.dumps(NEW_PET))
     if blob.returncode == 0:
         state.update(json.loads(blob.stdout))
+    owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
+    mine = stats(owner)
+    grown = 0
+    if mine:
+        state.update(owner=owner, rank=mine[0], score=mine[1])
+        grown = grow(state, mine[2], mine[1])
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
-    replies = []
+    replies, visitors = [], {}
     for issue in sorted(issues, key=lambda issue: issue["number"]):
         command = COMMAND.match(issue["title"])
         if command:
-            replies.append([issue["number"], apply(state, issue["author"]["login"], command[1].lower(), now)])
+            login = issue["author"]["login"]
+            if login not in visitors:
+                visitors[login] = stats(login)
+            replies.append([issue["number"], apply(state, login, command[1].lower(), now, visitors[login])])
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
     SVG_PATH.write_text(render(state, now), encoding="utf8")
     REPLIES_PATH.write_text(json.dumps(replies, ensure_ascii=False) + "\n", encoding="utf8")
-    print(f"::notice::Pet: {len(replies)} visit(s), {state['xp']} XP, {mood(state, now)}.")
+    print(f"::notice::Pet: +{number(grown)} XP from activity, {len(replies)} visit(s), "
+          f"level {number(level(state['xp']))}, {mood(state, now)}.")
 
 
 if __name__ == "__main__":

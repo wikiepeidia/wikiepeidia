@@ -42,6 +42,9 @@ jobs:
 
       - name: Update pet
         if: steps.gate.outputs.should_run == 'true'
+        env:
+          # Reads the owner's and each visitor's public stats the way the README rank card does
+          GH_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
         run: |
           python3 .github/scripts/pet.py
           mkdir -p publish/images
