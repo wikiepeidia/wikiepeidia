@@ -1061,6 +1061,14 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
             pa.waka_today_gauge(body, 118, prior + [day(today, minutes)], today)
             self.assertIn(expected, "".join(body))
             self.assertIn(needle.format(*tip), "".join(body))
+        # Beating the average is the good side: the dial's ticks and arc turn green from 100% (straight up) on,
+        # where they used to be a red "redline" from 150%
+        body = []
+        pa.waka_today_gauge(body, 118, prior + [day(today, 75)], today)
+        text = "".join(body)
+        self.assertEqual(text.count(f'stroke="{pa.ABOVE_AVERAGE}" stroke-width'), 22)  # 21 ticks for 100%..200%, plus the arc
+        self.assertIn(f'<path d="M360.0 114.0 A62 62 0 0 1 422 176" fill="none" stroke="{pa.ABOVE_AVERAGE}"', text)
+        self.assertNotIn('stroke="#e5484d"', text)
         # A first active day has nothing to compare with: no dial, no percentage
         body = []
         self.assertEqual(pa.waka_today_gauge(body, 118, [day(today, 30)], today), 178)

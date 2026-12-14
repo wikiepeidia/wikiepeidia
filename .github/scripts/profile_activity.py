@@ -314,14 +314,17 @@ def rainbow_heat(needle_from, needle_to, needle_y):
             f'@media (prefers-color-scheme: dark) {{ {shades("dark")} }}</style>')
 
 
+ABOVE_AVERAGE = "#2da44e"  # GitHub's success green: past 100% of the daily average on the WakaTime dial
+
+
 def heat(ratio, theme):
     cold, hot, overload = HEAT[theme]
     # Squared so a quiet day (30-40%) still reads as blue rather than already drifting to purple.
     return mix(cold, hot, max(ratio, 0) ** 2) if ratio <= 1 else mix(hot, overload, min(ratio - 1, 1))
 
 
-def dial(cx, cy, fraction, labels, zone_color, needle="needle"):
-    """Semicircle tachometer, radius 62: needle at fraction (0-1), last quarter in zone_color."""
+def dial(cx, cy, fraction, labels, zone_color, needle="needle", zone_from=30):
+    """Semicircle tachometer, radius 62: needle at fraction (0-1), ticks from step zone_from (of 40) on in zone_color."""
     radius = 62
     parts = [f'<path d="M{cx - radius} {cy}A{radius} {radius} 0 0 1 {cx + radius} {cy}" '
              'fill="none" class="gauge" stroke-width="2.5"/>']
@@ -329,13 +332,13 @@ def dial(cx, cy, fraction, labels, zone_color, needle="needle"):
         theta = math.pi * (1 - step / 40)
         cos, sin = math.cos(theta), math.sin(theta)
         inner = radius - (11 if step % 5 == 0 else 6)
-        stroke = zone_color if step >= 30 else "#8995a6"
+        stroke = zone_color if step >= zone_from else "#8995a6"
         parts.append(f'<line x1="{cx + inner*cos:.1f}" y1="{cy - inner*sin:.1f}" '
                      f'x2="{cx + radius*cos:.1f}" y2="{cy - radius*sin:.1f}" stroke="{stroke}" '
                      f'stroke-width="{2.5 if step % 5 == 0 else 1.2}" stroke-linecap="round"/>')
         if step in labels:
             parts.append(label(f"{cx + 37*cos:.1f}", f"{cy - 37*sin + 4:.1f}", labels[step], "meta", "middle"))
-    zone, tip = math.pi / 4, math.pi * (1 - min(max(fraction, 0), 1))
+    zone, tip = math.pi * (1 - zone_from / 40), math.pi * (1 - min(max(fraction, 0), 1))
     parts.extend([
         f'<path d="M{cx + radius*math.cos(zone):.1f} {cy - radius*math.sin(zone):.1f} '
         f'A{radius} {radius} 0 0 1 {cx + radius} {cy}" fill="none" stroke="{zone_color}" '
@@ -798,13 +801,14 @@ def waka_today_gauge(body, y, days, today, as_of=None):
     change = (f"{'↑' if delta > 0 else '↓'} {delta_str}% {'increase' if delta > 0 else 'decrease'}"
               if delta else "At your daily average")
     week = active + ([seconds] if seconds > 0 else [])
-    # The dial reads the same percentage: 0-200% of the daily average, 100% straight up, redline past 150%.
+    # The dial reads the same percentage: 0-200% of the daily average, 100% straight up, green past 100%
+    # (beating the average is the good side, not a redline).
     # Past 200% the needle stays pinned and the text says so; text and needle take the heat colour.
     status = f"OVERLOAD  ·  {pct_str}% of average" if ratio > 2 else f"{pct_str}% of your daily average"
     colour = rainbow_heat(360, 412, y+58) if ratio > 2 else themed("heat", heat(ratio, "light"), heat(ratio, "dark"))
     body.extend([colour,
-                 *dial(360, y+58, min(ratio, 2) / 2, {step: step * 5 for step in range(0, 41, 10)}, "#e5484d",
-                       needle="heat-line"),
+                 *dial(360, y+58, min(ratio, 2) / 2, {step: step * 5 for step in range(0, 41, 10)}, ABOVE_AVERAGE,
+                       needle="heat-line", zone_from=20),
                  label(360, y+84, status, "comparison heat", "middle", max_width=_fit_width(status, 15, 216)),
                  label(18, y+66, change, "comparison heat", max_width=_fit_width(change, 15, 212)),
                  label(18, y+88, f"Daily average {duration(sum(week) / len(week))}", "meta")])
