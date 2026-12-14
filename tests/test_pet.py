@@ -5,6 +5,7 @@ import random
 import re
 import sys
 import tempfile
+import time
 import unittest
 import xml.etree.ElementTree as ET
 from decimal import Decimal
@@ -215,6 +216,54 @@ class TestRankXP(unittest.TestCase):
         self.assertEqual(asked, [("wikiepeidia", first["checked"])])
         self.assertEqual(second["xp"] - first["xp"], int(7 * 3 * pet.stats_multiplier(owner)))
 
+    def run_owner(self, saved, stats, since):
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with patch.object(pet.subprocess, "run") as run:
+                    run.return_value.returncode = 0 if saved else 1
+                    run.return_value.stdout = json.dumps(saved or {}).encode()
+                    pet.main(stats=stats, since=since)
+                return json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+
+    def test_failed_review_lookup_keeps_the_checkpoint_for_a_retry(self):
+        owner = (500, 10, 10, 30, 5, 1)
+        full = lambda login, full=True: ("C", 100.0, owner, "full")  # noqa: E731
+        first = self.run_owner(None, full, lambda *a: self.fail("first run asks nothing"))
+        recent = dict(first, checked=time.strftime(pet.STAMP, time.gmtime(time.time() - 6 * 3600)))
+        # Outage: no review XP this run, and the checkpoint stays put so the next run covers the gap
+        after_outage = self.run_owner(recent, full, lambda *a: None)
+        self.assertEqual((after_outage["checked"], after_outage["xp"]), (recent["checked"], recent["xp"]))
+        asked = []
+        recovered = self.run_owner(after_outage, full, lambda login, iso, until: asked.append(iso) or 5)
+        self.assertEqual(asked, [recent["checked"]])
+        self.assertEqual(recovered["xp"] - recent["xp"], int(5 * 3 * pet.stats_multiplier(owner)))
+        self.assertNotEqual(recovered["checked"], recent["checked"])
+        # Over a year since the last check, or a garbled checkpoint: GitHub can't answer, so fall back and move on
+        for stale in ("2020-01-01T00:00:00Z", "not a date"):
+            moved = self.run_owner(dict(first, checked=stale), full, lambda *a: None)
+            self.assertNotEqual(moved["checked"], stale)
+
+    def test_owner_estimate_saves_real_commits_not_the_scaled_ones(self):
+        raw = (100, 3, 2, 1, 4, 5)
+        user = {"followers": {"totalCount": 5}, "pullRequests": {"totalCount": 3}, "issues": {"totalCount": 2},
+                "contributionsCollection": {"totalCommitContributions": 100, "totalPullRequestReviewContributions": 1},
+                "repositories": {"nodes": [{"stargazerCount": 4}]}}
+        with patch.object(pa, "profile_rank", side_effect=RuntimeError("504")), \
+                patch.object(pa, "graphql_user", return_value=user):
+            state = self.run_owner(None, pet.fetch_stats, lambda *a: None)
+        self.assertEqual(state["seen"], list(raw))  # 100 commits, not 400
+        graded = (400, 3, 2, 1, 4, 5)
+        self.assertEqual(state["rank"], pa.readme_rank(*graded))
+        units = sum(c * xp for c, xp in zip(raw, pet.ACTIVITY_XP))
+        self.assertEqual(state["xp"], int(units * pet.multiplier(pa.rank_score(*graded), raw)))
+        # A later full lookup with the real all-time total just pays the difference
+        later = self.run_owner(state, lambda login, full=True: ("B", 60.0, (130, 3, 2, 1, 4, 5), "full"), lambda *a: 0)
+        self.assertEqual(later["seen"][0], 130)
+
     def test_visitors_pay_their_own_rank(self):
         state = new_pet()
         reply = pet.apply(state, "legend", "feed", 0, stats("S", 1))
@@ -331,15 +380,15 @@ class TestRankXP(unittest.TestCase):
             quick.assert_not_called()
             full.assert_called_once_with("ok")
         with patch.object(pa, "profile_rank", side_effect=boom), patch.object(pa, "graphql_user", return_value=quick_user):
-            # 321 commits this year count as 1,284 in the all-time formula: the grade github-stats-extended's
-            # default card (last year's commits, median 250) gives the same numbers
-            counts = [321 * 4, 9, 2, 5, 42, 4]
-            self.assertEqual(pa.readme_rank(*counts), "B")
-            self.assertEqual(pet.fetch_stats("slow"), (pa.readme_rank(*counts), pa.rank_score(*counts), counts, "estimate"))
+            # 321 commits this year count as 1,284 when grading (github-stats-extended's default card: last
+            # year's commits, median 250), but the activity reported back stays 321: they're real commits
+            counts, graded = [321, 9, 2, 5, 42, 4], (321 * 4, 9, 2, 5, 42, 4)
+            self.assertEqual(pa.readme_rank(*graded), "B")
+            self.assertEqual(pet.fetch_stats("slow"), ("B", pa.rank_score(*graded), counts, "estimate"))
             state = new_pet()
             reply = pet.apply(state, "slow", "feed", 0, pet.fetch_stats("slow"))
             self.assertIn("estimated from a quick lookup", reply)
-            self.assertEqual(state["xp"], int(10 * pet.multiplier(pa.rank_score(*counts), counts)))
+            self.assertEqual(state["xp"], int(10 * pet.multiplier(pa.rank_score(*graded), counts)))
         # Both lookups fail, or the user doesn't exist (GraphQL gives user: null): base XP, never a crash
         for quick in (boom, TypeError("'NoneType' object is not subscriptable")):
             with patch.object(pa, "profile_rank", side_effect=boom), patch.object(pa, "graphql_user", side_effect=quick):
@@ -589,13 +638,12 @@ class TestRankXP(unittest.TestCase):
         return (pet.YEAR_COMMITS_SCALE * counts[0], *counts[1:])
 
     def owner_level(self, counts):
-        counts = self.scaled(counts)
         units = sum(c * xp for c, xp in zip(counts, pet.ACTIVITY_XP))
-        return pet.level(int(units * pet.multiplier(pa.rank_score(*counts), counts)))
+        return pet.level(int(units * pet.multiplier(pa.rank_score(*self.scaled(counts)), counts)))
 
     def test_real_accounts_spread_across_the_realistic_stages(self):
         found = {login: pet.stage(self.owner_level(c))[1] for login, c in self.TOP_ACCOUNTS.items()}
-        expect = {"chuchoagaran": "Feature", "wikiepeidia": "Hive of Cron Jobs", "ruanyf": "Open Source Shark",
+        expect = {"chuchoagaran": "Known Issue", "wikiepeidia": "Rewrite in Rust", "ruanyf": "Open Source Shark",
                   "karpathy": "Open Source Shark", "torvalds": "Rogue AGI", "yyx990803": "Dyson Sphere Datacenter",
                   "antfu": "Multiverse Monorepo", "sindresorhus": "Omniscient Linter",
                   "kentcdodds": "Multiverse Monorepo"}
@@ -604,7 +652,7 @@ class TestRankXP(unittest.TestCase):
         # cosmology (Black Hole of Tech Debt and up) stays out of reach
         best = max(self.TOP_ACCOUNTS.values(), key=self.owner_level)
         top = self.scaled(best)
-        xp = 10 * self.owner_level(best) ** 2 + 100 * int(10 * pet.multiplier(pa.rank_score(*top), top))
+        xp = 10 * self.owner_level(best) ** 2 + 100 * int(10 * pet.multiplier(pa.rank_score(*top), best))
         self.assertEqual(pet.stage(pet.level(xp))[1], "Omniscient Linter")
         self.assertLess(pet.level(xp), 10**33)
         self.assertNotIn(pet.stage(pet.level(xp))[1], {"Black Hole of Tech Debt", "Googol-Deep Recursion"})
