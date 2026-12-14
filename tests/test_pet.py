@@ -23,7 +23,7 @@ import profile_activity as pa  # noqa: E402
 from html import escape as escape_xml  # noqa: E402
 
 REAL_ROLL = pet.roll
-_average = patch.object(pet, "roll", lambda lo, hi, n=1: n * (lo + hi) // 2)
+_average = patch.object(pet, "roll", lambda lo, hi, n=1: n * ((lo + hi) // 2))
 
 
 def setUpModule():
@@ -813,12 +813,13 @@ class TestRandomXP(unittest.TestCase):
         self.addCleanup(real.stop)
         random.seed(423)
 
-    def test_ranges_are_centred_on_the_old_fixed_xp(self):
-        # Same average as before, so the level pace doesn't change; even sums keep the average an exact int
+    def test_ranges_sit_on_the_old_fixed_xp_and_never_roll_zero(self):
+        # The old fixed amounts, so the level pace stays about the same; nothing ever rolls 0
         self.assertEqual(pet.VISIT_XP, {"feed": 10, "play": 5})
         self.assertEqual(pet.ACTIVITY_XP, (1, 5, 3, 3, 10, 20))
+        self.assertEqual(pet.ACTIVITY_ROLL[0], (1, 2))  # a commit
         for lo, hi in [*pet.VISIT_ROLL.values(), *pet.ACTIVITY_ROLL]:
-            self.assertTrue(0 <= lo < hi and (lo + hi) % 2 == 0, (lo, hi))
+            self.assertTrue(1 <= lo < hi, (lo, hi))
 
     def test_every_roll_stays_in_range_and_every_face_comes_up(self):
         for lo, hi in [*pet.VISIT_ROLL.values(), *pet.ACTIVITY_ROLL]:
@@ -835,6 +836,7 @@ class TestRandomXP(unittest.TestCase):
                 got = pet.roll(1, 39, n)
                 self.assertGreaterEqual(got, rolled * 1 + rest * 20)
                 self.assertLessEqual(got, rolled * 39 + rest * 20)
+                self.assertGreaterEqual(pet.roll(1, 2, n), n)  # every commit pays at least 1
         # A thousand dice land close to their average: a big first check isn't a lottery
         self.assertAlmostEqual(pet.roll(1, 39, 10**6) / 10**6, 20, delta=0.05)
 
@@ -883,12 +885,13 @@ class TestRandomXP(unittest.TestCase):
             results.add(gained)
             self.assertEqual(pet.grow(state, counts, 100), 0)  # nothing new: no free rolls
         self.assertGreater(len(results), 20)
-        # A single commit is a 0, 1 or 2 roll: sometimes it pays nothing, which is part of the fun
+        # A single commit rolls 1 or 2: never 0
         state = new_pet()
         pet.grow(state, counts, 100)
         one_more = (11, 3, 2, 4, 5, 1)
         seen = {pet.grow(dict(state, seen=list(counts)), one_more, 100) for _ in range(200)}
-        self.assertEqual(seen, {int(r * pet.stats_multiplier(one_more)) for r in (0, 1, 2)})
+        self.assertEqual(seen, {int(r * pet.stats_multiplier(one_more)) for r in (1, 2)})
+        self.assertNotIn(0, seen)
 
     def test_seeded_runs_repeat_exactly(self):
         def run():
