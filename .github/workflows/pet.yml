@@ -24,6 +24,16 @@ jobs:
       contents: write
       issues: write
     steps:
+      # New issues start as "Backlog" (GitHub issue statuses); show at once that the pet bot has it
+      - name: Tag the pet issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label pet
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" -f status="In progress" --silent || true
+
       - uses: actions/checkout@v7
 
       - name: Skip backup schedule if pet-output is still fresh
@@ -66,5 +76,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           jq -c '.[]' pet-replies.json | while read -r row; do
+            gh issue edit "$(jq -r '.[0]' <<<"$row")" --repo "$GITHUB_REPOSITORY" --add-label pet
             gh issue close "$(jq -r '.[0]' <<<"$row")" --repo "$GITHUB_REPOSITORY" --comment "$(jq -r '.[1]' <<<"$row")"
           done
