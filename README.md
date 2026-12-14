@@ -9,6 +9,8 @@ Here are some ideas to get you started
 * 🌍  Location: Việt Nam
 * 🖥️  See my portfolio at [canva]
 * ✉️  You can contact me at [phamtheminh2409@gmail.com](mailto:phamtheminh2409@gmail.com)
+* 🌐  You can view my GitHub page at [wikiepeidia.github.io](https://wikiepeidia.github.io)
+* 📚  You can read more about this repo at [DeepWiki](https://deepwiki.com/wikiepeidia/wikiepeidia)
 * 🧠  I'm currently learning programming and stuffs
 * 👥  I'm looking to collaborate on projects
 
@@ -20,6 +22,12 @@ Here are some ideas to get you started
 </picture>
 
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote.svg" alt="Daily AI-generated programming quote" />
+
+## Pet
+
+<a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood and who fed it last" /></a>
+
+It's a bug. Feed it enough and it becomes a feature. [🍖 Feed it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&body=Just+press+Create+%F0%9F%8D%96) or [🎾 play with it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&body=Just+press+Create+%F0%9F%8E%BE): this opens an issue, and a bot updates the pet and closes it.
 
 ## GitHub Stats
 
@@ -215,12 +223,6 @@ Here are some ideas to get you started
     <a href="https://www.king.com/game/petrescue"><img src="images/games/pet-rescue-saga-rare.svg" alt="Pet Rescue Saga (rarely used)" title="Pet Rescue Saga (rarely used)" width="32" height="32"></a>
   </td></tr>
 </table>
-
-## Pet
-
-<a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood and who fed it last" /></a>
-
-It's a bug. Feed it enough and it becomes a feature. [🍖 Feed it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&body=Just+press+Create+%F0%9F%8D%96) or [🎾 play with it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&body=Just+press+Create+%F0%9F%8E%BE): this opens an issue, and a bot updates the pet and closes it.
 
 ## Support Me
 
