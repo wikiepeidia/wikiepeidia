@@ -431,6 +431,13 @@ def grade_dial(cx, cy, rank, within):
     return parts
 
 
+# Heatmap levels, quiet to on fire. Light mode darkens as it heats up; dark mode glows brighter (white-hot amber).
+EMBER = {"light": ("#fdba74", "#f97316", "#dc2626", "#9f1239"), "dark": ("#7c2d12", "#c2410c", "#f97316", "#fbbf24")}
+EMBER_STYLE = ("<style>" + " ".join(f".e{i} {{ fill: {c} }}" for i, c in enumerate(EMBER["light"])) +
+               " @media (prefers-color-scheme: dark) { " +
+               " ".join(f".e{i} {{ fill: {c} }}" for i, c in enumerate(EMBER["dark"])) + " }</style>")
+
+
 def render_rank_streak(history, joined, today, rank, counts=None):
     total = run = current = longest = 0
     best_end = None
@@ -461,7 +468,6 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         body.append(f'<line x1="18" y1="{top - 34}" x2="462" y2="{top - 34}" class="divider"/>')
     else:
         top = 200
-    vivid = longest_color
     # A record in progress (current = longest) turns both bars rainbow. Otherwise the record keeps the tier
     # colour and the current bar warms from slate toward it as it closes in.
     if current and current >= longest:
@@ -498,19 +504,21 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         f'<rect class="stat-strip" x="{462 - chip_w:.1f}" y="{top - 20}" width="{chip_w:.1f}" height="24" rx="12"/>',
         label(462 - chip_w / 2, top - 4, status, "stat-label", "middle"),
     ])
-    # Last 30 days as a heatmap row in the tier colour, brighter on busier days; today is outlined.
+    # Last 30 days in our own "ember" scale (not GitHub green): busier days burn hotter, today is outlined.
     heat_y = top + 92
     window = [today - timedelta(days=29 - i) for i in range(30)]
     counts_30 = [history.get(day, 0) for day in window]
     peak = max(counts_30) or 1
     active = sum(count > 0 for count in counts_30)
-    body.extend([label(18, heat_y, "Last 30 days", "stat-label"),
+    body.extend([EMBER_STYLE, label(18, heat_y, "Last 30 days", "stat-label"),
+                 label(180, heat_y, "quiet", "stat-label", "end"),
+                 *(f'<rect x="{186 + 14 * i}" y="{heat_y - 9}" width="10" height="10" rx="2" class="e{i}"/>'
+                   for i in range(4)),
+                 label(244, heat_y, "on fire", "stat-label"),
                  label(462, heat_y, f"{active} of 30 days active", "stat-label", "end")])
     for i, count in enumerate(counts_30):
-        x = 18 + i * 14.8
-        fill = f'fill="{vivid}" fill-opacity="{(0.4, 0.6, 0.8, 1)[min(3, (4 * count - 1) // peak)]}"' if count \
-            else 'class="track"'
-        body.append(f'<rect x="{x:.1f}" y="{heat_y + 8}" width="12" height="12" rx="3" {fill}/>')
+        level = f"e{min(3, (4 * count - 1) // peak)}" if count > 0 else "track"
+        body.append(f'<rect x="{18 + i * 14.8:.1f}" y="{heat_y + 8}" width="12" height="12" rx="3" class="{level}"/>')
     body.append(f'<rect x="{18 + 29 * 14.8 - 1.5:.1f}" y="{heat_y + 6.5}" width="15" height="15" rx="4" fill="none" '
                 'class="strip-accent-line" stroke-width="1.5"/>')
     # Recessed summary strip for the best-streak date window and rolling daily pace.
