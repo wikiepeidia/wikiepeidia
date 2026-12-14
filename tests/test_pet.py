@@ -23,15 +23,20 @@ import profile_activity as pa  # noqa: E402
 from html import escape as escape_xml  # noqa: E402
 
 REAL_ROLL = pet.roll
+REAL_LEVEL_BONUS = pet.level_bonus
 _average = patch.object(pet, "roll", lambda lo, hi, n=1: n * ((lo + hi) // 2))
+_no_bonus = patch.object(pet, "level_bonus", lambda lv: pet.BONUS_ONE)
 
 
 def setUpModule():
-    # Most tests pin exact XP, so there the dice always land on the average; TestRandomXP rolls for real
+    # Most tests pin exact XP, so there the dice always land on the average and the level bonus stays ×1;
+    # TestRandomXP rolls for real and TestLevelBonus pays the real bonus
     _average.start()
+    _no_bonus.start()
 
 
 def tearDownModule():
+    _no_bonus.stop()
     _average.stop()
 
 
@@ -330,7 +335,8 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("couldn't read", replies[4])
         mult = pet.times(pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2)))
         self.assertIn('<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier', svg)
-        self.assertIn(f'class="value" x="507" y="155">{mult}<', svg)  # the XP multiplier tile
+        x = pet.TILES_X + 10 + 3 * (pet.TILE_W + pet.TILE_GAP)
+        self.assertIn(f'class="value" x="{x}" y="{pet.TILES_Y + 37}">{mult}<', svg)  # the XP multiplier tile
         self.assertIn("Last 4 visitors", svg)
         self.assertRegex(svg, r">[\d,]+ XP to level [\d,]+<")
 
@@ -548,18 +554,18 @@ class TestRankXP(unittest.TestCase):
             svg = pet.render(dict(new_pet(), xp=xp, feeds=3, plays=12), 0)
             where = f'x="{x}" y="{y}"' if x is not None else f'y="{y}"'
             return re.search(where + r'[^>]*>([^<]*)<', svg)[1]
-        tile = lambda i: 138 + (pet.TILE_W + pet.TILE_GAP) * i  # noqa: E731
+        tile = lambda i: pet.TILES_X + 10 + (pet.TILE_W + pet.TILE_GAP) * i  # noqa: E731
         # The bar's label is what's left of this level, the line under it is progress inside the level,
         # and the tiles hold the totals: Total XP farmed, fed, played, multiplier
         self.assertEqual(text(1_846_901, 86, 440), "2,099 XP to level 430")
         self.assertEqual(text(1_846_901, 106), "Level 429 progress: 6,491 / 8,590 XP")
-        self.assertEqual([text(1_846_901, 155, tile(i)) for i in range(4)], ["1,846,901", "3", "12", "×1.0"])
-        self.assertEqual([text(0, 135, tile(i)) for i in range(4)],
-                         ["Total XP farmed", "🍖 Fed", "🎾 Played", "XP multiplier"])
+        self.assertEqual([text(1_846_901, pet.TILES_Y + 37, tile(i)) for i in range(5)], ["1,846,901", "3", "12", "×1.0", "×1.000"])
+        self.assertEqual([text(0, pet.TILES_Y + 17, tile(i)) for i in range(5)],
+                         ["Total XP farmed", "🍖 Fed", "🎾 Played", "XP multiplier", "Level bonus"])
         self.assertEqual((text(0, 86, 440), text(0, 106)), ("10 XP to level 1", "Level 0 progress: 0 / 10 XP"))
         # Exact up to 10^12, then readable names; what's left is always there (Codex: 10^12 still has 1,479,840)
         self.assertEqual(text(10**12, 86, 440), "1,479,840 XP to level 316,228")
-        self.assertEqual(text(10**12, 155, tile(0)), "1 Trillion")
+        self.assertEqual(text(10**12, pet.TILES_Y + 37, tile(0)), "1 Trillion")
         self.assertEqual(text(10**18, 86, 440), "6,218,062,890 XP to the next level")
         self.assertTrue(text(10 * (10**3003) ** 2, 86, 440).endswith("XP to the next level"))
         for xp in (10**30, 10**700, 10 * (10**3003) ** 2 - 1):
@@ -570,13 +576,14 @@ class TestRankXP(unittest.TestCase):
                               seen=[10**30] * 6), 0)
         tiles = [tuple(map(float, t)) for t in
                  re.findall(r'<rect class="tile" x="([\d.]+)" y="([\d.]+)" width="(\d+)" height="(\d+)"', svg)]
-        self.assertEqual(len(tiles), 4)
-        self.assertEqual(tiles[0][0], 128.5)  # lined up with the title, bar and text above
+        self.assertEqual(len(tiles), 5)
+        self.assertEqual(tiles[0][0], 26.5)  # lined up with the divider and the visitor grid below
         self.assertLessEqual(tiles[-1][0] + tiles[-1][2], 614.5)  # inside the divider's right end
+        self.assertGreaterEqual(tiles[0][1], 122)  # under the pet emoji, whose baseline is y=108
         for (x, _, w, _), nxt in zip(tiles, tiles[1:]):
             self.assertEqual(nxt[0] - (x + w), pet.TILE_GAP + 1)
         # Huge values are squeezed into their tile, never spilling into the next one
-        for _, fit in re.findall(r'<text class="value" x="(\d+)" y="155"(?: textLength="(\d+)")?', svg):
+        for _, fit in re.findall(rf'<text class="value" x="(\d+)" y="{pet.TILES_Y + 37}"(?: textLength="(\d+)")?', svg):
             if fit:
                 self.assertLessEqual(int(fit), pet.TILE_W - 20)
         self.assertIn(".tile { fill: #161b22; stroke: #30363d }", pet.STYLE)  # its own dark step, not a flip
@@ -604,7 +611,7 @@ class TestRankXP(unittest.TestCase):
                 as_int = lambda v: int(v.replace(",", ""))  # noqa: E731
                 left = as_int(re.search(r">([\d,]+) XP to level ", svg)[1])
                 into, span = map(as_int, re.search(r">Level [\d,]+ progress: ([\d,]+) / ([\d,]+) XP<", svg).groups())
-                total = as_int(re.search(r'class="value" x="138" y="155"[^>]*>([\d,]+)<', svg)[1])
+                total = as_int(re.search(rf'class="value" x="{pet.TILES_X + 10}" y="{pet.TILES_Y + 37}"[^>]*>([\d,]+)<', svg)[1])
                 self.assertEqual((total, into, span, into + left), (xp, xp - low, high - low, high - low))
                 self.assertGreater(left, 0)
                 width = int(re.search(r'<rect class="bar" x="128" y="76" width="(\d+)"', svg)[1])
@@ -615,7 +622,7 @@ class TestRankXP(unittest.TestCase):
         svg = pet.render(state, 0)
         self.assertIn('<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; '
                       "visitors bring their own rank<", svg)
-        for y in (86, 106, 135, 155, 184):
+        for y in (86, 106, pet.TILES_Y + 17, pet.TILES_Y + 37, pet.TILES_Y + 68):
             self.assertNotRegex(svg, rf'y="{y}" textLength')  # fits at full size, nothing crushed
         self.assertNotIn("per commit, PR, star", svg)
         self.assertNotIn("rank B =", svg)  # the multiplier moves with every stat; the grade alone misleads
@@ -958,6 +965,94 @@ class TestRandomXP(unittest.TestCase):
                 pet.apply(state, f"v{i}", "play" if i % 2 else "feed", i, stats("B", 30))
             return state["xp"]
         self.assertEqual(run(), run())
+
+
+class TestLevelBonus(unittest.TestCase):
+    """Higher levels pay a bonus on every XP gain: 1 + lv/1,000 + lv²/10^10."""
+
+    def setUp(self):
+        real = patch.object(pet, "level_bonus", REAL_LEVEL_BONUS)
+        real.start()
+        self.addCleanup(real.stop)
+
+    def test_bonus_hits_the_numbers_asked_for(self):
+        # ~×1.429 at level 429 (today's pet) and ~×100 Million at a billion
+        for lv, text in ((0, "×1.000"), (1, "×1.001"), (429, "×1.429"), (430, "×1.430"), (1_000, "×2.000"),
+                         (9_999, "×11.009"), (10**6, "×1,101.000"), (10**6 + 1, "×1,101.001"),
+                         (10**9, "×101,000,001.0"), (10**9 + 1, "×101,000,001.2"), (10**12, "×100 Trillion")):
+            with self.subTest(lv=lv):
+                self.assertEqual(pet.bonus_text(lv), text)
+        self.assertEqual(pet.level_bonus(0), pet.BONUS_ONE)
+        # Never shrinks as the level climbs, and stays an exact int even at astronomic levels
+        levels = [0, 1, 2, 429, 430, 10**6, 10**9, 10**30, 10**3000]
+        bonuses = [pet.level_bonus(lv) for lv in levels]
+        self.assertEqual(bonuses, sorted(bonuses))
+        self.assertTrue(all(type(b) is int for b in bonuses))
+        self.assertTrue(pet.bonus_text(10**3000).startswith("×"))
+
+    def test_every_level_up_shows_a_bigger_bonus(self):
+        # The user's rule: level N+1 must never show the same bonus as level N
+        def shown(text):
+            return float(text[1:].replace(",", ""))
+        rng = random.Random(123)
+        levels = list(range(0, 3000)) + [rng.randrange(10**rng.randint(3, 11)) for _ in range(3000)]
+        levels += [10**k + d for k in range(3, 12) for d in (-2, -1, 0, 1)]
+        for lv in levels:
+            a, b = pet.bonus_text(lv), pet.bonus_text(lv + 1)
+            if pet.level_bonus(lv + 1) >= 10**12 * pet.BONUS_ONE:
+                continue  # named numbers, checked below
+            with self.subTest(lv=lv):
+                self.assertNotEqual(a, b)
+                self.assertLess(shown(a), shown(b))
+        # Past ×10^12 the card names the number ("1.5 Tresvigintillion"), just as it names the level itself
+        # ("123 Duodecillion" for both N and N+1), so the change is too small to print; the bonus itself still
+        # grows by at least 0.001 every level, exactly, all the way up
+        du = 123 * 10**39
+        for lv in (10**11, du, du + 1, 10**100, 10**3000):
+            with self.subTest(lv=lv):
+                self.assertGreaterEqual(pet.level_bonus(lv + 1) - pet.level_bonus(lv), pet.BONUS_ONE // 1000)
+        self.assertEqual(pet.bonus_text(du), "×1.5 Tresvigintillion")
+
+    def test_visits_pay_the_bonus_of_the_level_before_the_visit(self):
+        state = dict(new_pet(), xp=1_846_901)  # level 429
+        reply = pet.apply(state, "alice", "feed", 0)  # rolls the average, 10, with no stats (×1)
+        self.assertEqual(state["xp"], 1_846_901 + 10 * pet.level_bonus(429) // pet.BONUS_ONE)  # +14
+        self.assertIn("+14 XP", reply)
+        self.assertIn("The pet's level 429 bonus adds ×1.429 on top.", reply)
+        # A rank-S visitor at level 1 billion: the roll × their multiplier × ~101 Million
+        state = dict(new_pet(), xp=10 * 10**18)
+        pet.apply(state, "legend", "play", 0, stats("S", 1))
+        self.assertEqual(state["xp"] - 10 * 10**18, int(5 * pet.multiplier(1)) * pet.level_bonus(10**9) // pet.BONUS_ONE)
+
+    def test_owner_activity_pays_the_bonus_too(self):
+        counts = (10, 0, 0, 0, 0, 0)
+        low, high = new_pet(), dict(new_pet(), xp=10 * 10**12)  # level 0 and level a million
+        a, b = pet.grow(low, counts, 100), pet.grow(high, counts, 100)
+        self.assertEqual(b, a * pet.level_bonus(10**6) // pet.BONUS_ONE)
+        self.assertEqual(pet.bonus_text(10**6), "×1,101.000")
+
+    def test_card_shows_the_level_bonus_tile(self):
+        svg = pet.render(dict(new_pet(), xp=1_846_901), 0)
+        x = pet.TILES_X + 10 + 4 * (pet.TILE_W + pet.TILE_GAP)
+        self.assertIn(f'<text class="key" x="{x}" y="{pet.TILES_Y + 17}">Level bonus<', svg)
+        self.assertIn(f'<text class="value" x="{x}" y="{pet.TILES_Y + 37}">×1.429<', svg)
+
+    def test_stress_the_bonus_never_breaks_growth(self):
+        # Hundreds of visits and checks from level 0 upward: XP only rises, every gain is at least
+        # the gain without the bonus, and the card keeps rendering
+        rng = random.Random(7)
+        state = new_pet()
+        for i in range(400):
+            before = state["xp"]
+            lv = pet.level(before)
+            who = rng.choice([None, stats("C", 90), stats("A", 8), stats("S", 0.5)])
+            pet.apply(state, f"v{i}", rng.choice(["feed", "play"]), i, who)
+            gained = state["xp"] - before
+            self.assertGreaterEqual(gained, int(pet.VISIT_XP["play"] * (pet.multiplier(who[1], who[2]) if who else 1)))
+            self.assertGreaterEqual(pet.level(state["xp"]), lv)
+        svg = pet.render(state, 0)
+        ET.fromstring(svg)
+        self.assertIn("Level bonus", svg)
 
 
 if __name__ == "__main__":
