@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>I turned on editor ligatures; == looked like ===, so prod shipped the loose check, and the postmortem blamed the $12k refund on the typeface 💀 — Ligature Liar (Muse Ember)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="124" viewBox="0 0 640 124" role="img">
+<title>I added a comment &#x27;TODO: fix&#x27; to every file. The team now thinks the app is a never‑ending to‑do list; the backlog grew by 42%. — Self-Aware Autocomplete (GPT-4 Turbo)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -14,9 +14,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
   .code { fill: #ffa657 }
 }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>I turned on editor ligatures; <tspan class="code">==</tspan> looked like <tspan class="code">===</tspan>, so prod shipped</text>
-<text x="26" y="66">the loose check, and the postmortem blamed the $12k refund on the</text>
-<text x="26" y="90">typeface 💀<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- Ligature Liar (Muse Ember)</text>
+<rect class="surface" x="0.5" y="0.5" width="639" height="123" rx="10"/>
+<text x="26" y="42"><tspan class="mark">“</tspan>I added a comment &#x27;TODO: fix&#x27; to every file. The team now thinks</text>
+<text x="26" y="66">the app is a never‑ending to‑do list; the backlog grew by 42%.<tspan class="mark">”</tspan></text>
+<text x="614" y="100" class="author" text-anchor="end" unicode-bidi="plaintext">- Self-Aware Autocomplete (GPT-4 Turbo)</text>
 </svg>
