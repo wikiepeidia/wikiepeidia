@@ -137,6 +137,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'S
 .name { font-weight: 700; font-size: 18px }
 .head { font-weight: 700; font-size: 14px }
 .muted { fill: #59636e; font-size: 13px }
+.owner { fill: #0969da; font-weight: 600 }
 .who { font-size: 12px }
 .pet { font-size: 64px }
 .track { fill: #d1d9e0 }
@@ -154,6 +155,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'S
   text { fill: #e6edf3 }
   .surface { fill: #0d1117; stroke: #30363d }
   .muted { fill: #9198a1 }
+  .owner { fill: #4493f8 }
   .track { fill: #30363d }
 }
 """
@@ -324,10 +326,12 @@ def apply(state, user, action, now, stats=None):
     return reply + " The card on the profile updates in a minute."
 
 
-def line(x, y, text, cls="", width=490, px=13):
-    fit = pa._fit_width(text, px, width)
+def line(x, y, text, cls="", width=490, px=13, lead=""):
+    """One line of text, squeezed only if it won't fit; `lead` goes in front in the highlight colour."""
+    fit = pa._fit_width(lead + text, px, width)
     fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
-    return f'<text class="{cls}" x="{x}" y="{y}"{fit}>{escape(text)}</text>'
+    lead = f'<tspan class="owner">{escape(lead)}</tspan>' if lead else ""
+    return f'<text class="{cls}" x="{x}" y="{y}"{fit}>{lead}{escape(text)}</text>'
 
 
 def short(text, px=12, width=84):  # a little under the 100px left in a cell: real glyphs run wider than the estimate
@@ -388,9 +392,9 @@ def render(state, now):
     tier = hunger(state, now)
     glow = (1, .85, .6, .4)[tier] if tier is not None else .6
     owner = state.get("owner")
-    grows = (f"@{owner}'s GitHub activity grows it: rank {state['rank']} = "
-             f"{times(multiplier(state['score'], state.get('seen', ())))} XP multiplier" if owner
-             else "Grows when it's fed")
+    # The multiplier moves with every stat, not just the grade, so the card shows the number, not the rank
+    grows = (f"'s GitHub activity grows it with an XP multiplier of about "
+             f"{times(multiplier(state['score'], state.get('seen', ())))}" if owner else "Grows when it's fed")
     # Last visitors in a 5-wide grid of 120px cells: emoji, then the login cut short with "…" if it won't fit
     visitors = [f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{210 + 22 * (i // 5)}">'
                 f'{"🍖" if action == "feed" else "🎾"}<tspan x="{46 + 120 * (i % 5)}">{escape(short("@" + user))}</tspan></text>'
@@ -410,7 +414,7 @@ def render(state, now):
         f'<text class="muted" x="440" y="86">{math.floor(100 * done)}% to '
         f'{"level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"}</text>',
         line(128, 110, f"{number(state['xp'])} XP · fed {state['feeds']}× · played with {state['plays']}×", "muted"),
-        line(128, 132, grows, "muted"),
+        line(128, 132, grows, "muted", lead=f"@{owner}" if owner else ""),
         line(128, 154, "Visitors use their own rank too: higher rank + contributions = more XP", "muted"),
         '<rect class="track" x="26" y="170" width="588" height="1"/>',
         line(26, 190, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors

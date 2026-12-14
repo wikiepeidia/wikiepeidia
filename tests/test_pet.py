@@ -317,7 +317,7 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("rank A+", replies[1])
         self.assertIn("couldn't read", replies[4])
         mult = pet.times(pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2)))
-        self.assertIn(f"@wikiepeidia&#x27;s GitHub activity grows it: rank B = {mult} XP multiplier", svg)
+        self.assertIn(f'<tspan class="owner">@wikiepeidia</tspan>&#x27;s GitHub activity grows it with an XP multiplier of about {mult}<', svg)
         self.assertIn("Last 4 visitors", svg)
         self.assertRegex(svg, r"% to level [\d,]+<")
 
@@ -497,12 +497,16 @@ class TestRankXP(unittest.TestCase):
     def test_card_explainer_lines_read_without_squeezing(self):
         state = dict(new_pet(), owner="wikiepeidia", rank="B", score=52.85, seen=[2453, 35, 21, 60, 17, 2])
         svg = pet.render(state, 0)
-        for text in ("@wikiepeidia&#x27;s GitHub activity grows it: rank B = ×", " XP multiplier<",
+        for text in ('<tspan class="owner">@wikiepeidia</tspan>&#x27;s GitHub activity grows it with an XP multiplier of about ×',
                      "Visitors use their own rank too: higher rank + contributions = more XP"):
             self.assertIn(text, svg)
         for y in (132, 154):
             self.assertNotRegex(svg, rf'y="{y}" textLength')  # fits at full size, nothing crushed
         self.assertNotIn("per commit, PR, star", svg)
+        self.assertNotIn("rank B =", svg)  # the multiplier moves with every stat; the grade alone misleads
+        self.assertIn(".owner { fill: #0969da", pet.STYLE)  # the owner stands out, in both themes
+        self.assertIn(".owner { fill: #4493f8 }", pet.STYLE)
+        self.assertNotIn("owner", pet.render(new_pet(), 0).split("</style>")[1])  # no owner yet: plain line
 
     def test_stress_play_pays_half_a_feed_at_every_multiplier(self):
         rng = random.Random(2026)
