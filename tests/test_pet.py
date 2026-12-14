@@ -545,13 +545,40 @@ class TestRankXP(unittest.TestCase):
     def test_xp_line_shows_xp_out_of_what_the_next_level_needs(self):
         def xp_line(xp):
             return re.search(r'y="110"[^>]*>([^<]*)<', pet.render(dict(new_pet(), xp=xp), 0))[1]
-        self.assertEqual(xp_line(0), "0 / 10 XP · fed 0× · played with 0×")
-        # Level 423 needs 1,797,760 XP in total for level 424 (10 x 424²): shown as the total, not what's left
-        self.assertTrue(xp_line(1_790_512).startswith("1,790,512 / 1,797,760 XP"))
-        self.assertTrue(xp_line(10 * 10**10).startswith("100,000,000,000 / 100,002,000,010 XP"))
+        self.assertEqual(xp_line(0), "0 / 10 XP (10 to go) · fed 0× · played with 0×")
+        # Level 423 needs 1,797,760 XP in total for level 424 (10 x 424²): the total, then what's left
+        self.assertTrue(xp_line(1_790_512).startswith("1,790,512 / 1,797,760 XP (7,248 to go) · fed"))
+        self.assertTrue(xp_line(10 * 10**10).startswith("100,000,000,000 / 100,002,000,010 XP (2,000,010 to go)"))
         # Once both sides would read the same ("1 Quintillion / 1 Quintillion"), just the XP
         self.assertTrue(xp_line(10**18).startswith("1 Quintillion XP · fed"))
         self.assertTrue(xp_line(10 * (10**3003) ** 2).startswith("10 Dumillimillion XP"))
+
+    def test_bar_measures_this_level_so_a_near_total_can_still_be_75_percent(self):
+        # The live card at level 429: 99.9% of the total looks almost done, but the level spans
+        # 1,840,410..1,849,000 (8,590 XP) and 6,491 of it is done: 75%, with 2,099 to go
+        svg = pet.render(dict(new_pet(), xp=1_846_901), 0)
+        self.assertIn(">75% to level 430<", svg)
+        self.assertIn("1,846,901 / 1,849,000 XP (2,099 to go)", svg)
+
+    def test_stress_bar_percent_and_xp_to_go_agree_with_the_level_maths(self):
+        rng = random.Random(429)
+        # 69 is level 2 (40..90), 58% done: float maths used to say 57
+        cases = [0, 9, 10, 39, 40, 69, 1_840_410, 1_848_999, 1_849_000, 99_999_999_999]
+        cases += [rng.randrange(10**rng.randint(1, 11)) for _ in range(400)]
+        cases += [10 * rng.randrange(1, 300_000) ** 2 + d for d in (-1, 0, 1) for _ in range(100)]
+        for xp in cases:
+            with self.subTest(xp=xp):
+                lv = pet.level(xp)
+                low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
+                self.assertTrue(low <= xp < high)
+                svg = pet.render(dict(new_pet(), xp=xp), 0)
+                percent = int(re.search(r">(\d+)% to ", svg)[1])
+                self.assertEqual(percent, (100 * (xp - low)) // (high - low))
+                self.assertTrue(0 <= percent <= 99)
+                shown, total, left = re.search(r">([\d,]+) / ([\d,]+) XP \(([\d,]+) to go\)", svg).groups()
+                shown, total, left = (int(v.replace(",", "")) for v in (shown, total, left))
+                self.assertEqual((shown, total, shown + left), (xp, high, high))
+                self.assertGreater(left, 0)
 
     def test_card_explainer_lines_read_without_squeezing(self):
         state = dict(new_pet(), owner="wikiepeidia", rank="B", score=52.85, seen=[2453, 35, 21, 60, 17, 2])

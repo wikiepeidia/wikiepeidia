@@ -434,10 +434,11 @@ def render(state, now):
                 f'{"🍖" if action == "feed" else "🎾"}<tspan x="{46 + 120 * (i % 5)}"{tint}>'
                 f'{escape(short("@" + user))}</tspan></text>')
     visitors = [visitor(i, entry) for i, entry in enumerate(state["recent"][:RECENT])]
-    # XP out of what the next level needs in total (not what's left), exact until it's too long to read
+    # XP out of what the next level needs in total, plus what's left: the bar measures this level only (low to
+    # high), so 99.9% of the total can still be 75% of the way through the level. Exact until too long to read.
     exact = lambda value: infinite_number.format_readable(value, threshold=10**12)  # noqa: E731
-    progress = (f"{exact(state['xp'])} / {exact(high)} XP" if exact(state["xp"]) != exact(high)
-                else f"{number(state['xp'])} XP")
+    progress = (f"{exact(state['xp'])} / {exact(high)} XP ({exact(high - state['xp'])} to go)"
+                if exact(state["xp"]) != exact(high) else f"{number(state['xp'])} XP")
     # The card ends just under its last line: no visitor row, one row or two, never a blank strip
     height = (210 + 22 * ((len(visitors) - 1) // 5) if visitors else 190) + 20
     return "\n".join([
@@ -449,8 +450,8 @@ def render(state, now):
         line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
         line(128, 62, feeling, px=15),
         *meter(lv, done, glow),
-        # Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "next level"
-        f'<text class="muted" x="440" y="86">{math.floor(100 * done)}% to '
+        # Integer maths: floor(100 * 0.58) is 57 in floats. Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "next level"
+        f'<text class="muted" x="440" y="86">{100 * (state["xp"] - low) // (high - low)}% to '
         f'{"level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"}</text>',
         line(128, 110, f"{progress} · fed {state['feeds']}× · played with {state['plays']}×", "muted"),
         line(128, 132, grows, "muted", lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
