@@ -19,6 +19,7 @@ spec = importlib.util.spec_from_file_location("pet", SCRIPT)
 pet = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pet)
 import profile_activity as pa  # noqa: E402
+from html import escape as escape_xml  # noqa: E402
 
 
 def new_pet():
@@ -389,7 +390,7 @@ class TestRankXP(unittest.TestCase):
             self.assertEqual(played["xp"], int(5 * mult))
             self.assertLessEqual(abs(2 * played["xp"] - fed["xp"]), 1)  # half, give or take rounding
             self.assertEqual((played["last_fed"], played["plays"], played["feeds"]), (123, 1, 0))  # play isn't food
-            self.assertEqual(pet.mood(played, 999), pet.mood(dict(new_pet(), last_fed=123), 999))
+            self.assertEqual(pet.hunger(played, 999), pet.hunger(dict(new_pet(), last_fed=123), 999))
             for reply in (feed_reply, play_reply):
                 self.assertIn(f"give a {pet.times(mult)} multiplier", reply)
                 self.assertEqual("estimated from a quick lookup" in reply, who[3] == "estimate")
@@ -437,6 +438,52 @@ class TestRankXP(unittest.TestCase):
             valid = [i["author"]["login"] for i in issues if i["title"][5:].lower() in pet.VISIT_XP]
             self.assertEqual([r[0] for r in state["recent"]], valid[::-1][:10])
             self.assertEqual(len(re.findall(r'>[🍖🎾]<tspan', svg)), min(10, len(valid)))
+
+    def test_every_stage_has_its_own_four_moods(self):
+        self.assertEqual(set(pet.LOOKS), {name for _, _, name in pet.STAGES})
+        all_moods = [m for _, moods in pet.LOOKS.values() for m in moods]
+        self.assertEqual(len(all_moods), 4 * len(pet.STAGES))
+        self.assertEqual(len(set(all_moods)), len(all_moods))  # no stage reuses another's line
+        for name, (colour, moods) in pet.LOOKS.items():
+            self.assertRegex(colour, r"^#[0-9a-f]{6}$", name)
+            for text in moods:
+                self.assertIsNone(pa._fit_width(text, 15, 490), text)  # fits the card unsqueezed
+
+    def test_mood_follows_the_stage_and_the_hunger(self):
+        now = 10**6
+        seen = []
+        for lv, emoji, name in pet.STAGES:
+            for tier, hours in enumerate((1, 10, 30, 100)):
+                state = dict(new_pet(), xp=10 * lv * lv, last_fed=now - hours * 3600)
+                self.assertEqual(pet.hunger(state, now), tier)
+                svg = pet.render(state, now)
+                ET.fromstring(svg)
+                self.assertIn(escape_xml(pet.LOOKS[name][1][tier]), svg)
+                seen.append(pet.mood(state, now))
+        self.assertEqual(len(set(seen)), 4 * len(pet.STAGES))
+        self.assertNotIn("Full and smug", pet.mood(dict(new_pet(), xp=10 * 10**12, last_fed=now), now))
+        self.assertEqual(pet.mood(dict(new_pet(), xp=10**9), now), "Waiting for its first snack")
+
+    def test_progress_bar_takes_the_stage_colour_and_fades_toward_the_next(self):
+        now = 10**6
+        for i, (lv, emoji, name) in enumerate(pet.STAGES):
+            state = dict(new_pet(), xp=10 * lv * lv + 5, last_fed=now)
+            svg = pet.render(state, now)
+            stops = re.findall(r'<stop offset="[01]" stop-color="(#[0-9a-f]{6})"/>', svg)
+            nxt = pet.STAGES[i + 1][2] if i + 1 < len(pet.STAGES) else name
+            self.assertEqual(stops, [pet.LOOKS[name][0], pet.LOOKS[nxt][0]], name)
+            self.assertIn('fill="url(#grow)"', svg)
+        # A hungrier pet has a dimmer bar; one that was never fed sits in the middle
+        state = dict(new_pet(), xp=1000)
+        glows = []
+        for hours in (1, 10, 30, 100):
+            state["last_fed"] = now - hours * 3600
+            glows.append(float(re.search(r'fill-opacity="([\d.]+)"', pet.render(state, now))[1]))
+        self.assertEqual(glows, sorted(glows, reverse=True))
+        self.assertEqual(len(set(glows)), 4)
+        state["last_fed"] = None
+        self.assertEqual(float(re.search(r'fill-opacity="([\d.]+)"', pet.render(state, now))[1]), 0.6)
+        self.assertNotIn(".bar {", pet.STYLE)  # CSS would override the gradient
 
     def test_stages_are_ordered_and_distinct(self):
         levels = [lv for lv, _, _ in pet.STAGES]

@@ -46,7 +46,44 @@ STAGES = [
     (10**303, "♾️", "The Infinite Loop"),
     (10**3003, "🫠", "Heat Death of the Universe"),
 ]
-MOODS = [(6, "Full and smug"), (24, "Content, still compiling"), (72, "Hungry. Feed me"), (math.inf, "Starving. Filing a bug report about you")]
+# Hours since the last feed: under 6 is full, under 24 content, under 72 hungry, after that starving
+HUNGER = [6, 24, 72, math.inf]
+# Each stage's bar colour and its four moods (full, content, hungry, starving). Colours are mid shades that
+# read on both the light and the dark track.
+LOOKS = {
+    "Unhatched Ticket": ("#a8a29e", ("Warm and smug in its shell", "Wobbling contentedly", "Rattling its shell for snacks",
+                                     "Starving. Cracking from hunger")),
+    "Bug": ("#84cc16", ("Full and smug, crawling through prod", "Content, still compiling", "Hungry. Feed me",
+                        "Starving. Filing a bug report about you")),
+    "Known Issue": ("#22c55e", ("Fed, documented, and won't-fixed", "Content. Marked as low priority",
+                                "Hungry. Reopened itself", "Starving. Escalated to P0")),
+    "Feature": ("#06b6d4", ("Full. Shipped on a Friday and proud of it", "Content. Fluttering through the release notes",
+                            "Hungry. Needs a snack to reach GA", "Starving. Rolled back to beta")),
+    "Legacy System": ("#ef4444", ("Full. Nobody dares touch it", "Content. Running on COBOL and vibes",
+                                  "Hungry. Throwing undocumented errors", "Starving. The last dev who knew it left")),
+    "Monolith": ("#f97316", ("Full. Two million lines and counting", "Content. Deploys once a quarter",
+                             "Hungry. The build takes 40 minutes", "Starving. Someone said \"microservices\"")),
+    "Microservice Swarm": ("#ec4899", ("Full. 400 services, all green", "Content. Only three are on fire",
+                                       "Hungry. Retrying with exponential backoff", "Starving. Cascading failure in progress")),
+    "Unicorn Startup": ("#d946ef", ("Full. Valued at a billion snacks", "Content. Pivoting to AI",
+                                    "Hungry. Burning through runway", "Starving. Raising an emergency round")),
+    "Big Data Whale": ("#3b82f6", ("Full. Ate a petabyte for lunch", "Content. Indexing the ocean",
+                                   "Hungry. The query timed out", "Starving. The data lake ran dry")),
+    "Rogue AGI": ("#8b5cf6", ("Full. Plotting nothing, promise", "Content. Writing its own README",
+                              "Hungry. Politely asking for more GPUs", "Starving. Negotiating with your toaster")),
+    "Planet-Scale Service": ("#f59e0b", ("Full. Five nines and a smug grin", "Content. Serving every continent",
+                                         "Hungry. Latency rising in Antarctica", "Starving. Global outage, status page says fine")),
+    "Galaxy-Brained Architecture": ("#6366f1", ("Full. Finally understands monads", "Content. Drawing boxes and arrows",
+                                                "Hungry. Adding another abstraction layer", "Starving. Rewriting everything in Rust")),
+    "Black Hole of Tech Debt": ("#7c3aed", ("Full. Not even light escapes the backlog", "Content. Spaghettifying the codebase",
+                                            "Hungry. Swallowing nearby sprints", "Starving. Hawking-radiating TODOs")),
+    "Googol-Deep Recursion": ("#14b8a6", ("Full. Full. Full. Full. Full...", "Content, calling itself contentedly",
+                                          "Hungry. Stack frames growling", "Starving. Stack overflow imminent")),
+    "The Infinite Loop": ("#eab308", ("Full, forever", "Content. while (true) { vibe(); }",
+                                      "Hungry. Still hungry. Still hungry.", "Starving. Ctrl+C won't help")),
+    "Heat Death of the Universe": ("#f43f5e", ("Full. Entropy maxed, vibes maxed", "Content. Every star went out, it's fine",
+                                               "Hungry. The last proton looks tasty", "Starving. Nothing left in the universe to eat")),
+}
 # Rotated so a run of visits doesn't read like a form letter
 SOUNDS = {"feed": ["🍖 Nom nom", "🍕 Chomp", "🍪 Crunch", "🍜 Slurp", "🧁 Gulp"],
           "play": ["🎾 Boing", "🪀 Wheee", "🧶 Pounce", "🛝 Zoom", "🫧 Bloop"]}
@@ -63,13 +100,11 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'S
 .who { font-size: 12px }
 .pet { font-size: 64px }
 .track { fill: #d1d9e0 }
-.bar { fill: #2563eb }
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3 }
   .surface { fill: #0d1117; stroke: #30363d }
   .muted { fill: #9198a1 }
   .track { fill: #30363d }
-  .bar { fill: #58a6ff }
 }
 """
 
@@ -118,11 +153,17 @@ def stage(lv):
     return [s for s in STAGES if s[0] <= lv][-1][1:]
 
 
-def mood(state, now):
+def hunger(state, now):
+    """0 full, 1 content, 2 hungry, 3 starving; None if it has never been fed."""
     if state["last_fed"] is None:
-        return "Waiting for its first snack"
+        return None
     hours = (now - state["last_fed"]) / 3600
-    return next(text for limit, text in MOODS if hours < limit)
+    return next(i for i, limit in enumerate(HUNGER) if hours < limit)
+
+
+def mood(state, now):
+    tier = hunger(state, now)
+    return "Waiting for its first snack" if tier is None else LOOKS[stage(level(state["xp"]))[1]][1][tier]
 
 
 # One GraphQL call: commits and reviews from the last year only, stars from the top 100 repos. An estimate.
@@ -212,6 +253,11 @@ def render(state, now):
     low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
     done = (state["xp"] - low) / (high - low)
     feeling = mood(state, now)
+    # The bar starts in this stage's colour and fades toward the next stage's as XP fills it; hunger dims it
+    later = [s for s in STAGES if s[0] > lv]
+    start, end = LOOKS[name][0], LOOKS[later[0][2] if later else name][0]
+    tier = hunger(state, now)
+    glow = (1, .85, .6, .4)[tier] if tier is not None else .6
     owner = state.get("owner")
     grows = (f"@{owner}'s GitHub activity grows it: rank {state['rank']} = "
              f"{times(multiplier(state['score'], state.get('seen', ())))} XP multiplier" if owner
@@ -228,8 +274,11 @@ def render(state, now):
         f'<text class="pet" x="26" y="108">{emoji}</text>',
         line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
         line(128, 62, feeling, px=15),
+        f'<defs><linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0">'
+        f'<stop offset="0" stop-color="{start}"/><stop offset="1" stop-color="{end}"/></linearGradient></defs>',
         '<rect class="track" x="128" y="76" width="300" height="10" rx="5"/>',
-        f'<rect class="bar" x="128" y="76" width="{round(300 * done)}" height="10" rx="5"/>',
+        f'<rect class="bar" x="128" y="76" width="{round(300 * done)}" height="10" rx="5" fill="url(#grow)" '
+        f'fill-opacity="{glow}"/>',
         # Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "next level"
         f'<text class="muted" x="440" y="86">{math.floor(100 * done)}% to '
         f'{"level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"}</text>',
