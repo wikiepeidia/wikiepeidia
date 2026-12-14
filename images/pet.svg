@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="150" viewBox="0 0 640 150" role="img">
-<title>README pet: Unhatched Ticket, level 0. Waiting for its first snack</title>
+<title>README pet: Bug, level 1. Full and smug</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -17,12 +17,12 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'S
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="149" rx="10"/>
-<text class="pet" x="26" y="100">🥚</text>
-<text class="name" x="128" y="38">Unhatched Ticket · level 0</text>
-<text x="128" y="62">Waiting for its first snack</text>
+<text class="pet" x="26" y="100">🐛</text>
+<text class="name" x="128" y="38">Bug · level 1</text>
+<text x="128" y="62">Full and smug</text>
 <rect class="track" x="128" y="76" width="300" height="10" rx="5"/>
 <rect class="bar" x="128" y="76" width="0" height="10" rx="5"/>
-<text class="muted" x="440" y="86">0 / 10 XP</text>
-<text class="muted" x="128" y="110">Fed 0× · played with 0×</text>
-<text class="muted" x="128" y="132">Nobody has visited yet</text>
+<text class="muted" x="440" y="86">10 / 40 XP</text>
+<text class="muted" x="128" y="110">Fed 1× · played with 0×</text>
+<text class="muted" x="128" y="132">Last: @wikiepeidia fed</text>
 </svg>
