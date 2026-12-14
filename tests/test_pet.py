@@ -317,7 +317,7 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("rank A+", replies[1])
         self.assertIn("couldn't read", replies[4])
         mult = pet.times(pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2)))
-        self.assertIn(f'<tspan class="owner">@wikiepeidia</tspan>&#x27;s GitHub activity grows it with an XP multiplier of about {mult}<', svg)
+        self.assertIn(f'<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity grows it with an XP multiplier of about {mult}<', svg)
         self.assertIn("Last 4 visitors", svg)
         self.assertRegex(svg, r"% to level [\d,]+<")
 
@@ -494,10 +494,57 @@ class TestRankXP(unittest.TestCase):
         self.assertEqual(heights[6] - heights[5], 22)  # a second row adds exactly one row
         self.assertLess(heights[0], heights[1])
 
+    def test_logins_take_their_rank_colour(self):
+        state = dict(new_pet(), owner="wikiepeidia", rank="B", score=55.0, seen=[2000, 30, 20, 50, 15, 2])
+        for user, grade in (("mythic", "S"), ("plat", "B+"), ("newbie", "C")):
+            pet.apply(state, user, "feed", 0, (grade, 50.0, (1, 1, 1, 1, 1, 1), "full"))
+        pet.apply(state, "ghost", "play", 0, None)  # lookup failed: no rank, no colour
+        state["recent"].append(["wikiepeidia", "feed", 0])  # saved before ranks were kept: the owner's is known
+        state["recent"].append(["old-friend", "feed", 0])  # ...anyone else's isn't
+        svg = pet.render(state, 0)
+        ET.fromstring(svg)
+        for user, cls in (("mythic", "rank-S"), ("plat", "rank-Bp"), ("newbie", "rank-C"), ("wikiepeidia", "rank-B")):
+            self.assertRegex(svg, rf'<tspan x="\d+" class="{cls}">@{user}</tspan>')
+        for user in ("ghost", "old-friend"):
+            self.assertRegex(svg, rf'<tspan x="\d+">@{user}</tspan>')
+        self.assertEqual([entry[3] for entry in state["recent"][:4]], [None, "C", "B+", "S"])
+        # Emerald (B) is green; every grade has its own colour, readable on the light and the dark card
+        self.assertEqual(pet.grade_class("B"), "rank-B")
+        self.assertEqual({pet.grade_class(g) for g in pa.RANK_THEMES}, {f"rank-{g.replace('+', 'p').replace('-', 'm')}" for g in pa.RANK_THEMES})
+        self.assertEqual(pet.grade_class(None), "")
+        self.assertEqual(pet.grade_class("Z"), "")
+
+        def contrast(a, b):
+            def lum(c):
+                rgb = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+                rgb = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
+                return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+            hi, lo = sorted((lum(a), lum(b)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+        light = dict(re.findall(r"\.(rank-\w+) \{ fill: (#[0-9a-f]{6}); font-weight: 600 \}", pet.RANK_CSS.split("@media")[0]))
+        dark = dict(re.findall(r"\.(rank-\w+) \{ fill: (#[0-9a-f]{6}) \}", pet.RANK_CSS.split("@media")[1]))
+        self.assertEqual(len(light), 9)
+        self.assertEqual(len(set(light.values())), 9)
+        self.assertEqual(light["rank-B"], "#166534")  # emerald green
+        for cls in light:
+            self.assertGreaterEqual(contrast(light[cls], "#ffffff"), 4.5, cls)
+            self.assertGreaterEqual(contrast(dark[cls], "#0d1117"), 4.5, cls)
+
+    def test_xp_line_shows_xp_out_of_what_the_next_level_needs(self):
+        def xp_line(xp):
+            return re.search(r'y="110"[^>]*>([^<]*)<', pet.render(dict(new_pet(), xp=xp), 0))[1]
+        self.assertEqual(xp_line(0), "0 / 10 XP · fed 0× · played with 0×")
+        # Level 423 needs 1,797,760 XP in total for level 424 (10 x 424²): shown as the total, not what's left
+        self.assertTrue(xp_line(1_790_512).startswith("1,790,512 / 1,797,760 XP"))
+        self.assertTrue(xp_line(10 * 10**10).startswith("100,000,000,000 / 100,002,000,010 XP"))
+        # Once both sides would read the same ("1 Quintillion / 1 Quintillion"), just the XP
+        self.assertTrue(xp_line(10**18).startswith("1 Quintillion XP · fed"))
+        self.assertTrue(xp_line(10 * (10**3003) ** 2).startswith("10 Dumillimillion XP"))
+
     def test_card_explainer_lines_read_without_squeezing(self):
         state = dict(new_pet(), owner="wikiepeidia", rank="B", score=52.85, seen=[2453, 35, 21, 60, 17, 2])
         svg = pet.render(state, 0)
-        for text in ('<tspan class="owner">@wikiepeidia</tspan>&#x27;s GitHub activity grows it with an XP multiplier of about ×',
+        for text in ('<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity grows it with an XP multiplier of about ×',
                      "Visitors use their own rank too: higher rank + contributions = more XP"):
             self.assertIn(text, svg)
         for y in (132, 154):

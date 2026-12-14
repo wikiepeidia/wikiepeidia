@@ -131,6 +131,16 @@ NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
 # The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
 BAR_FX = {"gradient": 3, "gloss": 10, "shimmer": 100, "glow": 10**4, "pulse": 10**7, "rainbow": 10**12}
 RAINBOW = ("#ef4444", "#f59e0b", "#eab308", "#22c55e", "#06b6d4", "#6366f1", "#d946ef", "#ef4444")
+def grade_class(grade):
+    """CSS class for a README grade: "B+" -> "rank-Bp". None (unknown) gets no colour."""
+    return "rank-" + grade.replace("+", "p").replace("-", "m") if grade in pa.RANK_THEMES else ""
+
+
+# Logins take their own rank's colour, the same shades the README rank card uses for text (contrast-tested there):
+# the light-theme badge colour on white, the dark-theme accent on the dark card. B is Emerald, so B is green.
+RANK_CSS = ("".join(f".{grade_class(g)} {{ fill: {theme[2]}; font-weight: 600 }} " for g, theme in pa.RANK_THEMES.items()) +
+            "@media (prefers-color-scheme: dark) { " +
+            "".join(f".{grade_class(g)} {{ fill: {theme[1]} }} " for g, theme in pa.RANK_THEMES.items()) + "}")
 STYLE = """
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -309,7 +319,7 @@ def apply(state, user, action, now, stats=None):
     state[action + "s"] += 1
     if action == "feed":
         state["last_fed"] = now
-    state["recent"] = ([[user, action, now]] + state["recent"])[:RECENT]
+    state["recent"] = ([[user, action, now, stats[0] if stats else None]] + state["recent"])[:RECENT]
     lv = level(state["xp"])
     emoji, name = stage(lv)
     sounds = SOUNDS[action]
@@ -326,11 +336,11 @@ def apply(state, user, action, now, stats=None):
     return reply + " The card on the profile updates in a minute."
 
 
-def line(x, y, text, cls="", width=490, px=13, lead=""):
+def line(x, y, text, cls="", width=490, px=13, lead="", lead_cls=""):
     """One line of text, squeezed only if it won't fit; `lead` goes in front in the highlight colour."""
     fit = pa._fit_width(lead + text, px, width)
     fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
-    lead = f'<tspan class="owner">{escape(lead)}</tspan>' if lead else ""
+    lead = f'<tspan class="{" ".join(filter(None, ("owner", lead_cls)))}">{escape(lead)}</tspan>' if lead else ""
     return f'<text class="{cls}" x="{x}" y="{y}"{fit}>{lead}{escape(text)}</text>'
 
 
@@ -395,16 +405,26 @@ def render(state, now):
     # The multiplier moves with every stat, not just the grade, so the card shows the number, not the rank
     grows = (f"'s GitHub activity grows it with an XP multiplier of about "
              f"{times(multiplier(state['score'], state.get('seen', ())))}" if owner else "Grows when it's fed")
-    # Last visitors in a 5-wide grid of 120px cells: emoji, then the login cut short with "…" if it won't fit
-    visitors = [f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{210 + 22 * (i // 5)}">'
-                f'{"🍖" if action == "feed" else "🎾"}<tspan x="{46 + 120 * (i % 5)}">{escape(short("@" + user))}</tspan></text>'
-                for i, (user, action, _) in enumerate(state["recent"][:RECENT])]
+    # Last visitors in a 5-wide grid of 120px cells: emoji, then the login in its rank's colour, cut short with
+    # "…" if it won't fit. Visits saved before ranks were kept have none, except the owner's, whose rank we know.
+    def visitor(i, entry):
+        user, action, grade = entry[0], entry[1], entry[3] if len(entry) > 3 else None
+        grade = grade or (state.get("rank") if user == owner else None)
+        tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
+        return (f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{210 + 22 * (i // 5)}">'
+                f'{"🍖" if action == "feed" else "🎾"}<tspan x="{46 + 120 * (i % 5)}"{tint}>'
+                f'{escape(short("@" + user))}</tspan></text>')
+    visitors = [visitor(i, entry) for i, entry in enumerate(state["recent"][:RECENT])]
+    # XP out of what the next level needs in total (not what's left), exact until it's too long to read
+    exact = lambda value: infinite_number.format_readable(value, threshold=10**12)  # noqa: E731
+    progress = (f"{exact(state['xp'])} / {exact(high)} XP" if exact(state["xp"]) != exact(high)
+                else f"{number(state['xp'])} XP")
     # The card ends just under its last line: no visitor row, one row or two, never a blank strip
     height = (210 + 22 * ((len(visitors) - 1) // 5) if visitors else 190) + 20
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
         f"<title>README pet: {name}, level {escape(number(lv))}. {escape(feeling)}</title>",
-        f"<style>{STYLE}</style>",
+        f"<style>{STYLE}{RANK_CSS}</style>",
         f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
         f'<text class="pet" x="26" y="108">{emoji}</text>',
         line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
@@ -413,8 +433,8 @@ def render(state, now):
         # Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "next level"
         f'<text class="muted" x="440" y="86">{math.floor(100 * done)}% to '
         f'{"level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"}</text>',
-        line(128, 110, f"{number(state['xp'])} XP · fed {state['feeds']}× · played with {state['plays']}×", "muted"),
-        line(128, 132, grows, "muted", lead=f"@{owner}" if owner else ""),
+        line(128, 110, f"{progress} · fed {state['feeds']}× · played with {state['plays']}×", "muted"),
+        line(128, 132, grows, "muted", lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
         line(128, 154, "Visitors use their own rank too: higher rank + contributions = more XP", "muted"),
         '<rect class="track" x="26" y="170" width="588" height="1"/>',
         line(26, 190, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
