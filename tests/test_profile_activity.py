@@ -162,7 +162,7 @@ class TestFormattingAndRank(unittest.TestCase):
         x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
         along = (1 - math.atan2(308 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 2 + (75 - pa.rank_score(*counts)) / 12.5, places=1)
-        self.assertEqual(root.attrib["height"], "578")  # streak section + redesigned footer strip below 6-lever panel
+        self.assertEqual(root.attrib["height"], "630")  # streak section, 30-day heatmap and footer strip below the panel
         # S: top-0% is unreachable, so all six stats send into +999 Millillion in Mythic styling
         s_counts = (99999, 9999, 9999, 999, 99999, 99999)
         with contextlib.redirect_stdout(io.StringIO()):
@@ -590,6 +590,39 @@ class TestRankStreakRendering(unittest.TestCase):
         self.assertEqual((current, longest), ("#8995a6", gold))
         self.assertNotIn("rainbow", svg_text)
         self.assertEqual(re.findall(r'<rect fill="[^"]+" x="109" y="\d+" width="([\d.]+)"', svg_text), ["0.0", "0.0"])
+
+    def test_streak_header_chip_and_30_day_heatmap(self):
+        today = date(2026, 12, 1)
+
+        def card(history):
+            with contextlib.redirect_stdout(io.StringIO()):
+                pa.render_rank_streak(history, date(2026, 1, 1), today, "B", (2395, 18, 20, 52, 10, 2))
+            svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+            _parse_svg(Path("images/metrics-activity.svg"))
+            return svg_text
+
+        record = {date(2026, 3, 1) + timedelta(days=i): 1 for i in range(12)}
+        svg_text = card({**record, today: 8, today - timedelta(days=1): 2})
+        self.assertIn(">11 more days to a new record<", svg_text)
+        # The heading clears the divider above it by more than the old 5px squeeze
+        divider = int(re.search(r'<line x1="18" y1="(\d+)" x2="462" y2="\d+" class="divider"/>', svg_text)[1])
+        heading = int(re.search(r'<text x="42" y="(\d+)" class="heading"', svg_text)[1])
+        self.assertGreaterEqual(heading - divider - 21, 12)
+        # 30 cells: 2 active ones in the tier colour (busiest day brightest), 28 empty, today outlined
+        cells = re.findall(r'<rect x="[\d.]+" y="\d+" width="12" height="12" rx="3" ([^/]+)/>', svg_text)
+        self.assertEqual(len(cells), 30)
+        self.assertEqual(cells[-2:], [f'fill="{pa.RANK_THEMES["B"][3]}" fill-opacity="0.4"',
+                                      f'fill="{pa.RANK_THEMES["B"][3]}" fill-opacity="1"'])
+        self.assertEqual(cells.count('class="track"'), 28)
+        self.assertIn(">2 of 30 days active<", svg_text)
+        self.assertEqual(svg_text.count('class="strip-accent-line" stroke-width="1.5"/>'), 1)
+        # On a record run the chip celebrates and the flame goes rainbow; with no streak it is cold
+        svg_text = card({today - timedelta(days=i): 1 for i in range(13)} | record)
+        self.assertIn(">New record!<", svg_text)
+        self.assertRegex(svg_text, r'<path transform="[^"]+" fill="url\(#rainbow\)"')
+        svg_text = card(record)
+        self.assertIn(">On ice. Commit something<", svg_text)
+        self.assertRegex(svg_text, r'<path transform="[^"]+" fill="#8995a6"')
 
     def test_streak_alive_when_yesterday_active_and_today_zero(self):
         today = date(2026, 4, 10)

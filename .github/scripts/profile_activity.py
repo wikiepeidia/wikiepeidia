@@ -457,11 +457,11 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     # The next-grade gauge sits right under the grade row it explains; the streak section moves down.
     panel_end, progress_note = rank_panel(body, 196, rank, counts) if counts else (196, "")
     if panel_end > 196:
-        top = panel_end + 30
-        body.append(f'<line x1="18" y1="{top - 22}" x2="462" y2="{top - 22}" class="divider"/>')
+        top = panel_end + 40
+        body.append(f'<line x1="18" y1="{top - 34}" x2="462" y2="{top - 34}" class="divider"/>')
     else:
         top = 200
-    body.append(label(18, top, "Contribution streak", "heading"))
+    vivid = longest_color
     # A record in progress (current = longest) turns both bars rainbow. Otherwise the record keeps the tier
     # colour and the current bar warms from slate toward it as it closes in.
     if current and current >= longest:
@@ -478,6 +478,38 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         width = 245 * days / max(longest, 1)
         body.append(f'<rect fill="{color}" x="109" y="{y-11}" width="{width:.1f}" height="9" rx="4"/>')
         body.append(label(462, y, f"{days:,} day" if days == 1 else f"{days:,} days", "number", "end"))
+    # The flame wears the current streak's colour: slate when cold, the tier colour near the record, rainbow on it.
+    if current and current >= longest:
+        status = "New record!"
+    elif current:
+        status = f"{longest - current + 1} more days to a new record"
+    else:
+        status = "On ice. Commit something"
+    chip_w = len(status) * 6.6 + 24
+    body.extend([
+        themed("strip-accent", badge, accent),
+        f'<path transform="translate(14,{top - 22}) scale(.95)" fill="{current_color}" aria-hidden="true" '
+        'd="M12 23c-4.4 0-8-3.1-8-7.7 0-3.2 1.9-5.7 3.6-7.6.4 1.6 1.4 2.9 2.6 3.4C10 7.5 11.5 3.6 15 1c-.6 3 '
+        '.5 5.4 2.1 7.4C18.8 10.4 20 12.6 20 15.3 20 19.9 16.4 23 12 23z"/>',
+        label(42, top, "Contribution streak", "heading"),
+        f'<rect class="stat-strip" x="{462 - chip_w:.1f}" y="{top - 20}" width="{chip_w:.1f}" height="24" rx="12"/>',
+        label(462 - chip_w / 2, top - 4, status, "stat-label", "middle"),
+    ])
+    # Last 30 days as a heatmap row in the tier colour, brighter on busier days; today is outlined.
+    heat_y = top + 92
+    window = [today - timedelta(days=29 - i) for i in range(30)]
+    counts_30 = [history.get(day, 0) for day in window]
+    peak = max(counts_30) or 1
+    active = sum(count > 0 for count in counts_30)
+    body.extend([label(18, heat_y, "Last 30 days", "stat-label"),
+                 label(462, heat_y, f"{active} of 30 days active", "stat-label", "end")])
+    for i, count in enumerate(counts_30):
+        x = 18 + i * 14.8
+        fill = f'fill="{vivid}" fill-opacity="{(0.4, 0.6, 0.8, 1)[min(3, (4 * count - 1) // peak)]}"' if count \
+            else 'class="track"'
+        body.append(f'<rect x="{x:.1f}" y="{heat_y + 8}" width="12" height="12" rx="3" {fill}/>')
+    body.append(f'<rect x="{18 + 29 * 14.8 - 1.5:.1f}" y="{heat_y + 6.5}" width="15" height="15" rx="4" fill="none" '
+                'class="strip-accent-line" stroke-width="1.5"/>')
     # Recessed summary strip for the best-streak date window and rolling daily pace.
     since = max(joined, today - timedelta(days=364))
     span = max((today - since).days + 1, 1)
@@ -492,9 +524,8 @@ def render_rank_streak(history, joined, today, rank, counts=None):
             avg_dec = Decimal(span_sum) / Decimal(span)
         avg_num = compact_number(avg_dec, threshold=10_000)
         avg_title = avg_num
-    strip_y = top + 86
-    body.extend([themed("strip-accent", badge, accent),
-                 f'<rect class="stat-strip" x="18" y="{strip_y}" width="444" height="56" rx="10"/>'])
+    strip_y = heat_y + 36
+    body.append(f'<rect class="stat-strip" x="18" y="{strip_y}" width="444" height="56" rx="10"/>')
     if best_end:
         best_start = best_end - timedelta(days=longest - 1)
         body.extend([
