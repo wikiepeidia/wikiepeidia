@@ -27,10 +27,11 @@ SVG_PATH = Path("images/pet.svg")
 ISSUES_PATH = Path("pet-issues.json")
 REPLIES_PATH = Path("pet-replies.json")
 # Base XP is rolled like a simulator game: each visit and each unit of activity pays a random amount in a range.
-# Every range is centred on the old fixed amount (the *_XP averages), so levels grow just as fast on average.
+# Every roll is at least 1 and the ranges sit on the old fixed amounts (the *_XP values, used for the stats
+# multiplier), so levels grow at about the old pace; a commit (1-2) pays a little more than its old 1.
 VISIT_ROLL = {"feed": (5, 15), "play": (1, 9)}
 # Per unit of each rank input, in profile_activity's counts order (commits, PRs, issues, reviews, stars, followers)
-ACTIVITY_ROLL = ((0, 2), (1, 9), (1, 5), (1, 5), (1, 19), (1, 39))
+ACTIVITY_ROLL = ((1, 2), (1, 9), (1, 5), (1, 5), (1, 19), (1, 39))
 VISIT_XP = {action: (lo + hi) // 2 for action, (lo, hi) in VISIT_ROLL.items()}
 ACTIVITY_XP = tuple((lo + hi) // 2 for lo, hi in ACTIVITY_ROLL)
 ROLLS = 1000  # dice rolled per input per check; units past that pay the average
