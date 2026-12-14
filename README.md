@@ -9,6 +9,8 @@ Here are some ideas to get you started
 * 🌍  Location: Việt Nam
 * 🖥️  See my portfolio at [canva]
 * ✉️  You can contact me at [phamtheminh2409@gmail.com](mailto:phamtheminh2409@gmail.com)
+* 🌐  You can view my GitHub page at [wikiepeidia.github.io](https://wikiepeidia.github.io)
+* 📚  You can read more about this repo at [DeepWiki](https://deepwiki.com/wikiepeidia/wikiepeidia)
 * 🧠  I'm currently learning programming and stuffs
 * 👥  I'm looking to collaborate on projects
 
@@ -240,13 +242,3 @@ It's a bug. Feed it enough and it becomes a feature. [🍖 Feed it](https://gith
     </td>
   </tr>
 </table>
-
-## Contact me
-
-<p>
-  <a href="https://wikiepeidia.github.io"><img src="https://img.shields.io/badge/Website-wikiepeidia.github.io-222222?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="My website: wikiepeidia.github.io" height="28"></a>
-  <a href="https://deepwiki.com/wikiepeidia/wikiepeidia"><img src="https://img.shields.io/badge/DeepWiki-Ask_about_my_repo-1D4ED8?style=for-the-badge&amp;logo=bookstack&amp;logoColor=white" alt="DeepWiki: ask questions about this repo" height="28"></a>
-  <a href="mailto:phamtheminh2409@gmail.com"><img src="https://img.shields.io/badge/Email-phamtheminh2409%40gmail.com-C5221F?style=for-the-badge&amp;logo=gmail&amp;logoColor=white" alt="Email: phamtheminh2409@gmail.com" height="28"></a>
-</p>
-
-Want the tour of how this profile works (the pet, the rank card, the AI quotes)? [DeepWiki](https://deepwiki.com/wikiepeidia/wikiepeidia) has it written up, or just open an issue.

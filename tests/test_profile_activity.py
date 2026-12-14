@@ -599,11 +599,14 @@ class TestRankStreakRendering(unittest.TestCase):
                 pa.render_rank_streak(history, date(2026, 1, 1), today, "B", (2395, 18, 20, 52, 10, 2))
             svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
             _parse_svg(Path("images/metrics-activity.svg"))
+            # The chip must stay clear of the "Contribution streak" heading, which ends near x=240
+            chip_x = float(re.search(r'<rect class="stat-strip" x="([\d.]+)" y="\d+" width="[\d.]+" height="24"', svg_text)[1])
+            self.assertGreaterEqual(chip_x, 245)
             return svg_text
 
         record = {date(2026, 3, 1) + timedelta(days=i): 1 for i in range(12)}
         svg_text = card({**record, today: 8, today - timedelta(days=1): 2})
-        self.assertIn(">11 more days to a new record<", svg_text)
+        self.assertIn(">11 days to a new record<", svg_text)
         # The heading clears the divider above it by more than the old 5px squeeze
         divider = int(re.search(r'<line x1="18" y1="(\d+)" x2="462" y2="\d+" class="divider"/>', svg_text)[1])
         heading = int(re.search(r'<text x="42" y="(\d+)" class="heading"', svg_text)[1])
@@ -620,6 +623,18 @@ class TestRankStreakRendering(unittest.TestCase):
         svg_text = card({today - timedelta(days=i): 1 for i in range(13)} | record)
         self.assertIn(">New record!<", svg_text)
         self.assertRegex(svg_text, r'<path transform="[^"]+" fill="url\(#rainbow\)"')
+        # Still a new record when today is quiet but the run ended yesterday
+        svg_text = card({today - timedelta(days=i): 1 for i in range(1, 14)} | record)
+        self.assertIn(">New record!<", svg_text)
+        # Matching the old record is a tie, not a new one (the flame still goes rainbow)
+        svg_text = card({today - timedelta(days=i): 1 for i in range(12)} | record)
+        self.assertIn(">Tied! 1 more day beats it<", svg_text)
+        self.assertNotIn("New record", svg_text)
+        self.assertRegex(svg_text, r'<path transform="[^"]+" fill="url\(#rainbow\)"')
+        # Building up: the flame warms from slate toward the tier colour, same as the current bar
+        svg_text = card({today - timedelta(days=i): 1 for i in range(6)} | record)
+        warm = pa.mix("#8995a6", pa.RANK_THEMES["B"][3], 6 / 12)
+        self.assertIn(f'fill="{warm}" aria-hidden="true"', svg_text)
         svg_text = card(record)
         self.assertIn(">On ice. Commit something<", svg_text)
         self.assertRegex(svg_text, r'<path transform="[^"]+" fill="#8995a6"')
