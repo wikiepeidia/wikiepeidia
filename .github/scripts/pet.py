@@ -208,6 +208,8 @@ def stats_multiplier(counts):
     """log10(10 + XP-weighted stats): 1 with no activity, +1 for every 10x more. The rank formula flattens out
     (10,000 and 100,000 commits score almost the same), so this keeps two people of one rank apart."""
     units = sum(count * xp for count, xp in zip(clean(counts), ACTIVITY_XP))
+    if units.bit_length() > 3000:  # past ~10^900 Decimal would overflow (at 10^999,999) or crawl; ~log is plenty
+        return Decimal(units.bit_length()) * Decimal(2).log10()
     return (Decimal(10) + units).log10()
 
 
@@ -441,6 +443,7 @@ def meter(lv, done, glow):
     return out + ["</g>"]
 
 
+PET_X, PET_Y = 68, 67  # centre of the pet emoji
 TILES_X, TILES_Y, TILE_W, TILE_GAP = 26, 126, 111, 8  # five stat tiles across the card, under the pet
 VISITORS_Y = 230  # baseline of the "Last N visitors" header; the rows follow 20px below
 
@@ -488,7 +491,8 @@ def render(state, now):
         f"<title>README pet: {name}, level {escape(number(lv))}. {escape(feeling)}</title>",
         f"<style>{STYLE}{RANK_CSS}</style>",
         f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
-        f'<text class="pet" x="26" y="108">{emoji}</text>',
+        # Centred on the title-to-progress block (y 24-110) and the 26-110 left column, whatever the glyph's width
+        f'<text class="pet" x="{PET_X}" y="{PET_Y}" text-anchor="middle" dominant-baseline="central">{emoji}</text>',
         line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
         line(128, 62, feeling, px=15),
         *meter(lv, done, glow),

@@ -579,7 +579,7 @@ class TestRankXP(unittest.TestCase):
         self.assertEqual(len(tiles), 5)
         self.assertEqual(tiles[0][0], 26.5)  # lined up with the divider and the visitor grid below
         self.assertLessEqual(tiles[-1][0] + tiles[-1][2], 614.5)  # inside the divider's right end
-        self.assertGreaterEqual(tiles[0][1], 122)  # under the pet emoji, whose baseline is y=108
+        self.assertGreaterEqual(tiles[0][1], 122)  # under the pet emoji and the progress line at y=106
         for (x, _, w, _), nxt in zip(tiles, tiles[1:]):
             self.assertEqual(nxt[0] - (x + w), pet.TILE_GAP + 1)
         # Huge values are squeezed into their tile, never spilling into the next one
@@ -1054,6 +1054,44 @@ class TestLevelBonus(unittest.TestCase):
         ET.fromstring(svg)
         self.assertIn("Level bonus", svg)
 
+
+    def test_stress_giant_numbers_stay_inside_their_boxes(self):
+        # 100 Quintillion, 10^99,384 and 10^1,000,000 XP, with every count as silly, and ten long-named visitors
+        crowd = [[f"a-very-long-visitor-name-{i}", ("feed", "play")[i % 2], 0, 1 + i % 5] for i in range(10)]
+        cases = [(0, 0, ()), (69, 1, crowd[:1]), (1_846_901, 1, crowd[:2]), (10**20, 10**9, crowd),
+                 (10**99384, 10**30, crowd), (10**10**6, 10**10**6, crowd)]
+        px = {38: 18, 62: 15, 106: 12, pet.TILES_Y + 17: 11, pet.TILES_Y + 37: 16}
+        for xp, count, recent in cases:
+            with self.subTest(xp=f"10^{len(str(xp)) - 1}"):
+                svg = pet.render(dict(new_pet(), xp=xp, feeds=count, plays=count, owner="wikiepeidia", score=1e-9,
+                                      seen=[count] * 6, recent=[list(r) for r in recent]), 0)
+                ET.fromstring(svg)
+                emoji = re.search(r'<text class="pet" ([^>]*)>', svg)[1]
+                # Centred on the 26..110 left column and the title-to-progress block (y 24..110)
+                self.assertIn(f'x="{(26 + 110) // 2}" y="{(24 + 110) // 2}" text-anchor="middle" dominant-baseline="central"', emoji)
+                tiles = [26 + 10 + i * (pet.TILE_W + pet.TILE_GAP) for i in range(5)]
+                for attrs, inner in re.findall(r'<text class="(?!pet|move)([^>]*)>(.*?)</text>', svg):
+                    x, y = (int(re.search(rf'{a}="(\d+)"', attrs)[1]) for a in "xy")
+                    if "who" in attrs:  # visitor cell: the name starts at the tspan and stops before the next cell
+                        x, text, size = int(re.search(r'<tspan x="(\d+)"', inner)[1]), re.sub("<[^>]+>", "", inner)[1:], 12
+                        room = min(x - 20 + 120, 614) - x
+                    else:
+                        text, size = re.sub("<[^>]+>", "", inner), px.get(y, 13)
+                        room = (x + pet.TILE_W - 20 if x in tiles else 614 if x in (26, 440) else 618) - x
+                    text = text.replace("&#x27;", "'").replace("&amp;", "&")
+                    fit = re.search(r'textLength="(\d+)"', attrs)
+                    with self.subTest(text=text[:40]):
+                        if fit:
+                            self.assertLessEqual(int(fit[1]), room)
+                        else:
+                            self.assertIsNone(pa._fit_width(text, size, room))
+                self.assertLess(len(svg), 20_000)
+
+    def test_stats_multiplier_survives_counts_past_decimal_range(self):
+        # Decimal overflows at 10^1,000,000; past ~10^900 the log comes from the bit length instead
+        for digits in (899, 905, 99_384, 10**6):
+            with self.subTest(digits=digits):
+                self.assertAlmostEqual(float(pet.stats_multiplier([10**digits] + [0] * 5)), digits, delta=1)
 
 if __name__ == "__main__":
     unittest.main()
