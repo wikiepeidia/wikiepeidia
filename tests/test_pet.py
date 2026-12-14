@@ -469,6 +469,31 @@ class TestRankXP(unittest.TestCase):
         pet.apply(one, "solo", "play", 0)
         self.assertIn("Last 1 visitor (", pet.render(one, 0))
 
+    def test_card_height_follows_the_visitor_rows(self):
+        # chuchoagaran's issue #11: one visitor left a blank second row at the bottom of the card
+        heights = {}
+        for n in (0, 1, 4, 5, 6, 10, 12):
+            state = new_pet()
+            for i in range(n):
+                pet.apply(state, f"user{i}", "feed" if i % 2 else "play", i)
+            svg = pet.render(state, 100)
+            root = ET.fromstring(svg)
+            height = int(root.get("height"))
+            self.assertEqual(root.get("viewBox"), f"0 0 640 {height}")
+            self.assertIn(f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>', svg)
+            # Every line sits inside the card with room to breathe, and the last one is near the bottom
+            ys = [int(y) for y in re.findall(r'<text[^>]* y="(\d+)"', svg)]
+            self.assertLessEqual(max(ys) + 16, height)
+            self.assertGreaterEqual(max(ys) + 24, height)
+            heights[n] = height
+        self.assertEqual(heights[0], 210)  # just the "Nobody has visited yet" line
+        self.assertEqual(heights[1], heights[4])
+        self.assertEqual(heights[1], heights[5])
+        self.assertEqual(heights[6], heights[10])
+        self.assertEqual(heights[10], heights[12])  # only the last 10 are shown
+        self.assertEqual(heights[6] - heights[5], 22)  # a second row adds exactly one row
+        self.assertLess(heights[0], heights[1])
+
     def test_card_explainer_lines_read_without_squeezing(self):
         state = dict(new_pet(), owner="wikiepeidia", rank="B", score=52.85, seen=[2453, 35, 21, 60, 17, 2])
         svg = pet.render(state, 0)
