@@ -19,7 +19,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Skip backup schedule if metrics-output is still fresh
         id: gate
@@ -51,7 +51,7 @@ jobs:
 
       - name: Overview and languages
         if: steps.gate.outputs.should_run == 'true'
-        uses: lowlighter/metrics@v3.34
+        uses: lowlighter/metrics@v4
         with:
           # The action reuses the local metrics:3.34.0 image when this is disabled.
           use_prebuilt_image: 'no'
@@ -108,7 +108,7 @@ jobs:
 
       - name: Publish profile metrics
         if: steps.gate.outputs.should_run == 'true'
-        uses: crazy-max/ghaction-github-pages@v5.0.0
+        uses: crazy-max/ghaction-github-pages@v5.1.0
         with:
           target_branch: metrics-output
           build_dir: publish
