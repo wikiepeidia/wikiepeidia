@@ -479,10 +479,13 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         body.append(f'<rect fill="{color}" x="109" y="{y-11}" width="{width:.1f}" height="9" rx="4"/>')
         body.append(label(462, y, f"{days:,} day" if days == 1 else f"{days:,} days", "number", "end"))
     # The flame wears the current streak's colour: slate when cold, the tier colour near the record, rainbow on it.
-    if current and current >= longest:
+    # best_end only moves when a run beats the record, so a tie leaves it on the older run.
+    if current and current >= longest and best_end >= today - timedelta(days=1):
         status = "New record!"
+    elif current and current >= longest:
+        status = "Tied! 1 more day beats it"
     elif current:
-        status = f"{longest - current + 1} more days to a new record"
+        status = f"{longest - current + 1:,} days to a new record"
     else:
         status = "On ice. Commit something"
     chip_w = len(status) * 6.6 + 24

@@ -29,3 +29,30 @@ When a PR changes anything the profile shows as an image (the SVG cards from `.g
 
 - Render the changed SVG with realistic sample data, then screenshot it inside an `<img>` tag (the way GitHub shows it) in both light and dark mode. Show before and after when an existing card changes.
 - `gh` can't attach images, so push the PNGs to the orphan `pr-previews` branch under `pr-<number>/` and embed them with `https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pr-previews/pr-<number>/<file>.png`. Never commit preview PNGs to the PR branch itself.
+
+## AI reviewers and credit in Pull Requests
+
+Every PR here is reviewed by a small crowd of AI bots: a solo PR should look like a committee meeting. After opening one, summon every reviewer that is installed:
+
+| Reviewer | How to summon it | Co-author email |
+|---|---|---|
+| ChatGPT Codex (`chatgpt-codex-connector[bot]`, installed) | Reviews automatically on open; comment `@codex review` after new pushes | `199175422+chatgpt-codex-connector[bot]@users.noreply.github.com` |
+| GitHub Copilot | `gh pr edit <number> --add-reviewer "@copilot"` | `175728472+Copilot@users.noreply.github.com` |
+| Gemini Code Assist (`gemini-code-assist[bot]`) | Comment `/gemini review` | `176961590+gemini-code-assist[bot]@users.noreply.github.com` |
+| CodeRabbit (`coderabbitai[bot]`) | Comment `@coderabbitai review` | `136622811+coderabbitai[bot]@users.noreply.github.com` |
+| Google Jules (`google-labs-jules[bot]`) | Label an issue `jules` | `161369871+google-labs-jules[bot]@users.noreply.github.com` |
+
+If a bot is not installed its summon does nothing, which is fine; skip it rather than failing. Then:
+
+- Read every bot review (`gh pr view <n> --json reviews,comments` and `gh api repos/wikiepeidia/wikiepeidia/pulls/<n>/comments`). Fix the findings that are right, reply on each thread with what changed (or why not), and resolve it.
+- Credit the reviewers. A commit that fixes a bot's finding gets that bot as a `Co-authored-by:` trailer (after any human co-authors such as `chuchoagaran`, after the primary AI). The PR description ends with one line per AI, primary author first, then one `Reviewed by` line per bot that reviewed, for example:
+
+  ```markdown
+  🔥 Generated with [CLAUDECODE AI (Flame-Polishing Claude Opus 5.5)](https://claude.com/product/claude-code)
+
+  🧐 Reviewed by [CHATGPT CODEX](https://chatgpt.com/codex) (caught the tied-record bug)
+
+  🔮 Reviewed by [GEMINI CODE ASSIST](https://github.com/apps/gemini-code-assist) (said "LGTM", suspiciously fast)
+  ```
+
+  Give each reviewer a one-line roast or compliment about what it actually found. Never credit a bot that did not review.
