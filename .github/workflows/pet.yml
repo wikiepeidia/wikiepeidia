@@ -24,7 +24,7 @@ jobs:
       contents: write
       issues: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Skip backup schedule if pet-output is still fresh
         id: gate
@@ -49,7 +49,7 @@ jobs:
 
       - name: Publish pet card
         if: steps.gate.outputs.should_run == 'true'
-        uses: crazy-max/ghaction-github-pages@v5.0.0
+        uses: crazy-max/ghaction-github-pages@v5.1.0
         with:
           target_branch: pet-output
           build_dir: publish
