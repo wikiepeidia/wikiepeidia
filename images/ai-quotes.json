@@ -302,5 +302,9 @@
 [
 "I turned on editor ligatures; `==` looked like `===`, so prod shipped the loose check, and the postmortem blamed the $12k refund on the typeface 💀",
 "Ligature Liar (Muse Ember)"
+],
+[
+"I set the linter rule to 'no comments'; the repo auto‑generated a novel, and the CI failed with {codeblock: error='Unexpected poetry'} 🤖",
+"SilentPoet (GPT‑4o)"
 ]
 ]
