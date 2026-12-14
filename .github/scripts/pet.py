@@ -48,6 +48,7 @@ STAGES = [
 ]
 MOODS = [(6, "Full and smug"), (24, "Content, still compiling"), (72, "Hungry. Feed me"), (math.inf, "Starving. Filing a bug report about you")]
 COMMAND = re.compile(r"(?i)^\s*pet\s*:\s*(\w+)")
+FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
 STYLE = """
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
@@ -134,10 +135,11 @@ def quick_counts(login):
             sum(repo["stargazerCount"] for repo in user["repositories"]["nodes"]), user["followers"]["totalCount"])
 
 
-def fetch_stats(login):
+def fetch_stats(login, full=True):
     """(rank, top %, counts, how) the way the README rank card works them out. Falls back to a one-call estimate,
     then to None (base XP): a missing user, a rate limit or an outage must not lose anyone's feed."""
-    for how, read in (("full", lambda: pa.profile_rank(login)[2]), ("estimate", lambda: quick_counts(login))):
+    reads = (("full", lambda: pa.profile_rank(login)[2]), ("estimate", lambda: quick_counts(login)))
+    for how, read in reads if full else reads[1:]:
         try:
             counts = clean(read())
         except Exception as error:
@@ -223,8 +225,8 @@ def render(state, now):
     ]) + "\n"
 
 
-def main(stats=fetch_stats):
-    now = int(time.time())
+def main(stats=fetch_stats, clock=time.monotonic):
+    now, started = int(time.time()), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
     state = json.loads(json.dumps(NEW_PET))
     if blob.returncode == 0:
@@ -243,7 +245,14 @@ def main(stats=fetch_stats):
             login, action = issue["author"]["login"], command[1].lower()
             # Each lookup costs several API calls, so only valid commands get one, once per visitor
             if action in VISIT_XP and login not in visitors:
-                visitors[login] = stats(login)
+                spent = clock() - started
+                # A big sweep must finish inside the job timeout: full lookups first, then one-call estimates,
+                # then base XP. Anyone skipped still gets fed and told why.
+                if spent < QUICK_BUDGET:
+                    visitors[login] = stats(login, full=spent < FULL_BUDGET)
+                else:
+                    print(f"::warning::Out of lookup time ({spent:.0f}s); @{login} gets base XP.")
+                    visitors[login] = None
             replies.append([issue["number"], apply(state, login, action, now, visitors.get(login))])
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")

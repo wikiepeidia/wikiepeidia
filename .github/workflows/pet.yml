@@ -19,7 +19,7 @@ jobs:
     # Ordinary issues are left alone; each run also sweeps "pet:" issues a cancelled queued run missed
     if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'pet:')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
       issues: write
