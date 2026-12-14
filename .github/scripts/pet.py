@@ -437,8 +437,10 @@ def render(state, now):
     # XP out of what the next level needs in total, plus what's left: the bar measures this level only (low to
     # high), so 99.9% of the total can still be 75% of the way through the level. Exact until too long to read.
     exact = lambda value: infinite_number.format_readable(value, threshold=10**12)  # noqa: E731
-    progress = (f"{exact(state['xp'])} / {exact(high)} XP ({exact(high - state['xp'])} to go)"
-                if exact(state["xp"]) != exact(high) else f"{number(state['xp'])} XP")
+    to_go = f"({exact(high - state['xp'])} to go)"
+    # Past 10^12 both totals can round to the same name ("1 Trillion"): then just the XP, but always what's left
+    progress = (f"{exact(state['xp'])} / {exact(high)} XP {to_go}" if exact(state["xp"]) != exact(high)
+                else f"{number(state['xp'])} XP {to_go}")
     # The card ends just under its last line: no visitor row, one row or two, never a blank strip
     height = (210 + 22 * ((len(visitors) - 1) // 5) if visitors else 190) + 20
     return "\n".join([
