@@ -223,10 +223,15 @@ QUICK_QUERY = """query($login:String!) { user(login:$login) {
     nodes { stargazerCount } } } }"""
 
 
+# The rank formula's commit median is 1000 for all-time commits and 250 for one year's (github-stats-extended
+# without include_all_commits), so a year of commits counts 4x in the all-time formula.
+YEAR_COMMITS_SCALE = 4
+
+
 def quick_counts(login):
     user = pa.graphql_user(login, QUICK_QUERY)
     year = user["contributionsCollection"]
-    return (year["totalCommitContributions"], user["pullRequests"]["totalCount"], user["issues"]["totalCount"],
+    return (YEAR_COMMITS_SCALE * year["totalCommitContributions"], user["pullRequests"]["totalCount"], user["issues"]["totalCount"],
             year["totalPullRequestReviewContributions"],
             sum(repo["stargazerCount"] for repo in user["repositories"]["nodes"]), user["followers"]["totalCount"])
 

@@ -90,7 +90,9 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(pa.duration(True), "0 sec")
 
     def test_rank_matches_upstream_calculate_rank_tests(self):
-        # Every case in github-readme-stats tests/calculateRank.test.js. Those without all_commits use a
+        # Every case in github-readme-stats tests/calculateRank.test.js, which is archived. Its maintained
+        # successor, stats-organization/github-stats-extended (packages/core/tests/calculateRank.test.ts, checked
+        # at f4f1bea, Dec 2026), has the same formula, thresholds and cases. Those without all_commits use a
         # commits median of 250; our median is 1000 (include_all_commits), so their commits are scaled by 4.
         cases = [
             ((0, 0, 0, 0, 0, 0), "C", 100),
