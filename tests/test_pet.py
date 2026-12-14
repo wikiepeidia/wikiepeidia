@@ -9,6 +9,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / ".github" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -147,26 +148,32 @@ class TestRankXP(unittest.TestCase):
         state = new_pet()
         counts = (2453, 35, 21, 60, 17, 2)  # commits, PRs, issues, reviews, stars, followers
         units = 2453 * 1 + 35 * 5 + 21 * 3 + 60 * 3 + 17 * 10 + 2 * 20
-        self.assertEqual(pet.grow(state, counts, 100), units)  # rank C: 1x
+        first = int(units * pet.multiplier(100, counts))  # rank C (x1) times log10(10 + 3,081) for the stats
+        self.assertEqual(first, int(units * pet.stats_multiplier(counts)))
+        self.assertEqual(pet.grow(state, counts, 100), first)
         self.assertEqual(pet.grow(state, counts, 100), 0)  # nothing new
-        self.assertEqual(pet.grow(state, (2454, 35, 21, 60, 17, 2), 50), 256)  # one commit at B+
-        self.assertEqual(pet.grow(state, (2454, 35, 21, 60, 18, 2), 75), int(10 * pet.multiplier(75)))
+        one_commit = (2454, 35, 21, 60, 17, 2)
+        self.assertEqual(pet.grow(state, one_commit, 50), int(256 * pet.stats_multiplier(one_commit)))  # at B+
+        one_star = (2454, 35, 21, 60, 18, 2)
+        self.assertEqual(pet.grow(state, one_star, 75), int(10 * pet.multiplier(75, one_star)))
         # Unstar then restar: the star count dips and comes back, which earns nothing
         self.assertEqual(pet.grow(state, (2454, 35, 21, 60, 17, 2), 100), 0)
-        self.assertEqual(pet.grow(state, (2454, 35, 21, 60, 18, 2), 100), 0)
-        self.assertEqual(state["xp"], units + 256 + int(10 * pet.multiplier(75)))
+        self.assertEqual(pet.grow(state, one_star, 100), 0)
+        self.assertEqual(state["xp"], first + int(256 * pet.stats_multiplier(one_commit))
+                         + int(10 * pet.multiplier(75, one_star)))
 
     def test_visitors_pay_their_own_rank(self):
         state = new_pet()
         reply = pet.apply(state, "legend", "feed", 0, stats("S", 1))
         self.assertEqual(state["xp"], 10 * 10**16)
         self.assertIn("+100 Quadrillion XP", reply)
-        self.assertIn("rank S, top 1.00%, so ×10 Quadrillion", reply)
+        self.assertIn("rank S, top 1.00%: ×10 Quadrillion, and your stats add ×1.0, so ×10 Quadrillion in all", reply)
         self.assertIn("evolved into a Rogue AGI", reply)
         state = new_pet()
         reply = pet.apply(state, "newbie", "play", 0, stats("C", 99.9))
         self.assertEqual(state["xp"], 5)
-        self.assertIn("so ×1.0", reply)
+        self.assertIn("so ×1.0 in all", reply)
+        self.assertNotIn("estimated", reply)
         reply = pet.apply(state, "ghost", "feed", 0, None)  # stats unavailable: base XP, and it says so
         self.assertEqual(state["xp"], 15)
         self.assertIn("couldn't read your GitHub stats", reply)
@@ -200,13 +207,88 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("only understands", replies[5])
         self.assertIn("only understands", replies[6])
         units = 2453 + 35 * 5 + 21 * 3 + 60 * 3 + 17 * 10 + 2 * 20
-        expected = (int(units * pet.multiplier(53.3)) + 2 * int(10 * pet.multiplier(10.0)) + 5 + 10)
+        expected = (int(units * pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2)))
+                    + 2 * int(10 * pet.multiplier(10.0)) + 5 + 10)
         self.assertEqual(state["xp"], expected)
         self.assertEqual((state["owner"], state["rank"], state["seen"]), ("wikiepeidia", "B", [2453, 35, 21, 60, 17, 2]))
         self.assertIn("rank A+", replies[1])
         self.assertIn("couldn't read", replies[4])
         self.assertIn("Grows with @wikiepeidia&#x27;s GitHub: rank B (top 53.3%)", svg)
         self.assertRegex(svg, r"% to level [\d,]+<")
+
+    def test_same_rank_different_stats_get_different_multipliers(self):
+        # chuchoagaran's example: two rank-A users, one with 10 thousand commits and one with 100 thousand
+        user1 = (10_000, 100, 60, 20, 300, 100)
+        user2 = (100_000, 100, 60, 20, 300, 100)
+        user3 = (10**9, 100, 60, 20, 300, 100)
+        scores = [pa.rank_score(*u) for u in (user1, user2, user3)]
+        self.assertEqual([pa.readme_rank(*u) for u in (user1, user2, user3)], ["A", "A", "A"])
+        # The rank formula has flattened out: 100 thousand and 1 billion commits score exactly the same...
+        self.assertEqual(scores[1], scores[2])
+        self.assertEqual(pet.rank_multiplier(scores[1]), pet.rank_multiplier(scores[2]))
+        # ...but their multipliers still differ, more commits always paying more
+        m1, m2, m3 = (pet.multiplier(score, u) for score, u in zip(scores, (user1, user2, user3)))
+        self.assertLess(m1, m2)
+        self.assertLess(m2, m3)
+        self.assertGreater(m2 / m1, Decimal("1.15"))  # a 10x gap in commits is a visible gap in XP, not a rounding error
+        # Feeding: user2 gives more than user1, and both replies explain both parts
+        a, b = new_pet(), new_pet()
+        reply1 = pet.apply(a, "user1", "feed", 0, ("A", scores[0], user1, "full"))
+        reply2 = pet.apply(b, "user2", "feed", 0, ("A", scores[1], user2, "full"))
+        self.assertLess(a["xp"], b["xp"])
+        self.assertIn("rank A, top 13.37%: ×9.8 Million, and your stats add ×4.2, so ×41 Million in all", reply1)
+        self.assertIn("your stats add ×5.0", reply2)
+
+    def test_stress_more_of_any_stat_never_pays_less(self):
+        rng = random.Random(1307)
+        for trial in range(3000):
+            counts = [rng.choice([0, 1, 7, 50, 999, 10**4, 10**6, 10**12]) for _ in range(6)]
+            bumped = list(counts)
+            i = rng.randrange(6)
+            bumped[i] += rng.choice([1, 10, 10**3, 10**9])
+            before = pet.multiplier(pa.rank_score(*counts), counts)
+            after = pet.multiplier(pa.rank_score(*bumped), bumped)
+            with self.subTest(trial=trial, counts=counts, stat=i):
+                self.assertGreater(after, before)
+        # Two random users with different stats essentially never tie
+        mults = {pet.multiplier(pa.rank_score(*u), u) for u in
+                 {tuple(rng.randint(0, 10**6) for _ in range(6)) for _ in range(2000)}}
+        self.assertGreater(len(mults), 1990)
+
+    def test_stats_multiplier_shrugs_off_bad_api_values(self):
+        self.assertEqual(pet.stats_multiplier(()), 1)
+        self.assertEqual(pet.stats_multiplier((0, 0, 0, 0, 0, 0)), 1)
+        self.assertEqual(pet.stats_multiplier((None, -5, "x", 3.9, "7", 0)), pet.stats_multiplier((0, 0, 0, 3, 7, 0)))
+        self.assertEqual(pet.clean((None, -5, "x", 3.9, "7", 10**400)), [0, 0, 0, 3, 7, 10**400])
+        self.assertAlmostEqual(float(pet.stats_multiplier((10**300, 0, 0, 0, 0, 0))), 300.0, places=6)
+
+    def test_stats_fall_back_to_a_quick_estimate_then_to_base_xp(self):
+        quick_user = {"followers": {"totalCount": 4}, "pullRequests": {"totalCount": 9}, "issues": {"totalCount": 2},
+                      "contributionsCollection": {"totalCommitContributions": 321,
+                                                  "totalPullRequestReviewContributions": 5},
+                      "repositories": {"nodes": [{"stargazerCount": 30}, {"stargazerCount": 12}]}}
+        boom = RuntimeError("504")
+        with patch.object(pa, "profile_rank", return_value=(None, "B", (100, 2, 3, 4, 5, 6))) as full, \
+                patch.object(pa, "graphql_user") as quick:
+            self.assertEqual(pet.fetch_stats("ok"), (pa.readme_rank(100, 2, 3, 4, 5, 6), pa.rank_score(100, 2, 3, 4, 5, 6), [100, 2, 3, 4, 5, 6], "full"))
+            quick.assert_not_called()
+            full.assert_called_once_with("ok")
+        with patch.object(pa, "profile_rank", side_effect=boom), patch.object(pa, "graphql_user", return_value=quick_user):
+            counts = [321, 9, 2, 5, 42, 4]
+            self.assertEqual(pet.fetch_stats("slow"), (pa.readme_rank(*counts), pa.rank_score(*counts), counts, "estimate"))
+            state = new_pet()
+            reply = pet.apply(state, "slow", "feed", 0, pet.fetch_stats("slow"))
+            self.assertIn("estimated from a quick lookup", reply)
+            self.assertEqual(state["xp"], int(10 * pet.multiplier(pa.rank_score(*counts), counts)))
+        # Both lookups fail, or the user doesn't exist (GraphQL gives user: null): base XP, never a crash
+        for quick in (boom, TypeError("'NoneType' object is not subscriptable")):
+            with patch.object(pa, "profile_rank", side_effect=boom), patch.object(pa, "graphql_user", side_effect=quick):
+                self.assertIsNone(pet.fetch_stats("ghost"))
+        with patch.object(pa, "profile_rank", side_effect=boom), patch.object(pa, "graphql_user", return_value=None):
+            self.assertIsNone(pet.fetch_stats("deleted-user"))
+        # The API returns junk counts: cleaned, not crashed
+        with patch.object(pa, "profile_rank", return_value=(None, "C", (None, "3", -1, 2.5, 0, None))):
+            self.assertEqual(pet.fetch_stats("weird")[2], [0, 3, 0, 2, 0, 0])
 
     def test_stages_are_ordered_and_distinct(self):
         levels = [lv for lv, _, _ in pet.STAGES]
@@ -240,8 +322,8 @@ class TestRankXP(unittest.TestCase):
         counts = (10**50, 10**40, 10**30, 10**20, 10**60, 10**12)
         gained = pet.grow(state, counts, 1e-200)
         units = sum(c * xp for c, xp in zip(counts, pet.ACTIVITY_XP))
-        self.assertEqual(gained, int(units * pet.multiplier(1e-200)))
-        self.assertEqual(len(str(gained)), 1678)  # (10^202)^8 x ~10^61 = ~10^1677
+        self.assertEqual(gained, int(units * pet.multiplier(1e-200, counts)))
+        self.assertEqual(len(str(gained)), 1679)  # (10^202)^8 x ~10^61 x log10(~10^61) = ~10^1678.8
         self.assertEqual(json.loads(json.dumps(state))["xp"], state["xp"])
         ET.fromstring(pet.render(dict(state, owner="x", rank="S", score=1e-200), 0))
 
