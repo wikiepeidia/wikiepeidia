@@ -391,6 +391,16 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
                 self.assertTrue((REPO_ROOT / src).is_file())
         self.assertNotIn("images/scratch-cat.svg", readme)  # moved from Development tools into Games, crossed
 
+    def test_pet_follows_quotes_and_contact_me_closes_the_readme(self):
+        readme = README_PATH.read_text(encoding="utf8")
+        headings = re.findall(r"^## (.+)$", readme, re.M)
+        self.assertEqual(headings[headings.index("Quotes") + 1], "Pet")
+        self.assertEqual(headings[-1], "Contact me")
+        contact = readme.split("## Contact me", 1)[1]
+        for link in ("https://wikiepeidia.github.io", "https://deepwiki.com/wikiepeidia/wikiepeidia"):
+            self.assertIn(f'<a href="{link}"><img', contact)
+        self.assertEqual(len(re.findall(r'<img [^>]*alt="[^"]+"', contact)), 3)
+
     def test_readme_generated_card_urls_match_workflow_branches(self):
         readme = README_PATH.read_text(encoding="utf8")
 

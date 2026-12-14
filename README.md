@@ -21,6 +21,12 @@ Here are some ideas to get you started
 
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote.svg" alt="Daily AI-generated programming quote" />
 
+## Pet
+
+<a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood and who fed it last" /></a>
+
+It's a bug. Feed it enough and it becomes a feature. [🍖 Feed it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&body=Just+press+Create+%F0%9F%8D%96) or [🎾 play with it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&body=Just+press+Create+%F0%9F%8E%BE): this opens an issue, and a bot updates the pet and closes it.
+
 ## GitHub Stats
 
 <table>
@@ -216,12 +222,6 @@ Here are some ideas to get you started
   </td></tr>
 </table>
 
-## Pet
-
-<a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood and who fed it last" /></a>
-
-It's a bug. Feed it enough and it becomes a feature. [🍖 Feed it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&body=Just+press+Create+%F0%9F%8D%96) or [🎾 play with it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&body=Just+press+Create+%F0%9F%8E%BE): this opens an issue, and a bot updates the pet and closes it.
-
 ## Support Me
 
 <table>
@@ -240,3 +240,13 @@ It's a bug. Feed it enough and it becomes a feature. [🍖 Feed it](https://gith
     </td>
   </tr>
 </table>
+
+## Contact me
+
+<p>
+  <a href="https://wikiepeidia.github.io"><img src="https://img.shields.io/badge/Website-wikiepeidia.github.io-222222?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="My website: wikiepeidia.github.io" height="28"></a>
+  <a href="https://deepwiki.com/wikiepeidia/wikiepeidia"><img src="https://img.shields.io/badge/DeepWiki-Ask_about_my_repo-1D4ED8?style=for-the-badge&amp;logo=bookstack&amp;logoColor=white" alt="DeepWiki: ask questions about this repo" height="28"></a>
+  <a href="mailto:phamtheminh2409@gmail.com"><img src="https://img.shields.io/badge/Email-phamtheminh2409%40gmail.com-C5221F?style=for-the-badge&amp;logo=gmail&amp;logoColor=white" alt="Email: phamtheminh2409@gmail.com" height="28"></a>
+</p>
+
+Want the tour of how this profile works (the pet, the rank card, the AI quotes)? [DeepWiki](https://deepwiki.com/wikiepeidia/wikiepeidia) has it written up, or just open an issue.

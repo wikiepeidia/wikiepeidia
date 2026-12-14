@@ -18,3 +18,10 @@ Co-authored-by: <AI Tool> (<Mood> <Model Name>) <ai-email>
 ```
 
 Leave a blank line before the trailers, place `chuchoagaran` above all AI co-author lines so GitHub recognizes her co-authorship, and verify with `git log -1 --format=%B | git interpret-trailers --parse`.
+
+## Mock renders in Pull Requests
+
+When a PR changes anything the profile shows as an image (the SVG cards from `.github/scripts/profile_activity.py`, `ai_quote.py` or `pet.py`, files under `images/`, or the README layout), put a mock render in the PR description so the owner can review it by eye:
+
+- Render the changed SVG with realistic sample data, then screenshot it inside an `<img>` tag (the way GitHub shows it) in both light and dark mode. Show before and after when an existing card changes.
+- `gh` can't attach images, so push the PNGs to the orphan `pr-previews` branch under `pr-<number>/` and embed them with `https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pr-previews/pr-<number>/<file>.png`. Never commit preview PNGs to the PR branch itself.
