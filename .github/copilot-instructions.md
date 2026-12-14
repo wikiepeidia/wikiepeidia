@@ -33,10 +33,7 @@ Every PR here is reviewed by a small crowd of AI bots: a solo PR should look lik
 | Reviewer | How to summon it | Co-author email |
 |---|---|---|
 | ChatGPT Codex (`chatgpt-codex-connector[bot]`, installed) | Reviews automatically on open; comment `@codex review` after new pushes | `199175422+chatgpt-codex-connector[bot]@users.noreply.github.com` |
-| GitHub Copilot | `gh pr edit <number> --add-reviewer "@copilot"` | `175728472+Copilot@users.noreply.github.com` |
-| Gemini Code Assist (`gemini-code-assist[bot]`) | Comment `/gemini review` | `176961590+gemini-code-assist[bot]@users.noreply.github.com` |
 | CodeRabbit (`coderabbitai[bot]`) | Comment `@coderabbitai review` | `136622811+coderabbitai[bot]@users.noreply.github.com` |
-| Google Jules (`google-labs-jules[bot]`) | Label an issue `jules` | `161369871+google-labs-jules[bot]@users.noreply.github.com` |
 
 If a bot is not installed its summon does nothing, which is fine; skip it rather than failing. Then:
 
@@ -48,7 +45,7 @@ If a bot is not installed its summon does nothing, which is fine; skip it rather
 
   🧐 Reviewed by [CHATGPT CODEX](https://chatgpt.com/codex) (caught the tied-record bug)
 
-  🔮 Reviewed by [GEMINI CODE ASSIST](https://github.com/apps/gemini-code-assist) (said "LGTM", suspiciously fast)
+  🐇 Reviewed by [CODERABBIT](https://github.com/apps/coderabbitai) (nitpicked a comment nobody will ever read)
   ```
 
   Give each reviewer a one-line roast or compliment about what it actually found. Never credit a bot that did not review.
