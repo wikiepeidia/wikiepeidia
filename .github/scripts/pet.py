@@ -395,11 +395,13 @@ def render(state, now):
     visitors = [f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{210 + 22 * (i // 5)}">'
                 f'{"🍖" if action == "feed" else "🎾"}<tspan x="{46 + 120 * (i % 5)}">{escape(short("@" + user))}</tspan></text>'
                 for i, (user, action, _) in enumerate(state["recent"][:RECENT])]
+    # The card ends just under its last line: no visitor row, one row or two, never a blank strip
+    height = (210 + 22 * ((len(visitors) - 1) // 5) if visitors else 190) + 20
     return "\n".join([
-        '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="246" viewBox="0 0 640 246" role="img">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
         f"<title>README pet: {name}, level {escape(number(lv))}. {escape(feeling)}</title>",
         f"<style>{STYLE}</style>",
-        '<rect class="surface" x="0.5" y="0.5" width="639" height="245" rx="10"/>',
+        f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
         f'<text class="pet" x="26" y="108">{emoji}</text>',
         line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
         line(128, 62, feeling, px=15),
