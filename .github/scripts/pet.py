@@ -71,10 +71,32 @@ def number(value):
     return infinite_number.format_readable(value, threshold=1_000_000)
 
 
-def multiplier(score):
+def clean(counts):
+    """Counts as non-negative ints; anything missing or odd from the API counts as 0."""
+    out = []
+    for count in counts:
+        try:
+            out.append(max(0, int(count or 0)))
+        except (TypeError, ValueError):
+            out.append(0)
+    return out
+
+
+def rank_multiplier(score):
     """(100 / top%)^8: 1x at C, ~10x at B-, 256x at B+, 65,536x at A, 10^16x at S. Harder ranks pay far more."""
     top = min(max(Decimal(str(score)), Decimal("1e-300")), Decimal(100))
     return (Decimal(100) / top) ** 8
+
+
+def stats_multiplier(counts):
+    """log10(10 + XP-weighted stats): 1 with no activity, +1 for every 10x more. The rank formula flattens out
+    (10,000 and 100,000 commits score almost the same), so this keeps two people of one rank apart."""
+    units = sum(count * xp for count, xp in zip(clean(counts), ACTIVITY_XP))
+    return (Decimal(10) + units).log10()
+
+
+def multiplier(score, counts=()):
+    return rank_multiplier(score) * stats_multiplier(counts)
 
 
 def times(mult):
@@ -96,14 +118,33 @@ def mood(state, now):
     return next(text for limit, text in MOODS if hours < limit)
 
 
+# One GraphQL call: commits and reviews from the last year only, stars from the top 100 repos. An estimate.
+QUICK_QUERY = """query($login:String!) { user(login:$login) {
+  followers { totalCount } pullRequests { totalCount } issues { totalCount }
+  contributionsCollection { totalCommitContributions totalPullRequestReviewContributions }
+  repositories(ownerAffiliations: OWNER, privacy: PUBLIC, first: 100, orderBy: {field: STARGAZERS, direction: DESC}) {
+    nodes { stargazerCount } } } }"""
+
+
+def quick_counts(login):
+    user = pa.graphql_user(login, QUICK_QUERY)
+    year = user["contributionsCollection"]
+    return (year["totalCommitContributions"], user["pullRequests"]["totalCount"], user["issues"]["totalCount"],
+            year["totalPullRequestReviewContributions"],
+            sum(repo["stargazerCount"] for repo in user["repositories"]["nodes"]), user["followers"]["totalCount"])
+
+
 def fetch_stats(login):
-    """(rank, top %, counts) the way the README rank card works them out, or None if GitHub won't say."""
-    try:
-        _, rank, counts = pa.profile_rank(login)
-    except Exception as error:  # a missing user, a rate limit or an outage must not lose anyone's feed
-        print(f"::warning::Couldn't read @{login}'s GitHub stats ({type(error).__name__}); using base XP.")
-        return None
-    return rank, pa.rank_score(*counts), counts
+    """(rank, top %, counts, how) the way the README rank card works them out. Falls back to a one-call estimate,
+    then to None (base XP): a missing user, a rate limit or an outage must not lose anyone's feed."""
+    for how, read in (("full", lambda: pa.profile_rank(login)[2]), ("estimate", lambda: quick_counts(login))):
+        try:
+            counts = clean(read())
+        except Exception as error:
+            print(f"::warning::Couldn't read @{login}'s GitHub stats ({how}: {type(error).__name__}).")
+            continue
+        return pa.readme_rank(*counts), pa.rank_score(*counts), counts, how
+    return None
 
 
 def grow(state, counts, score):
@@ -112,7 +153,7 @@ def grow(state, counts, score):
     seen = state.get("seen") or [0] * len(ACTIVITY_XP)
     units = sum(max(0, now - best) * xp for now, best, xp in zip(counts, seen, ACTIVITY_XP))
     state["seen"] = [max(now, best) for now, best in zip(counts, seen)]
-    gained = int(units * multiplier(score))
+    gained = int(units * multiplier(score, state["seen"]))
     state["xp"] += gained
     return gained
 
@@ -121,7 +162,7 @@ def apply(state, user, action, now, stats=None):
     """Update the pet for one issue and return the reply to post on it."""
     if action not in VISIT_XP:
         return f"🤔 The pet only understands `pet: feed` and `pet: play`, not `pet: {action}`."
-    mult = multiplier(stats[1]) if stats else 1
+    mult = multiplier(stats[1], stats[2]) if stats else 1
     gained = int(VISIT_XP[action] * mult)
     before = level(state["xp"])
     state["xp"] += gained
@@ -132,7 +173,9 @@ def apply(state, user, action, now, stats=None):
     lv = level(state["xp"])
     emoji, name = stage(lv)
     reply = f"{'🍖 Nom nom' if action == 'feed' else '🎾 Boing'}! +{number(gained)} XP"
-    reply += (f" (you're GitHub rank {stats[0]}, top {stats[1]:.2f}%, so {times(mult)})" if stats else
+    reply += (f" (you're GitHub rank {stats[0]}, top {stats[1]:.2f}%: {times(rank_multiplier(stats[1]))}, "
+              f"and your stats add {times(stats_multiplier(stats[2]))}, so {times(mult)} in all"
+              f"{'; estimated from a quick lookup' if stats[3:] == ('estimate',) else ''})" if stats else
               " (I couldn't read your GitHub stats, so you get the base amount)")
     reply += f": level {number(lv)} {emoji} {name}."
     if lv > before:
@@ -157,7 +200,8 @@ def render(state, now):
     feeling = mood(state, now)
     owner = state.get("owner")
     grows = (f"Grows with @{owner}'s GitHub: rank {state['rank']} (top {state['score']:.1f}%) pays "
-             f"{times(multiplier(state['score']))} per commit, PR, star..." if owner else "Grows when it's fed")
+             f"{times(multiplier(state['score'], state.get('seen', ())))} per commit, PR, star..." if owner
+             else "Grows when it's fed")
     return "\n".join([
         '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="186" viewBox="0 0 640 186" role="img">',
         f"<title>README pet: {name}, level {escape(number(lv))}. {escape(feeling)}</title>",
@@ -173,7 +217,7 @@ def render(state, now):
         f'{"level " + number(lv + 1) if number(lv + 1) != number(lv) else "the next level"}</text>',
         line(128, 110, f"{number(state['xp'])} XP · fed {state['feeds']}× · played with {state['plays']}×", "muted"),
         line(128, 132, grows, "muted"),
-        line(128, 154, "Visitors pay their own rank's multiplier, so a top-ranked feeder is worth a lot", "muted"),
+        line(128, 154, "Visitors pay their own rank and stats multiplier, so a top contributor is worth a lot", "muted"),
         line(128, 174, "Last: " + recent if recent else "Nobody has visited yet", "muted"),
         "</svg>",
     ]) + "\n"
