@@ -329,9 +329,10 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("rank A+", replies[1])
         self.assertIn("couldn't read", replies[4])
         mult = pet.times(pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2)))
-        self.assertIn(f'<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity grows it with an XP multiplier of about {mult}<', svg)
+        self.assertIn('<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier', svg)
+        self.assertIn(f'class="value" x="507" y="155">{mult}<', svg)  # the XP multiplier tile
         self.assertIn("Last 4 visitors", svg)
-        self.assertRegex(svg, r"% to level [\d,]+<")
+        self.assertRegex(svg, r">[\d,]+ XP to level [\d,]+<")
 
     def test_same_rank_different_stats_get_different_multipliers(self):
         # chuchoagaran's example: two rank-A users, one with 10 thousand commits and one with 100 thousand
@@ -468,7 +469,7 @@ class TestRankXP(unittest.TestCase):
         self.assertEqual([c[4] for c in cells], ["late-comer", "a" * 11 + "…"] + logins[8:0:-1])
         # Two rows of five, newest first; feeds (odd issue numbers) show 🍖, plays 🎾
         self.assertEqual({(x, y) for x, y, _, _, _ in cells},
-                         {(str(26 + 120 * c), str(y)) for c in range(5) for y in (210, 232)})
+                         {(str(26 + 120 * c), str(y)) for c in range(5) for y in (pet.VISITORS_Y + 20, pet.VISITORS_Y + 42)})
         self.assertTrue(all(int(name_x) == int(x) + 20 for x, _, _, name_x, _ in cells))
         self.assertEqual([c[2] for c in cells], ["🍖" if n % 2 else "🎾" for n in range(11, 1, -1)])
         # The 39-character login is cut short with "…" instead of running into its neighbour
@@ -498,7 +499,7 @@ class TestRankXP(unittest.TestCase):
             self.assertLessEqual(max(ys) + 16, height)
             self.assertGreaterEqual(max(ys) + 24, height)
             heights[n] = height
-        self.assertEqual(heights[0], 210)  # just the "Nobody has visited yet" line
+        self.assertEqual(heights[0], pet.VISITORS_Y + 20)  # just the "Nobody has visited yet" line
         self.assertEqual(heights[1], heights[4])
         self.assertEqual(heights[1], heights[5])
         self.assertEqual(heights[6], heights[10])
@@ -542,27 +543,51 @@ class TestRankXP(unittest.TestCase):
             self.assertGreaterEqual(contrast(light[cls], "#ffffff"), 4.5, cls)
             self.assertGreaterEqual(contrast(dark[cls], "#0d1117"), 4.5, cls)
 
-    def test_xp_line_shows_xp_out_of_what_the_next_level_needs(self):
-        def xp_line(xp):
-            return re.search(r'y="110"[^>]*>([^<]*)<', pet.render(dict(new_pet(), xp=xp), 0))[1]
-        self.assertEqual(xp_line(0), "0 / 10 XP (10 to go) · fed 0× · played with 0×")
-        # Level 423 needs 1,797,760 XP in total for level 424 (10 x 424²): the total, then what's left
-        self.assertTrue(xp_line(1_790_512).startswith("1,790,512 / 1,797,760 XP (7,248 to go) · fed"))
-        self.assertTrue(xp_line(10 * 10**10).startswith("100,000,000,000 / 100,002,000,010 XP (2,000,010 to go)"))
-        # Once both sides would read the same ("1 Quintillion / 1 Quintillion"), just the XP
-        # ...but what's left is always there (Codex: 10^12 XP still has 1,479,840 to go)
-        self.assertTrue(xp_line(10**12).startswith("1 Trillion XP (1,479,840 to go) · fed"))
-        self.assertTrue(xp_line(10**18).startswith("1 Quintillion XP (6,218,062,890 to go) · fed"))
-        self.assertTrue(xp_line(10 * (10**3003) ** 2).startswith("10 Dumillimillion XP ("))
-        for xp in (10**12, 10**30, 10**700, 10 * (10**3003) ** 2 - 1):
-            self.assertIn(" to go) · fed", xp_line(xp))
+    def test_total_xp_and_level_xp_are_shown_apart(self):
+        def text(xp, y, x=None):
+            svg = pet.render(dict(new_pet(), xp=xp, feeds=3, plays=12), 0)
+            where = f'x="{x}" y="{y}"' if x is not None else f'y="{y}"'
+            return re.search(where + r'[^>]*>([^<]*)<', svg)[1]
+        tile = lambda i: 138 + (pet.TILE_W + pet.TILE_GAP) * i  # noqa: E731
+        # The bar's label is what's left of this level, the line under it is progress inside the level,
+        # and the tiles hold the totals: Total XP farmed, fed, played, multiplier
+        self.assertEqual(text(1_846_901, 86, 440), "2,099 XP to level 430")
+        self.assertEqual(text(1_846_901, 106), "Level 429 progress: 6,491 / 8,590 XP")
+        self.assertEqual([text(1_846_901, 155, tile(i)) for i in range(4)], ["1,846,901", "3", "12", "×1.0"])
+        self.assertEqual([text(0, 135, tile(i)) for i in range(4)],
+                         ["Total XP farmed", "🍖 Fed", "🎾 Played", "XP multiplier"])
+        self.assertEqual((text(0, 86, 440), text(0, 106)), ("10 XP to level 1", "Level 0 progress: 0 / 10 XP"))
+        # Exact up to 10^12, then readable names; what's left is always there (Codex: 10^12 still has 1,479,840)
+        self.assertEqual(text(10**12, 86, 440), "1,479,840 XP to level 316,228")
+        self.assertEqual(text(10**12, 155, tile(0)), "1 Trillion")
+        self.assertEqual(text(10**18, 86, 440), "6,218,062,890 XP to the next level")
+        self.assertTrue(text(10 * (10**3003) ** 2, 86, 440).endswith("XP to the next level"))
+        for xp in (10**30, 10**700, 10 * (10**3003) ** 2 - 1):
+            self.assertRegex(text(xp, 86, 440), r"^\S.* XP to ")
+
+    def test_stat_tiles_sit_in_the_right_column_and_fit(self):
+        svg = pet.render(dict(new_pet(), xp=10**12 - 1, feeds=10**9, plays=10**15, owner="x", score=1e-200,
+                              seen=[10**30] * 6), 0)
+        tiles = [tuple(map(float, t)) for t in
+                 re.findall(r'<rect class="tile" x="([\d.]+)" y="([\d.]+)" width="(\d+)" height="(\d+)"', svg)]
+        self.assertEqual(len(tiles), 4)
+        self.assertEqual(tiles[0][0], 128.5)  # lined up with the title, bar and text above
+        self.assertLessEqual(tiles[-1][0] + tiles[-1][2], 614.5)  # inside the divider's right end
+        for (x, _, w, _), nxt in zip(tiles, tiles[1:]):
+            self.assertEqual(nxt[0] - (x + w), pet.TILE_GAP + 1)
+        # Huge values are squeezed into their tile, never spilling into the next one
+        for _, fit in re.findall(r'<text class="value" x="(\d+)" y="155"(?: textLength="(\d+)")?', svg):
+            if fit:
+                self.assertLessEqual(int(fit), pet.TILE_W - 20)
+        self.assertIn(".tile { fill: #161b22; stroke: #30363d }", pet.STYLE)  # its own dark step, not a flip
 
     def test_bar_measures_this_level_so_a_near_total_can_still_be_75_percent(self):
         # The live card at level 429: 99.9% of the total looks almost done, but the level spans
         # 1,840,410..1,849,000 (8,590 XP) and 6,491 of it is done: 75%, with 2,099 to go
         svg = pet.render(dict(new_pet(), xp=1_846_901), 0)
-        self.assertIn(">75% to level 430<", svg)
-        self.assertIn("1,846,901 / 1,849,000 XP (2,099 to go)", svg)
+        self.assertIn('width="227" height="10" rx="5"', svg)  # 6,491 / 8,590 = 75.6% of the 300px bar
+        self.assertIn(">2,099 XP to level 430<", svg)
+        self.assertIn(">Level 429 progress: 6,491 / 8,590 XP<", svg)
 
     def test_stress_bar_percent_and_xp_to_go_agree_with_the_level_maths(self):
         rng = random.Random(429)
@@ -576,21 +601,21 @@ class TestRankXP(unittest.TestCase):
                 low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
                 self.assertTrue(low <= xp < high)
                 svg = pet.render(dict(new_pet(), xp=xp), 0)
-                percent = int(re.search(r">(\d+)% to ", svg)[1])
-                self.assertEqual(percent, (100 * (xp - low)) // (high - low))
-                self.assertTrue(0 <= percent <= 99)
-                shown, total, left = re.search(r">([\d,]+) / ([\d,]+) XP \(([\d,]+) to go\)", svg).groups()
-                shown, total, left = (int(v.replace(",", "")) for v in (shown, total, left))
-                self.assertEqual((shown, total, shown + left), (xp, high, high))
+                as_int = lambda v: int(v.replace(",", ""))  # noqa: E731
+                left = as_int(re.search(r">([\d,]+) XP to level ", svg)[1])
+                into, span = map(as_int, re.search(r">Level [\d,]+ progress: ([\d,]+) / ([\d,]+) XP<", svg).groups())
+                total = as_int(re.search(r'class="value" x="138" y="155"[^>]*>([\d,]+)<', svg)[1])
+                self.assertEqual((total, into, span, into + left), (xp, xp - low, high - low, high - low))
                 self.assertGreater(left, 0)
+                width = int(re.search(r'<rect class="bar" x="128" y="76" width="(\d+)"', svg)[1])
+                self.assertEqual(width, round(300 * (xp - low) / (high - low)))
 
     def test_card_explainer_lines_read_without_squeezing(self):
         state = dict(new_pet(), owner="wikiepeidia", rank="B", score=52.85, seen=[2453, 35, 21, 60, 17, 2])
         svg = pet.render(state, 0)
-        for text in ('<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity grows it with an XP multiplier of about ×',
-                     "Visitors use their own rank too: higher rank + contributions = more XP"):
-            self.assertIn(text, svg)
-        for y in (132, 154):
+        self.assertIn('<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; '
+                      "visitors bring their own rank<", svg)
+        for y in (86, 106, 135, 155, 184):
             self.assertNotRegex(svg, rf'y="{y}" textLength')  # fits at full size, nothing crushed
         self.assertNotIn("per commit, PR, star", svg)
         self.assertNotIn("rank B =", svg)  # the multiplier moves with every stat; the grade alone misleads
@@ -808,7 +833,7 @@ class TestRankXP(unittest.TestCase):
                 self.assertIn(f"level {level_text}", root.findtext("{http://www.w3.org/2000/svg}title"))
                 bar = float(re.search(r'class="bar" x="128" y="76" width="([\d.]+)"', svg)[1])
                 self.assertTrue(0 <= bar <= 300)
-                self.assertIn("% to the next level<", svg)
+                self.assertIn(" XP to the next level<", svg)
                 json.loads(json.dumps(state))  # thousands-of-digit XP still saves
         # An S-rank owner with absurd stats: the multiplier and XP stay exact integers and the card still draws
         state = new_pet()
