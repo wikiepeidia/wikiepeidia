@@ -8,3 +8,7 @@ updates:
     groups:
       actions:
         patterns: ['*']
+    ignore:
+      # Its "v4" is an unreleased rewrite branch, and metrics.yml pairs v3.34 with an image pinned by digest
+      # (tagged metrics:3.34.0). Bump the action, the digest and the tag together by hand, never one alone.
+      - dependency-name: lowlighter/metrics

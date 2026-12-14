@@ -91,6 +91,15 @@ class TestWorkflows(unittest.TestCase):
         # Only one contribution calendar on the profile: the streak card's ember heatmap
         self.assertIn(".field.calendar { display: none !important; }", raw)
 
+    def test_dependabot_leaves_the_metrics_action_and_image_pair_alone(self):
+        config = yaml.safe_load((REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf8"))
+        actions = next(u for u in config["updates"] if u["package-ecosystem"] == "github-actions")
+        self.assertIn({"dependency-name": "lowlighter/metrics"}, actions["ignore"])
+        raw = (WORKFLOWS_DIR / "metrics.yml").read_text(encoding="utf8")
+        # The action tag and the local image tag it looks for must describe the same release
+        action = re.search(r"uses: lowlighter/metrics@v(\d+\.\d+)", raw)[1]
+        self.assertIn(f"docker tag \"$image\" metrics:{action}.0", raw)
+
     def test_ai_quote_workflow_config_and_secrets(self):
         wf = _load_workflow("ai-quote.yml")
         raw = (WORKFLOWS_DIR / "ai-quote.yml").read_text(encoding="utf8")
