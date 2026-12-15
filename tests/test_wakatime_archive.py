@@ -66,7 +66,7 @@ class TestArchive(unittest.TestCase):
         self.assertTrue(all("CREATE TABLE IF NOT EXISTS" in s for s in sql[:2]))
         self.assertEqual(json.loads(body["queries"][2]["params"][0]), days)
         self.assertIn("SELECT", sql[3])  # read the last good snapshot before writing this one
-        self.assertEqual(body["queries"][4]["params"][0], "true")
+        self.assertEqual(body["queries"][-1]["params"][0], "true")
 
     def test_incomplete_all_time_falls_back_to_the_last_good_snapshot(self):
         good_lifetime = {"total_seconds": 436_000}
@@ -77,11 +77,31 @@ class TestArchive(unittest.TestCase):
         with patch.object(wa, "urlopen", side_effect=neon), contextlib.redirect_stdout(log):
             result = wa.remember({"total_seconds": 40_000}, half, [], observed=48_000)
         self.assertEqual(result, (good_lifetime, good_stats))
-        self.assertEqual(neon.requests[0][1]["queries"][4]["params"][0], "false")  # stored, but marked incomplete
+        self.assertEqual(neon.requests[0][1]["queries"][-1]["params"][0], "false")  # stored, but marked incomplete
         self.assertIn("last complete snapshot", log.getvalue())
         # With nothing good on record yet, keep what WakaTime sent
         with patch.object(wa, "urlopen", side_effect=_Neon()), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(wa.remember({}, half, [], observed=48_000), ({}, half))
+
+    def test_incomplete_all_time_never_drops_below_an_earlier_incomplete_total(self):
+        # Usable 1000h, then incomplete 1200h, then incomplete 1100h: the card must stay at 1200h
+        good, good_stats = {"total_seconds": 1000 * 3600}, {"status": "ok", "total_seconds": 1000 * 3600}
+        pending, half = {"total_seconds": 1200 * 3600}, {"status": "pending_update", "is_up_to_date": False}
+        rows = {3: [[json.dumps(good), json.dumps(good_stats)]], 4: [[json.dumps(pending)]]}
+        neon = _Neon(rows)
+        with patch.object(wa, "urlopen", side_effect=neon), contextlib.redirect_stdout(io.StringIO()):
+            result = wa.remember({"total_seconds": 1100 * 3600}, half, [], observed=0)
+        self.assertEqual(result, (pending, good_stats))  # the lifetime may come from an incomplete answer, stats never
+        sql = [q["query"] for q in neon.requests[0][1]["queries"]]
+        self.assertIn("NOT usable", sql[4])
+        self.assertTrue(sql[5].startswith("INSERT"))  # read before today's snapshot is written
+        # No usable snapshot yet: still keep the biggest incomplete lifetime, with today's stats
+        with patch.object(wa, "urlopen", side_effect=_Neon({4: rows[4]})), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(wa.remember({"total_seconds": 1100 * 3600}, half, [], 0), (pending, half))
+        # A usable answer is WakaTime's own recalculation: it wins even below an earlier incomplete total
+        ok = {"status": "ok", "is_up_to_date": True, "total_seconds": 1100 * 3600}
+        with patch.object(wa, "urlopen", side_effect=_Neon(rows)), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(wa.remember({"total_seconds": 1100 * 3600}, ok, [], 0), ({"total_seconds": 1100 * 3600}, ok))
 
     def test_database_errors_never_break_the_card_or_leak_the_password(self):
         log = io.StringIO()
