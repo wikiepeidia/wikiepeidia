@@ -27,6 +27,7 @@ OUTPUT_REF = "refs/remotes/origin/pet-output"
 STATE_PATH = Path("images/pet.json")
 SVG_PATH = Path("images/pet.svg")
 ISSUES_PATH = Path("pet-issues.json")
+ISSUE_LIMIT = 100  # pet.yml lists at most this many open issues
 REPLIES_PATH = Path("pet-replies.json")
 # Base XP is rolled like a simulator game: each visit and each unit of activity pays a random amount in a range.
 # Every roll is at least 1 and the ranges sit on the old fixed amounts (the *_XP values, used for the stats
@@ -144,7 +145,8 @@ ALIASES = {"food": "feed", "eat": "feed", "snack": "feed", "treat": "feed", "nom
 NEGATIONS = {"no", "not", "dont", "don", "never", "stop", "nope", "cannot", "cant", "wont", "doesnt", "didnt", "isnt",
              "shouldnt", "wouldnt", "couldnt"}
 # can't splits into "can t"; không/đừng (not/don't) negate before the verb, but "chơi không?" only asks
-NEGATED = re.compile(r"n t\b|\b(?:khong|đung)\b.*\b(?:cho an|choi)\b")
+FEED_VI = r"\bcho (?:\w+ ){0,2}an\b"  # cho ăn, cho nó ăn, cho con mèo ăn: feed in Vietnamese ("an" alone is English)
+NEGATED = re.compile(r"n t\b|\b(?:khong|đung)\b.*(?:" + FEED_VI + r"|\b(?:" + "|".join([*VISIT_XP, *ALIASES]) + r")\b)")
 WORD = r"[^\W_\u02bc\u115f\u1160\u3164\uffa0]+"  # letters and digits, minus ʼ (a letter to Unicode) and the invisible Hangul fillers
 CONFUSED = ("🤔 The pet tilts its head.", "🙃 The pet sniffs your issue, sneezes, and waits.",
             "😹 The pet laughed so hard it forgot what it was doing.", "🦗 *cricket noises*")
@@ -378,9 +380,10 @@ def read_command(text):
     plain = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).casefold()
     words = re.findall(WORD, plain)[:5]
     quoted = " ".join(shown)[:30].strip()
-    if NEGATIONS & set(words) or NEGATED.search(" ".join(words)):  # "pet: don't feed": take them at their word
+    # "pet: don't feed": take them at their word. The accents stay on for this check, so nó (it) is not "no"
+    if NEGATIONS & set(shown) or NEGATED.search(" ".join(words)):
         return None, quoted
-    if "cho an" in " ".join(words):  # cho ăn: feed in Vietnamese ("an" alone is English)
+    if re.search(FEED_VI, " ".join(words)):
         return "feed", ""
     exact = next((ALIASES.get(word, word) for word in words if ALIASES.get(word, word) in VISIT_XP), None)
     if exact:
@@ -598,7 +601,10 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
             replies.append([issue["number"], f"🤭 Reading `pet: {word}` as `pet: {action}`. {reply}" if action and word else reply])
             if action:  # only a paid visit must never be paid twice; a no is simply said again
                 answered.append(issue["number"])
-    state["answered"] = answered[-200:]
+    # Forget a paid visit only once its issue is closed: one left open (reply or close failed) is never paid twice.
+    # A full list may leave older open issues out, so then forget nothing.
+    still_open = {issue["number"] for issue in issues} if len(issues) < ISSUE_LIMIT else set(answered)
+    state["answered"] = [n for n in answered[:-200] if n in still_open] + answered[-200:]
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
     SVG_PATH.write_text(render(state, now), encoding="utf8")
