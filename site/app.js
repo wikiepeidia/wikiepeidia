@@ -67,6 +67,7 @@ function showQuota() {
   const some = `${lookups} lookup${lookups === 1 ? "" : "s"}`;
   $("quota").textContent = !lookups ? `You've used GitHub's free lookups for now. More in ${clock}.`
     : wait ? `${some} left. More in ${clock}.` : `${some} left. GitHub limits how many you get per minute.`;
+  $("paws").hidden = !busy;
   $("go").disabled = busy || !lookups;
   $("go").textContent = lookups ? "Show my rank" : `Wait ${clock}`;
 }
@@ -172,6 +173,23 @@ function showImage(id, svg, alt) {
   image.alt = alt;
 }
 
+let counting;
+function countUp(id, text) {
+  cancelAnimationFrame(counting);
+  const [, before, digits, after] = text.match(/^(\D*)([\d,.]+)(.*)$/) ?? [];
+  if (!digits || matchMedia("(prefers-reduced-motion: reduce)").matches) return;  // show() already wrote the text
+  const target = Number(digits.replaceAll(",", ""));
+  const places = digits.split(".")[1]?.length ?? 0;
+  const format = { minimumFractionDigits: places, maximumFractionDigits: places };
+  const start = performance.now();
+  const frame = (now) => {
+    const done = Math.min(1, Math.max(0, now - start) / 900);
+    $(id).textContent = done === 1 ? text : before + (target * (1 - (1 - done) ** 3)).toLocaleString("en-US", format) + after;
+    if (done < 1) counting = requestAnimationFrame(frame);
+  };
+  frame(start);
+}
+
 function show(result) {
   const texts = {
     who: `@${result.login}`, grade: result.rank, tier: result.tier, top: `Top ${result.top}`,
@@ -187,6 +205,7 @@ function show(result) {
   showImage("pet", result.pet, `The README pet after a feed from @${result.login}: ${result.xp}`);
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: note })));
   $("result").hidden = false;
+  countUp("multiplier", result.multiplier);
 }
 
 let latest = 0;
@@ -203,7 +222,7 @@ async function run(name) {
   say(`Reading @${name}'s public GitHub activity…`);
   try {
     const drawing = startPython().catch(() => {
-      throw new Problem("The card drawer didn't load. Check your connection and try again.");
+      throw new Problem("The card drawer didn't load. Check your connection and reload the page.");
     });
     drawing.catch(() => {});  // reported below; a failed lookup may get there first
     const [data, state] = await Promise.all([lookup(name), optional(PET_STATE)]);

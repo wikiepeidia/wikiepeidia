@@ -115,10 +115,13 @@ class FakeGitHub:
         self.calls, self.status, self.headers = [], 200, {}
         self.user = {"login": "octocat", "type": "User", "created_at": "2024-01-25T18:44:36Z", "public_repos": 2, "followers": 30}
         self.left = {"core": 58, "commits": 9, "issues": 7}
-        self.calendar = True
+        self.calendar, self.pet, self.commits = True, True, {"total_count": COUNTS[0], "incomplete_results": False}
+        self.offline = ()  # addresses containing one of these don't answer
 
     def __call__(self, route):
         url = unquote(route.request.url)
+        if any(part in url for part in self.offline):
+            return route.abort()
         if url.startswith(("http://127.0.0.1", "https://cdn.jsdelivr.net/pyodide/", "blob:", "data:")):
             return route.continue_()
         self.calls.append(url)
@@ -127,9 +130,9 @@ class FakeGitHub:
             days = [{"date": str(today - timedelta(n)), "count": n % 7, "level": 1} for n in range(400)]
             return self.reply(route, {"contributions": days}) if self.calendar else route.abort()
         if "pet.json" in url:
-            return self.reply(route, pet.NEW_PET | {"xp": 5000})
+            return self.reply(route, pet.NEW_PET | {"xp": 5000}) if self.pet else route.abort()
         if "/search/commits" in url:
-            return self.reply(route, {"total_count": COUNTS[0], "incomplete_results": False}, "commits")
+            return self.reply(route, self.commits, "commits")
         if "/search/issues" in url:
             count = COUNTS[3] if "reviewed-by" in url else COUNTS[1] if "type:pr" in url else COUNTS[2]
             return self.reply(route, {"total_count": count}, "issues")
@@ -220,6 +223,74 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
         self.assertEqual(len(self.github.github_calls()), calls)
         self.assertEqual(page.errors, [])
+
+    def test_motion_runs_and_respects_reduced_motion(self):
+        moving = "document.getAnimations().length"
+        self.look_up("octocat")
+        expect(self.page.locator("#paws")).to_be_visible()
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        self.assertGreater(self.page.evaluate(moving), 0)
+        expect(self.page.locator("#paws")).to_be_hidden()
+
+        calm = self.context.new_page()
+        calm.emulate_media(reduced_motion="reduce")
+        # Every text the multiplier ever shows: without motion that is the final one, and no counting up to it
+        calm.add_init_script("""addEventListener("DOMContentLoaded", () => { window.shown = new Set();
+            const multiplier = document.getElementById("multiplier");
+            new MutationObserver(() => shown.add(multiplier.textContent)).observe(multiplier, {childList: true}); })""")
+        calm.goto(self.url + "?user=octocat")
+        expect(calm.locator("#paws")).to_be_visible()
+        self.assertEqual(calm.evaluate(moving), 0)
+        expect(calm.locator("#result")).to_be_visible(timeout=90_000)
+        self.assertEqual(calm.evaluate(moving), 0)
+        calm.wait_for_timeout(300)
+        self.assertEqual(calm.evaluate("[...shown]"), [pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS))])
+
+    def test_keyboard_only_on_a_phone(self):
+        page = self.page
+        page.set_viewport_size({"width": 320, "height": 640})
+        page.keyboard.press("Tab")  # the link in the intro
+        page.keyboard.press("Tab")
+        expect(page.get_by_label("GitHub username")).to_be_focused()
+        page.keyboard.type("octocat")
+        page.keyboard.press("Enter")
+        expect(page.locator("#result")).to_be_visible(timeout=90_000)
+        page.locator("details summary").press("Enter")
+        expect(page.locator("#n-commits")).to_have_text(f"{COUNTS[0]:,}")
+        expect(page.locator("#n-stars")).to_have_text("12")
+        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)  # no sideways scrolling
+
+    def test_second_person_replaces_the_first(self):
+        self.look_up("octocat")
+        expect(self.page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        first = self.page.locator("#card").get_attribute("src")
+        self.github.user |= {"login": "newbie", "followers": 0}
+        self.look_up("newbie")
+        expect(self.page.locator("#who")).to_have_text("@newbie", timeout=90_000)
+        expect(self.page.locator("#card")).to_have_attribute("alt", re.compile("@newbie"))
+        self.assertNotEqual(self.page.locator("#card").get_attribute("src"), first)
+        self.assertTrue(self.page.url.endswith("?user=newbie"))
+
+    def test_outages_are_explained_and_a_retry_works(self):
+        for offline, message in (("api.github.com", "Couldn't reach GitHub"), ("cdn.jsdelivr.net", "The card drawer didn't load")):
+            with self.subTest(offline=offline):
+                self.github.offline = (offline,)
+                self.look_up("octocat")
+                expect(self.page.locator("#status")).to_contain_text(message, timeout=90_000)
+                expect(self.page.locator("#result")).to_be_hidden()
+                expect(self.page.locator("#go")).to_be_enabled()
+        self.github.offline = ()
+        self.page.reload()  # browsers may remember a module that failed to load until the page is reloaded
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+
+    def test_huge_account_and_missing_pet_are_labelled(self):
+        self.github.commits = {"total_count": 484_000_000, "incomplete_results": True}
+        self.github.pet = False
+        self.look_up("octocat")
+        expect(self.page.locator("#notes")).to_contain_text("the commit count is an estimate", timeout=90_000)
+        expect(self.page.locator("#notes")).to_contain_text("newly hatched pet")
+        expect(self.page.locator("#n-commits")).not_to_have_text("484,000,000")
 
     def test_missing_calendar_hides_the_card_but_keeps_the_rank(self):
         self.github.calendar = False
