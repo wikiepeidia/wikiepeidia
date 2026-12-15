@@ -1,0 +1,659 @@
+"""The rank preview page: its Python glue on its own, then the built page in a real browser (Playwright).
+
+The browser tests never touch GitHub: its API, the contribution service and the pet's state are all faked.
+Only Pyodide comes from its CDN. They are skipped where Playwright isn't installed, except in CI."""
+
+import contextlib
+import functools
+import http.server
+import io
+import json
+import os
+import re
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import xml.etree.ElementTree as ET
+from datetime import date, timedelta
+from pathlib import Path
+from urllib.parse import unquote
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(REPO_ROOT / ".github" / "scripts"), str(REPO_ROOT / "site")]
+
+import build_site  # noqa: E402
+import pet  # noqa: E402
+import preview  # noqa: E402
+import profile_activity as pa  # noqa: E402
+
+try:
+    from playwright.sync_api import Error as PlaywrightError, expect, sync_playwright
+except ImportError:
+    sync_playwright = None
+
+COUNTS = [2560, 40, 20, 65, 12, 30]
+TODAY = date(2026, 12, 15)
+DAYS = [[str(TODAY - timedelta(n)), n % 7] for n in range(400)]
+
+
+def asked(**changes):
+    return {"login": "octocat", "created_at": "2024-01-25T18:44:36Z", "today": str(TODAY), "counts": COUNTS, "days": DAYS,
+            "commits_partial": False, "others_partial": False, "hidden": False, "repos_capped": False, "pet": None} | changes
+
+
+class TestPreview(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(folder.name)
+
+    def preview(self, **changes):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return json.loads(preview.preview(json.dumps(asked(**changes))))
+
+    def test_card_is_the_one_the_readme_gets(self):
+        result = self.preview()
+        history = {date.fromisoformat(day): count for day, count in DAYS}
+        with contextlib.redirect_stdout(io.StringIO()):
+            pa.render_rank_streak(history, date(2024, 1, 25), TODAY, pa.readme_rank(*COUNTS), tuple(COUNTS))
+        self.assertEqual(result["card"], Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
+        self.assertEqual(result["rank"], pa.readme_rank(*COUNTS))
+
+    def test_multiplier_and_xp_match_a_real_feed(self):
+        score = pa.rank_score(*COUNTS)
+        state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000}
+        result = self.preview(pet=json.dumps(state))
+        self.assertEqual(result["multiplier"], pet.times(pet.multiplier(score, COUNTS)))
+        low, high = (int(re.sub(r"\D", "", part)) for part in result["xp"].split(" to "))
+        for _ in range(50):
+            fed = json.loads(json.dumps(state))
+            pet.apply(fed, "octocat", "feed", time.time(), (pa.readme_rank(*COUNTS), score, COUNTS, "full"))
+            self.assertTrue(low <= fed["xp"] - state["xp"] <= high, (low, fed["xp"] - state["xp"], high))
+
+    def test_pet_picture_shows_the_visitor(self):
+        picture = self.preview()["pet"]
+        ET.fromstring(picture)
+        self.assertIn("octocat", picture)
+
+    def test_days_that_have_not_happened_do_not_count(self):
+        ahead = [[str(TODAY + timedelta(n)), 0] for n in range(1, 17)]
+        self.assertEqual(self.preview(days=DAYS + ahead)["card"], self.preview()["card"])
+
+    def test_nonsense_commit_count_is_capped_at_lifetime_contributions(self):
+        result = self.preview(counts=[484_000_000, *COUNTS[1:]], commits_partial=True)
+        self.assertEqual(result["counts"][0], f"{sum(count for _, count in DAYS):,}")
+        self.assertIn("estimate", result["notes"][0])
+
+    def test_missing_calendar_gives_no_card_instead_of_a_false_streak(self):
+        result = self.preview(days=None)
+        self.assertIsNone(result["card"])
+        self.assertEqual(result["rank"], pa.readme_rank(*COUNTS))
+        self.assertTrue(any("daily contribution" in note for note in result["notes"]))
+
+    def test_brand_new_empty_account(self):
+        result = self.preview(created_at=f"{TODAY}T00:00:00Z", counts=[0] * 6, days=[[str(TODAY), 0]])
+        ET.fromstring(result["card"])
+        self.assertEqual(result["rank"], "C")
+
+
+class TestPetFonts(unittest.TestCase):
+    def test_emoji_fonts_come_last(self):
+        # They have digits of their own, very wide ones, and Linux without Segoe UI or Noto Sans would use those
+        fonts = re.search(r"font: 15px ([^;]+);", pet.STYLE)[1]
+        self.assertLess(fonts.index("sans-serif"), fonts.index("Emoji"))
+
+
+class TestBuild(unittest.TestCase):
+    def test_page_loads_the_modules_the_build_ships(self):
+        with tempfile.TemporaryDirectory() as folder:
+            build_site.build(folder)
+            shipped = {path.stem for path in Path(folder, "py").iterdir()}
+            script = Path(folder, "app.js").read_text(encoding="utf8")
+        self.assertEqual(set(json.loads(re.search(r"const MODULES = (\[.*?\])", script)[1])), shipped)
+
+
+def card_texts(svg):
+    """Every piece of text a visitor can read in a card, without what is the same in every language."""
+    root = ET.fromstring(svg)
+    texts = {piece.strip() for element in root.iter() if element.tag.endswith(("}text", "}tspan"))
+             for piece in (element.text, element.tail if element.tag.endswith("tspan") else None) if piece and piece.strip()}
+    return {text for text in texts if not text.startswith("@") and text not in pa.TIERS and re.search("[A-Za-z]", text)}
+
+
+class TestTranslations(unittest.TestCase):
+    def setUp(self):
+        self.table = json.loads((REPO_ROOT / "site" / "translations.json").read_text(encoding="utf8"))
+
+    def test_every_entry_has_four_languages_with_the_same_placeholders(self):
+        holes = lambda text: sorted(re.findall(r"{\w+}", text))  # noqa: E731
+        for english, others in self.table.items():
+            with self.subTest(english=english):
+                self.assertEqual(len(others), 4)
+                for other in others:
+                    self.assertTrue(other.strip())
+                    self.assertEqual(holes(other), holes(english))
+
+    def test_every_pet_stage_and_full_mood_is_translated(self):
+        for _, _, name in pet.STAGES:
+            self.assertIn(name, self.table)
+            self.assertIn(pet.LOOKS[name][1][0], self.table)
+
+    def test_every_note_is_translated(self):
+        source = (REPO_ROOT / "site" / "preview.py").read_text(encoding="utf8")
+        notes = re.findall(r'notes\.append\("(.+)"\)', source)
+        self.assertEqual(len(notes), source.count("notes.append("))
+        for note in notes:
+            self.assertIn(note, self.table)
+
+    def test_every_message_is_translated(self):
+        script = (REPO_ROOT / "site" / "app.js").read_text(encoding="utf8")
+        for message in re.findall(r'new Problem\("(.+?)"\)', script) + re.findall(r'const OUT = "(.+)";', script):
+            self.assertIn(message, self.table)
+
+
+class FakeGitHub:
+    """Answers every request the page makes; `spend` is what GitHub says is left of each limit."""
+
+    def __init__(self):
+        self.calls, self.status, self.headers = [], 200, {}
+        self.user = {"login": "octocat", "type": "User", "created_at": "2024-01-25T18:44:36Z", "public_repos": 2, "followers": 30}
+        self.left = {"core": 58, "commits": 9, "issues": 7}
+        self.xp = 5000
+        self.calendar, self.pet, self.commits = True, True, {"total_count": COUNTS[0], "incomplete_results": False}
+        self.uses, self.published = None, False  # no counter yet, and none of the README's own cards
+        self.partial = False  # issue, PR and review searches that gave up early
+        self.offline = ()  # addresses containing one of these don't answer
+        self.throttled = None  # an address GitHub answers with "wait 10 minutes"
+        self.poison = ""  # extra markup in the published cards
+        self.stalled = None  # nor does this one, but the connection stays open
+
+    def __call__(self, route):
+        url = unquote(route.request.url)
+        if any(part in url for part in self.offline):
+            return route.abort()
+        if self.stalled and self.stalled in url:
+            return None
+        if url.startswith(("http://127.0.0.1", "https://cdn.jsdelivr.net/pyodide/", "blob:", "data:")):
+            return route.continue_()
+        if url.startswith("https://wikiepeidia.github.io/wikiepeidia/"):  # the real address, served from the build
+            return route.fulfill(path=Path(self.site, url.split("?")[0].removeprefix("https://wikiepeidia.github.io/wikiepeidia/") or "index.html"))
+        self.calls.append(url)
+        if self.throttled and self.throttled in url:
+            return route.fulfill(status=429, headers={"access-control-allow-origin": "*", "access-control-expose-headers": "*",
+                                                      "retry-after": "600"}, json={})
+        if "abacus" in url:
+            if self.uses is None or "/stream/" in url:
+                return route.fulfill(status=404, headers={"access-control-allow-origin": "*"}, json={"error": "Key not found"})
+            self.uses += "/hit/" in url
+            return self.reply(route, {"value": self.uses})
+        if url.endswith(".svg"):
+            svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><text y="20">Best streak</text>{self.poison}</svg>'
+            return (route.fulfill(headers={"access-control-allow-origin": "*"}, content_type="image/svg+xml", body=svg)
+                    if self.published else route.abort())
+        if "jogruber" in url:
+            today = date.today()
+            days = [{"date": str(today - timedelta(n)), "count": n % 7, "level": 1} for n in range(400)]
+            return self.reply(route, {"contributions": days}) if self.calendar else route.abort()
+        if "pet.json" in url:
+            return self.reply(route, pet.NEW_PET | {"xp": self.xp}) if self.pet else route.abort()
+        if "/search/commits" in url:
+            return self.reply(route, self.commits, "commits")
+        if "/search/issues" in url:
+            count = COUNTS[3] if "reviewed-by" in url else COUNTS[1] if "type:pr" in url else COUNTS[2]
+            return self.reply(route, {"total_count": count, "incomplete_results": self.partial}, "issues")
+        if "/repos" in url:
+            return self.reply(route, [{"stargazers_count": 5}, {"stargazers_count": 7}], "core")
+        if "api.github.com/users/" in url:
+            return self.reply(route, self.user, "core")
+        return route.abort()
+
+    def reply(self, route, body, bucket=None):
+        headers = {"access-control-allow-origin": "*", "access-control-expose-headers": "*"}
+        if bucket:
+            headers |= {"x-ratelimit-remaining": str(self.left[bucket]), "x-ratelimit-reset": str(int(time.time()) + 50)}
+            headers |= self.headers
+        route.fulfill(status=self.status if bucket else 200, headers=headers, json=body)
+
+    def github_calls(self):
+        return [url for url in self.calls if "api.github.com" in url]
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+class TestPage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if sync_playwright is None:
+            if os.environ.get("CI"):
+                raise RuntimeError("Playwright is missing")
+            raise unittest.SkipTest("Playwright isn't installed")
+        playwright = sync_playwright().start()
+        cls.addClassCleanup(playwright.stop)
+        for channel in (None, "chrome", "msedge"):
+            try:
+                cls.browser = playwright.chromium.launch(channel=channel)
+                break
+            except PlaywrightError:
+                continue
+        else:
+            if os.environ.get("CI"):
+                raise RuntimeError("no browser for Playwright")
+            raise unittest.SkipTest("no browser for Playwright")
+        cls.addClassCleanup(cls.browser.close)
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        build_site.build(folder.name)
+        cls.site = folder.name
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=folder.name))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        cls.addClassCleanup(server.server_close)
+        cls.addClassCleanup(server.shutdown)
+        cls.url = f"http://127.0.0.1:{server.server_port}/"
+
+    def setUp(self):
+        self.github = FakeGitHub()
+        self.github.site = self.site
+        self.context = self.new_context("en-US")
+        self.page = self.open()
+
+    def new_context(self, locale):
+        context = self.browser.new_context(locale=locale)
+        self.addCleanup(context.close)
+        context.route("**/*", self.github)
+        return context
+
+    def open(self, query="", context=None):
+        page = (context or self.context).new_page()
+        page.errors = []
+        page.on("pageerror", lambda error: page.errors.append(str(error)))
+        page.goto(self.url + query)
+        return page
+
+    def wait_until(self, page, condition):
+        """Looks every frame. Playwright's wait_for_function does too, but the page's content policy blocks it."""
+        page.evaluate(f"""() => new Promise((done, fail) => {{
+            setTimeout(() => fail(new Error("never happened")), 90_000);
+            const look = () => ({condition}) ? done() : requestAnimationFrame(look);
+            look();
+        }})""")
+
+    def look_up(self, name):
+        self.page.get_by_label("GitHub username").fill(name)
+        self.page.get_by_role("button", name="Show my rank").click()
+
+    def test_lookup_draws_the_cards_and_is_remembered(self):
+        page = self.page
+        self.look_up(" @OctoCat ")
+        expect(page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(page.locator("#grade")).to_have_text(f"Rank {pa.readme_rank(*COUNTS)}, {pa.TIERS[pa.readme_rank(*COUNTS)]}")
+        expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
+        for picture in ("#card", "#pet"):
+            self.assertTrue(page.locator(picture).evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
+        self.assertTrue(page.url.endswith("?user=octocat"))
+        expect(page.get_by_role("link", name="Feed the pet")).to_have_attribute("href", re.compile(r"issues/new\?title=pet%3A\+feed"))
+        expect(page.get_by_role("link", name="wikiepeidia.github.io")).to_have_attribute("href", "https://wikiepeidia.github.io/")
+        # 7 issue searches left and a lookup takes 3
+        expect(page.locator("#quota")).to_contain_text("2 lookups left")
+
+        calls = len(self.github.github_calls())
+        page.reload()  # the address now names the user, so it looks itself up, from the saved answer
+        expect(page.locator("#result")).to_be_visible(timeout=90_000)
+        self.assertEqual(len(self.github.github_calls()), calls)
+        self.assertEqual(page.errors, [])
+
+    def test_motion_runs_and_respects_reduced_motion(self):
+        moving = "document.getAnimations().length"
+        self.look_up("octocat")
+        expect(self.page.locator("#paws")).to_be_visible()
+        # Looks every frame: expect() can look a second late, when the cards have already landed
+        self.wait_until(self.page, f"!document.getElementById('result').hidden && {moving} > 0")
+        expect(self.page.locator("#paws")).to_be_hidden()
+
+        calm = self.context.new_page()
+        calm.emulate_media(reduced_motion="reduce")
+        # Every text the multiplier ever shows: without motion that is the final one, and no counting up to it
+        calm.add_init_script("""addEventListener("DOMContentLoaded", () => { window.shown = new Set();
+            const multiplier = document.getElementById("multiplier");
+            new MutationObserver(() => shown.add(multiplier.textContent)).observe(multiplier, {childList: true}); })""")
+        calm.goto(self.url + "?user=octocat")
+        expect(calm.locator("#paws")).to_be_visible()
+        self.assertEqual(calm.evaluate(moving), 0)
+        self.assertEqual(calm.evaluate("getComputedStyle(document.getElementById('result')).transitionDuration"), "0s")
+        expect(calm.locator("#result")).to_be_visible(timeout=90_000)
+        self.assertEqual(calm.evaluate(moving), 0)
+        calm.wait_for_timeout(300)
+        self.assertEqual(calm.evaluate("[...shown]"), [pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS))])
+
+    def test_keyboard_only_on_a_phone(self):
+        page = self.page
+        page.set_viewport_size({"width": 320, "height": 640})
+        page.keyboard.press("Tab")  # the link in the intro
+        page.keyboard.press("Tab")
+        expect(page.get_by_label("GitHub username")).to_be_focused()
+        page.keyboard.type("octocat")
+        page.keyboard.press("Enter")
+        expect(page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(page.locator("#n-commits")).to_have_text(f"{COUNTS[0]:,}")
+        self.assertGreater(page.locator("#pet").bounding_box()["y"], page.locator("#card").bounding_box()["y"])  # stacked
+        expect(page.locator("#n-stars")).to_have_text("12")
+        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)  # no sideways scrolling
+
+    def test_desktop_puts_both_cards_side_by_side_at_full_size(self):
+        self.page.set_viewport_size({"width": 1440, "height": 900})
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        self.wait_until(self.page, "document.getAnimations().length === 0")
+        card, pet_card = (self.page.locator(picture).bounding_box() for picture in ("#card", "#pet"))
+        self.assertEqual((card["width"], pet_card["width"]), (480, 640))
+        self.assertGreaterEqual(pet_card["x"], card["x"] + card["width"])
+        self.assertLess(pet_card["y"], card["y"] + card["height"])
+
+    def test_starts_with_the_readmes_own_cards(self):
+        self.github.published = True
+        page = self.open()
+        expect(page.locator("#example")).to_be_visible()
+        self.assertTrue(page.locator("#example-card").evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
+        page.get_by_label("GitHub username").fill("octocat")
+        page.get_by_role("button", name="Show my rank").click()
+        expect(page.locator("#example")).to_have_attribute("aria-busy", "true")
+        expect(page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(page.locator("#example")).to_be_hidden()
+        self.assertFalse(any(url.endswith(".svg") for url in self.github.calls[-8:]))
+
+    def test_counter_reads_anywhere_but_only_the_real_page_adds(self):
+        self.github.uses = 1339
+        rolled = """[...document.querySelectorAll(".odo i")].map((strip) => strip.style.getPropertyValue("--n") % 10).join("")"""
+        for address, after in ((self.url, "001339"), ("https://wikiepeidia.github.io/wikiepeidia/", "001340")):
+            with self.subTest(address=address):
+                page = self.open(context=self.new_context("en-US"))
+                page.goto(address)
+                expect(page.locator("#uses .sr")).to_have_text("Ranks checked here: 1,339")
+                page.get_by_label("GitHub username").fill("octocat")
+                page.get_by_role("button", name="Show my rank").click()
+                expect(page.locator("#result")).to_be_visible(timeout=90_000)
+                self.wait_until(page, f"{rolled} === '{after}'")
+                page.reload()  # the saved answer isn't a new lookup
+                expect(page.locator("#result")).to_be_visible(timeout=90_000)
+                self.assertEqual(self.github.uses, int(after))
+        self.assertFalse([url for url in self.github.calls if "abacus" in url and "octocat" in url])
+
+    def test_counter_ignores_a_lookup_that_was_never_drawn(self):
+        self.github.uses, self.github.offline = 7, ("cdn.jsdelivr.net",)
+        self.page.goto("https://wikiepeidia.github.io/wikiepeidia/?user=octocat")
+        expect(self.page.locator("#status")).to_contain_text("The card drawer didn't load", timeout=90_000)
+        self.assertEqual(self.github.uses, 7)
+        self.github.offline = ()
+        for _ in "once the cards do appear it counts", "but only once":
+            self.page.reload()
+            expect(self.page.locator("#uses .sr")).to_have_text("Ranks checked here: 8", timeout=90_000)
+            expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+            self.assertEqual(self.github.uses, 8)
+
+    def test_published_cards_cannot_run_code(self):
+        self.github.published, self.github.poison = True, '<image href="data:," onerror="window.ran = true"/>'
+        page = self.open(context=self.new_context("vi-VN"))
+        expect(page.locator("#example")).to_be_visible()
+        page.wait_for_timeout(500)
+        self.assertIsNone(page.evaluate("window.ran"))
+
+    def test_no_counter_when_its_service_is_down(self):
+        self.github.offline = ("abacus",)
+        page = self.open()
+        self.assertEqual(page.errors, [])
+        expect(page.locator("#uses")).to_be_hidden()
+
+    def test_second_person_replaces_the_first(self):
+        self.look_up("octocat")
+        expect(self.page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        first = self.page.locator("#card").get_attribute("src")
+        self.github.user |= {"login": "newbie", "followers": 0}
+        self.look_up("newbie")
+        expect(self.page.locator("#who")).to_have_text("@newbie", timeout=90_000)
+        expect(self.page.locator("#card")).to_have_attribute("alt", re.compile("@newbie"))
+        self.assertNotEqual(self.page.locator("#card").get_attribute("src"), first)
+        self.assertTrue(self.page.url.endswith("?user=newbie"))
+
+    def test_outages_are_explained_and_a_retry_works(self):
+        # The card drawer goes first: any lookup starts loading it, and once loaded it can't be taken offline
+        for offline, message in (("cdn.jsdelivr.net", "The card drawer didn't load"), ("api.github.com", "Couldn't reach GitHub")):
+            with self.subTest(offline=offline):
+                self.github.offline = (offline,)
+                self.page.evaluate("sessionStorage.clear()")  # or the second lookup wouldn't ask GitHub
+                self.look_up("octocat")
+                expect(self.page.locator("#status")).to_contain_text(message, timeout=90_000)
+                expect(self.page.locator("#result")).to_be_hidden()
+                expect(self.page.locator("#go")).to_be_enabled()
+        self.github.offline = ()
+        self.page.reload()  # browsers may remember a module that failed to load until the page is reloaded
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+
+    def test_a_stalled_request_gives_up(self):
+        self.page.add_init_script("""const timeout = AbortSignal.timeout.bind(AbortSignal);
+            AbortSignal.timeout = (ms) => timeout(ms / 60);""")
+        self.page.reload()
+        self.github.stalled = "search/commits"
+        self.look_up("octocat")
+        expect(self.page.locator("#status")).to_contain_text("Couldn't reach GitHub")
+        expect(self.page.locator("#go")).to_be_enabled()
+
+    def test_stalled_translations_leave_the_page_in_english(self):
+        self.github.stalled = "translations.json"
+        context = self.new_context("vi-VN")
+        context.add_init_script("""const timeout = AbortSignal.timeout.bind(AbortSignal);
+            AbortSignal.timeout = (ms) => timeout(ms / 20);""")
+        page = self.open(context=context)
+        expect(page.locator("#quota")).to_contain_text("3 lookups left")
+
+    def test_a_stalled_card_drawer_gives_up(self):
+        self.page.add_init_script("""const later = setTimeout;
+            window.setTimeout = (run, ms, ...args) => later(run, ms === 120_000 ? 500 : ms, ...args);""")
+        self.page.reload()
+        self.github.stalled = "cdn.jsdelivr.net"
+        self.look_up("octocat")
+        expect(self.page.locator("#status")).to_contain_text("The card drawer didn't load")
+        expect(self.page.locator("#go")).to_be_enabled()
+
+    def test_screen_readers_hear_the_result(self):
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(self.page.get_by_role("status")).to_have_text(f"@octocat: {pa.readme_rank(*COUNTS)} · README rank")
+        self.assertLessEqual(self.page.locator("#status").bounding_box()["height"], 1)  # but nobody sees it
+        self.look_up("not a name")
+        expect(self.page.locator("#status")).to_contain_text("GitHub usernames use")
+        self.assertGreater(self.page.locator("#status").bounding_box()["height"], 10)
+
+    def test_huge_account_and_missing_pet_are_labelled(self):
+        self.github.commits = {"total_count": 484_000_000, "incomplete_results": True}
+        self.github.pet, self.github.partial = False, True
+        self.look_up("octocat")
+        expect(self.page.locator("#notes")).to_contain_text("the commit count is an estimate", timeout=90_000)
+        expect(self.page.locator("#notes")).to_contain_text("every PR, issue and review")
+        expect(self.page.locator("#notes")).to_contain_text("newly hatched pet")
+        expect(self.page.locator("#n-commits")).not_to_have_text("484,000,000")
+
+    def test_the_whole_page_speaks_the_visitors_language(self):
+        texts = """[...document.querySelectorAll("main *")].flatMap((e) => [...e.childNodes])
+                   .filter((n) => n.nodeType === 3 && !n.parentElement.closest("noscript")).map((n) => n.data.trim()).filter(Boolean)"""
+        english = set(self.page.evaluate(texts))
+        same = {"Contributions", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🐾", "·"}
+        for locale, button, number in (("vi-VN", "Xem hạng", "2.560"), ("fr-CA", "Voir mon rang", "2\u202f560"),
+                                       ("zh-TW", "查看等级", "2,560"), ("pt-BR", "Ver o meu rank", "2560")):
+            with self.subTest(locale=locale):
+                page = self.open("?user=octocat", self.new_context(locale))
+                expect(page.locator("#result")).to_be_visible(timeout=90_000)
+                expect(page.locator("#go")).to_have_text(button)
+                expect(page.locator("#n-commits")).to_have_text(number)
+                self.assertEqual(english & set(page.evaluate(texts)) - same, set())
+                self.assertEqual(page.evaluate("document.documentElement.scrollWidth <= innerWidth"), True)
+                self.assertEqual(page.errors, [])
+
+    def test_other_languages_get_english(self):
+        page = self.open(context=self.new_context("de-DE"))
+        expect(page.locator("#go")).to_have_text("Show my rank")
+        self.assertEqual(page.locator("html").get_attribute("lang"), "en")
+
+    def test_small_numbers_get_real_names_and_huge_ones_keep_theirs(self):
+        numbers = ["×1.3 Million", "+1 Million XP", "2.5 Billion", "3 Trillion", "7.2 Quadrillion", "+999 Millillion", "×889.0", "@user1,234", "9 Sep 2018"]
+        for locale, wanted in (
+                ("vi-VN", ["×1,3 triệu", "+1 triệu XP", "2,5 tỷ", "3 nghìn tỷ", "7,2 triệu tỷ", "+999 Millillion", "×889,0"]),
+                ("fr-FR", ["×1,3 million", "+1 million XP", "2,5 milliards", "3 billions", "7,2 billiards", "+999 Millillion", "×889,0"]),
+                ("zh-CN", ["×130万", "+100万 XP", "25亿", "3万亿", "7,200万亿", "+999 Millillion", "×889.0"]),
+                ("pt-PT", ["×1,3 milhões", "+1 milhão XP", "2,5 mil milhões", "3 biliões", "7,2 mil biliões", "+999 Millillion", "×889,0"])):
+            with self.subTest(locale=locale):
+                page = self.open(context=self.new_context(locale))
+                found = page.evaluate("async (all) => { const { tr } = await import('./i18n.js'); return all.map(tr); }", numbers)
+                self.assertEqual(found[:7], wanted)
+                self.assertNotIn("Sep 2018", found[8])
+
+    def test_cards_are_fully_translated_and_still_fit(self):
+        cards = []
+        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder), contextlib.redirect_stdout(io.StringIO()):
+            Path("images").mkdir()
+            joined = TODAY - timedelta(400)
+            # Each grade with another streak: none, in progress, tied, a record, and quiet, busy and burning months
+            histories = [{}, {TODAY: 3}, {TODAY - timedelta(n): 1 + n % 5 for n in range(27)},
+                         {TODAY - timedelta(n): 2 for n in (*range(1, 4), *range(20, 23))},
+                         {TODAY - timedelta(n): 1 for n in (*range(2), *range(40, 60))}]
+            growing = [[int(median * 1.3 ** step / 20) for median in (1000, 50, 25, 2, 50, 10)] for step in range(60)]
+            levels = list({pa.readme_rank(*counts): counts for counts in growing}.values())
+            self.assertEqual({pa.readme_rank(*counts) for counts in levels}, set(pa.TIERS))
+            for i in range(45):
+                counts = levels[i % 9]
+                pa.render_rank_streak(histories[i % 5], joined, TODAY, pa.readme_rank(*counts), counts)
+                cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
+        now = time.time()
+        for start, _, _ in pet.STAGES:
+            state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * start * start, "owner": "octocat", "rank": "B", "score": 50.0}
+            pet.apply(state, "octocat", "feed", now, ("B", 50.0, COUNTS, "full"))
+            cards.append(pet.render(state, now))
+        # What app.js itself builds around a name or a number
+        spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
+                  "@octocat: B · README rank", "Rank B+, Platinum", "+1 to +2 XP", "Ranks checked here: 1,234",
+                  "@wikiepeidia's README rank card", "@wikiepeidia's README pet",
+                  "Wait 0:25", "1 lookup left. More in 0:25.", "2 lookups left. More in 0:25.",
+                  "3 lookups left. GitHub limits how many you get per minute.", "Reading @octocat's public GitHub activity…",
+                  "You've used GitHub's free lookups for now. More in 0:25.", "GitHub answered with an error (500). Try again in a minute."}
+        texts = sorted(spoken.union(*map(card_texts, cards)))
+        read = """async ([texts, cards]) => {
+            const { tr, translateCard } = await import("./i18n.js");
+            const tight = [];
+            for (const card of cards) {
+              const root = new DOMParser().parseFromString(translateCard(card), "image/svg+xml").documentElement;
+              const probe = document.body.appendChild(document.createElement("div"));
+              probe.attachShadow({mode: "open"}).append(root);
+              for (const text of root.querySelectorAll("text[textLength]")) {
+                const room = Number(text.getAttribute("textLength"));
+                text.removeAttribute("textLength");
+                const needed = text.getBoundingClientRect().width;
+                if (room / needed < .7) tight.push([text.textContent, Math.round(room), Math.round(needed)]);
+              }
+              probe.remove();
+            }
+            return [texts.filter((text) => tr(text) === text), tight];
+        }"""
+        # The same in that language on purpose: "+12 commits", "999 Millillion", "Top 5.0%", "Bronze", "Bug"…
+        same = re.compile(r"[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?))?|Top [\d.]+%|Bug|INFERNO|meh")
+        for locale in ("vi-VN", "fr-FR", "zh-CN", "pt-PT"):
+            with self.subTest(locale=locale):
+                page = self.open(context=self.new_context(locale))
+                unchanged, tight = page.evaluate(read, [texts, cards])
+                self.assertEqual([text for text in unchanged if not same.fullmatch(text)], [])
+                # A bare number, or one with an idle-game name, is squeezed just as hard in English
+                own = re.compile(r"[A-Z][a-z]+illion|^[+×]?[\d.,\s]+\D{0,12}$")
+                self.assertEqual([entry for entry in tight if not own.search(entry[0])], [])
+
+    def test_pet_xp_past_javascripts_numbers(self):
+        self.github.xp = 10 ** 400  # JavaScript reads this as Infinity
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(self.page.locator("#xp")).to_contain_text("illion")
+
+    def test_missing_calendar_hides_the_card_but_keeps_the_rank(self):
+        self.github.calendar = False
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(self.page.locator("#card")).to_be_hidden()
+        expect(self.page.locator("#notes")).to_contain_text("daily contribution data didn't load")
+        expect(self.page.locator("#grade")).to_contain_text(f"Rank {pa.readme_rank(*COUNTS)},")
+
+    def test_bad_names_never_reach_github(self):
+        for name in ("<img src=x>", "a/../b", "-dash", "a" * 40):
+            with self.subTest(name=name):
+                self.look_up(name)
+                expect(self.page.locator("#status")).to_contain_text("letters, numbers and hyphens")
+        self.assertEqual(self.github.github_calls(), [])
+
+    def test_unknown_users_and_organizations_are_explained(self):
+        self.github.status = 404
+        self.look_up("nobody-here")
+        expect(self.page.locator("#status")).to_contain_text("No GitHub user has that name")
+        self.github.status = 200
+        self.github.user["type"] = "Organization"
+        self.look_up("github")
+        expect(self.page.locator("#status")).to_contain_text("organization")
+        expect(self.page.locator("#result")).to_be_hidden()
+
+    def test_timer_blocks_lookups_until_github_allows_more(self):
+        page = self.page
+        page.clock.install()
+        page.reload()
+        self.github.status, self.github.headers = 403, {"x-ratelimit-remaining": "0"}
+        self.look_up("octocat")
+        expect(page.locator("#status")).to_contain_text("Try again when the timer runs out")
+        button = page.locator("#go")
+        expect(button).to_be_disabled()
+        expect(button).to_have_text(re.compile(r"Wait 0:\d\d"))
+        expect(page.locator("#quota")).to_contain_text("You've used GitHub's free lookups")
+
+        calls = len(self.github.github_calls())
+        page.reload()  # a refresh, another tab or a link straight to a user doesn't get around it
+        expect(button).to_be_disabled()
+        other = self.open("?user=octocat")
+        expect(other.locator("#go")).to_be_disabled()
+        expect(other.locator("#status")).to_contain_text("Try again when the timer runs out")
+        self.assertEqual(len(self.github.github_calls()), calls)
+
+        page.clock.fast_forward(60_000)
+        expect(button).to_be_enabled()
+        expect(button).to_have_text("Show my rank")
+
+    def test_timer_starts_when_too_few_searches_are_left(self):
+        self.github.left["issues"] = 2  # a lookup takes 3
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        self.page.get_by_label("GitHub username").fill("hubot")
+        expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait 0:\d\d"))
+        expect(self.page.locator("#go")).to_be_disabled()
+        calls = len(self.github.github_calls())
+        self.look_up("Octocat")  # already answered, so it's free
+        expect(self.page.locator("#status")).to_contain_text("@octocat")
+        self.assertEqual(len(self.github.github_calls()), calls)
+
+    def test_account_with_more_repositories_than_requests_left_spends_no_searches(self):
+        self.github.user["public_repos"], self.github.left["core"] = 1000, 9  # needs 10 more requests
+        self.look_up("octocat")
+        expect(self.page.locator("#status")).to_contain_text("too many repositories")
+        self.assertEqual([url for url in self.github.github_calls() if "/search/" in url or "/repos" in url], [])
+
+    def test_github_asking_for_a_pause_sets_the_timer(self):
+        self.github.status, self.github.headers = 429, {"retry-after": "600"}
+        self.look_up("octocat")
+        expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait (10:00|9:5\d)"))
+
+    def test_a_pause_outlasts_parallel_answers(self):
+        self.github.throttled = "type:issue"  # the review search after it succeeds
+        self.look_up("octocat")
+        expect(self.page.locator("#status")).to_contain_text("Try again when the timer runs out")
+        self.page.wait_for_timeout(1500)
+        expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait 9:5\d"))
+
+
+if __name__ == "__main__":
+    unittest.main()

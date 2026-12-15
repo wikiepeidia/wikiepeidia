@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The published cards are translated inside the page, so make sure nothing in them could ever run -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/pyodide/">
+<meta name="color-scheme" content="light dark">
+<title>What's your README rank?</title>
+<meta name="description" content="Type a GitHub username to see its README rank card and how much XP it would give the README pet.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <header class="columns">
+    <div>
+      <h1>What's your README rank?</h1>
+      <p>Type a GitHub username to see its rank card and how much XP it would give <a href="https://github.com/wikiepeidia">@wikiepeidia</a>'s README pet. No login needed.</p>
+      <p id="uses" hidden><span class="odo" aria-hidden="true"></span> <span aria-hidden="true">ranks checked here</span><span class="sr"></span></p>
+    </div>
+    <div>
+      <form id="lookup">
+        <label for="user">GitHub username</label>
+        <div class="row">
+          <input id="user" name="user" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="octocat" aria-describedby="status">
+          <button id="go" type="submit">Show my rank</button>
+        </div>
+      </form>
+      <p id="quota" class="small"></p>
+      <div class="progress">
+        <p id="status" role="status"></p>
+        <p id="paws" aria-hidden="true" hidden><span>🐾</span><span>🐾</span><span>🐾</span><span>🐾</span><span>🐾</span></p>
+      </div>
+      <noscript><p>This page needs JavaScript to read GitHub and draw the cards.</p></noscript>
+    </div>
+  </header>
+
+  <section id="example" aria-labelledby="example-title" hidden>
+    <h2 id="example-title">For example, @wikiepeidia right now</h2>
+    <div class="columns">
+      <img id="example-card" alt="" width="480">
+      <img id="example-pet" alt="" width="640">
+    </div>
+  </section>
+
+  <section id="result" aria-label="Result" hidden>
+    <div class="columns">
+      <div>
+        <h2 id="who"></h2>
+        <img id="card" alt="" width="480">
+        <ul id="notes"></ul>
+      </div>
+      <div>
+        <h2>The pet, if you fed it now</h2>
+        <table>
+          <tbody>
+            <tr><th scope="row" id="grade"></th><td id="rank-part"></td></tr>
+            <tr><th scope="row">Contributions</th><td id="stats-part"></td></tr>
+            <tr class="total"><th scope="row">Pet XP multiplier</th><td id="multiplier"></td></tr>
+            <tr><th scope="row">One feed, depending on your roll</th><td id="xp"></td></tr>
+          </tbody>
+        </table>
+        <img id="pet" alt="" width="640">
+        <p><a class="button" href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><span class="treat" aria-hidden="true">🍖</span> Feed the pet for real</a></p>
+        <p class="small">This is only a preview. The button opens a GitHub issue: press Create and a bot feeds the pet from your account.</p>
+      </div>
+    </div>
+
+    <h2>What was counted</h2>
+    <dl>
+      <div><dt>Commits</dt><dd id="n-commits"></dd></div>
+      <div><dt>Pull requests</dt><dd id="n-prs"></dd></div>
+      <div><dt>Issues</dt><dd id="n-issues"></dd></div>
+      <div><dt>Reviews, past year</dt><dd id="n-reviews"></dd></div>
+      <div><dt>Stars</dt><dd id="n-stars"></dd></div>
+      <div><dt>Followers</dt><dd id="n-followers"></dd></div>
+    </dl>
+    <p class="small">Only public activity counts, so your rank can differ a little from a card made with your own login. Reviews are the pull requests you reviewed that changed in the past year. Daily contributions come from <a href="https://github.com/grubersjoe/github-contributions-api">github-contributions-api</a>, which receives the username you type.</p>
+  </section>
+
+  <footer class="small">
+    <a href="https://wikiepeidia.github.io/">← wikiepeidia.github.io</a>
+    <a href="https://github.com/wikiepeidia/wikiepeidia">Source code</a>
+  </footer>
+</main>
+</body>
+</html>
