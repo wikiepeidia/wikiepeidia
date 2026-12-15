@@ -99,6 +99,13 @@ class TestPreview(unittest.TestCase):
         self.assertEqual(result["rank"], "C")
 
 
+class TestPetFonts(unittest.TestCase):
+    def test_emoji_fonts_come_last(self):
+        # They have digits of their own, very wide ones, and Linux without Segoe UI or Noto Sans would use those
+        fonts = re.search(r"font: 15px ([^;]+);", pet.STYLE)[1]
+        self.assertLess(fonts.index("sans-serif"), fonts.index("Emoji"))
+
+
 class TestBuild(unittest.TestCase):
     def test_page_loads_the_modules_the_build_ships(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -423,8 +430,9 @@ class TestPage(unittest.TestCase):
                 page = self.open(context=self.new_context(locale))
                 unchanged, tight = page.evaluate(read, [texts, cards])
                 self.assertEqual([text for text in unchanged if not same.fullmatch(text)], [])
-                # English squeezes the giant number names just as hard
-                self.assertEqual([entry for entry in tight if not re.search("[A-Z][a-z]{5,}illion", entry[0])], [])
+                # A bare number, or one with an idle-game name, is squeezed just as hard in English
+                own = re.compile(r"[A-Z][a-z]+illion|^[+×]?[\d.,\s]+\D{0,12}$")
+                self.assertEqual([entry for entry in tight if not own.search(entry[0])], [])
 
     def test_missing_calendar_hides_the_card_but_keeps_the_rank(self):
         self.github.calendar = False
