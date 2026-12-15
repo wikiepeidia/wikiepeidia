@@ -166,11 +166,14 @@ class FakeGitHub:
         self.uses, self.published = None, False  # no counter yet, and none of the README's own cards
         self.partial = False  # issue, PR and review searches that gave up early
         self.offline = ()  # addresses containing one of these don't answer
+        self.stalled = None  # nor does this one, but the connection stays open
 
     def __call__(self, route):
         url = unquote(route.request.url)
         if any(part in url for part in self.offline):
             return route.abort()
+        if self.stalled and self.stalled in url:
+            return None
         if url.startswith(("http://127.0.0.1", "https://cdn.jsdelivr.net/pyodide/", "blob:", "data:")):
             return route.continue_()
         if url.startswith("https://wikiepeidia.github.io/wikiepeidia/"):  # the real address, served from the build
@@ -404,6 +407,24 @@ class TestPage(unittest.TestCase):
         self.page.reload()  # browsers may remember a module that failed to load until the page is reloaded
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+
+    def test_a_stalled_request_gives_up(self):
+        self.page.add_init_script("""const timeout = AbortSignal.timeout.bind(AbortSignal);
+            AbortSignal.timeout = (ms) => timeout(ms / 60);""")
+        self.page.reload()
+        self.github.stalled = "search/commits"
+        self.look_up("octocat")
+        expect(self.page.locator("#status")).to_contain_text("Couldn't reach GitHub")
+        expect(self.page.locator("#go")).to_be_enabled()
+
+    def test_screen_readers_hear_the_result(self):
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(self.page.get_by_role("status")).to_have_text(f"@octocat: {pa.readme_rank(*COUNTS)} · README rank")
+        self.assertLessEqual(self.page.locator("#status").bounding_box()["height"], 1)  # but nobody sees it
+        self.look_up("not a name")
+        expect(self.page.locator("#status")).to_contain_text("GitHub usernames use")
+        self.assertGreater(self.page.locator("#status").bounding_box()["height"], 10)
 
     def test_huge_account_and_missing_pet_are_labelled(self):
         self.github.commits = {"total_count": 484_000_000, "incomplete_results": True}
