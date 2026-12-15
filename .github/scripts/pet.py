@@ -10,7 +10,9 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 from decimal import Decimal
+from difflib import get_close_matches
 from html import escape
 from pathlib import Path
 
@@ -132,7 +134,17 @@ LOOKS = {
 SOUNDS = {"feed": ["🍖 Nom nom", "🍕 Chomp", "🍪 Crunch", "🍜 Slurp", "🧁 Gulp"],
           "play": ["🎾 Boing", "🪀 Wheee", "🧶 Pounce", "🛝 Zoom", "🫧 Bloop"]}
 RECENT = 10
-COMMAND = re.compile(r"(?i)^\s*pet\s*:\s*(\w+)")
+# Anything after "pet:" gets an answer (the workflow labels every such issue); read_command works out what it meant
+COMMAND = re.compile(r"(?i)^\s*pet\s*[:：]\s*(.*)")  # "：" is what CJK keyboards type
+# The emoji the replies use for each action and a few more, so "pet: 🍕" feeds and "pet: ⚽" plays
+EMOJI_ACTIONS = {sound.split()[0]: action for action, sounds in SOUNDS.items() for sound in sounds}
+EMOJI_ACTIONS |= dict.fromkeys("🍗🥩🍔🦴🥕🍎", "feed") | dict.fromkeys("⚽🏀🥏🪁🎮", "play")
+ALIASES = {"food": "feed", "eat": "feed", "snack": "feed", "treat": "feed", "nom": "feed",
+           "fetch": "play", "ball": "play", "toy": "play", "choi": "play"}  # chơi: play in Vietnamese
+NEGATIONS = {"no", "not", "dont", "don", "never", "stop", "nope"}
+WORD = r"[^\W_\u115f\u1160\u3164\uffa0]+"  # letters and digits, minus the invisible Hangul fillers
+CONFUSED = ("🤔 The pet tilts its head.", "🙃 The pet sniffs your issue, sneezes, and waits.",
+            "😹 The pet laughed so hard it forgot what it was doing.", "🦗 *cricket noises*")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
 # The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
@@ -354,10 +366,40 @@ def grow(state, counts, score, new_reviews=None):
     return gained
 
 
+def read_command(text):
+    """What a visitor meant after "pet:", as (action, words). action is "feed", "play" or None (a no, with no XP).
+    words is the typo it was read from ("fed" for feed), or for a no, the words to quote back: letters and digits
+    only, so nothing from a title can ping anyone or break the reply's Markdown."""
+    text = text[:80]
+    shown = re.findall(WORD, unicodedata.normalize("NFKC", text).casefold())[:5]
+    plain = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).casefold()
+    words = re.findall(WORD, plain)[:5]
+    quoted = " ".join(shown)[:30].strip()
+    if NEGATIONS & set(words):  # "pet: don't feed": take them at their word
+        return None, quoted
+    if "cho an" in " ".join(words):  # cho ăn: feed in Vietnamese ("an" alone is English)
+        return "feed", ""
+    exact = next((ALIASES.get(word, word) for word in words if ALIASES.get(word, word) in VISIT_XP), None)
+    if exact:
+        return exact, ""
+    found = [(text.find(sign), action) for sign, action in EMOJI_ACTIONS.items() if sign in text]
+    if found:
+        return min(found)[1], ""  # the first emoji in the title, like the first word
+    if words:
+        # A typo of the first word, starting with the right letter: "fed", "plya", "FEEEEED", "f33d"; not "need"
+        squeezed = re.sub(r"(.)\1{2,}", r"\1\1", words[0]).translate(str.maketrans("0134", "olea"))
+        close = get_close_matches(squeezed, [action for action in VISIT_XP if action[0] == squeezed[0]], n=1, cutoff=0.7)
+        if close:
+            return close[0], words[0][:20]
+    return None, quoted
+
+
 def apply(state, user, action, now, stats=None):
     """Update the pet for one issue and return the reply to post on it."""
     if action not in VISIT_XP:
-        return f"🤔 The pet only understands `pet: feed` and `pet: play`, not `pet: {action}`."
+        said = f"not `pet: {action}`" if action else "and your title had nothing it knows after `pet:`"
+        return (f"{CONFUSED[sum(map(ord, action)) % len(CONFUSED)]} It only understands `pet: feed` and "
+                f"`pet: play`, {said}. No XP this time: open a new issue to try again.")
     mult = multiplier(stats[1], stats[2]) if stats else 1
     lo, hi = VISIT_ROLL[action]
     base = roll(lo, hi)
@@ -535,7 +577,9 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
         if command and issue["number"] in answered:  # paid on a run whose close step failed: reply, don't pay again
             replies.append([issue["number"], "This visit was already counted. Thanks for stopping by!"])
         elif command:
-            login, action = issue["author"]["login"], command[1].lower()
+            login, (action, word) = issue["author"]["login"], read_command(command[1])
+            if not action and login == owner and len(word.split()) > 2:
+                continue  # the owner's own note about the pet ("pet: card overflows"): leave it open
             # Each lookup costs several API calls, so only valid commands get one, once per visitor
             if action in VISIT_XP and login not in visitors:
                 spent = clock() - started
@@ -546,8 +590,11 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
                 else:
                     print(f"::warning::Out of lookup time ({spent:.0f}s); @{login} gets base XP.")
                     visitors[login] = None
-            replies.append([issue["number"], apply(state, login, action, now, visitors.get(login))])
-            answered.append(issue["number"])
+            reply = apply(state, login, action or word, now, visitors.get(login))
+            # A close typo still counts: say how it was read, so nobody wonders why "fed" fed the pet
+            replies.append([issue["number"], f"🤭 Reading `pet: {word}` as `pet: {action}`. {reply}" if action and word else reply])
+            if action:  # only a paid visit must never be paid twice; a no is simply said again
+                answered.append(issue["number"])
     state["answered"] = answered[-200:]
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")

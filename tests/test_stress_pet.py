@@ -98,6 +98,88 @@ class TestBugs(unittest.TestCase):
                 self.assertIsNone(pet.COMMAND.match(title))
                 self.assertIsNone(tag.match(title))
 
+class TestMessyIssueTitles(unittest.TestCase):
+    """Visitors type whatever they like after "pet:". Every such issue gets one reply and is closed; real commands,
+    close typos and the reply emoji pay; anything else gets a playful no, and nothing from the title can ping anyone
+    or break the reply's Markdown."""
+
+    TAGGED = re.compile(r"(?i)^\s*pet\s*[:：]")  # what the workflow's tag step labels and the sweep must answer
+
+    def test_what_each_kind_of_title_does(self):
+        cases = {"feed": ("feed", ""), "FEED!!!": ("feed", ""), "fëëd": ("feed", ""), "ｆｅｅｄ": ("feed", ""),
+                 "please feed him": ("feed", ""), "🍕": ("feed", ""), "give 🎾": ("play", ""),
+                 "fed": ("feed", "fed"), "feeed": ("feed", "feeed"), "plya": ("play", "plya"),
+                 "playing": ("play", "playing"), "dance": (None, "dance"), "pat": (None, "pat"),
+                 "": (None, ""), "!!!": (None, ""), "@torvalds": (None, "torvalds"), "`rm -rf /`": (None, "rm rf"),
+                 # Review round: no means no, stretched/leet typos, aliases (and Vietnamese), first emoji wins
+                 "don't feed": (None, "don t feed"), "never play": (None, "never play"), "FEEEEEEED": ("feed", "feeeeeeed"),
+                 "f33d": ("feed", "f33d"), "plaaaaay": ("play", "plaaaaay"), "need help": (None, "need help"),
+                 "the card doesn't display": (None, "the card doesn t display"), "seed": (None, "seed"),
+                 "food": ("feed", ""), "fetch": ("play", ""), "chơi": ("play", ""), "cho ăn": ("feed", ""),
+                 "🎾🍕": ("play", ""), "🍕🎾": ("feed", ""), "⚽": ("play", ""), "ㅤㅤ": (None, ""), "ﾠ": (None, ""),
+                 "I'm hungry": (None, "i m hungry"), "füttern": (None, "füttern")}
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(pet.read_command(text), want)
+
+    def test_typo_feeds_and_says_how_it_was_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state, replies, _ = run_main(tmp, [{"number": 1, "title": "pet: fed", "author": {"login": "alice"}}])
+        self.assertEqual(json.loads(state)["feeds"], 1)
+        self.assertTrue(replies[0][1].startswith("🤭 Reading `pet: fed` as `pet: feed`."), replies[0][1])
+
+    def test_junk_and_empty_titles_are_answered_not_left_open(self):
+        # These used to match no command at all: labelled by the workflow, then never answered or closed
+        titles = ["pet:", "pet: ", "pet: !!!", "pet: @someone", "pet: 🍆", "pet: dance", "pet：dance"]
+        issues = [{"number": n, "title": title, "author": {"login": "bob"}} for n, title in enumerate(titles, 1)]
+        with tempfile.TemporaryDirectory() as tmp:
+            state, replies, _ = run_main(tmp, issues)
+        self.assertEqual([number for number, _ in replies], list(range(1, len(titles) + 1)))
+        self.assertTrue(all("only understands `pet: feed` and `pet: play`" in reply for _, reply in replies))
+        with tempfile.TemporaryDirectory() as tmp:  # said again on a re-run, not "already counted"
+            _, again, _ = run_main(tmp, issues, saved=state)
+        self.assertEqual(again, replies)
+        self.assertEqual((json.loads(state)["feeds"], json.loads(state)["plays"], json.loads(state)["xp"]), (0, 0, 0))
+
+    def test_owner_notes_stay_open_but_visitor_junk_is_answered(self):
+        issues = [{"number": 1, "title": "pet: card overflows on mobile", "author": {"login": "wikiepeidia"}},
+                  {"number": 2, "title": "pet: card overflows on mobile", "author": {"login": "visitor"}},
+                  {"number": 3, "title": "pet: dance", "author": {"login": "wikiepeidia"}}]
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}):
+            _, replies, _ = run_main(tmp, issues)
+        self.assertEqual([number for number, _ in replies], [2, 3])
+
+    def test_stress_random_characters_after_pet(self):
+        rng = random.Random(1337)
+        alphabet = ("feedplay" * 4 + "abcxyz FEEDPLAY0123456789_-!?@#`*[]()<>&\"'~|/\\ \t\u200b\u202e\u0301"
+                    "🍖🍕🍪🍜🧁🎾🪀🧶🛝🫧🍆💀🤪⚽ｆｅｄΦид喂ëéơăㅤ：")
+        issues = []
+        for n in range(1, 801):
+            body = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 40)))
+            head = rng.choice(["pet:", "PET :", " pet:", "\tpet :", "pet:  ", "pet：", "pets:", "my pet:", "pet "])
+            issues.append({"number": n, "title": head + body, "author": {"login": f"user{n % 37}"}})
+        with tempfile.TemporaryDirectory() as tmp:
+            state, replies, svg = run_main(tmp, issues)
+        ET.fromstring(svg)
+        tagged = {issue["number"] for issue in issues if self.TAGGED.match(issue["title"])}
+        self.assertEqual({number for number, _ in replies}, tagged)  # every labelled issue answered once, no others
+        self.assertEqual(len(replies), len(tagged))
+        state = json.loads(state)
+        paid = sum(1 for _, reply in replies if "XP." in reply.split("multiplier")[0])
+        self.assertEqual(state["feeds"] + state["plays"], paid)
+        for issue in issues:
+            if issue["number"] in tagged:
+                action, word = pet.read_command(pet.COMMAND.match(issue["title"])[1])
+                self.assertTrue(action in (None, "feed", "play"))
+                # quoted words can't ping (@), escape (`), hide (Hangul fillers) or sprawl
+                self.assertRegex(word, r"^([^\W_\u115f\u1160\u3164\uffa0]+( |$))*$")
+                self.assertLessEqual(len(word), 30)
+        for _, reply in replies:
+            self.assertNotIn("@", reply)
+            self.assertEqual(reply.count("`") % 2, 0, reply)
+            self.assertLess(len(reply), 700)
+
+
 class TestProperties(unittest.TestCase):
     def test_stress_level_and_bonus_never_go_down(self):
         rng = random.Random(41)

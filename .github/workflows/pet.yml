@@ -13,8 +13,9 @@ on:
     paths: [.github/workflows/pet.yml, .github/scripts/pet.py, .github/scripts/profile_activity.py,
             .github/scripts/wakatime_archive.py, .github/scripts/infinite_number.py]
 
+# Runs for ordinary issues get a group of their own, so they never bump a queued pet run
 concurrency:
-  group: pet
+  group: ${{ github.event_name == 'issues' && !contains(github.event.issue.title, 'pet') && format('pet-skip-{0}', github.run_id) || 'pet' }}
 
 jobs:
   pet:
@@ -36,7 +37,7 @@ jobs:
           TITLE: ${{ github.event.issue.title }}
         run: |
           shopt -s nocasematch
-          [[ "$TITLE" =~ ^[[:space:]]*pet[[:space:]]*: ]] || exit 0  # same test as pet.py's COMMAND
+          [[ "$TITLE" =~ ^[[:space:]]*pet[[:space:]]*(:|：) ]] || exit 0  # same test as pet.py's COMMAND
           gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label pet
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" -f status="In progress" --silent || true
 
