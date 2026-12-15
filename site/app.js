@@ -93,10 +93,10 @@ async function github(path, { hiddenOk = false } = {}) {
   throw new Problem(`GitHub answered with an error (${response.status}). Try again in a minute.`);
 }
 
-async function optional(url) {
+async function optional(url, kind = "json") {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-    return response.ok ? await response.json() : null;
+    return response.ok ? await response[kind]() : null;
   } catch {
     return null;
   }
@@ -227,7 +227,8 @@ async function run(name) {
       throw new Problem("The card drawer didn't load. Check your connection and reload the page.");
     });
     drawing.catch(() => {});  // reported below; a failed lookup may get there first
-    const [data, state] = await Promise.all([lookup(name), optional(PET_STATE)]);
+    // The pet's state stays text: its XP can outgrow JavaScript's numbers, but not Python's
+    const [data, state] = await Promise.all([lookup(name), optional(PET_STATE, "text")]);
     say("Drawing the cards. The first time downloads about 6 MB…");
     const result = JSON.parse((await drawing).preview(JSON.stringify({ ...data, pet: state })));
     if (turn !== latest) return;
