@@ -619,8 +619,9 @@ class TestRankStreakRendering(unittest.TestCase):
         self.assertEqual(cells[-2:], ["e0", "e3"])
         self.assertEqual(cells.count("track"), 28)
         self.assertNotIn("fill-opacity", svg_text)
-        # Legend: quiet, four swatches, then the palette's word (2 active days is a "meh" month)
-        self.assertEqual(re.findall(r'width="10" height="10" rx="2" class="(e\d)"', svg_text), ["e0", "e1", "e2", "e3"])
+        # Legend: quiet, grey for an empty day, four levels, then the palette's word (2 active days is a "meh" month)
+        self.assertEqual(re.findall(r'width="10" height="10" rx="2" class="([^"]+)"', svg_text),
+                         ["track", "e0", "e1", "e2", "e3"])
         self.assertIn(">quiet<", svg_text)
         self.assertIn(">meh<", svg_text)
         self.assertIn(">2 of 30 days active<", svg_text)
