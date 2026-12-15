@@ -537,9 +537,10 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     active = sum(count > 0 for count in counts_30)
     _, heat_word, heat_light, heat_dark = heat_palette(active)
     body.extend([heat_style(heat_light, heat_dark), label(18, heat_y, "Last 30 days", "stat-label"),
-                 label(180, heat_y, "quiet", "stat-label", "end"),
-                 *(f'<rect x="{186 + 14 * i}" y="{heat_y - 9}" width="10" height="10" rx="2" class="e{i}"/>'
-                   for i in range(4)),
+                 label(166, heat_y, "quiet", "stat-label", "end"),
+                 # Grey first, the colour of a day with no contributions, then the four levels
+                 *(f'<rect x="{172 + 14 * i}" y="{heat_y - 9}" width="10" height="10" rx="2" class="{level}"/>'
+                   for i, level in enumerate(("track", "e0", "e1", "e2", "e3"))),
                  label(244, heat_y, heat_word, "stat-label"),
                  label(462, heat_y, f"{active} of 30 days active", "stat-label", "end")])
     for i, count in enumerate(counts_30):
