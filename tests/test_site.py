@@ -166,6 +166,8 @@ class FakeGitHub:
         self.uses, self.published = None, False  # no counter yet, and none of the README's own cards
         self.partial = False  # issue, PR and review searches that gave up early
         self.offline = ()  # addresses containing one of these don't answer
+        self.throttled = None  # an address GitHub answers with "wait 10 minutes"
+        self.poison = ""  # extra markup in the published cards
         self.stalled = None  # nor does this one, but the connection stays open
 
     def __call__(self, route):
@@ -179,13 +181,16 @@ class FakeGitHub:
         if url.startswith("https://wikiepeidia.github.io/wikiepeidia/"):  # the real address, served from the build
             return route.fulfill(path=Path(self.site, url.split("?")[0].removeprefix("https://wikiepeidia.github.io/wikiepeidia/") or "index.html"))
         self.calls.append(url)
+        if self.throttled and self.throttled in url:
+            return route.fulfill(status=429, headers={"access-control-allow-origin": "*", "access-control-expose-headers": "*",
+                                                      "retry-after": "600"}, json={})
         if "abacus" in url:
             if self.uses is None or "/stream/" in url:
                 return route.fulfill(status=404, headers={"access-control-allow-origin": "*"}, json={"error": "Key not found"})
             self.uses += "/hit/" in url
             return self.reply(route, {"value": self.uses})
         if url.endswith(".svg"):
-            svg = '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><text y="20">Best streak</text></svg>'
+            svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><text y="20">Best streak</text>{self.poison}</svg>'
             return (route.fulfill(headers={"access-control-allow-origin": "*"}, content_type="image/svg+xml", body=svg)
                     if self.published else route.abort())
         if "jogruber" in url:
@@ -270,6 +275,14 @@ class TestPage(unittest.TestCase):
         page.goto(self.url + query)
         return page
 
+    def wait_until(self, page, condition):
+        """Looks every frame. Playwright's wait_for_function does too, but the page's content policy blocks it."""
+        page.evaluate(f"""() => new Promise((done, fail) => {{
+            setTimeout(() => fail(new Error("never happened")), 90_000);
+            const look = () => ({condition}) ? done() : requestAnimationFrame(look);
+            look();
+        }})""")
+
     def look_up(self, name):
         self.page.get_by_label("GitHub username").fill(name)
         self.page.get_by_role("button", name="Show my rank").click()
@@ -299,7 +312,7 @@ class TestPage(unittest.TestCase):
         self.look_up("octocat")
         expect(self.page.locator("#paws")).to_be_visible()
         # Looks every frame: expect() can look a second late, when the cards have already landed
-        self.page.wait_for_function(f"!document.getElementById('result').hidden && {moving} > 0", timeout=90_000)
+        self.wait_until(self.page, f"!document.getElementById('result').hidden && {moving} > 0")
         expect(self.page.locator("#paws")).to_be_hidden()
 
         calm = self.context.new_page()
@@ -335,7 +348,7 @@ class TestPage(unittest.TestCase):
         self.page.set_viewport_size({"width": 1440, "height": 900})
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
-        self.page.wait_for_function("document.getAnimations().length === 0")
+        self.wait_until(self.page, "document.getAnimations().length === 0")
         card, pet_card = (self.page.locator(picture).bounding_box() for picture in ("#card", "#pet"))
         self.assertEqual((card["width"], pet_card["width"]), (480, 640))
         self.assertGreaterEqual(pet_card["x"], card["x"] + card["width"])
@@ -364,7 +377,7 @@ class TestPage(unittest.TestCase):
                 page.get_by_label("GitHub username").fill("octocat")
                 page.get_by_role("button", name="Show my rank").click()
                 expect(page.locator("#result")).to_be_visible(timeout=90_000)
-                page.wait_for_function(f"{rolled} === '{after}'", timeout=10_000)
+                self.wait_until(page, f"{rolled} === '{after}'")
                 page.reload()  # the saved answer isn't a new lookup
                 expect(page.locator("#result")).to_be_visible(timeout=90_000)
                 self.assertEqual(self.github.uses, int(after))
@@ -375,6 +388,19 @@ class TestPage(unittest.TestCase):
         self.page.goto("https://wikiepeidia.github.io/wikiepeidia/?user=octocat")
         expect(self.page.locator("#status")).to_contain_text("The card drawer didn't load", timeout=90_000)
         self.assertEqual(self.github.uses, 7)
+        self.github.offline = ()
+        for _ in "once the cards do appear it counts", "but only once":
+            self.page.reload()
+            expect(self.page.locator("#uses .sr")).to_have_text("Ranks checked here: 8", timeout=90_000)
+            expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+            self.assertEqual(self.github.uses, 8)
+
+    def test_published_cards_cannot_run_code(self):
+        self.github.published, self.github.poison = True, '<image href="data:," onerror="window.ran = true"/>'
+        page = self.open(context=self.new_context("vi-VN"))
+        expect(page.locator("#example")).to_be_visible()
+        page.wait_for_timeout(500)
+        self.assertIsNone(page.evaluate("window.ran"))
 
     def test_no_counter_when_its_service_is_down(self):
         self.github.offline = ("abacus",)
@@ -416,6 +442,14 @@ class TestPage(unittest.TestCase):
         self.look_up("octocat")
         expect(self.page.locator("#status")).to_contain_text("Couldn't reach GitHub")
         expect(self.page.locator("#go")).to_be_enabled()
+
+    def test_stalled_translations_leave_the_page_in_english(self):
+        self.github.stalled = "translations.json"
+        context = self.new_context("vi-VN")
+        context.add_init_script("""const timeout = AbortSignal.timeout.bind(AbortSignal);
+            AbortSignal.timeout = (ms) => timeout(ms / 20);""")
+        page = self.open(context=context)
+        expect(page.locator("#quota")).to_contain_text("3 lookups left")
 
     def test_a_stalled_card_drawer_gives_up(self):
         self.page.add_init_script("""const later = setTimeout;
@@ -593,8 +627,14 @@ class TestPage(unittest.TestCase):
     def test_timer_starts_when_too_few_searches_are_left(self):
         self.github.left["issues"] = 2  # a lookup takes 3
         self.look_up("octocat")
-        expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait 0:\d\d"), timeout=90_000)
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        self.page.get_by_label("GitHub username").fill("hubot")
+        expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait 0:\d\d"))
         expect(self.page.locator("#go")).to_be_disabled()
+        calls = len(self.github.github_calls())
+        self.look_up("Octocat")  # already answered, so it's free
+        expect(self.page.locator("#status")).to_contain_text("@octocat")
+        self.assertEqual(len(self.github.github_calls()), calls)
 
     def test_account_with_more_repositories_than_requests_left_spends_no_searches(self):
         self.github.user["public_repos"], self.github.left["core"] = 1000, 9  # needs 10 more requests
@@ -606,6 +646,13 @@ class TestPage(unittest.TestCase):
         self.github.status, self.github.headers = 429, {"retry-after": "600"}
         self.look_up("octocat")
         expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait (10:00|9:5\d)"))
+
+    def test_a_pause_outlasts_parallel_answers(self):
+        self.github.throttled = "type:issue"  # the review search after it succeeds
+        self.look_up("octocat")
+        expect(self.page.locator("#status")).to_contain_text("Try again when the timer runs out")
+        self.page.wait_for_timeout(1500)
+        expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait 9:5\d"))
 
 
 if __name__ == "__main__":

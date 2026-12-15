@@ -19,7 +19,7 @@ let words;
 const patterns = [];
 if (LANGS.includes(wanted)) {
   try {
-    const response = await fetch("translations.json");
+    const response = await fetch("translations.json", { signal: AbortSignal.timeout(10_000) });
     if (response.ok) use(wanted, await response.json());
   } catch { /* the page still works in English */ }
 }

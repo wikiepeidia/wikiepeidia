@@ -36,12 +36,14 @@ let spent = load(local, "quota") ?? {};
 function count(path, response) {
   const bucket = path.startsWith("search/commits") ? "commits" : path.startsWith("search/") ? "issues" : "core";
   const header = (name) => Number(response.headers.get(name));
-  let left = header("x-ratelimit-remaining"), reset = header("x-ratelimit-reset") * 1000;
-  if (response.status === 403 || response.status === 429) {
-    if (header("retry-after")) reset = Date.now() + header("retry-after") * 1000;
-    else if (left || !reset) reset = Date.now() + 60_000;  // a block that isn't about the count
-    left = 0;
-  } else if (!reset) return;
+  let left = header("x-ratelimit-remaining");
+  const reset = header("x-ratelimit-reset") * 1000, blocked = response.status === 403 || response.status === 429;
+  if (blocked && (header("retry-after") || left || !reset)) {  // a block that isn't about the count
+    // Kept apart from the counts, so a parallel request that did get through can't end the pause early
+    spent.pause = Math.max(spent.pause ?? 0, Date.now() + (header("retry-after") || 60) * 1000);
+    save(local, "quota", spent);
+  }
+  if (!reset) return;
   const known = spent[bucket];
   // Answers to parallel requests arrive out of order, so within one window the lowest count is the latest
   if (known && Math.abs(known.reset - reset) < 5000) left = Math.min(left, known.left);
@@ -60,8 +62,17 @@ function quota() {
     return { lookups: Math.floor(known.left / cost), wait: Math.max(0, known.reset - Date.now()) };
   });
   const lookups = Math.min(...buckets.map((bucket) => bucket.lookups));
-  return { lookups, wait: Math.max(...buckets.filter((bucket) => bucket.lookups === lookups).map((bucket) => bucket.wait)) };
+  const wait = Math.max(...buckets.filter((bucket) => bucket.lookups === lookups).map((bucket) => bucket.wait));
+  const pause = (spent.pause ?? 0) - Date.now();
+  return pause > 0 ? { lookups: 0, wait: Math.max(pause, lookups ? 0 : wait) } : { lookups, wait };
 }
+
+const keyOf = (name) => `lookup:${name.toLowerCase()}`;
+function answered(name) {
+  const saved = load(session, keyOf(name));
+  return saved && Date.now() - saved.at < KEEP ? saved : null;
+}
+const typed = () => $("user").value.trim().replace(/^@/, "");
 
 let busy = false;
 function showQuota() {
@@ -72,8 +83,9 @@ function showQuota() {
   $("quota").textContent = tr(!lookups ? `You've used GitHub's free lookups for now. More in ${clock}.`
     : wait ? `${some} left. More in ${clock}.` : `${some} left. GitHub limits how many you get per minute.`);
   $("paws").hidden = !busy;
-  $("go").disabled = busy || !lookups;
-  $("go").textContent = tr(lookups ? "Show my rank" : `Wait ${clock}`);
+  const ready = lookups || answered(typed());  // a saved answer costs nothing
+  $("go").disabled = busy || !ready;
+  $("go").textContent = tr(ready ? "Show my rank" : `Wait ${clock}`);
 }
 
 const OUT = "GitHub only allows a few lookups at a time without a login. Try again when the timer runs out.";
@@ -109,9 +121,8 @@ async function stars(login, pages) {
 }
 
 async function lookup(name) {
-  const key = `lookup:${name.toLowerCase()}`;
-  const saved = load(session, key);
-  if (saved && Date.now() - saved.at < KEEP) return { ...saved.data, reused: true };
+  const saved = answered(name);
+  if (saved) return saved.data;
   if (!quota().lookups) throw new Problem(OUT);
 
   const user = await github(`users/${name}`);
@@ -145,7 +156,7 @@ async function lookup(name) {
     repos_capped: user.public_repos > REPO_PAGES * 100,
     days: calendar?.contributions?.map((day) => [day.date, day.count]) ?? null,
   };
-  if (data.days) save(session, key, { at: Date.now(), data });  // don't keep an answer with a hole in it
+  if (data.days) save(session, keyOf(name), { at: Date.now(), data });  // don't keep an answer with a hole in it
   return data;
 }
 
@@ -245,7 +256,9 @@ async function run(name) {
     const result = JSON.parse((await drawing).preview(JSON.stringify({ ...data, pet: state })));
     if (turn !== latest) return;
     show(result);
-    if (!data.reused) countLookup();
+    const saved = answered(name);
+    if (!saved?.counted) countLookup();  // once per answer, however often it's shown again
+    if (saved) save(session, keyOf(name), { ...saved, counted: true });
     const done = `@${result.login}: ${result.rank} · README rank`;
     say(done);
     $("status").classList.add("sr");  // everyone else sees the cards arrive; a screen reader has to be told
@@ -266,7 +279,7 @@ async function run(name) {
 
 $("lookup").addEventListener("submit", (event) => {
   event.preventDefault();
-  const name = $("user").value.trim().replace(/^@/, "");
+  const name = typed();
   if (!/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(name)) {
     $("status").textContent = tr("GitHub usernames use letters, numbers and hyphens, up to 39 characters.");
     $("status").classList.add("failed");
@@ -276,6 +289,8 @@ $("lookup").addEventListener("submit", (event) => {
   }
   run(name);
 });
+
+$("user").addEventListener("input", showQuota);
 
 translate(document.documentElement);
 $("result").ariaLabel = tr($("result").ariaLabel);

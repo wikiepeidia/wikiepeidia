@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The published cards are translated inside the page, so make sure nothing in them could ever run -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/pyodide/">
 <meta name="color-scheme" content="light dark">
 <title>What's your README rank?</title>
 <meta name="description" content="Type a GitHub username to see its README rank card and how much XP it would give the README pet.">
