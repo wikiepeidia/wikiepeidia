@@ -141,8 +141,11 @@ EMOJI_ACTIONS = {sound.split()[0]: action for action, sounds in SOUNDS.items() f
 EMOJI_ACTIONS |= dict.fromkeys("🍗🥩🍔🦴🥕🍎", "feed") | dict.fromkeys("⚽🏀🥏🪁🎮", "play")
 ALIASES = {"food": "feed", "eat": "feed", "snack": "feed", "treat": "feed", "nom": "feed",
            "fetch": "play", "ball": "play", "toy": "play", "choi": "play"}  # chơi: play in Vietnamese
-NEGATIONS = {"no", "not", "dont", "don", "never", "stop", "nope"}
-WORD = r"[^\W_\u115f\u1160\u3164\uffa0]+"  # letters and digits, minus the invisible Hangul fillers
+NEGATIONS = {"no", "not", "dont", "don", "never", "stop", "nope", "cannot", "cant", "wont", "doesnt", "didnt", "isnt",
+             "shouldnt", "wouldnt", "couldnt"}
+# can't splits into "can t"; không/đừng (not/don't) negate before the verb, but "chơi không?" only asks
+NEGATED = re.compile(r"n t\b|\b(?:khong|đung)\b.*\b(?:cho an|choi)\b")
+WORD = r"[^\W_\u02bc\u115f\u1160\u3164\uffa0]+"  # letters and digits, minus ʼ (a letter to Unicode) and the invisible Hangul fillers
 CONFUSED = ("🤔 The pet tilts its head.", "🙃 The pet sniffs your issue, sneezes, and waits.",
             "😹 The pet laughed so hard it forgot what it was doing.", "🦗 *cricket noises*")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
@@ -375,7 +378,7 @@ def read_command(text):
     plain = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).casefold()
     words = re.findall(WORD, plain)[:5]
     quoted = " ".join(shown)[:30].strip()
-    if NEGATIONS & set(words):  # "pet: don't feed": take them at their word
+    if NEGATIONS & set(words) or NEGATED.search(" ".join(words)):  # "pet: don't feed": take them at their word
         return None, quoted
     if "cho an" in " ".join(words):  # cho ăn: feed in Vietnamese ("an" alone is English)
         return "feed", ""
