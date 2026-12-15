@@ -117,7 +117,13 @@ class TestMessyIssueTitles(unittest.TestCase):
                  "the card doesn't display": (None, "the card doesn t display"), "seed": (None, "seed"),
                  "food": ("feed", ""), "fetch": ("play", ""), "chơi": ("play", ""), "cho ăn": ("feed", ""),
                  "🎾🍕": ("play", ""), "🍕🎾": ("feed", ""), "⚽": ("play", ""), "ㅤㅤ": (None, ""), "ﾠ": (None, ""),
-                 "I'm hungry": (None, "i m hungry"), "füttern": (None, "füttern")}
+                 "I'm hungry": (None, "i m hungry"), "füttern": (None, "füttern"),
+                 # Review round 3: can't/won't with any apostrophe or none, and Vietnamese không/đừng before the verb
+                 "can't feed": (None, "can t feed"), "won’t play": (None, "won t play"), "canʼt feed": (None, "can t feed"),
+                 "cannot feed": (None, "cannot feed"), "doesnt feed": (None, "doesnt feed"), "wont play": (None, "wont play"),
+                 "không cho ăn": (None, "không cho ăn"), "đừng cho ăn": (None, "đừng cho ăn"), "không chơi": (None, "không chơi"),
+                 "chơi không?": ("play", ""), "cho ăn không": ("feed", ""), "want to play": ("play", ""),
+                 "can I play": ("play", ""), "feed pls": ("feed", ""), "Feed!!": ("feed", "")}
         for text, want in cases.items():
             with self.subTest(text=text):
                 self.assertEqual(pet.read_command(text), want)
