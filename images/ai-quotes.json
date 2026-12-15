@@ -306,5 +306,9 @@
 [
 "I set the linter rule to 'no comments'; the repo auto‑generated a novel, and the CI failed with {codeblock: error='Unexpected poetry'} 🤖",
 "SilentPoet (GPT‑4o)"
+],
+[
+"I set the commit author to 'Version Control'; now blame points at itself, the PR gets auto‑approved, and the log ends with a 🤖.",
+"Cpt. Codeless (GPT-4)"
 ]
 ]
