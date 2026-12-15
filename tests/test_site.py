@@ -65,7 +65,7 @@ class TestPreview(unittest.TestCase):
     def test_multiplier_and_xp_match_a_real_feed(self):
         score = pa.rank_score(*COUNTS)
         state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000}
-        result = self.preview(pet=state)
+        result = self.preview(pet=json.dumps(state))
         self.assertEqual(result["multiplier"], pet.times(pet.multiplier(score, COUNTS)))
         low, high = (int(re.sub(r"\D", "", part)) for part in result["xp"].split(" to "))
         for _ in range(50):
@@ -161,6 +161,7 @@ class FakeGitHub:
         self.calls, self.status, self.headers = [], 200, {}
         self.user = {"login": "octocat", "type": "User", "created_at": "2024-01-25T18:44:36Z", "public_repos": 2, "followers": 30}
         self.left = {"core": 58, "commits": 9, "issues": 7}
+        self.xp = 5000
         self.calendar, self.pet, self.commits = True, True, {"total_count": COUNTS[0], "incomplete_results": False}
         self.offline = ()  # addresses containing one of these don't answer
 
@@ -176,7 +177,7 @@ class FakeGitHub:
             days = [{"date": str(today - timedelta(n)), "count": n % 7, "level": 1} for n in range(400)]
             return self.reply(route, {"contributions": days}) if self.calendar else route.abort()
         if "pet.json" in url:
-            return self.reply(route, pet.NEW_PET | {"xp": 5000}) if self.pet else route.abort()
+            return self.reply(route, pet.NEW_PET | {"xp": self.xp}) if self.pet else route.abort()
         if "/search/commits" in url:
             return self.reply(route, self.commits, "commits")
         if "/search/issues" in url:
@@ -433,6 +434,12 @@ class TestPage(unittest.TestCase):
                 # A bare number, or one with an idle-game name, is squeezed just as hard in English
                 own = re.compile(r"[A-Z][a-z]+illion|^[+×]?[\d.,\s]+\D{0,12}$")
                 self.assertEqual([entry for entry in tight if not own.search(entry[0])], [])
+
+    def test_pet_xp_past_javascripts_numbers(self):
+        self.github.xp = 10 ** 400  # JavaScript reads this as Infinity
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(self.page.locator("#xp")).to_contain_text("illion")
 
     def test_missing_calendar_hides_the_card_but_keeps_the_rank(self):
         self.github.calendar = False

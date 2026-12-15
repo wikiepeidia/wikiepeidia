@@ -40,7 +40,7 @@ def preview(raw):
         pa.render_rank_streak(history, min(joined, today), today, rank, counts)
         card = Path("images", "metrics-activity.svg").read_text(encoding="utf8")
 
-    state = json.loads(json.dumps(pet.NEW_PET)) | (data["pet"] or {})
+    state = json.loads(json.dumps(pet.NEW_PET)) | json.loads(data["pet"] or "{}")
     if not data["pet"]:
         notes.append("The pet's current state didn't load, so this shows a newly hatched pet.")
     mult, lv = pet.multiplier(score, counts), pet.level(state["xp"])
