@@ -75,7 +75,13 @@ def card_from_svg(svg_bytes):
             elif span.get("class") != "mark":
                 parts.append(span.text or "")
             parts.append(span.tail or "")
-        lines.append("".join(parts).strip())
+        line = "".join(parts).strip()
+        if text.get("data-join") and lines:  # the rest of a word or code span too wide for one line
+            if lines[-1].endswith("}") and line.startswith("{codeblock: "):
+                lines[-1], line = lines[-1][:-1], line[len("{codeblock: "):]
+            lines[-1] += line
+        else:
+            lines.append(line)
     quote = " ".join(line for line in lines if line)
     isolates = str.maketrans("", "", "\u2066\u2067\u2068\u2069")
     quote, shown = quote.translate(isolates), shown.translate(isolates)
@@ -125,8 +131,7 @@ def comparable_quote(text):
     visible = unicodedata.normalize("NFC", "".join(value for _, value in tokenize_quote(text)))
     # Strip combining marks (e.g. Arabic harakat) so diacritic variants compare cleanly.
     stripped = "".join(ch for ch in unicodedata.normalize("NFD", visible) if not unicodedata.category(ch).startswith("M"))
-    # Joined without spaces: a card splits long words and CJK runs across lines, and reads them back spaced
-    words = "".join(re.findall(r"\w+", unicodedata.normalize("NFC", stripped).casefold()))
+    words = " ".join(re.findall(r"\w+", unicodedata.normalize("NFC", stripped).casefold()))
     return words or visible.strip()
 
 
@@ -483,8 +488,9 @@ def _est_tokens_px(line_tokens):
     return sum(_est_line_px(part, 16.0, is_code=is_code) for is_code, part in line_tokens)
 
 
-def _wrap_segments(segments, max_chars=66):
-    """Wrap (is_code, value) segments into SVG lines preserving code spans."""
+def _wrap_segments(segments, max_chars=66, joins=None):
+    """Wrap (is_code, value) segments into SVG lines preserving code spans. `joins`, if given, collects the
+    indices of lines that carry on a word or code span split for being too wide, so a reader can rejoin them."""
     tokens = []
     for is_code, value in segments:
         if is_code:
@@ -516,7 +522,9 @@ def _wrap_segments(segments, max_chars=66):
         if needed > max_chars:
             if current:
                 flush()
-            for chunk in _split_wide(token, max_chars):
+            for n, chunk in enumerate(_split_wide(token, max_chars)):
+                if n and joins is not None:
+                    joins.append(len(lines))
                 lines.append([(is_code, chunk)])
             continue
         if current and line_len + needed > max_chars:
@@ -619,7 +627,8 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
     is_rtl = _is_rtl_text(prose_only)
     quote_upright = _needs_upright_font(prose_only)
     author_upright = _needs_upright_font(clean_author)
-    lines = _wrap_segments(segments, max_chars=66)
+    joins = []
+    lines = _wrap_segments(segments, max_chars=66, joins=joins)
     author_line = _truncate_width(f"- {clean_author}", 58)
 
     line_height = 26 if (is_rtl or quote_upright) else 24
@@ -660,7 +669,8 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
             spans.append(f'<tspan class="mark">{close_mark}</tspan>')
         # Only clamp when estimated width genuinely exceeds 592px so normal lines are never stretched.
         fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if _est_tokens_px(line_tokens) > 592 else ""
-        elements.append(f'<text x="{text_x}" y="{y}"{quote_cls}{dir_attrs}{fit}>{"".join(spans)}</text>')
+        join = ' data-join="1"' if idx in joins else ""
+        elements.append(f'<text x="{text_x}" y="{y}"{quote_cls}{dir_attrs}{fit}{join}>{"".join(spans)}</text>')
 
     author_cls = "author upright" if author_upright else "author"
     author_rtl = _is_rtl_text(clean_author)
