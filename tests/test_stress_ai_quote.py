@@ -165,6 +165,18 @@ class TestCardRoundTrip(unittest.TestCase):
                     raw, _ = _render(quote, "Bot (M)", tmp)
                     self.assertEqual(aq.comparable_quote(aq.card_from_svg(raw)[0]), aq.comparable_quote(quote))
 
+    def test_split_words_rejoin_exactly_but_word_boundaries_still_count(self):
+        # A card marks lines that carry on a split word or code span, so reading it back restores the exact quote;
+        # comparison keys keep spaces, so "a part" and "apart" stay different quotes (Codex, PR #19)
+        long_code = "Pasted {codeblock: " + "x" * 100 + "} into prod"
+        with tempfile.TemporaryDirectory() as tmp:
+            for quote in (self.CJK, long_code, "Supercalifragilistic" * 5 + " is a word"):
+                with self.subTest(quote=quote[:20]):
+                    raw, _ = _render(quote, "Bot (M)", tmp)
+                    self.assertIn(b'data-join="1"', raw)
+                    self.assertEqual(aq.card_from_svg(raw)[0], quote)
+        self.assertNotEqual(aq.comparable_quote("Deploying a part of prod"), aq.comparable_quote("Deploying apart of prod"))
+
     def test_bug_rotation_reshows_current_long_cjk_card(self):
         # choose_quote must never re-show the card that's up now, even for unspaced CJK quotes > 33 chars.
         archive = [(self.CJK, "删库 (千问)"), ("Another joke entirely.", "Other (M)")]
