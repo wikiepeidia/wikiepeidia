@@ -13,7 +13,7 @@ MODULES = ("infinite_number", "wakatime_archive", "profile_activity", "pet")  # 
 def build(target):
     target = Path(target)
     (target / "py").mkdir(parents=True, exist_ok=True)
-    for name in ("index.html", "style.css", "app.js", "i18n.js", "translations.json"):
+    for name in ("index.html", "style.css", "app.js", "i18n.js", "counter.js", "translations.json"):
         shutil.copy(ROOT / "site" / name, target / name)
     for path in (*(ROOT / ".github" / "scripts" / f"{name}.py" for name in MODULES), ROOT / "site" / "preview.py"):
         shutil.copy(path, target / "py" / path.name)

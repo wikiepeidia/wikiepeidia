@@ -1,11 +1,13 @@
 // Reads public GitHub data without a login, then hands it to the README's own Python (py/) to draw the cards.
+import { countLookup } from "./counter.js";
 import { tr, translate, translateCard } from "./i18n.js";
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 const MODULES = ["infinite_number", "wakatime_archive", "profile_activity", "pet", "preview"];
 const API = "https://api.github.com";
 const DAYS_API = "https://github-contributions-api.jogruber.de/v4/";  // GitHub itself only gives daily counts to logged-in apps
-const PET_STATE = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.json";
+const PUBLISHED = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia";  // what the README itself shows
+const PET_STATE = `${PUBLISHED}/pet-output/images/pet.json`;
 const REPO_PAGES = 10;
 const KEEP = 10 * 60 * 1000;  // reuse an answer this long instead of spending another lookup
 // What GitHub gives each IP address without a login, and what one lookup takes (more than 100 repositories: one more
@@ -145,6 +147,7 @@ async function lookup(name) {
     days: calendar?.contributions?.map((day) => [day.date, day.count]) ?? null,
   };
   if (data.days) save(session, key, { at: Date.now(), data });  // don't keep an answer with a hole in it
+  countLookup();
   return data;
 }
 
@@ -194,20 +197,28 @@ function countUp(id, text) {
 
 function show(result) {
   const texts = {
-    who: `@${result.login}`, grade: result.rank, tier: result.tier, top: `Top ${result.top}`,
-    multiplier: result.multiplier, xp: result.xp,
-    parts: `${result.rank_part} for the rank, ${result.stats_part} for the contributions`,
+    who: `@${result.login}`, grade: `Rank ${result.rank}, ${result.tier}`, multiplier: result.multiplier, xp: result.xp,
+    "rank-part": result.rank_part, "stats-part": result.stats_part,
   };
   for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text);
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { $(`n-${id}`).textContent = tr(result.counts[i]); });
-  $("summary").style.setProperty("--from", result.colours[0]);
-  $("summary").style.setProperty("--to", result.colours[1]);
-  $("card-figure").hidden = !result.card;
+  $("card").hidden = !result.card;
   if (result.card) showImage("card", result.card, `@${result.login}'s README rank card: grade ${result.rank}, ${result.tier}`);
   showImage("pet", result.pet, `The README pet after a feed from @${result.login}: ${result.xp}`);
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));
+  $("example").hidden = true;
   $("result").hidden = false;
   countUp("multiplier", result.multiplier);
+}
+
+// Before anyone is looked up: the cards the README shows right now
+async function showExample() {
+  const [card, pet] = await Promise.all(["metrics-output/images/metrics-activity.svg", "pet-output/images/pet.svg"]
+    .map((path) => optional(`${PUBLISHED}/${path}`, "text")));
+  if (!card || !pet || !$("result").hidden) return;
+  showImage("example-card", card, "@wikiepeidia's README rank card");
+  showImage("example-pet", pet, "@wikiepeidia's README pet");
+  $("example").hidden = false;
 }
 
 let latest = 0;
@@ -218,9 +229,9 @@ async function run(name) {
     $("status").textContent = tr(text);
     $("status").classList.toggle("failed", failed);
   };
-  $("result").hidden = true;
   busy = true;
   showQuota();
+  for (const id of ["example", "result"]) $(id).ariaBusy = "true";
   say(`Reading @${name}'s public GitHub activity…`);
   try {
     const drawing = startPython().catch(() => {
@@ -239,8 +250,12 @@ async function run(name) {
   } catch (error) {
     if (!(error instanceof Problem)) console.error(error);
     say(error instanceof Problem ? error.message : "Something broke while drawing the cards. Try again.", true);
+    if (turn === latest) $("result").hidden = true;  // somebody else's cards under this message would mislead
   } finally {
-    if (turn === latest) busy = false;
+    if (turn === latest) {
+      busy = false;
+      for (const id of ["example", "result"]) $(id).ariaBusy = "false";
+    }
     showQuota();
   }
 }
@@ -269,4 +284,6 @@ const asked = new URLSearchParams(location.search).get("user");
 if (asked) {
   $("user").value = asked;
   $("lookup").requestSubmit();
+} else {
+  showExample();
 }
