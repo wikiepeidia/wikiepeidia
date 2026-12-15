@@ -1,9 +1,11 @@
 """Canonical infinite-number readable formatter ported from chuchoagaran.github.io.
 
 Uses the unified Roblox / idle-game naming system from chuchoagaran.github.io:
-- Tier 1 (10^3..10^3000): standard dictionary short-scale names with Latin
-  liaisons (Sexdecillion, Novemdecillion, Tresvigintillion, Trescentillion,
-  Trecentillion).
+- Tier 1 (10^3..10^3000): dictionary short-scale names the way idle games
+  spell them, one prefix per unit (Sexdecillion, Novemdecillion,
+  Sexvigintillion, Septenvigintillion, Novemtrigintillion), with Tres- only
+  before viginti at every hundred (Tresvigintillion, Tresviginticentillion) and
+  in Trescentillion (Trecentillion is 10^903).
 - Tier 2+ (10^3003..10^9,007,199,254,740,991): Roblox EternityNum /
   Bowers-Munafo SI-style prefixes (Millillion, Micrillion, Nanillion,
   Picillion, Femtillion) without IEEE-754 float overflow or Python int-to-str
@@ -20,17 +22,17 @@ BASICS = (
     "Quintillion", "Sextillion", "Septillion", "Octillion", "Nonillion",
 )
 
-TIER1_UNITS = ("", "un", "duo", "tre", "quattuor", "quin", "se", "septe", "octo", "nove")
+# Idle-game / dictionary spelling (Cookie Clicker, AdCap, Egg Inc, Roblox number modules): every unit keeps one prefix,
+# so Sexvigintillion, Septenvigintillion, Novemtrigintillion, never Conway's Ses-/Septem-/Noven- liaisons
+TIER1_UNITS = ("", "un", "duo", "tre", "quattuor", "quin", "sex", "septen", "octo", "novem")
 TIER1_TENS = (
     "", "deci", "viginti", "triginta", "quadraginta", "quinquaginta",
     "sexaginta", "septuaginta", "octoginta", "nonaginta",
 )
-TIER1_TENS_FLAGS = ("", "N", "MS", "NS", "NS", "NS", "N", "N", "MX", "")
 TIER1_HUNDREDS = (
     "", "centi", "ducenti", "trecenti", "quadringenti", "quingenti",
     "sescenti", "septingenti", "octingenti", "nongenti",
 )
-TIER1_HUNDREDS_FLAGS = ("", "NX", "N", "NS", "NS", "NS", "N", "N", "MX", "")
 
 MILLI_ONES = ("", "un", "du", "tri", "quadri", "quin", "sex", "septi", "octi", "noni")
 TIER_PREFIXES = ("", "milli", "micro", "nano", "pico", "femto")
@@ -39,42 +41,15 @@ TIER_PREFIXES = ("", "milli", "micro", "nano", "pico", "femto")
 MAX_NAMED_EXPONENT = 2**53 - 1
 
 
-def _get_liaison(unit_digit: int, next_flags: str) -> str:
-    if not next_flags:
-        return ""
-    if unit_digit == 3:
-        return "s" if ("S" in next_flags or "X" in next_flags) else ""
-    if unit_digit == 6:
-        if "S" in next_flags:
-            return "s"
-        if "X" in next_flags:
-            return "x"
-        return ""
-    if unit_digit in (7, 9):
-        if "M" in next_flags:
-            return "m"
-        if "N" in next_flags:
-            return "n"
-        return ""
-    return ""
-
-
-# Roblox / dictionary spelling for -deci- with 6 or 9 in front, at every hundred (Sexdecicentillion), not Conway's
-# Sedeci-/Novendeci-
-DECI_UNITS = {6: "sex", 9: "novem"}
-
-
 def get_tier1_root(number: int) -> str:
-    """Return lowercase Latin root for 10..999 with dictionary Sexdeci-/Novemdeci- overrides."""
+    """Return lowercase Latin root for 10..999 (unit + tens + hundreds), spelled the idle-game way."""
     units = number % 10
     tens = (number // 10) % 10
     hundreds = (number // 100) % 10
-    if tens == 1 and units in DECI_UNITS:
-        return DECI_UNITS[units] + TIER1_TENS[1] + TIER1_HUNDREDS[hundreds]
-
-    next_flags = TIER1_TENS_FLAGS[tens] if tens > 0 else TIER1_HUNDREDS_FLAGS[hundreds]
-    liaison = _get_liaison(units, next_flags) if units > 0 else ""
-    return TIER1_UNITS[units] + liaison + TIER1_TENS[tens] + TIER1_HUNDREDS[hundreds]
+    # The one irregular unit: Tres- before viginti at every hundred (Tresvigintillion 10^72, Tresviginticentillion
+    # 10^372, like Sexdeci-) and before a bare centi (Trescentillion 10^312, apart from 10^903 Trecentillion)
+    tres = "s" if units == 3 and (tens == 2 or (tens == 0 and hundreds == 1)) else ""
+    return TIER1_UNITS[units] + tres + TIER1_TENS[tens] + TIER1_HUNDREDS[hundreds]
 
 
 def get_tier1_name(index: int) -> str:

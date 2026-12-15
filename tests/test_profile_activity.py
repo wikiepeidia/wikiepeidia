@@ -1288,7 +1288,7 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         svg_text = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
         _parse_svg(Path("images/metrics-wakatime.svg"))
         self.assertIn(">600 Centillion VND<", svg_text)
-        self.assertIn(">$24 Novenonagintillion<", svg_text)
+        self.assertIn(">$24 Novemnonagintillion<", svg_text)
         self.assertIn(">999 Sextillion<", svg_text)
         self.assertIn(">999 Millillion<", svg_text)
         # Bar track shrinks below 145px to leave clean room for "600 Centillion" on the right
@@ -1310,15 +1310,15 @@ class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
         self.assertIn('x="152"', t2_svg)
         self.assertIn('textLength="208" lengthAdjust="spacingAndGlyphs"', t2_svg)
         self.assertIn('textLength="240" lengthAdjust="spacingAndGlyphs"', t2_svg)
-        self.assertIn("Novenonagintanongentimillioctononagintanongentillion", t2_svg)
+        self.assertIn("Novemnonagintanongentimillioctononagintanongentillion", t2_svg)
 
         rank_body = []
         with patch.object(pa, "rank_needs", side_effect=[5 * 10**15000, Decimal("1e2999999"), 10, None, None, None]):
             pa.rank_panel(rank_body, 196, "A+", (5000, 100, 2, 0, 200, 50))
         rank_svg = "\n".join(rank_body)
         # 47-char lever fits naturally (~250px < 264px) without stretching; 63-char Tier-2 ceiling shrinks to 264px
-        self.assertIn('class="comparison progress xtight" text-anchor="start">+5 Quadrimillinovenonagintanongentillion stars<', rank_svg)
-        self.assertIn('textLength="264" lengthAdjust="spacingAndGlyphs">+100 Novenonagintanongentimillioctononagintanongentillion PRs<', rank_svg)
+        self.assertIn('class="comparison progress xtight" text-anchor="start">+5 Quadrimillinovemnonagintanongentillion stars<', rank_svg)
+        self.assertIn('textLength="264" lengthAdjust="spacingAndGlyphs">+100 Novemnonagintanongentimillioctononagintanongentillion PRs<', rank_svg)
 
         # Mega-overload today gauge (1s yesterday vs 10h today = 3.6 Million%) + NaN prior day & Decimal("1e2999999") sums
         today = date(2026, 12, 8)
