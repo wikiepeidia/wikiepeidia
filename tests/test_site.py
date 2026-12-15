@@ -215,6 +215,7 @@ class TestPage(unittest.TestCase):
             self.assertTrue(page.locator(picture).evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
         self.assertTrue(page.url.endswith("?user=octocat"))
         expect(page.get_by_role("link", name="Feed the pet")).to_have_attribute("href", re.compile(r"issues/new\?title=pet%3A\+feed"))
+        expect(page.get_by_role("link", name="wikiepeidia.github.io")).to_have_attribute("href", "https://wikiepeidia.github.io/")
         # 7 issue searches left and a lookup takes 3
         expect(page.locator("#quota")).to_contain_text("2 lookups left")
 
