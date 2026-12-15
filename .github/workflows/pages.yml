@@ -1,0 +1,50 @@
+name: Rank preview page
+
+on:
+  pull_request:
+    paths: &paths [.github/workflows/pages.yml, 'site/**', tests/test_site.py, .github/scripts/build_site.py,
+                   .github/scripts/pet.py, .github/scripts/profile_activity.py, .github/scripts/wakatime_archive.py,
+                   .github/scripts/infinite_number.py]
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'  # what Pyodide runs in the visitor's browser
+      - run: pip install pyyaml playwright  # the tests use the runner's own Chrome
+      - run: python -m unittest discover -s tests
+      - run: python .github/scripts/build_site.py _site
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: _site
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deploy

@@ -1,0 +1,134 @@
+// The English text is the key: tr("2 lookups left. More in 0:25.") finds "{n} lookups left. More in {clock}." in
+// translations.json, so the page, the messages and the cards Python draws all go through the same list.
+// Like wikiepeidia.github.io, the language comes from the browser's settings; there is no switcher.
+const LANGS = ["vi", "fr", "zh", "pt"];  // the order of each entry in translations.json
+const LOCALES = { vi: "vi-VN", fr: "fr-FR", zh: "zh-CN", pt: "pt-PT" };
+const wanted = navigator.languages.map((tag) => tag.slice(0, 2).toLowerCase()).find((tag) => tag === "en" || LANGS.includes(tag));
+
+// Names people really use, [per unit, one, many]. Anything bigger keeps its English idle-game name
+const NAMES = {
+  vi: { Million: [1, "triệu"], Billion: [1, "tỷ"], Trillion: [1, "nghìn tỷ"], Quadrillion: [1, "triệu tỷ"] },
+  fr: { Million: [1, "million", "millions"], Billion: [1, "milliard", "milliards"], Trillion: [1, "billion", "billions"],
+    Quadrillion: [1, "billiard", "billiards"] },
+  zh: { Million: [100, "万"], Billion: [10, "亿"], Trillion: [1, "万亿"], Quadrillion: [1000, "万亿"] },
+  pt: { Million: [1, "milhão", "milhões"], Billion: [1, "mil milhões"], Trillion: [1, "bilião", "biliões"],
+    Quadrillion: [1, "mil biliões"] },
+};
+
+let words;
+const patterns = [];
+if (LANGS.includes(wanted)) {
+  try {
+    const response = await fetch("translations.json", { signal: AbortSignal.timeout(10_000) });
+    if (response.ok) use(wanted, await response.json());
+  } catch { /* the page still works in English */ }
+}
+export const lang = words ? wanted : "en";
+
+function use(language, table) {
+  words = new Map(Object.entries(table).map(([english, others]) => [english, others[LANGS.indexOf(language)]]));
+  for (const english of words.keys()) {
+    if (!english.includes("{")) continue;
+    const escaped = english.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+    // {n}, {n1}, {n2} take a number ("1,234", "1.3 Million"), any other name takes any text
+    const source = escaped.replace(/\{(\w+)\}/g, (_, name) =>
+      /^n\d?$/.test(name) ? `(?<${name}>[\\d.,]+(?: [A-Z][a-z]+)?)` : `(?<${name}>.+)`);
+    patterns.push([new RegExp(`^${source}$`), words.get(english)]);
+  }
+  document.documentElement.lang = LOCALES[language];
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function localNumbers(text) {
+  const locale = LOCALES[lang];
+  const dated = text.replace(/\b(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})\b/g, (all, day, month, year) =>
+    MONTHS.includes(month) ? new Date(Date.UTC(year, MONTHS.indexOf(month), day))
+      .toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : all);
+  return dated.replace(/(\d+(?:,\d{3})*(?:\.(\d+))?)(?: ([A-Z][a-z]+llion))?/g, (all, digits, decimals, name) => {
+    if (!name && !/[,.]/.test(digits)) return all;  // years and small counts
+    let value = Number(digits.replaceAll(",", "")), places = decimals?.length ?? 0;
+    const [per, one, many = one] = NAMES[lang][name] ?? [1, name];
+    value *= per;
+    if (per > 1) places = Math.max(0, places - Math.log10(per));
+    const shown = value.toLocaleString(locale, { minimumFractionDigits: places, maximumFractionDigits: places });
+    if (!name) return shown;
+    const unit = new Intl.PluralRules(locale).select(value) === "one" ? one : many;
+    return `${shown}${lang === "zh" && NAMES.zh[name] ? "" : " "}${unit}`;
+  });
+}
+
+export function tr(text) {
+  const key = text.replace(/\s+/g, " ").trim();
+  if (!words || !key) return text;
+  let done = words.get(key);
+  if (done === undefined) {
+    const title = key[0] + key.slice(1).toLowerCase();
+    if (key === key.toUpperCase() && words.has(title)) done = words.get(title).toLocaleUpperCase(LOCALES[lang]);
+  }
+  if (done === undefined) {
+    for (const [pattern, translated] of patterns) {
+      const match = key.match(pattern);
+      if (!match) continue;
+      done = translated.replace(/\{(\w+)\}/g, (_, name) => tr(match.groups[name]));
+      break;
+    }
+  }
+  if (done === undefined) return localNumbers(text);
+  return text.match(/^\s*/)[0] + done + text.match(/\s*$/)[0];
+}
+
+// Translates every piece of text under an element; says whether anything changed
+export function translate(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let changed = false;
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.parentElement.closest("style, script, noscript")) continue;
+    const text = tr(node.data);
+    if (text !== node.data) { node.data = text; changed = true; }
+  }
+  return changed;
+}
+
+// The cards are laid out for English, so longer text is squeezed into the room it has, as the cards do themselves
+const GAP = 8;
+function fit(text, was, shapes) {
+  let left = -Infinity, right = Infinity;
+  for (const shape of shapes) {
+    const box = shape === text ? was : shape.getBoundingClientRect();
+    if (shape === text || Math.min(box.bottom, was.bottom) - Math.max(box.top, was.top) < 4) continue;
+    if (box.left >= was.right) right = Math.min(right, box.left - GAP);
+    else if (box.right <= was.left) left = Math.max(left, box.right + GAP);
+    else if (shape.tagName === "rect" && box.left <= was.left && box.right >= was.right) {  // the box it sits in
+      left = Math.max(left, box.left + GAP);
+      right = Math.min(right, box.right - GAP);
+    }
+  }
+  const middle = (was.left + was.right) / 2;
+  const room = { middle: 2 * Math.min(middle - left, right - middle), end: was.right - left }[text.getAttribute("text-anchor")]
+    ?? right - was.left;
+  if (text.getBoundingClientRect().width <= room) return;
+  text.setAttribute("textLength", room.toFixed(1));
+  text.setAttribute("lengthAdjust", "spacingAndGlyphs");
+}
+
+export function translateCard(svg) {
+  if (!words) return svg;
+  const card = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+  card.setAttribute("lang", LOCALES[lang]);
+  const host = document.createElement("div");  // text can only be measured inside the page
+  host.style.cssText = "position: fixed; top: 0; left: 0; visibility: hidden";
+  host.attachShadow({ mode: "open" }).append(card);  // keeps the card's styles off the page
+  document.body.append(host);
+  const shapes = [...card.querySelectorAll("text, rect, path, circle, line, polyline")]
+    .filter((shape) => !shape.closest("defs, .sweep"));
+  for (const text of card.querySelectorAll("text")) {
+    const was = text.getBoundingClientRect();
+    if (!translate(text)) continue;
+    text.removeAttribute("textLength");
+    fit(text, was, shapes);
+  }
+  host.remove();
+  return new XMLSerializer().serializeToString(card);
+}

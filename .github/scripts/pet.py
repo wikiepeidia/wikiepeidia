@@ -166,7 +166,7 @@ RANK_CSS = ("".join(f".{grade_class(g)} {{ fill: {theme[2]}; font-weight: 600 }}
             "@media (prefers-color-scheme: dark) { " +
             "".join(f".{grade_class(g)} {{ fill: {theme[1]} }} " for g, theme in pa.RANK_THEMES.items()) + "}")
 STYLE = """
-text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
+text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
 .name { font-weight: 700; font-size: 18px }
 .head { font-weight: 700; font-size: 14px }
@@ -400,6 +400,11 @@ def read_command(text):
     return None, quoted
 
 
+def gain(base, mult, lv):
+    """XP one visit pays: the roll, times the visitor's multiplier, times the pet's level bonus."""
+    return int(base * mult) * level_bonus(lv) // BONUS_ONE
+
+
 def apply(state, user, action, now, stats=None):
     """Update the pet for one issue and return the reply to post on it."""
     if action not in VISIT_XP:
@@ -410,7 +415,7 @@ def apply(state, user, action, now, stats=None):
     lo, hi = VISIT_ROLL[action]
     base = roll(lo, hi)
     before = level(state["xp"])
-    gained = int(base * mult) * level_bonus(before) // BONUS_ONE
+    gained = gain(base, mult, before)
     state["xp"] += gained
     state[action + "s"] += 1
     if action == "feed":
