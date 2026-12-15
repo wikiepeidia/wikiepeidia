@@ -1,5 +1,6 @@
 """Generate a daily funny AI programming quote SVG via Groq and OpenRouter."""
 
+import http.client
 import json
 import os
 import random
@@ -62,9 +63,10 @@ def card_from_svg(svg_bytes):
     title = root.findtext(f"{SVG_NS}title") or ""
     if " — " not in title:
         return None
-    lines = []
+    lines, shown = [], ""
     for text in root.iter(f"{SVG_NS}text"):
         if "author" in (text.get("class") or "").split():
+            shown = "".join(text.itertext()).strip().removeprefix("- ").rstrip("…")
             continue
         parts = [text.text or ""]
         for span in text:
@@ -73,10 +75,20 @@ def card_from_svg(svg_bytes):
             elif span.get("class") != "mark":
                 parts.append(span.text or "")
             parts.append(span.tail or "")
-        lines.append("".join(parts).strip())
+        line = "".join(parts).strip()
+        if text.get("data-join") and lines:  # the rest of a word or code span too wide for one line
+            if lines[-1].endswith("}") and line.startswith("{codeblock: "):
+                lines[-1], line = lines[-1][:-1], line[len("{codeblock: "):]
+            lines[-1] += line
+        else:
+            lines.append(line)
     quote = " ".join(line for line in lines if line)
-    quote = quote.translate(str.maketrans("", "", "\u2066\u2067\u2068\u2069"))
-    return (quote, title.rsplit(" — ", 1)[1]) if quote else None
+    isolates = str.maketrans("", "", "\u2066\u2067\u2068\u2069")
+    quote, shown = quote.translate(isolates), shown.translate(isolates)
+    # The title is "<quote> — <author>" and either side may contain " — ": cut where the shown byline starts
+    cut = title.rfind(f" — {shown}") if shown else -1
+    author = title[cut + 3:] if cut >= 0 else title.rsplit(" — ", 1)[1]
+    return (quote, author) if quote else None
 
 
 def load_archive():
@@ -164,7 +176,7 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 """
 
 
-_XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
 _QUOTE_PAIRS = (('"', '"'), ("'", "'"), ("`", "`"), ("“", "”"), ("«", "»"), ("「", "」"), ("『", "』"), ("„", "“"))
 
 
@@ -230,9 +242,9 @@ def _byline(author, model_name):
     """The model's own "Nickname (Model)" byline, or one built for it when it skipped or fluffed it."""
     author = _strip_quotes(author)
     model = _friendly_model(model_name)
-    legacy = re.match(r"(?i)^i\s+am\s+an\s+ai\b\W*(.*)$", author)
+    legacy = re.match(r"(?i)^i\s+am\s+an\s+ai\b[^\w(]*(.*)$", author)  # any separator, but keep "(Model)" whole
     if legacy:
-        rest = legacy.group(1).strip() or model
+        rest = re.sub(r"^\((.*)\)$", r"\1", legacy.group(1).strip()) or model  # "I am an AI (Model)"
         return rest if "(" in rest else f"Self-Aware Autocomplete ({rest})"
     return author or f"Anonymous Autocomplete ({model})"
 
@@ -282,7 +294,7 @@ def parse_quote_payload(raw_content, model_name=""):
             return None
         raw_author = obj.get("author")
         author = _strip_quotes(raw_author) if isinstance(raw_author, str) else ""
-        return _safe_slice(quote, 260), _safe_slice(_byline(author, model_name), 100)
+        return _sliced(quote, author, model_name)
 
     # Fallback: plain text "Quote — Author"
     lines = [line.strip() for line in candidate.splitlines() if line.strip()]
@@ -298,9 +310,13 @@ def parse_quote_payload(raw_content, model_name=""):
     else:
         quote = _strip_quotes(" ".join(lines))
         author = ""
-    if not quote:
-        return None
-    return _safe_slice(quote, 260), _safe_slice(_byline(author, model_name), 100)
+    return _sliced(quote, author, model_name) if quote else None
+
+
+def _sliced(quote, author, model_name):
+    """(quote, byline) cut to the card's limits, or None when the cut leaves no quote (one huge grapheme)."""
+    quote = _safe_slice(quote, 260)
+    return (quote, _safe_slice(_byline(author, model_name), 100)) if quote else None
 
 
 def tokenize_quote(text):
@@ -472,8 +488,9 @@ def _est_tokens_px(line_tokens):
     return sum(_est_line_px(part, 16.0, is_code=is_code) for is_code, part in line_tokens)
 
 
-def _wrap_segments(segments, max_chars=66):
-    """Wrap (is_code, value) segments into SVG lines preserving code spans."""
+def _wrap_segments(segments, max_chars=66, joins=None):
+    """Wrap (is_code, value) segments into SVG lines preserving code spans. `joins`, if given, collects the
+    indices of lines that carry on a word or code span split for being too wide, so a reader can rejoin them."""
     tokens = []
     for is_code, value in segments:
         if is_code:
@@ -505,7 +522,9 @@ def _wrap_segments(segments, max_chars=66):
         if needed > max_chars:
             if current:
                 flush()
-            for chunk in _split_wide(token, max_chars):
+            for n, chunk in enumerate(_split_wide(token, max_chars)):
+                if n and joins is not None:
+                    joins.append(len(lines))
                 lines.append([(is_code, chunk)])
             continue
         if current and line_len + needed > max_chars:
@@ -590,7 +609,7 @@ def fetch_ai_quote(rng=None, history=()):
         except HTTPError as error:
             hint = " — key may be expired" if error.code in (401, 403) else ""
             print(f"::warning::AI quote provider {name} ({model}) failed (HTTP {error.code}{hint}).")
-        except (URLError, TimeoutError, ValueError, KeyError, TypeError) as error:
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as error:  # OSError covers URLError
             print(f"::warning::AI quote provider {name} ({model}) failed ({type(error).__name__}: {error}).")
 
     print("::warning::All AI quote providers unavailable; using built-in fallback quote.")
@@ -608,7 +627,8 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
     is_rtl = _is_rtl_text(prose_only)
     quote_upright = _needs_upright_font(prose_only)
     author_upright = _needs_upright_font(clean_author)
-    lines = _wrap_segments(segments, max_chars=66)
+    joins = []
+    lines = _wrap_segments(segments, max_chars=66, joins=joins)
     author_line = _truncate_width(f"- {clean_author}", 58)
 
     line_height = 26 if (is_rtl or quote_upright) else 24
@@ -649,7 +669,8 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
             spans.append(f'<tspan class="mark">{close_mark}</tspan>')
         # Only clamp when estimated width genuinely exceeds 592px so normal lines are never stretched.
         fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if _est_tokens_px(line_tokens) > 592 else ""
-        elements.append(f'<text x="{text_x}" y="{y}"{quote_cls}{dir_attrs}{fit}>{"".join(spans)}</text>')
+        join = ' data-join="1"' if idx in joins else ""
+        elements.append(f'<text x="{text_x}" y="{y}"{quote_cls}{dir_attrs}{fit}{join}>{"".join(spans)}</text>')
 
     author_cls = "author upright" if author_upright else "author"
     author_rtl = _is_rtl_text(clean_author)

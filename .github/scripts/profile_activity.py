@@ -67,6 +67,11 @@ def save(filename, title, body, height, gradient=("#153f78", "#55328b")):
     Path("images", filename).write_bytes(("\n".join(svg) + "\n").encode())
 
 
+def shown_top(score, target):
+    """Top-% to one decimal, rounded away from the next grade's target so 25.002 never reads as "25.0" at 25%."""
+    return round(score, 1) if target is None or round(score, 1) > target else math.ceil(score * 10) / 10
+
+
 def _finite_number(value, default=0):
     """Return value if it is a finite int/float/Decimal, else default."""
     if isinstance(value, bool) or value is None:
@@ -403,7 +408,7 @@ def rank_panel(body, y, rank, counts):
                  f'fill="url(#rank-bar)" clip-path="url(#rank-bar-clip)"/>',
                  *grade_dial(376, dial_cy, rank, within),
                  label(376, dial_cy + 22, f"Top {score:.2f}%" if not upcoming else
-                       f"Top {score:.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
+                       f"Top {shown_top(score, target):.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
     # One lever per line, sorted low -> high; actionable levers (and Mythic S) stay coloured, capped levers step back.
     for i, (need, capped) in enumerate(needs):
         base = "capped" if (capped and upcoming) else "comparison progress"
@@ -724,14 +729,16 @@ def render_wakatime(public_repos=frozenset()):
             if cached_tokens(stats) is None and cached_tokens(recent) is not None:
                 recent_tokens = recent
             cached_best = stats.get("best_day") or {}
-            if recent_best and recent_best["total_seconds"] > cached_best.get("total_seconds", float("inf")):
+            # A cached best day without a finite total is no record, so any recorded recent day replaces it.
+            if recent_best and recent_best["total_seconds"] > _finite_number(cached_best.get("total_seconds")):
                 stats["best_day"] = recent_best
         else:
-            message = ("WakaTime access expired or unauthorized."
-                       if api_status.get("auth_error") else "Waiting for recorded coding activity.")
-            body.append(label(16, y, message, "meta"))
             stats = {}
-            y += 24
+            if not lifetime_seconds:  # the banner already shows tracked time otherwise
+                message = ("WakaTime access expired or unauthorized."
+                           if api_status.get("auth_error") else "Waiting for recorded coding activity.")
+                body.append(label(16, y, message, "meta"))
+                y += 24
         y = waka_today_gauge(body, y, days, today, now)
         y = waka_breakdown(body, y, stats, recent_tokens, public_repos)
     save("metrics-wakatime.svg", title, body, y+20)

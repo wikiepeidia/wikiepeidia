@@ -9,15 +9,19 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/pet.yml, .github/scripts/pet.py]
+    # pet.py imports the rank card (and through it the WakaTime archive) and the number names
+    paths: [.github/workflows/pet.yml, .github/scripts/pet.py, .github/scripts/profile_activity.py,
+            .github/scripts/wakatime_archive.py, .github/scripts/infinite_number.py]
 
+# Runs for ordinary issues get a group of their own, so they never bump a queued pet run
 concurrency:
-  group: pet
+  group: ${{ github.event_name == 'issues' && !contains(github.event.issue.title, 'pet') && format('pet-skip-{0}', github.run_id) || 'pet' }}
 
 jobs:
   pet:
-    # Ordinary issues are left alone; each run also sweeps "pet:" issues a cancelled queued run missed
-    if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'pet:')
+    # Ordinary issues are left alone; each run also sweeps "pet:" issues a cancelled queued run missed.
+    # Loose on purpose: pet.py also takes " pet : feed", and ignores titles that aren't commands
+    if: github.event_name != 'issues' || contains(github.event.issue.title, 'pet')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -30,7 +34,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE: ${{ github.event.issue.number }}
+          TITLE: ${{ github.event.issue.title }}
         run: |
+          shopt -s nocasematch
+          [[ "$TITLE" =~ ^[[:space:]]*pet[[:space:]]*(:|：) ]] || exit 0  # same test as pet.py's COMMAND
           gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label pet
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" -f status="In progress" --silent || true
 
@@ -38,7 +45,16 @@ jobs:
 
       - name: Skip backup schedule if pet-output is still fresh
         id: gate
-        run: python3 .github/scripts/schedule_gate.py pet-output 18000
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 .github/scripts/schedule_gate.py pet-output 18000
+          # A backup run can take the queue slot of a visit's run (one pending run per group): if it would skip,
+          # still sweep when a pet issue is waiting, or that visit waits for the next trigger
+          if grep -q '^should_run=false' "$GITHUB_OUTPUT" &&
+             [ "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search 'pet in:title' --json number --jq length)" != 0 ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"  # the last value of an output wins
+          fi
 
       - name: Load pet state and open issues
         if: steps.gate.outputs.should_run == 'true'

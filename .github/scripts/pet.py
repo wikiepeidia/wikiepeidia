@@ -10,7 +10,9 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 from decimal import Decimal
+from difflib import get_close_matches
 from html import escape
 from pathlib import Path
 
@@ -25,6 +27,7 @@ OUTPUT_REF = "refs/remotes/origin/pet-output"
 STATE_PATH = Path("images/pet.json")
 SVG_PATH = Path("images/pet.svg")
 ISSUES_PATH = Path("pet-issues.json")
+ISSUE_LIMIT = 100  # pet.yml lists at most this many open issues
 REPLIES_PATH = Path("pet-replies.json")
 # Base XP is rolled like a simulator game: each visit and each unit of activity pays a random amount in a range.
 # Every roll is at least 1 and the ranges sit on the old fixed amounts (the *_XP values, used for the stats
@@ -132,7 +135,21 @@ LOOKS = {
 SOUNDS = {"feed": ["🍖 Nom nom", "🍕 Chomp", "🍪 Crunch", "🍜 Slurp", "🧁 Gulp"],
           "play": ["🎾 Boing", "🪀 Wheee", "🧶 Pounce", "🛝 Zoom", "🫧 Bloop"]}
 RECENT = 10
-COMMAND = re.compile(r"(?i)^\s*pet\s*:\s*(\w+)")
+# Anything after "pet:" gets an answer (the workflow labels every such issue); read_command works out what it meant
+COMMAND = re.compile(r"(?i)^\s*pet\s*[:：]\s*(.*)")  # "：" is what CJK keyboards type
+# The emoji the replies use for each action and a few more, so "pet: 🍕" feeds and "pet: ⚽" plays
+EMOJI_ACTIONS = {sound.split()[0]: action for action, sounds in SOUNDS.items() for sound in sounds}
+EMOJI_ACTIONS |= dict.fromkeys("🍗🥩🍔🦴🥕🍎", "feed") | dict.fromkeys("⚽🏀🥏🪁🎮", "play")
+ALIASES = {"food": "feed", "eat": "feed", "snack": "feed", "treat": "feed", "nom": "feed",
+           "fetch": "play", "ball": "play", "toy": "play", "choi": "play"}  # chơi: play in Vietnamese
+NEGATIONS = {"no", "not", "dont", "don", "never", "stop", "nope", "cannot", "cant", "wont", "doesnt", "didnt", "isnt",
+             "shouldnt", "wouldnt", "couldnt"}
+# can't splits into "can t"; không/đừng (not/don't) negate before the verb, but "chơi không?" only asks
+FEED_VI = r"\bcho (?:\w+ ){0,2}an\b"  # cho ăn, cho nó ăn, cho con mèo ăn: feed in Vietnamese ("an" alone is English)
+NEGATED = re.compile(r"n t\b|\b(?:khong|đung)\b.*(?:" + FEED_VI + r"|\b(?:" + "|".join([*VISIT_XP, *ALIASES]) + r")\b)")
+WORD = r"[^\W_\u02bc\u115f\u1160\u3164\uffa0]+"  # letters and digits, minus ʼ (a letter to Unicode) and the invisible Hangul fillers
+CONFUSED = ("🤔 The pet tilts its head.", "🙃 The pet sniffs your issue, sneezes, and waits.",
+            "😹 The pet laughed so hard it forgot what it was doing.", "🦗 *cricket noises*")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
 # The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
@@ -193,7 +210,7 @@ def clean(counts):
     for count in counts:
         try:
             out.append(max(0, int(count or 0)))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):  # OverflowError: Infinity
             out.append(0)
     return out
 
@@ -249,7 +266,8 @@ def bonus_text(lv):
 
 
 def times(mult):
-    return f"×{mult:.1f}" if mult < 1000 else f"×{number(mult)}"
+    # 999.95 and up would print as "1000.0": switch at the rounding point, so it reads "×1,000" like 1,000 does
+    return f"×{mult:.1f}" if mult < Decimal("999.95") else f"×{number(max(mult, 1000))}"
 
 
 def level(xp):
@@ -353,10 +371,41 @@ def grow(state, counts, score, new_reviews=None):
     return gained
 
 
+def read_command(text):
+    """What a visitor meant after "pet:", as (action, words). action is "feed", "play" or None (a no, with no XP).
+    words is the typo it was read from ("fed" for feed), or for a no, the words to quote back: letters and digits
+    only, so nothing from a title can ping anyone or break the reply's Markdown."""
+    text = text[:80]
+    shown = re.findall(WORD, unicodedata.normalize("NFKC", text).casefold())[:5]
+    plain = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).casefold()
+    words = re.findall(WORD, plain)[:5]
+    quoted = " ".join(shown)[:30].strip()
+    # "pet: don't feed": take them at their word. The accents stay on for this check, so nó (it) is not "no"
+    if NEGATIONS & set(shown) or NEGATED.search(" ".join(words)):
+        return None, quoted
+    if re.search(FEED_VI, " ".join(words)):
+        return "feed", ""
+    exact = next((ALIASES.get(word, word) for word in words if ALIASES.get(word, word) in VISIT_XP), None)
+    if exact:
+        return exact, ""
+    found = [(text.find(sign), action) for sign, action in EMOJI_ACTIONS.items() if sign in text]
+    if found:
+        return min(found)[1], ""  # the first emoji in the title, like the first word
+    if words:
+        # A typo of the first word, starting with the right letter: "fed", "plya", "FEEEEED", "f33d"; not "need"
+        squeezed = re.sub(r"(.)\1{2,}", r"\1\1", words[0]).translate(str.maketrans("0134", "olea"))
+        close = get_close_matches(squeezed, [action for action in VISIT_XP if action[0] == squeezed[0]], n=1, cutoff=0.7)
+        if close:
+            return close[0], words[0][:20]
+    return None, quoted
+
+
 def apply(state, user, action, now, stats=None):
     """Update the pet for one issue and return the reply to post on it."""
     if action not in VISIT_XP:
-        return f"🤔 The pet only understands `pet: feed` and `pet: play`, not `pet: {action}`."
+        said = f"not `pet: {action}`" if action else "and your title had nothing it knows after `pet:`"
+        return (f"{CONFUSED[sum(map(ord, action)) % len(CONFUSED)]} It only understands `pet: feed` and "
+                f"`pet: play`, {said}. No XP this time: open a new issue to try again.")
     mult = multiplier(stats[1], stats[2]) if stats else 1
     lo, hi = VISIT_ROLL[action]
     base = roll(lo, hi)
@@ -528,11 +577,15 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
         state.update(owner=owner, rank=mine[0], score=mine[1], checked=stamp)
         grown = grow(state, mine[2], mine[1], new_reviews)
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
-    replies, visitors = [], {}
+    replies, visitors, answered = [], {}, state.get("answered", [])
     for issue in sorted(issues, key=lambda issue: issue["number"]):
         command = COMMAND.match(issue["title"])
-        if command:
-            login, action = issue["author"]["login"], command[1].lower()
+        if command and issue["number"] in answered:  # paid on a run whose close step failed: reply, don't pay again
+            replies.append([issue["number"], "This visit was already counted. Thanks for stopping by!"])
+        elif command:
+            login, (action, word) = issue["author"]["login"], read_command(command[1])
+            if not action and login == owner and len(word.split()) > 2:
+                continue  # the owner's own note about the pet ("pet: card overflows"): leave it open
             # Each lookup costs several API calls, so only valid commands get one, once per visitor
             if action in VISIT_XP and login not in visitors:
                 spent = clock() - started
@@ -543,7 +596,15 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
                 else:
                     print(f"::warning::Out of lookup time ({spent:.0f}s); @{login} gets base XP.")
                     visitors[login] = None
-            replies.append([issue["number"], apply(state, login, action, now, visitors.get(login))])
+            reply = apply(state, login, action or word, now, visitors.get(login))
+            # A close typo still counts: say how it was read, so nobody wonders why "fed" fed the pet
+            replies.append([issue["number"], f"🤭 Reading `pet: {word}` as `pet: {action}`. {reply}" if action and word else reply])
+            if action:  # only a paid visit must never be paid twice; a no is simply said again
+                answered.append(issue["number"])
+    # Forget a paid visit only once its issue is closed: one left open (reply or close failed) is never paid twice.
+    # A full list may leave older open issues out, so then forget nothing.
+    still_open = {issue["number"] for issue in issues} if len(issues) < ISSUE_LIMIT else set(answered)
+    state["answered"] = [n for n in answered[:-200] if n in still_open] + answered[-200:]
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
     SVG_PATH.write_text(render(state, now), encoding="utf8")

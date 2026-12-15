@@ -12,6 +12,10 @@ on:
     paths:
     - .github/workflows/snake.yml
 
+# A cron-job.org dispatch and GitHub's backup schedule must not force-push `output` at once
+concurrency:
+  group: snake
+
 jobs:
   generate:
     permissions:

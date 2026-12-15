@@ -1,0 +1,364 @@
+"""Stress and property tests for the README pet (.github/scripts/pet.py) and its workflow.
+
+Loads its own copy of pet.py (like tests/test_pet.py does), so test_pet's module-level patches of `roll` and
+`level_bonus` never reach it: every test here pays the real dice and the real level bonus.
+test_bug_* tests fail on purpose until the bug they name is fixed."""
+
+import importlib.util
+import json
+import math
+import os
+import random
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from decimal import Decimal
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = ROOT / ".github" / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+spec = importlib.util.spec_from_file_location("pet_stress", SCRIPTS_DIR / "pet.py")
+pet = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pet)
+import profile_activity as pa  # noqa: E402
+
+HOUR = 3600
+# Hostile login material: XML specials, quotes, bidi overrides, zero-width joiners, emoji, bot suffixes
+NASTY = ["<", ">", "&", '"', "'", "&amp;", "]]>", "<!--", "‮", "​", "‍", "👍🏽", "🏳️‍🌈",
+         "[bot]", "W", "i", "-", "a", "Z", "9", "ا", "﻿"]
+
+
+def new_pet():
+    return json.loads(json.dumps(pet.NEW_PET))
+
+
+def nasty_login(rng):
+    return "".join(rng.choice(NASTY) for _ in range(rng.randint(1, 39)))
+
+
+def run_main(tmp, issues, saved=None, stats=lambda login, full=True: None, since=lambda *a: 0):
+    """One pet.py run in tmp, with `saved` (a pet.json text) standing in for the pet-output branch."""
+    def git_show(cmd, **kwargs):
+        if saved is not None:
+            return subprocess.CompletedProcess(cmd, 0, saved.encode(), b"")
+        return subprocess.CompletedProcess(cmd, 128, b"", b"")
+    cwd = os.getcwd()
+    os.chdir(tmp)
+    try:
+        Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+        with patch.object(pet.subprocess, "run", git_show), patch("builtins.print"):
+            pet.main(stats=stats, since=since)
+        return (Path("images/pet.json").read_text(encoding="utf8"),
+                json.loads(Path("pet-replies.json").read_text(encoding="utf8")),
+                Path("images/pet.svg").read_text(encoding="utf8"))
+    finally:
+        os.chdir(cwd)
+
+
+class TestBugs(unittest.TestCase):
+    def test_bug_clean_infinite_count(self):
+        # clean() promises "anything odd from the API counts as 0"; an Infinity (json.loads accepts it) raises OverflowError
+        self.assertEqual(pet.clean([float("inf"), float("-inf"), float("nan")]), [0, 0, 0])
+
+    def test_bug_times_rounds_up_to_unformatted_thousand(self):
+        # A multiplier of 999.95-999.99 should read like 1,000 does ("×1,000"), not "×1000.0" with no separator
+        self.assertEqual(pet.times(Decimal(1000)), "×1,000")
+        self.assertEqual(pet.times(Decimal("999.97")), "×1,000")
+
+    def test_bug_rerun_with_same_open_issues_feeds_twice(self):
+        # If the close step fails (or the job is re-run) after the card was published, the next run sees the same
+        # open issue again; it should not pay the same issue twice
+        issues = [{"number": 7, "title": "pet: feed", "author": {"login": "alice"}}]
+        with tempfile.TemporaryDirectory() as tmp:
+            first, _, _ = run_main(tmp, issues)
+            second, replies, _ = run_main(tmp, issues, saved=first)
+        self.assertEqual(len(replies), 1)  # the issue still gets its reply so it can be closed
+        self.assertEqual(json.loads(second)["feeds"], json.loads(first)["feeds"])
+        self.assertEqual(json.loads(second)["xp"], json.loads(first)["xp"])
+
+    def test_bug_old_paid_visit_still_open_is_never_paid_again(self):
+        # Codex round 4: issue 7 was paid but its close failed; 250 newer paid visits later it must still be remembered
+        saved = json.dumps(pet.NEW_PET | {"xp": 10, "feeds": 1, "answered": [7, *range(100, 350)]})
+        issue = {"number": 7, "title": "pet: feed", "author": {"login": "alice"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            state, replies, _ = run_main(tmp, [issue], saved=saved)
+            self.assertEqual((json.loads(state)["xp"], json.loads(state)["feeds"]), (10, 1))
+            self.assertEqual(replies, [[7, "This visit was already counted. Thanks for stopping by!"]])
+            self.assertEqual(json.loads(state)["answered"], [7, *range(150, 350)])  # closed old ones are forgotten
+            # Once closed it can go; while the list of open issues is full, nothing is forgotten
+            self.assertEqual(json.loads(run_main(tmp, [], saved=state)[0])["answered"], list(range(150, 350)))
+            other = [{"number": n, "title": "hello", "author": {"login": "bob"}} for n in range(1000, 1000 + pet.ISSUE_LIMIT)]
+            self.assertEqual(json.loads(run_main(tmp, other, saved=saved)[0])["answered"], [7, *range(100, 350)])
+        workflow = (ROOT / ".github" / "workflows" / "pet.yml").read_text(encoding="utf8")
+        self.assertIn(f"--state open --limit {pet.ISSUE_LIMIT} ", workflow)
+
+    def test_workflow_starts_for_every_title_the_parser_accepts(self):
+        # Every title pet.py treats as a command starts the workflow on `issues: opened` (GitHub's contains() ignores
+        # case), and only those get the pet label: the tag step re-checks with the same pattern as COMMAND
+        workflow = (ROOT / ".github" / "workflows" / "pet.yml").read_text(encoding="utf8")
+        needle = re.search(r"contains\(github\.event\.issue\.title, '([^']*)'\)", workflow)[1]
+        tag = re.compile("(?i)" + re.search(r'\[\[ "\$TITLE" =~ (\S+) \]\]', workflow)[1].replace("[[:space:]]", r"\s"))
+        for title in ("pet: feed", "PET: play", " pet: feed", "pet : play", "\tpet:feed"):
+            with self.subTest(title=title):
+                self.assertIsNotNone(pet.COMMAND.match(title))
+                self.assertIn(needle.lower(), title.lower())
+                self.assertIsNotNone(tag.match(title))
+        for title in ("Petition to add dark mode", "my pet: feed", "pets are cool", "carpet: clean"):
+            with self.subTest(title=title):
+                self.assertIsNone(pet.COMMAND.match(title))
+                self.assertIsNone(tag.match(title))
+
+class TestMessyIssueTitles(unittest.TestCase):
+    """Visitors type whatever they like after "pet:". Every such issue gets one reply and is closed; real commands,
+    close typos and the reply emoji pay; anything else gets a playful no, and nothing from the title can ping anyone
+    or break the reply's Markdown."""
+
+    TAGGED = re.compile(r"(?i)^\s*pet\s*[:：]")  # what the workflow's tag step labels and the sweep must answer
+
+    def test_what_each_kind_of_title_does(self):
+        cases = {"feed": ("feed", ""), "FEED!!!": ("feed", ""), "fëëd": ("feed", ""), "ｆｅｅｄ": ("feed", ""),
+                 "please feed him": ("feed", ""), "🍕": ("feed", ""), "give 🎾": ("play", ""),
+                 "fed": ("feed", "fed"), "feeed": ("feed", "feeed"), "plya": ("play", "plya"),
+                 "playing": ("play", "playing"), "dance": (None, "dance"), "pat": (None, "pat"),
+                 "": (None, ""), "!!!": (None, ""), "@torvalds": (None, "torvalds"), "`rm -rf /`": (None, "rm rf"),
+                 # Review round: no means no, stretched/leet typos, aliases (and Vietnamese), first emoji wins
+                 "don't feed": (None, "don t feed"), "never play": (None, "never play"), "FEEEEEEED": ("feed", "feeeeeeed"),
+                 "f33d": ("feed", "f33d"), "plaaaaay": ("play", "plaaaaay"), "need help": (None, "need help"),
+                 "the card doesn't display": (None, "the card doesn t display"), "seed": (None, "seed"),
+                 "food": ("feed", ""), "fetch": ("play", ""), "chơi": ("play", ""), "cho ăn": ("feed", ""),
+                 "🎾🍕": ("play", ""), "🍕🎾": ("feed", ""), "⚽": ("play", ""), "ㅤㅤ": (None, ""), "ﾠ": (None, ""),
+                 "I'm hungry": (None, "i m hungry"), "füttern": (None, "füttern"),
+                 # Review round 3: can't/won't with any apostrophe or none, and Vietnamese không/đừng before the verb
+                 "can't feed": (None, "can t feed"), "won’t play": (None, "won t play"), "canʼt feed": (None, "can t feed"),
+                 "cannot feed": (None, "cannot feed"), "doesnt feed": (None, "doesnt feed"), "wont play": (None, "wont play"),
+                 "không cho ăn": (None, "không cho ăn"), "đừng cho ăn": (None, "đừng cho ăn"), "không chơi": (None, "không chơi"),
+                 "chơi không?": ("play", ""), "cho ăn không": ("feed", ""), "want to play": ("play", ""),
+                 "can I play": ("play", ""), "feed pls": ("feed", ""), "Feed!!": ("feed", ""),
+                 # Codex round 4: a Vietnamese no before an English verb or alias is a no too; after it, a question
+                 "đừng feed": (None, "đừng feed"), "không play": (None, "không play"), "không eat": (None, "không eat"),
+                 "play không?": ("play", ""), "feed không": ("feed", ""), "không nominate feed": (None, "không nominate feed"),
+                 # nó (it) is not "no", "cho nó ăn" (feed it) feeds, and "cho anh xem" (show me) is not "cho ăn"
+                 "cho nó ăn": ("feed", ""), "cho nó chơi": ("play", ""), "cho con mèo ăn": ("feed", ""),
+                 "play với nó không?": ("play", ""), "không cho nó ăn": (None, "không cho nó ăn"),
+                 "cho anh xem": (None, "cho anh xem"), "NO feed": (None, "no feed")}
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(pet.read_command(text), want)
+
+    def test_typo_feeds_and_says_how_it_was_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state, replies, _ = run_main(tmp, [{"number": 1, "title": "pet: fed", "author": {"login": "alice"}}])
+        self.assertEqual(json.loads(state)["feeds"], 1)
+        self.assertTrue(replies[0][1].startswith("🤭 Reading `pet: fed` as `pet: feed`."), replies[0][1])
+
+    def test_junk_and_empty_titles_are_answered_not_left_open(self):
+        # These used to match no command at all: labelled by the workflow, then never answered or closed
+        titles = ["pet:", "pet: ", "pet: !!!", "pet: @someone", "pet: 🍆", "pet: dance", "pet：dance"]
+        issues = [{"number": n, "title": title, "author": {"login": "bob"}} for n, title in enumerate(titles, 1)]
+        with tempfile.TemporaryDirectory() as tmp:
+            state, replies, _ = run_main(tmp, issues)
+        self.assertEqual([number for number, _ in replies], list(range(1, len(titles) + 1)))
+        self.assertTrue(all("only understands `pet: feed` and `pet: play`" in reply for _, reply in replies))
+        with tempfile.TemporaryDirectory() as tmp:  # said again on a re-run, not "already counted"
+            _, again, _ = run_main(tmp, issues, saved=state)
+        self.assertEqual(again, replies)
+        self.assertEqual((json.loads(state)["feeds"], json.loads(state)["plays"], json.loads(state)["xp"]), (0, 0, 0))
+
+    def test_owner_notes_stay_open_but_visitor_junk_is_answered(self):
+        issues = [{"number": 1, "title": "pet: card overflows on mobile", "author": {"login": "wikiepeidia"}},
+                  {"number": 2, "title": "pet: card overflows on mobile", "author": {"login": "visitor"}},
+                  {"number": 3, "title": "pet: dance", "author": {"login": "wikiepeidia"}}]
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}):
+            _, replies, _ = run_main(tmp, issues)
+        self.assertEqual([number for number, _ in replies], [2, 3])
+
+    def test_stress_random_characters_after_pet(self):
+        rng = random.Random(1337)
+        alphabet = ("feedplay" * 4 + "abcxyz FEEDPLAY0123456789_-!?@#`*[]()<>&\"'~|/\\ \t\u200b\u202e\u0301"
+                    "🍖🍕🍪🍜🧁🎾🪀🧶🛝🫧🍆💀🤪⚽ｆｅｄΦид喂ëéơăㅤ：")
+        issues = []
+        for n in range(1, 801):
+            body = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 40)))
+            head = rng.choice(["pet:", "PET :", " pet:", "\tpet :", "pet:  ", "pet：", "pets:", "my pet:", "pet "])
+            issues.append({"number": n, "title": head + body, "author": {"login": f"user{n % 37}"}})
+        with tempfile.TemporaryDirectory() as tmp:
+            state, replies, svg = run_main(tmp, issues)
+        ET.fromstring(svg)
+        tagged = {issue["number"] for issue in issues if self.TAGGED.match(issue["title"])}
+        self.assertEqual({number for number, _ in replies}, tagged)  # every labelled issue answered once, no others
+        self.assertEqual(len(replies), len(tagged))
+        state = json.loads(state)
+        paid = sum(1 for _, reply in replies if "XP." in reply.split("multiplier")[0])
+        self.assertEqual(state["feeds"] + state["plays"], paid)
+        for issue in issues:
+            if issue["number"] in tagged:
+                action, word = pet.read_command(pet.COMMAND.match(issue["title"])[1])
+                self.assertTrue(action in (None, "feed", "play"))
+                # quoted words can't ping (@), escape (`), hide (Hangul fillers) or sprawl
+                self.assertRegex(word, r"^([^\W_\u115f\u1160\u3164\uffa0]+( |$))*$")
+                self.assertLessEqual(len(word), 30)
+        for _, reply in replies:
+            self.assertNotIn("@", reply)
+            self.assertEqual(reply.count("`") % 2, 0, reply)
+            self.assertLess(len(reply), 700)
+
+
+class TestProperties(unittest.TestCase):
+    def test_stress_level_and_bonus_never_go_down(self):
+        rng = random.Random(41)
+        for k in [0, 1, 2, 3, 10**6, 10**50, 10**400] + [rng.randrange(10**rng.randint(1, 60)) for _ in range(300)]:
+            # Level k starts at exactly 10*k^2 XP, not one XP before or after
+            self.assertEqual(pet.level(10 * k * k), k)
+            if k:
+                self.assertEqual(pet.level(10 * k * k - 1), k - 1)
+            self.assertLess(pet.level_bonus(k), pet.level_bonus(k + 1))
+        xps = sorted(rng.randrange(10**rng.randint(1, 80)) for _ in range(2000))
+        levels = [pet.level(xp) for xp in xps]
+        self.assertEqual(levels, sorted(levels))
+
+    def test_stress_better_rank_never_pays_less(self):
+        rng = random.Random(42)
+        scores = [-5, 0, 1e-300, 1e-12, 0.5, 1, 12.5, 50, 99.99, 100, 100.01, 1e9]
+        scores += [rng.uniform(0, 100) for _ in range(500)] + [10 ** rng.uniform(-300, 2) for _ in range(500)]
+        mults = [pet.rank_multiplier(s) for s in sorted(scores)]
+        self.assertEqual(mults, sorted(mults, reverse=True))
+        self.assertTrue(all(m >= 1 for m in mults))
+
+    def test_stress_more_stats_never_pay_less_even_past_the_log_shortcut(self):
+        # Around 2^3000 units stats_multiplier swaps exact log10 for a bit-length estimate; it must not dip there
+        rng = random.Random(43)
+        commits = sorted({2**2999 + d for d in range(-50, 50)} | {2**3000 + d for d in range(-50, 50)} |
+                         {rng.randrange(2**3010) for _ in range(300)} | {rng.randrange(10**6) for _ in range(300)})
+        mults = [pet.stats_multiplier((c, 0, 0, 0, 0, 0)) for c in commits]
+        self.assertEqual(mults, sorted(mults))
+        for _ in range(500):
+            counts = [rng.choice([0, 1, 10**3, 10**9, 2**2990, 2**3005]) for _ in range(6)]
+            bumped = list(counts)
+            bumped[rng.randrange(6)] += rng.choice([1, 10**6, 2**2999])
+            self.assertGreaterEqual(pet.multiplier(pa.rank_score(*bumped), bumped),
+                                    pet.multiplier(pa.rank_score(*counts), counts), counts)
+
+    def test_stress_visits_with_real_dice_and_bonus_always_pay_at_least_the_roll(self):
+        rng = random.Random(44)
+        random.seed(44)
+        state = new_pet()
+        for i in range(3000):
+            action = rng.choice(["feed", "play", "feed"])
+            counts = [rng.choice([0, 1, 50, 10**rng.randint(0, 40)]) for _ in range(6)]
+            stats = rng.choice([None, (pa.readme_rank(*counts), pa.rank_score(*counts), counts, rng.choice(["full", "estimate"]))])
+            before = dict(state, recent=list(state["recent"]))
+            reply = pet.apply(state, nasty_login(rng), action, i * 600, stats)
+            gained = state["xp"] - before["xp"]
+            base = int(re.search(r"You rolled (\d+) base XP", reply)[1])
+            lo, hi = pet.VISIT_ROLL[action]
+            self.assertTrue(lo <= base <= hi)
+            self.assertGreaterEqual(gained, base)
+            self.assertIn(f"+{pet.number(gained)} XP", reply)
+            self.assertEqual(state[action + "s"], before[action + "s"] + 1)
+            self.assertLessEqual(len(state["recent"]), pet.RECENT)
+            self.assertGreaterEqual(pet.level(state["xp"]), pet.level(before["xp"]))
+
+    def test_stress_owner_reruns_never_double_count(self):
+        rng = random.Random(45)
+        random.seed(45)
+        state = new_pet()
+        counts = [0] * 6
+        for run in range(300):
+            counts = [max(0, c + rng.randint(-5, 30)) for c in counts]
+            score = pa.rank_score(*counts)
+            pet.grow(state, counts, score, rng.choice([None, rng.randint(0, 5)]))
+            # The very same check again (a retried job): no new activity, so no XP
+            xp = state["xp"]
+            self.assertEqual(pet.grow(state, counts, score, 0), 0)
+            # Counts dropping (unstars, a commit search undercount) never pay, and the best stays saved
+            seen = list(state["seen"])
+            self.assertEqual(pet.grow(state, [c // 2 for c in counts], score, 0), 0)
+            self.assertEqual((state["xp"], state["seen"]), (xp, seen))
+
+    def test_main_twice_with_no_new_activity_pays_the_owner_once(self):
+        counts = (2541, 44, 25, 60, 19, 2)
+        mine = lambda login, full=True: ("B", pa.rank_score(*counts), list(counts), "full")  # noqa: E731
+        with tempfile.TemporaryDirectory() as tmp:
+            first, _, _ = run_main(tmp, [], stats=mine)
+            second, _, _ = run_main(tmp, [], saved=first, stats=mine)
+        self.assertGreater(json.loads(first)["xp"], 0)
+        self.assertEqual(json.loads(second)["xp"], json.loads(first)["xp"])
+
+    def test_seeded_sweeps_repeat_exactly(self):
+        def sweep(seed):
+            random.seed(seed)
+            state, rng = new_pet(), random.Random(seed)
+            for i in range(200):
+                pet.apply(state, f"u{rng.randrange(9)}", rng.choice(["feed", "play"]), i, None)
+            pet.grow(state, [rng.randrange(10**6) for _ in range(6)], rng.uniform(0, 100))
+            return state
+        self.assertEqual(sweep(5), sweep(5))
+        self.assertNotEqual(sweep(5)["xp"], sweep(6)["xp"])
+
+
+class TestHunger(unittest.TestCase):
+    def test_hunger_tiers_switch_exactly_on_the_hour(self):
+        fed = 1_797_224_023
+        for hours, tier in ((0, 0), (6, 1), (24, 2), (72, 3), (10**6, 3)):
+            with self.subTest(hours=hours):
+                self.assertEqual(pet.hunger({"last_fed": fed}, fed + hours * HOUR), tier)
+                if 0 < hours <= 72:
+                    self.assertEqual(pet.hunger({"last_fed": fed}, fed + hours * HOUR - 1), max(tier - 1, 0))
+
+    def test_odd_feed_times_still_give_a_mood(self):
+        state = new_pet()
+        self.assertIsNone(pet.hunger(state, 0))
+        self.assertEqual(pet.hunger(dict(state, last_fed=0), HOUR), 0)  # fed at the epoch is fed, not "never"
+        # A clock that went backwards (fed "in the future") reads as just fed, not as a crash or starving
+        self.assertEqual(pet.hunger(dict(state, last_fed=10**10), 0), 0)
+        for last_fed in (None, 0, 10**10, -10**9, 12.5):
+            ET.fromstring(pet.render(dict(state, last_fed=last_fed, xp=123), 1_000_000))
+
+
+class TestCard(unittest.TestCase):
+    def test_stress_hostile_logins_and_odd_states_always_render_valid_svg(self):
+        rng = random.Random(46)
+        grades = list(pa.RANK_THEMES) + [None, "Z", "", "S+", "<b>"]
+        for trial in range(400):
+            state = new_pet()
+            for i in range(rng.randint(0, 15)):
+                entry = [nasty_login(rng), rng.choice(["feed", "play"]), i]
+                if rng.random() < .7:  # visits saved before ranks were kept have just 3 fields
+                    entry.append(rng.choice(grades))
+                state["recent"].insert(0, entry)
+            state["xp"] = rng.choice([0, 9, 10, rng.randrange(10**rng.randint(1, 30)), 10**rng.randint(30, 3100)])
+            state["feeds"], state["plays"] = rng.randrange(10**rng.randint(1, 20)), rng.randrange(10**6)
+            state["last_fed"] = rng.choice([None, 0, 500, 10**12])
+            if rng.random() < .6:
+                counts = [rng.randrange(10**rng.randint(1, 12)) for _ in range(6)]
+                state.update(owner=nasty_login(rng), rank=rng.choice(grades), score=pa.rank_score(*counts), seen=counts)
+            svg = pet.render(state, 10**6)
+            with self.subTest(trial=trial):
+                root = ET.fromstring(svg)
+                shown = min(len(state["recent"]), pet.RECENT)
+                height = int(root.get("height"))
+                rows = (shown + 4) // 5
+                self.assertEqual(height, (pet.VISITORS_Y + 20 + 22 * (rows - 1) if rows else pet.VISITORS_Y) + 20)
+                ys = [float(y) for y in re.findall(r'<text[^>]* y="([\d.]+)"', svg)]
+                self.assertLessEqual(max(ys) + 4, height)
+                self.assertNotIn("<b>", svg)
+                self.assertEqual(svg.count('class="muted who"'), shown)
+                bar = float(re.search(r'class="bar" x="128" y="76" width="([\d.]+)"', svg)[1])
+                self.assertTrue(0 <= bar <= 300)
+
+    def test_long_logins_are_cut_to_fit_their_cell(self):
+        for user in ("W" * 39, "m" * 39, "a-" * 19 + "b", "dependabot[bot]", "i" * 39):
+            cut = pet.short("@" + user)
+            self.assertIsNone(pa._fit_width(cut, 12, 84), cut)
+            self.assertTrue(cut.startswith("@"))
+            self.assertTrue(cut == "@" + user or cut.endswith("…"))
+
+
+if __name__ == "__main__":
+    unittest.main()
