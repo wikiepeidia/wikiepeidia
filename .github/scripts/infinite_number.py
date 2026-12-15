@@ -59,16 +59,18 @@ def _get_liaison(unit_digit: int, next_flags: str) -> str:
     return ""
 
 
-def get_tier1_root(number: int) -> str:
-    """Return lowercase Latin root for 10..999 with dictionary 16/19 overrides."""
-    if number == 16:
-        return "sexdeci"
-    if number == 19:
-        return "novemdeci"
+# Roblox / dictionary spelling for -deci- with 6 or 9 in front, at every hundred (Sexdecicentillion), not Conway's
+# Sedeci-/Novendeci-
+DECI_UNITS = {6: "sex", 9: "novem"}
 
+
+def get_tier1_root(number: int) -> str:
+    """Return lowercase Latin root for 10..999 with dictionary Sexdeci-/Novemdeci- overrides."""
     units = number % 10
     tens = (number // 10) % 10
     hundreds = (number // 100) % 10
+    if tens == 1 and units in DECI_UNITS:
+        return DECI_UNITS[units] + TIER1_TENS[1] + TIER1_HUNDREDS[hundreds]
 
     next_flags = TIER1_TENS_FLAGS[tens] if tens > 0 else TIER1_HUNDREDS_FLAGS[hundreds]
     liaison = _get_liaison(units, next_flags) if units > 0 else ""
