@@ -82,6 +82,22 @@ class TestBugs(unittest.TestCase):
         self.assertEqual(json.loads(second)["feeds"], json.loads(first)["feeds"])
         self.assertEqual(json.loads(second)["xp"], json.loads(first)["xp"])
 
+    def test_bug_old_paid_visit_still_open_is_never_paid_again(self):
+        # Codex round 4: issue 7 was paid but its close failed; 250 newer paid visits later it must still be remembered
+        saved = json.dumps(pet.NEW_PET | {"xp": 10, "feeds": 1, "answered": [7, *range(100, 350)]})
+        issue = {"number": 7, "title": "pet: feed", "author": {"login": "alice"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            state, replies, _ = run_main(tmp, [issue], saved=saved)
+            self.assertEqual((json.loads(state)["xp"], json.loads(state)["feeds"]), (10, 1))
+            self.assertEqual(replies, [[7, "This visit was already counted. Thanks for stopping by!"]])
+            self.assertEqual(json.loads(state)["answered"], [7, *range(150, 350)])  # closed old ones are forgotten
+            # Once closed it can go; while the list of open issues is full, nothing is forgotten
+            self.assertEqual(json.loads(run_main(tmp, [], saved=state)[0])["answered"], list(range(150, 350)))
+            other = [{"number": n, "title": "hello", "author": {"login": "bob"}} for n in range(1000, 1000 + pet.ISSUE_LIMIT)]
+            self.assertEqual(json.loads(run_main(tmp, other, saved=saved)[0])["answered"], [7, *range(100, 350)])
+        workflow = (ROOT / ".github" / "workflows" / "pet.yml").read_text(encoding="utf8")
+        self.assertIn(f"--state open --limit {pet.ISSUE_LIMIT} ", workflow)
+
     def test_workflow_starts_for_every_title_the_parser_accepts(self):
         # Every title pet.py treats as a command starts the workflow on `issues: opened` (GitHub's contains() ignores
         # case), and only those get the pet label: the tag step re-checks with the same pattern as COMMAND
@@ -123,7 +139,14 @@ class TestMessyIssueTitles(unittest.TestCase):
                  "cannot feed": (None, "cannot feed"), "doesnt feed": (None, "doesnt feed"), "wont play": (None, "wont play"),
                  "không cho ăn": (None, "không cho ăn"), "đừng cho ăn": (None, "đừng cho ăn"), "không chơi": (None, "không chơi"),
                  "chơi không?": ("play", ""), "cho ăn không": ("feed", ""), "want to play": ("play", ""),
-                 "can I play": ("play", ""), "feed pls": ("feed", ""), "Feed!!": ("feed", "")}
+                 "can I play": ("play", ""), "feed pls": ("feed", ""), "Feed!!": ("feed", ""),
+                 # Codex round 4: a Vietnamese no before an English verb or alias is a no too; after it, a question
+                 "đừng feed": (None, "đừng feed"), "không play": (None, "không play"), "không eat": (None, "không eat"),
+                 "play không?": ("play", ""), "feed không": ("feed", ""), "không nominate feed": (None, "không nominate feed"),
+                 # nó (it) is not "no", "cho nó ăn" (feed it) feeds, and "cho anh xem" (show me) is not "cho ăn"
+                 "cho nó ăn": ("feed", ""), "cho nó chơi": ("play", ""), "cho con mèo ăn": ("feed", ""),
+                 "play với nó không?": ("play", ""), "không cho nó ăn": (None, "không cho nó ăn"),
+                 "cho anh xem": (None, "cho anh xem"), "NO feed": (None, "no feed")}
         for text, want in cases.items():
             with self.subTest(text=text):
                 self.assertEqual(pet.read_command(text), want)
