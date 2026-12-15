@@ -242,7 +242,7 @@ def _byline(author, model_name):
     """The model's own "Nickname (Model)" byline, or one built for it when it skipped or fluffed it."""
     author = _strip_quotes(author)
     model = _friendly_model(model_name)
-    legacy = re.match(r"(?i)^i\s+am\s+an\s+ai\b[\s\-–—:,]*(.*)$", author)
+    legacy = re.match(r"(?i)^i\s+am\s+an\s+ai\b[^\w(]*(.*)$", author)  # any separator, but keep "(Model)" whole
     if legacy:
         rest = re.sub(r"^\((.*)\)$", r"\1", legacy.group(1).strip()) or model  # "I am an AI (Model)"
         return rest if "(" in rest else f"Self-Aware Autocomplete ({rest})"

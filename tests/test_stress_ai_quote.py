@@ -271,6 +271,14 @@ class TestChooseQuote(unittest.TestCase):
     def test_bug_legacy_byline_with_parens_double_closing(self):
         # "I am an AI (Model)" should become "Self-Aware Autocomplete (Model)", not end in "))".
         self.assertEqual(aq._byline("I am an AI (GPT OSS 120B)", ""), "Self-Aware Autocomplete (GPT OSS 120B)")
+        # Codex round 4: any punctuation can separate the legacy prefix from the model, not just dashes and colons
+        for author, want in (("I am an AI. GPT-4", "Self-Aware Autocomplete (GPT-4)"),
+                             ("I am an AI; Claude", "Self-Aware Autocomplete (Claude)"),
+                             ("I am an AI!!! — (Kimi K3)", "Self-Aware Autocomplete (Kimi K3)"),
+                             ("I am an AI: The Null Pointer (Kimi K3)", "The Null Pointer (Kimi K3)"),
+                             ("I am an AI.", "Self-Aware Autocomplete (Llama 3)")):
+            with self.subTest(author=author):
+                self.assertEqual(aq._byline(author, "meta/llama-3"), want)
 
 
 class TestApiResponses(unittest.TestCase):
