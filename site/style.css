@@ -1,3 +1,4 @@
+/* Quiet on purpose: the cards bring the colour, the page only lines things up around them */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#fff, #0d1117);
@@ -8,53 +9,88 @@
   --muted: light-dark(#59636e, #b2becb);
   --link: light-dark(#0969da, #4493f8);
   --bad: light-dark(#b42318, #ff8f85);
+  --ease: cubic-bezier(.2, .8, .2, 1);
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 body { margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", sans-serif }
-main { max-width: 688px; margin: 0 auto; padding: 48px 24px 64px }
-h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.2; text-wrap: balance }
-h2 { margin: 40px 0 4px; font-size: 21px }
+main { max-width: 688px; margin: 0 auto; padding: 40px 24px 48px }
+h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance }
+h2 { margin: 0 0 16px; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere }
 p { margin: 0 0 12px }
 a { color: var(--link) }
+img { display: block; max-width: 100%; height: auto }
+.small { color: var(--muted); font-size: 14px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.columns { display: grid; gap: 32px }
+.columns > * { min-width: 0 }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px }
+
+header { margin-bottom: 0 }
 header p { color: var(--muted); max-width: 58ch }
-label { display: block; margin: 24px 0 6px; font-weight: 600 }
+label { display: block; margin-bottom: 6px; font-weight: 600 }
 .row { display: flex; flex-wrap: wrap; gap: 8px }
 input { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 0 14px; font: inherit; color: inherit;
-  background: var(--panel); border: 1px solid var(--field); border-radius: 10px }
+  background: var(--panel); border: 1px solid var(--field); border-radius: 8px }
 button, .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px;
-  font: inherit; font-weight: 600; color: #fff; text-decoration: none; background: #0969da; border: 0; border-radius: 10px; cursor: pointer }
+  font: inherit; font-weight: 600; color: #fff; text-decoration: none; background: #0969da; border: 0; border-radius: 8px; cursor: pointer }
+button { min-width: 152px; font-variant-numeric: tabular-nums }
 button:hover, .button:hover { background: #0757b5 }
 button:disabled { opacity: .6; cursor: not-allowed }
-:focus-visible { outline: 3px solid var(--link); outline-offset: 2px }
 #quota { margin: 8px 0 0; font-variant-numeric: tabular-nums }
-button { min-width: 152px; font-variant-numeric: tabular-nums }
-#status { min-height: 24px; margin-top: 12px; color: var(--muted) }
+.progress { min-height: 72px; padding-top: 8px }  /* room for the message and the paws, so nothing below jumps */
+#status { margin: 0 }
 #status.failed { color: var(--bad) }
-#summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px 32px; padding: 20px 24px;
-  color: #fff; background: linear-gradient(135deg, var(--from), var(--to)); border-radius: 14px }
-#summary p { margin: 0; overflow-wrap: anywhere }
-.caption { font-weight: 600 }
-.big { font-size: 34px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums }
-figure { margin: 24px 0 16px }
-img { display: block; max-width: 100%; height: auto }
-#card { margin: 0 auto }
-.small, details { color: var(--muted); font-size: 14px }
-#notes { margin: 24px 0; padding-left: 20px }
-#notes:empty { display: none }
-details { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line) }
-summary { cursor: pointer; font-weight: 600; color: var(--text) }
-#paws { display: flex; gap: 14px; margin: 24px 0; font-size: 22px;
+#paws { display: flex; gap: 14px; margin: 4px 0 0; font-size: 22px;
   color: transparent; text-shadow: 0 0 var(--muted) }  /* the emoji itself is nearly black, so show its silhouette */
-#paws span { rotate: 90deg; translate: 0 -5px }
-#paws span:nth-child(even) { translate: 0 5px }
+#paws span { rotate: 90deg; translate: 0 -4px }
+#paws span:nth-child(even) { translate: 0 4px }
+
+/* A small sister of the rickroll odometer on wikiepeidia.github.io, red last drum included */
+#uses { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; font-size: 14px }
+.odo { display: flex; overflow: hidden; border: 1px solid var(--field); border-radius: 5px; color: var(--text);
+  background: var(--panel); font: 600 15px/24px ui-monospace, "Cascadia Mono", Consolas, monospace }
+.odo > span { height: 24px; padding: 0 5px; overflow: hidden }
+.odo > span + span { border-left: 1px solid var(--line) }
+.odo > span:last-child { color: #fff; background: #b42318 }
+.odo i { display: block; font-style: normal; white-space: pre; transform: translateY(calc(var(--n, 0) * -5%)) }  /* 20 rows */
+
+/* While a lookup runs, what is already there stays in place and steps back */
+#example, #result { transition: opacity .2s }
+[aria-busy="true"] { opacity: .35 }
+
+table { width: 100%; margin: 0 0 24px; border-collapse: collapse; font-variant-numeric: tabular-nums }
+th, td { padding: 9px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: baseline }
+td { padding-left: 16px; text-align: right; font-weight: 600 }
+tr:first-child > * { border-top: 1px solid var(--line) }
+.total > * { border-bottom-color: var(--text); border-bottom-width: 2px; font-weight: 700 }
+.total td { font-size: 24px; line-height: 1.2 }
+#pet { margin-bottom: 20px }
 .treat { display: inline-block }
-footer { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 48px }
+#notes { margin: 16px 0 0; padding-left: 20px; color: var(--muted) }
+#notes:empty { display: none }
+
+#result > h2 { margin-top: 48px }
+dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 24px; margin: 0 0 16px }
+dl div { padding: 10px 0; border-top: 1px solid var(--line) }
+dt { color: var(--muted); font-size: 14px }
+dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums }
+
+footer { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 40px; border-top: 1px solid var(--line) }
 footer a { padding: 12px 0 }
-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 24px }
-dt { font-size: 13px }
-dd { margin: 0; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums }
+
+@media (min-width: 560px) { dl { grid-template-columns: repeat(3, 1fr) } }
+@media (min-width: 1000px) {
+  /* 480 and 640 are the cards' own widths, so at full width both are drawn at their real size */
+  main { max-width: 1232px; padding: 64px 32px 48px }
+  .columns { grid-template-columns: minmax(0, 480fr) minmax(0, 640fr); gap: 48px }
+  header { margin-bottom: 32px }
+  h1 { font-size: 44px }
+  form { margin-top: 12px }
+  dl { grid-template-columns: repeat(6, 1fr) }
+  #result > .small { max-width: 90ch }
+}
 
 /* Motion, only for people who haven't asked their device for less of it */
 @media (prefers-reduced-motion: no-preference) {
@@ -65,16 +101,20 @@ dd { margin: 0; color: var(--text); font-weight: 600; font-variant-numeric: tabu
   #paws span:nth-child(4) { animation-delay: 1s }
   #paws span:nth-child(5) { animation-delay: 1.25s }
 
-  #result > * { animation: rise .45s cubic-bezier(.2, .8, .2, 1) backwards }
-  #card-figure { animation-delay: .12s }
-  #card-figure ~ * { animation-delay: .2s }
-  #grade { width: fit-content; transform-origin: left center; animation: stamp .5s .15s cubic-bezier(.3, 1.6, .5, 1) backwards }
+  /* The card lands, the table adds itself up line by line, then the pet gets fed */
+  #example img, #card { animation: rise .5s var(--ease) backwards }
+  #example-pet { animation-delay: .08s }
+  tr { animation: rise .4s .15s var(--ease) backwards }
+  tr:nth-child(2) { animation-delay: .25s }
+  tr:nth-child(3) { animation-delay: .35s }
+  tr:nth-child(4) { animation-delay: .5s }
+  #pet { animation: rise .5s .55s var(--ease) backwards }
 
+  .odo i { transition: transform .9s var(--ease) }
   button, .button { transition: background-color .15s, scale .15s ease-out }
   button:active:enabled, .button:active { scale: .97 }
   .button:hover .treat { animation: wiggle .4s ease-in-out }
 }
 @keyframes step { 0%, 75%, 100% { opacity: 0 } 10%, 50% { opacity: 1 } }
-@keyframes rise { from { opacity: 0; transform: translateY(16px) } }
-@keyframes stamp { from { opacity: 0; transform: scale(2.2) rotate(-12deg) } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px) } }
 @keyframes wiggle { 25% { rotate: -16deg } 75% { rotate: 16deg } }

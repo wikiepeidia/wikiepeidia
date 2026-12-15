@@ -163,6 +163,7 @@ class FakeGitHub:
         self.left = {"core": 58, "commits": 9, "issues": 7}
         self.xp = 5000
         self.calendar, self.pet, self.commits = True, True, {"total_count": COUNTS[0], "incomplete_results": False}
+        self.uses, self.published = None, False  # no counter yet, and none of the README's own cards
         self.offline = ()  # addresses containing one of these don't answer
 
     def __call__(self, route):
@@ -171,7 +172,18 @@ class FakeGitHub:
             return route.abort()
         if url.startswith(("http://127.0.0.1", "https://cdn.jsdelivr.net/pyodide/", "blob:", "data:")):
             return route.continue_()
+        if url.startswith("https://wikiepeidia.github.io/wikiepeidia/"):  # the real address, served from the build
+            return route.fulfill(path=Path(self.site, url.split("?")[0].removeprefix("https://wikiepeidia.github.io/wikiepeidia/") or "index.html"))
         self.calls.append(url)
+        if "abacus" in url:
+            if self.uses is None or "/stream/" in url:
+                return route.fulfill(status=404, headers={"access-control-allow-origin": "*"}, json={"error": "Key not found"})
+            self.uses += "/hit/" in url
+            return self.reply(route, {"value": self.uses})
+        if url.endswith(".svg"):
+            svg = '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><text y="20">Best streak</text></svg>'
+            return (route.fulfill(headers={"access-control-allow-origin": "*"}, content_type="image/svg+xml", body=svg)
+                    if self.published else route.abort())
         if "jogruber" in url:
             today = date.today()
             days = [{"date": str(today - timedelta(n)), "count": n % 7, "level": 1} for n in range(400)]
@@ -228,6 +240,7 @@ class TestPage(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         build_site.build(folder.name)
+        cls.site = folder.name
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=folder.name))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         cls.addClassCleanup(server.server_close)
@@ -236,6 +249,7 @@ class TestPage(unittest.TestCase):
 
     def setUp(self):
         self.github = FakeGitHub()
+        self.github.site = self.site
         self.context = self.new_context("en-US")
         self.page = self.open()
 
@@ -260,7 +274,7 @@ class TestPage(unittest.TestCase):
         page = self.page
         self.look_up(" @OctoCat ")
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
-        expect(page.locator("#grade")).to_have_text(pa.readme_rank(*COUNTS))
+        expect(page.locator("#grade")).to_have_text(f"Rank {pa.readme_rank(*COUNTS)}, {pa.TIERS[pa.readme_rank(*COUNTS)]}")
         expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
         for picture in ("#card", "#pet"):
             self.assertTrue(page.locator(picture).evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
@@ -307,10 +321,55 @@ class TestPage(unittest.TestCase):
         page.keyboard.type("octocat")
         page.keyboard.press("Enter")
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
-        page.locator("details summary").press("Enter")
         expect(page.locator("#n-commits")).to_have_text(f"{COUNTS[0]:,}")
+        self.assertGreater(page.locator("#pet").bounding_box()["y"], page.locator("#card").bounding_box()["y"])  # stacked
         expect(page.locator("#n-stars")).to_have_text("12")
         self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)  # no sideways scrolling
+
+    def test_desktop_puts_both_cards_side_by_side_at_full_size(self):
+        self.page.set_viewport_size({"width": 1440, "height": 900})
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        self.page.wait_for_function("document.getAnimations().length === 0")
+        card, pet_card = (self.page.locator(picture).bounding_box() for picture in ("#card", "#pet"))
+        self.assertEqual((card["width"], pet_card["width"]), (480, 640))
+        self.assertGreaterEqual(pet_card["x"], card["x"] + card["width"])
+        self.assertLess(pet_card["y"], card["y"] + card["height"])
+
+    def test_starts_with_the_readmes_own_cards(self):
+        self.github.published = True
+        page = self.open()
+        expect(page.locator("#example")).to_be_visible()
+        self.assertTrue(page.locator("#example-card").evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
+        page.get_by_label("GitHub username").fill("octocat")
+        page.get_by_role("button", name="Show my rank").click()
+        expect(page.locator("#example")).to_have_attribute("aria-busy", "true")
+        expect(page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(page.locator("#example")).to_be_hidden()
+        self.assertFalse(any(url.endswith(".svg") for url in self.github.calls[-8:]))
+
+    def test_counter_reads_anywhere_but_only_the_real_page_adds(self):
+        self.github.uses = 1339
+        rolled = """[...document.querySelectorAll(".odo i")].map((strip) => strip.style.getPropertyValue("--n") % 10).join("")"""
+        for address, after in ((self.url, "001339"), ("https://wikiepeidia.github.io/wikiepeidia/", "001340")):
+            with self.subTest(address=address):
+                page = self.open(context=self.new_context("en-US"))
+                page.goto(address)
+                expect(page.locator("#uses .sr")).to_have_text("Ranks checked here: 1,339")
+                page.get_by_label("GitHub username").fill("octocat")
+                page.get_by_role("button", name="Show my rank").click()
+                expect(page.locator("#result")).to_be_visible(timeout=90_000)
+                self.assertEqual(page.evaluate(rolled), after)
+                page.reload()  # the saved answer isn't a new lookup
+                expect(page.locator("#result")).to_be_visible(timeout=90_000)
+                self.assertEqual(self.github.uses, int(after))
+        self.assertFalse([url for url in self.github.calls if "abacus" in url and "octocat" in url])
+
+    def test_no_counter_when_its_service_is_down(self):
+        self.github.offline = ("abacus",)
+        page = self.open()
+        self.assertEqual(page.errors, [])
+        expect(page.locator("#uses")).to_be_hidden()
 
     def test_second_person_replaces_the_first(self):
         self.look_up("octocat")
@@ -350,14 +409,13 @@ class TestPage(unittest.TestCase):
         texts = """[...document.querySelectorAll("main *")].flatMap((e) => [...e.childNodes])
                    .filter((n) => n.nodeType === 3 && !n.parentElement.closest("noscript")).map((n) => n.data.trim()).filter(Boolean)"""
         english = set(self.page.evaluate(texts))
-        same = {"Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🐾", "·"}
+        same = {"Contributions", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🐾", "·"}
         for locale, button, number in (("vi-VN", "Xem hạng", "2.560"), ("fr-CA", "Voir mon rang", "2\u202f560"),
                                        ("zh-TW", "查看等级", "2,560"), ("pt-BR", "Ver o meu rank", "2560")):
             with self.subTest(locale=locale):
                 page = self.open("?user=octocat", self.new_context(locale))
                 expect(page.locator("#result")).to_be_visible(timeout=90_000)
                 expect(page.locator("#go")).to_have_text(button)
-                page.locator("details summary").click()
                 expect(page.locator("#n-commits")).to_have_text(number)
                 self.assertEqual(english & set(page.evaluate(texts)) - same, set())
                 self.assertEqual(page.evaluate("document.documentElement.scrollWidth <= innerWidth"), True)
@@ -404,7 +462,8 @@ class TestPage(unittest.TestCase):
             cards.append(pet.render(state, now))
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
-                  "@octocat: B · README rank", "Top 50.09%", "×2.3 for the rank, ×2.0 for the contributions", "+1 to +2 XP",
+                  "@octocat: B · README rank", "Rank B+, Platinum", "+1 to +2 XP", "Ranks checked here: 1,234",
+                  "@wikiepeidia's README rank card", "@wikiepeidia's README pet",
                   "Wait 0:25", "1 lookup left. More in 0:25.", "2 lookups left. More in 0:25.",
                   "3 lookups left. GitHub limits how many you get per minute.", "Reading @octocat's public GitHub activity…",
                   "You've used GitHub's free lookups for now. More in 0:25.", "GitHub answered with an error (500). Try again in a minute."}
@@ -449,7 +508,7 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
         expect(self.page.locator("#card")).to_be_hidden()
         expect(self.page.locator("#notes")).to_contain_text("daily contribution data didn't load")
-        expect(self.page.locator("#grade")).to_have_text(pa.readme_rank(*COUNTS))
+        expect(self.page.locator("#grade")).to_contain_text(f"Rank {pa.readme_rank(*COUNTS)},")
 
     def test_bad_names_never_reach_github(self):
         for name in ("<img src=x>", "a/../b", "-dash", "a" * 40):

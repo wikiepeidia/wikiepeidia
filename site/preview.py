@@ -48,8 +48,7 @@ def preview(raw):
     now = time.time()
     pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
     return json.dumps({
-        "login": login, "rank": rank, "tier": pa.TIERS[rank], "top": f"{score:.2f}%", "colours": pa.RANK_THEMES[rank][0],
-        "multiplier": pet.times(mult), "rank_part": pet.times(pet.rank_multiplier(score)),
+        "login": login, "rank": rank, "tier": pa.TIERS[rank], "multiplier": pet.times(mult), "rank_part": pet.times(pet.rank_multiplier(score)),
         "stats_part": pet.times(pet.stats_multiplier(counts)), "xp": f"+{low} to +{high} XP",
         "counts": [f"{count:,}" for count in counts], "card": card, "pet": pet.render(state, now), "notes": notes,
     }, ensure_ascii=False)
