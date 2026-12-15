@@ -288,6 +288,24 @@ class TestWakaTimeStress(_InTempDir):
         texts = self.render_waka({"total_seconds": 50_000}, stats, [_day(TODAY_VN, 600)])[1]
         self.assertIn("13h 53m tracked", texts)
 
+    def test_bug_wakatime_unusable_cached_best_day_hides_recent_record(self):
+        # A cached best day without a finite total (or none at all) must give way to the last 7 days' best.
+        record = TODAY_VN - timedelta(days=2)
+        days = [_day(record, 7200), _day(TODAY_VN, 600)]
+        for cached in ({"date": None, "text": None, "total_seconds": None},
+                       {"date": "2026-06-01", "text": "5h 0m", "total_seconds": None},
+                       {"date": None, "text": None, "total_seconds": float("nan")},
+                       {"date": None, "text": None, "total_seconds": "18000"},
+                       {}, None, "missing"):
+            with self.subTest(cached=cached):
+                stats = {"status": "ok", "total_seconds": 50_000, "languages": [{"name": "Py", "percent": 100}]}
+                if cached != "missing":
+                    stats["best_day"] = cached
+                texts = self.render_waka({"total_seconds": 50_000}, stats, days)[1]
+                self.assertIn("Best day", texts)
+                self.assertIn(f"{record:%d/%m/%Y}", texts)
+                self.assertIn("2h 0m", texts)
+
 
 class TestArchiveStress(unittest.TestCase):
     def test_remember_is_idempotent_upsert(self):

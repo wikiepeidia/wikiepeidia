@@ -729,7 +729,8 @@ def render_wakatime(public_repos=frozenset()):
             if cached_tokens(stats) is None and cached_tokens(recent) is not None:
                 recent_tokens = recent
             cached_best = stats.get("best_day") or {}
-            if recent_best and recent_best["total_seconds"] > _finite_number(cached_best.get("total_seconds"), float("inf")):
+            # A cached best day without a finite total is no record, so any recorded recent day replaces it.
+            if recent_best and recent_best["total_seconds"] > _finite_number(cached_best.get("total_seconds")):
                 stats["best_day"] = recent_best
         else:
             stats = {}
