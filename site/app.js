@@ -151,7 +151,9 @@ async function lookup(name) {
 
 let python;
 function startPython() {
-  python ??= (async () => {
+  if (python) return python;
+  const tooSlow = new Promise((_, reject) => { setTimeout(reject, 120_000, new Error("The card drawer took over 2 minutes")); });
+  python = Promise.race([tooSlow, (async () => {
     const [{ loadPyodide }, ...sources] = await Promise.all([
       import(`${PYODIDE}pyodide.mjs`),
       ...MODULES.map(async (name) => {
@@ -163,7 +165,7 @@ function startPython() {
     const pyodide = await loadPyodide({ indexURL: PYODIDE, stdout: () => {} });
     MODULES.forEach((name, i) => pyodide.FS.writeFile(`${name}.py`, sources[i]));
     return pyodide.pyimport("preview");
-  })();
+  })()]);
   python.catch((error) => { console.error(error); python = undefined; });  // let the next try start over
   return python;
 }

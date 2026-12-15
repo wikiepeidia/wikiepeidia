@@ -417,6 +417,15 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#status")).to_contain_text("Couldn't reach GitHub")
         expect(self.page.locator("#go")).to_be_enabled()
 
+    def test_a_stalled_card_drawer_gives_up(self):
+        self.page.add_init_script("""const later = setTimeout;
+            window.setTimeout = (run, ms, ...args) => later(run, ms === 120_000 ? 500 : ms, ...args);""")
+        self.page.reload()
+        self.github.stalled = "cdn.jsdelivr.net"
+        self.look_up("octocat")
+        expect(self.page.locator("#status")).to_contain_text("The card drawer didn't load")
+        expect(self.page.locator("#go")).to_be_enabled()
+
     def test_screen_readers_hear_the_result(self):
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
