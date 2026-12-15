@@ -166,7 +166,7 @@ RANK_CSS = ("".join(f".{grade_class(g)} {{ fill: {theme[2]}; font-weight: 600 }}
             "@media (prefers-color-scheme: dark) { " +
             "".join(f".{grade_class(g)} {{ fill: {theme[1]} }} " for g, theme in pa.RANK_THEMES.items()) + "}")
 STYLE = """
-text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; fill: #1f2328 }
+text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
 .name { font-weight: 700; font-size: 18px }
 .head { font-weight: 700; font-size: 14px }
