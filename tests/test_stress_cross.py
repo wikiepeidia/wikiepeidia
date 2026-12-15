@@ -208,6 +208,28 @@ class TestInfiniteNumberStress(unittest.TestCase):
         self.assertFalse([n for n in names if re.search(r"(?i)sedeci|novendeci", n)])
         self.assertIn("Sexdecillion", names)
 
+    def test_idle_game_spelling_like_cookie_clicker_adcap_cash_inc_and_egg_inc(self):
+        # Names straight from the games (Cash Inc and Egg Inc screenshots, Cookie Clicker, AdCap) plus every slot
+        # where Conway's liaisons used to differ: one prefix per unit, Tres- only before viginti and a bare centi
+        for exponent, name in ((69, "Duovigintillion"), (135, "Quattuorquadragintillion"), (249, "Duooctogintillion"),
+                               (267, "Octooctogintillion"), (282, "Trenonagintillion"), (285, "Quattuornonagintillion"),
+                               (303, "Centillion"), (72, "Tresvigintillion"), (81, "Sexvigintillion"),
+                               (84, "Septenvigintillion"), (102, "Tretrigintillion"), (111, "Sextrigintillion"),
+                               (120, "Novemtrigintillion"), (132, "Trequadragintillion"), (201, "Sexsexagintillion"),
+                               (264, "Septenoctogintillion"), (291, "Sexnonagintillion"), (294, "Septennonagintillion"),
+                               (300, "Novemnonagintillion"), (312, "Trescentillion"), (330, "Novemcentillion"),
+                               (621, "Sexducentillion"), (903, "Trecentillion"), (912, "Tretrecentillion"),
+                               (3000, "Novemnonagintanongentillion"), (3 * (26_000 + 1), "Sexvigintimillillion")):
+            with self.subTest(exponent=exponent):
+                self.assertEqual(inf.get_full_name_from_exponent(exponent), name)
+        units = ("", "un", "duo", "tre", "quattuor", "quin", "sex", "septen", "octo", "novem")
+        for n in range(10, 1000):
+            self.assertTrue(inf.get_tier1_root(n).startswith(units[n % 10]), n)
+        rng = random.Random(26)
+        names = {inf.get_tier1_name(i) for i in range(1, 1001)}
+        names |= {inf.get_full_name_from_exponent(rng.randrange(1001, inf.MAX_NAMED_EXPONENT // 3) * 3) for _ in range(5000)}
+        self.assertFalse([n for n in names if re.search(r"(?i)ses(?!centi)|septem|noven|sedeci|se(?:nonag|ducent|nongent)|septenon|tres(?!vigint|cent|exagint|eptuagint|eptingent|escent)", n)])
+
     def test_stress_monotonic_and_accurate_across_every_group_boundary(self):
         rng = random.Random(3)
         values = {10**k + d for k in range(1, 3012) for d in (-1, 0, 1)}
@@ -246,7 +268,7 @@ class TestInfiniteNumberStress(unittest.TestCase):
         self.assertEqual(fmt(Decimal("999999.5"), threshold=0), "1 Million")
         self.assertEqual(fmt(999_949, threshold=0), "999.9 Thousand")
         self.assertEqual(fmt(999_950, threshold=0), "1 Million")
-        self.assertEqual(fmt(10**3000, threshold=0), "1 Novenonagintanongentillion")
+        self.assertEqual(fmt(10**3000, threshold=0), "1 Novemnonagintanongentillion")
         self.assertEqual(fmt(10**3003 - 1, threshold=0), "1 Millillion")
         self.assertEqual(fmt(-(10**3003)), "-1 Millillion")
         self.assertEqual(fmt(10**3003 * 999), inf.CAP_DISPLAY)

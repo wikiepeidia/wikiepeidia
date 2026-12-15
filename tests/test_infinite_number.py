@@ -46,7 +46,7 @@ class TestChuchoagaranCanonicalParity(unittest.TestCase):
             (1, 3000312, "1 Microtrescentillion"),
             (1, 306003, "1 Duocentimillillion"),
             (1, 600003, "1 Ducentimillillion"),
-            (1, 2999999, "100 Novenonagintanongentimillioctononagintanongentillion"),
+            (1, 2999999, "100 Novemnonagintanongentimillioctononagintanongentillion"),
         ]
         for mantissa, exp, expected in vectors:
             with self.subTest(mantissa=mantissa, exp=exp):
@@ -73,7 +73,7 @@ class TestChuchoagaranCanonicalParity(unittest.TestCase):
         self.assertEqual(fmt(10**63), "1 Vigintillion")
         self.assertEqual(fmt(600 * 10**303), "600 Centillion")
         self.assertEqual(fmt(Decimal("600e303")), "600 Centillion")
-        self.assertEqual(inf.get_full_name_from_exponent(3000), "Novenonagintanongentillion")
+        self.assertEqual(inf.get_full_name_from_exponent(3000), "Novemnonagintanongentillion")
         # Liaison edge cases documented in upstream AGENTS.md
         self.assertEqual(inf.get_full_name_from_exponent(69), "Duovigintillion")
         self.assertEqual(inf.get_full_name_from_exponent(135), "Quattuorquadragintillion")
@@ -81,8 +81,8 @@ class TestChuchoagaranCanonicalParity(unittest.TestCase):
         self.assertEqual(inf.get_full_name_from_exponent(267), "Octooctogintillion")
         self.assertEqual(inf.get_full_name_from_exponent(282), "Trenonagintillion")
         self.assertEqual(inf.get_full_name_from_exponent(285), "Quattuornonagintillion")
-        self.assertEqual(inf.get_full_name_from_exponent(264), "Septemoctogintillion")
-        self.assertEqual(inf.get_full_name_from_exponent(81), "Sesvigintillion")
+        self.assertEqual(inf.get_full_name_from_exponent(264), "Septenoctogintillion")
+        self.assertEqual(inf.get_full_name_from_exponent(81), "Sexvigintillion")
 
 
 class TestOutliersAndBoundaries(unittest.TestCase):
@@ -94,18 +94,18 @@ class TestOutliersAndBoundaries(unittest.TestCase):
         self.assertEqual(inf.format_readable(10**6003), "1 Dumillillion")
         self.assertEqual(inf.format_readable(10**30003), "1 Decimillillion")
         self.assertEqual(inf.format_readable(5 * 10**15003), "5 Quinmillillion")
-        self.assertEqual(inf.format_readable(5 * 10**15000), "5 Quadrimillinovenonagintanongentillion")
+        self.assertEqual(inf.format_readable(5 * 10**15000), "5 Quadrimillinovemnonagintanongentillion")
 
     def test_higher_tiers_and_safe_int_ceiling_never_crash(self):
         # Former Tier 2 ceiling (10^2,999,999) and Tier 3+ Roblox/Bowers-Munafo names
         self.assertEqual(
             inf.format_readable(Decimal("1e2999999")),
-            "100 Novenonagintanongentimillioctononagintanongentillion",
+            "100 Novemnonagintanongentimillioctononagintanongentillion",
         )
-        self.assertEqual(inf.format_readable(Decimal("-1e2999999")), "-100 Novenonagintanongentimillioctononagintanongentillion")
+        self.assertEqual(inf.format_readable(Decimal("-1e2999999")), "-100 Novemnonagintanongentimillioctononagintanongentillion")
         self.assertEqual(inf.format_readable(Decimal("1e-2000000")), "0")
         self.assertEqual(inf.format_readable(Decimal("-0.0")), "0")
-        self.assertEqual(inf.format_readable(Decimal("1e3000000")), "1 Novenonagintanongentimillinovenonagintanongentillion")
+        self.assertEqual(inf.format_readable(Decimal("1e3000000")), "1 Novemnonagintanongentimillinovemnonagintanongentillion")
         self.assertEqual(inf.format_readable(Decimal("1e3000003")), "1 Micrillion")
         self.assertEqual(inf.format_readable(Decimal("123e3000003")), "123 Micrillion")
         self.assertEqual(inf.format_readable(Decimal("999.96e3000000")), "1 Micrillion")
@@ -127,14 +127,14 @@ class TestOutliersAndBoundaries(unittest.TestCase):
         # Rolls cleanly across Centillion -> Uncentillion
         self.assertEqual(inf.format_readable(Decimal("999.96e303")), "1 Uncentillion")
         # Rolls cleanly across Tier 1 -> Tier 2 boundary into Millillion (exact half-up boundary)
-        self.assertEqual(inf.format_readable(Decimal("999.949999999e3000")), "999.9 Novenonagintanongentillion")
+        self.assertEqual(inf.format_readable(Decimal("999.949999999e3000")), "999.9 Novemnonagintanongentillion")
         self.assertEqual(inf.format_readable(Decimal("999.95e3000")), "1 Millillion")
         self.assertEqual(inf.format_readable(Decimal("999.96e3000")), "1 Millillion")
         self.assertEqual(inf.format_readable_sci(999.96, 3000), "1 Millillion")
         # Exact half-up boundary right at the Tier 2 -> Tier 3 (Micrillion) boundary (10^3,000,000 -> 10^3,000,003)
         self.assertEqual(
             inf.format_readable(Decimal("999.949999999e3000000")),
-            "999.9 Novenonagintanongentimillinovenonagintanongentillion",
+            "999.9 Novemnonagintanongentimillinovemnonagintanongentillion",
         )
         self.assertEqual(inf.format_readable(Decimal("999.95e3000000")), "1 Micrillion")
 
