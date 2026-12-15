@@ -23,7 +23,7 @@ label { display: block; margin: 24px 0 6px; font-weight: 600 }
 .row { display: flex; flex-wrap: wrap; gap: 8px }
 input { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 0 14px; font: inherit; color: inherit;
   background: var(--panel); border: 1px solid var(--field); border-radius: 10px }
-button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px;
+button, .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px;
   font: inherit; font-weight: 600; color: #fff; text-decoration: none; background: #0969da; border: 0; border-radius: 10px; cursor: pointer }
 button:hover, .button:hover { background: #0757b5 }
 button:disabled { opacity: .6; cursor: not-allowed }
@@ -45,6 +45,34 @@ img { display: block; max-width: 100%; height: auto }
 #notes:empty { display: none }
 details { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line) }
 summary { cursor: pointer; font-weight: 600; color: var(--text) }
+#paws { display: flex; gap: 14px; margin: 24px 0; font-size: 22px;
+  color: transparent; text-shadow: 0 0 var(--muted) }  /* the emoji itself is nearly black, so show its silhouette */
+#paws span { rotate: 90deg; translate: 0 -5px }
+#paws span:nth-child(even) { translate: 0 5px }
+.treat { display: inline-block }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 24px }
 dt { font-size: 13px }
 dd { margin: 0; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums }
+
+/* Motion, only for people who haven't asked their device for less of it */
+@media (prefers-reduced-motion: no-preference) {
+  /* The wait is about 10 seconds the first time. The delay keeps saved answers from flashing it */
+  #paws span { animation: step 2s .25s infinite backwards }
+  #paws span:nth-child(2) { animation-delay: .5s }
+  #paws span:nth-child(3) { animation-delay: .75s }
+  #paws span:nth-child(4) { animation-delay: 1s }
+  #paws span:nth-child(5) { animation-delay: 1.25s }
+
+  #result > * { animation: rise .45s cubic-bezier(.2, .8, .2, 1) backwards }
+  #card-figure { animation-delay: .12s }
+  #card-figure ~ * { animation-delay: .2s }
+  #grade { width: fit-content; transform-origin: left center; animation: stamp .5s .15s cubic-bezier(.3, 1.6, .5, 1) backwards }
+
+  button, .button { transition: background-color .15s, scale .15s ease-out }
+  button:active:enabled, .button:active { scale: .97 }
+  .button:hover .treat { animation: wiggle .4s ease-in-out }
+}
+@keyframes step { 0%, 75%, 100% { opacity: 0 } 10%, 50% { opacity: 1 } }
+@keyframes rise { from { opacity: 0; transform: translateY(16px) } }
+@keyframes stamp { from { opacity: 0; transform: scale(2.2) rotate(-12deg) } }
+@keyframes wiggle { 25% { rotate: -16deg } 75% { rotate: 16deg } }
