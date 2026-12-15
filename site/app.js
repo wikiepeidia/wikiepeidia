@@ -113,7 +113,7 @@ async function stars(login, pages) {
 async function lookup(name) {
   const key = `lookup:${name.toLowerCase()}`;
   const saved = load(session, key);
-  if (saved && Date.now() - saved.at < KEEP) return saved.data;
+  if (saved && Date.now() - saved.at < KEEP) return { ...saved.data, reused: true };
   if (!quota().lookups) throw new Problem(OUT);
 
   const user = await github(`users/${name}`);
@@ -142,12 +142,12 @@ async function lookup(name) {
     today: new Date().toISOString().slice(0, 10),
     counts: [...found.map((result) => result?.total_count ?? 0), starCount, user.followers],
     commits_partial: Boolean(commits?.incomplete_results),
+    others_partial: [prs, issues, reviews].some((result) => result?.incomplete_results),
     hidden: found.includes(null),
     repos_capped: user.public_repos > REPO_PAGES * 100,
     days: calendar?.contributions?.map((day) => [day.date, day.count]) ?? null,
   };
   if (data.days) save(session, key, { at: Date.now(), data });  // don't keep an answer with a hole in it
-  countLookup();
   return data;
 }
 
@@ -244,6 +244,7 @@ async function run(name) {
     const result = JSON.parse((await drawing).preview(JSON.stringify({ ...data, pet: state })));
     if (turn !== latest) return;
     show(result);
+    if (!data.reused) countLookup();
     say("");
     document.title = tr(`@${result.login}: ${result.rank} · README rank`);
     history.replaceState(null, "", `?user=${result.login}`);

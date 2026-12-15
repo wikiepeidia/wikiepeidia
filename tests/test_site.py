@@ -40,7 +40,7 @@ DAYS = [[str(TODAY - timedelta(n)), n % 7] for n in range(400)]
 
 def asked(**changes):
     return {"login": "octocat", "created_at": "2024-01-25T18:44:36Z", "today": str(TODAY), "counts": COUNTS, "days": DAYS,
-            "commits_partial": False, "hidden": False, "repos_capped": False, "pet": None} | changes
+            "commits_partial": False, "others_partial": False, "hidden": False, "repos_capped": False, "pet": None} | changes
 
 
 class TestPreview(unittest.TestCase):
@@ -164,6 +164,7 @@ class FakeGitHub:
         self.xp = 5000
         self.calendar, self.pet, self.commits = True, True, {"total_count": COUNTS[0], "incomplete_results": False}
         self.uses, self.published = None, False  # no counter yet, and none of the README's own cards
+        self.partial = False  # issue, PR and review searches that gave up early
         self.offline = ()  # addresses containing one of these don't answer
 
     def __call__(self, route):
@@ -194,7 +195,7 @@ class FakeGitHub:
             return self.reply(route, self.commits, "commits")
         if "/search/issues" in url:
             count = COUNTS[3] if "reviewed-by" in url else COUNTS[1] if "type:pr" in url else COUNTS[2]
-            return self.reply(route, {"total_count": count}, "issues")
+            return self.reply(route, {"total_count": count, "incomplete_results": self.partial}, "issues")
         if "/repos" in url:
             return self.reply(route, [{"stargazers_count": 5}, {"stargazers_count": 7}], "core")
         if "api.github.com/users/" in url:
@@ -294,8 +295,8 @@ class TestPage(unittest.TestCase):
         moving = "document.getAnimations().length"
         self.look_up("octocat")
         expect(self.page.locator("#paws")).to_be_visible()
-        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
-        self.assertGreater(self.page.evaluate(moving), 0)
+        # Looks every frame: expect() can look a second late, when the cards have already landed
+        self.page.wait_for_function(f"!document.getElementById('result').hidden && {moving} > 0", timeout=90_000)
         expect(self.page.locator("#paws")).to_be_hidden()
 
         calm = self.context.new_page()
@@ -307,6 +308,7 @@ class TestPage(unittest.TestCase):
         calm.goto(self.url + "?user=octocat")
         expect(calm.locator("#paws")).to_be_visible()
         self.assertEqual(calm.evaluate(moving), 0)
+        self.assertEqual(calm.evaluate("getComputedStyle(document.getElementById('result')).transitionDuration"), "0s")
         expect(calm.locator("#result")).to_be_visible(timeout=90_000)
         self.assertEqual(calm.evaluate(moving), 0)
         calm.wait_for_timeout(300)
@@ -359,11 +361,17 @@ class TestPage(unittest.TestCase):
                 page.get_by_label("GitHub username").fill("octocat")
                 page.get_by_role("button", name="Show my rank").click()
                 expect(page.locator("#result")).to_be_visible(timeout=90_000)
-                self.assertEqual(page.evaluate(rolled), after)
+                page.wait_for_function(f"{rolled} === '{after}'", timeout=10_000)
                 page.reload()  # the saved answer isn't a new lookup
                 expect(page.locator("#result")).to_be_visible(timeout=90_000)
                 self.assertEqual(self.github.uses, int(after))
         self.assertFalse([url for url in self.github.calls if "abacus" in url and "octocat" in url])
+
+    def test_counter_ignores_a_lookup_that_was_never_drawn(self):
+        self.github.uses, self.github.offline = 7, ("cdn.jsdelivr.net",)
+        self.page.goto("https://wikiepeidia.github.io/wikiepeidia/?user=octocat")
+        expect(self.page.locator("#status")).to_contain_text("The card drawer didn't load", timeout=90_000)
+        self.assertEqual(self.github.uses, 7)
 
     def test_no_counter_when_its_service_is_down(self):
         self.github.offline = ("abacus",)
@@ -399,9 +407,10 @@ class TestPage(unittest.TestCase):
 
     def test_huge_account_and_missing_pet_are_labelled(self):
         self.github.commits = {"total_count": 484_000_000, "incomplete_results": True}
-        self.github.pet = False
+        self.github.pet, self.github.partial = False, True
         self.look_up("octocat")
         expect(self.page.locator("#notes")).to_contain_text("the commit count is an estimate", timeout=90_000)
+        expect(self.page.locator("#notes")).to_contain_text("every PR, issue and review")
         expect(self.page.locator("#notes")).to_contain_text("newly hatched pet")
         expect(self.page.locator("#n-commits")).not_to_have_text("484,000,000")
 
