@@ -79,14 +79,12 @@ function showQuota() {
 const OUT = "GitHub only allows a few lookups at a time without a login. Try again when the timer runs out.";
 
 async function github(path, { hiddenOk = false } = {}) {
-  let response;
-  try {
-    response = await fetch(`${API}/${path}`, { headers: { Accept: "application/vnd.github+json" } });
-  } catch {
-    throw new Problem("Couldn't reach GitHub. Check your connection and try again.");
-  }
+  const lost = () => { throw new Problem("Couldn't reach GitHub. Check your connection and try again."); };
+  const response = await fetch(`${API}/${path}`, {
+    headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000),
+  }).catch(lost);
   count(path, response);
-  if (response.ok) return response.json();
+  if (response.ok) return response.json().catch(lost);
   if (response.status === 404) throw new Problem("No GitHub user has that name. Check the spelling.");
   if (response.status === 422 && hiddenOk) return null;  // accounts GitHub keeps out of search
   if (response.status === 403 || response.status === 429) {
@@ -228,6 +226,7 @@ async function run(name) {
     if (turn !== latest) return;  // a newer lookup has taken over
     $("status").textContent = tr(text);
     $("status").classList.toggle("failed", failed);
+    $("status").classList.remove("sr");
   };
   busy = true;
   showQuota();
@@ -245,8 +244,10 @@ async function run(name) {
     if (turn !== latest) return;
     show(result);
     if (!data.reused) countLookup();
-    say("");
-    document.title = tr(`@${result.login}: ${result.rank} · README rank`);
+    const done = `@${result.login}: ${result.rank} · README rank`;
+    say(done);
+    $("status").classList.add("sr");  // everyone else sees the cards arrive; a screen reader has to be told
+    document.title = tr(done);
     history.replaceState(null, "", `?user=${result.login}`);
   } catch (error) {
     if (!(error instanceof Problem)) console.error(error);
@@ -267,6 +268,7 @@ $("lookup").addEventListener("submit", (event) => {
   if (!/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(name)) {
     $("status").textContent = tr("GitHub usernames use letters, numbers and hyphens, up to 39 characters.");
     $("status").classList.add("failed");
+    $("status").classList.remove("sr");
     $("user").focus();
     return;
   }
