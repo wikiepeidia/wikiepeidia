@@ -193,7 +193,7 @@ def clean(counts):
     for count in counts:
         try:
             out.append(max(0, int(count or 0)))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):  # OverflowError: Infinity
             out.append(0)
     return out
 
@@ -249,7 +249,8 @@ def bonus_text(lv):
 
 
 def times(mult):
-    return f"×{mult:.1f}" if mult < 1000 else f"×{number(mult)}"
+    # 999.95 and up would print as "1000.0": switch at the rounding point, so it reads "×1,000" like 1,000 does
+    return f"×{mult:.1f}" if mult < Decimal("999.95") else f"×{number(max(mult, 1000))}"
 
 
 def level(xp):
@@ -528,10 +529,12 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
         state.update(owner=owner, rank=mine[0], score=mine[1], checked=stamp)
         grown = grow(state, mine[2], mine[1], new_reviews)
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
-    replies, visitors = [], {}
+    replies, visitors, answered = [], {}, state.get("answered", [])
     for issue in sorted(issues, key=lambda issue: issue["number"]):
         command = COMMAND.match(issue["title"])
-        if command:
+        if command and issue["number"] in answered:  # paid on a run whose close step failed: reply, don't pay again
+            replies.append([issue["number"], "This visit was already counted. Thanks for stopping by!"])
+        elif command:
             login, action = issue["author"]["login"], command[1].lower()
             # Each lookup costs several API calls, so only valid commands get one, once per visitor
             if action in VISIT_XP and login not in visitors:
@@ -544,6 +547,8 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
                     print(f"::warning::Out of lookup time ({spent:.0f}s); @{login} gets base XP.")
                     visitors[login] = None
             replies.append([issue["number"], apply(state, login, action, now, visitors.get(login))])
+            answered.append(issue["number"])
+    state["answered"] = answered[-200:]
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
     SVG_PATH.write_text(render(state, now), encoding="utf8")
