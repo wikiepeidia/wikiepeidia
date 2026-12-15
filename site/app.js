@@ -6,7 +6,8 @@ const DAYS_API = "https://github-contributions-api.jogruber.de/v4/";  // GitHub 
 const PET_STATE = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.json";
 const REPO_PAGES = 10;
 const KEEP = 10 * 60 * 1000;  // reuse an answer this long instead of spending another lookup
-// What GitHub gives each IP address without a login, and what one lookup takes. Commit searches have their own count.
+// What GitHub gives each IP address without a login, and what one lookup takes (more than 100 repositories: one more
+// core request per extra 100). GitHub counts commit searches apart from the others: 12 in a minute went through.
 const LIMITS = { core: { limit: 60, cost: 2 }, commits: { limit: 10, cost: 1 }, issues: { limit: 10, cost: 3 } };
 
 const $ = (id) => document.getElementById(id);
@@ -44,11 +45,15 @@ function count(path, response) {
   save(local, "quota", spent);
 }
 
+function left(name) {
+  const known = spent[name];
+  return known?.reset > Date.now() ? known : { left: LIMITS[name].limit, reset: 0 };
+}
+
 function quota() {
-  const buckets = Object.entries(LIMITS).map(([name, { limit, cost }]) => {
-    const known = spent[name];
-    const fresh = !(known?.reset > Date.now());
-    return { lookups: Math.floor((fresh ? limit : known.left) / cost), wait: fresh ? 0 : known.reset - Date.now() };
+  const buckets = Object.entries(LIMITS).map(([name, { cost }]) => {
+    const known = left(name);
+    return { lookups: Math.floor(known.left / cost), wait: Math.max(0, known.reset - Date.now()) };
   });
   const lookups = Math.min(...buckets.map((bucket) => bucket.lookups));
   return { lookups, wait: Math.max(...buckets.filter((bucket) => bucket.lookups === lookups).map((bucket) => bucket.wait)) };
@@ -94,8 +99,7 @@ async function optional(url) {
   }
 }
 
-async function stars(login, repos) {
-  const pages = Math.min(REPO_PAGES, Math.ceil(repos / 100));
+async function stars(login, pages) {
   const lists = await Promise.all(Array.from({ length: pages }, (_, i) =>
     github(`users/${login}/repos?type=owner&per_page=100&page=${i + 1}`)));
   return lists.flat().reduce((sum, repo) => sum + repo.stargazers_count, 0);
@@ -110,6 +114,12 @@ async function lookup(name) {
   const user = await github(`users/${name}`);
   if (user.type === "Organization") throw new Problem("That's an organization. Ranks are for personal accounts.");
   const { login } = user;
+  const pages = Math.min(REPO_PAGES, Math.ceil(user.public_repos / 100));
+  const core = left("core");
+  if (core.left < pages) {  // stop before spending searches on an answer that can't be finished
+    const minutes = Math.ceil((core.reset - Date.now()) / 60_000);
+    throw new Problem(`@${login} has too many repositories for the GitHub requests you have left. Try again in ${minutes} min, or try a smaller account.`);
+  }
   const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
   const search = (query, kind = "issues") => github(`search/${kind}?q=${query}&per_page=1`, { hiddenOk: true });
   const [commits, prs, issues, reviews, starCount, calendar] = await Promise.all([
@@ -117,7 +127,7 @@ async function lookup(name) {
     search(`author:${login}+type:pr`),
     search(`author:${login}+type:issue`),
     search(`reviewed-by:${login}+type:pr+updated:>=${yearAgo}`),  // the README counts the past year's reviews
-    stars(login, user.public_repos),
+    stars(login, pages),
     optional(DAYS_API + login),
   ]);
   const found = [commits, prs, issues, reviews];

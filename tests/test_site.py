@@ -164,15 +164,16 @@ class TestPage(unittest.TestCase):
             raise unittest.SkipTest("Playwright isn't installed")
         playwright = sync_playwright().start()
         cls.addClassCleanup(playwright.stop)
-        try:
-            cls.browser = playwright.chromium.launch()
-        except PlaywrightError:
-            if os.environ.get("CI"):
-                raise
+        for channel in (None, "chrome", "msedge"):
             try:
-                cls.browser = playwright.chromium.launch(channel="msedge")
+                cls.browser = playwright.chromium.launch(channel=channel)
+                break
             except PlaywrightError:
-                raise unittest.SkipTest("no browser for Playwright") from None
+                continue
+        else:
+            if os.environ.get("CI"):
+                raise RuntimeError("no browser for Playwright")
+            raise unittest.SkipTest("no browser for Playwright")
         cls.addClassCleanup(cls.browser.close)
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
@@ -274,6 +275,12 @@ class TestPage(unittest.TestCase):
         self.look_up("octocat")
         expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait 0:\d\d"), timeout=90_000)
         expect(self.page.locator("#go")).to_be_disabled()
+
+    def test_account_with_more_repositories_than_requests_left_spends_no_searches(self):
+        self.github.user["public_repos"], self.github.left["core"] = 1000, 9  # needs 10 more requests
+        self.look_up("octocat")
+        expect(self.page.locator("#status")).to_contain_text("too many repositories")
+        self.assertEqual([url for url in self.github.github_calls() if "/search/" in url or "/repos" in url], [])
 
     def test_github_asking_for_a_pause_sets_the_timer(self):
         self.github.status, self.github.headers = 429, {"retry-after": "600"}
