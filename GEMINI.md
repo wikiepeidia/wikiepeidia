@@ -6,7 +6,7 @@ The infinite-number readable naming engine in `.github/scripts/infinite_number.p
 
 **Naming convention (Roblox & idle games first):**
 Keep `.github/scripts/infinite_number.py` aligned with `chuchoagaran/chuchoagaran.github.io` — **strictly Roblox / idle-game naming, never textbook Conway–Wechsler**:
-- Tier 1 (`10^3`–`10^3000`): dictionary short-scale with clean Latin liaisons (`Sexdecillion`, `Novemdecillion`, `Tresvigintillion`, `Trescentillion`, `Trecentillion`). Never `Sedecillion` or `Novendecillion`.
+- Tier 1 (`10^3`–`10^3000`): dictionary short-scale with clean Latin liaisons (`Sexdecillion`, `Novemdecillion`, `Tresvigintillion`, `Trescentillion`, `Trecentillion`). Never `Sedecillion` or `Novendecillion`, and the same at every hundred and inside Tier 2+ chunks (`Sexdecicentillion`, `Novemdecinongentillion`, `Sexdecicentimillillion`; never `Sedecicentillion`).
 - Tier 2+ (`10^3003`–`10^9,007,199,254,740,991`): EternityNum / Bowers–Munafo SI prefixes (`Millillion`, `Micrillion`, `Nanillion`, `Picillion`, `Femtillion`). Never Conway `-nilli-` chaining (`Millinillion`, etc.).
 
 **Required co-author notice (in addition to your global Git attribution rules):**

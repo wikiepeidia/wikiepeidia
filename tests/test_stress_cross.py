@@ -185,6 +185,29 @@ class TestInfiniteNumberStress(unittest.TestCase):
         self.assertEqual(len(tier2), len(exponents))
         self.assertFalse([n for n in tier2 if re.search(r"(?i)(milli|micro|nano|pico|femto)nilli|millinillion", n)])
 
+    def test_sexdeci_and_novemdeci_at_every_hundred_and_every_tier(self):
+        # Roblox spelling everywhere 16 or 19 shows up in a name: 10^51 Sexdecillion, 10^351 Sexdecicentillion,
+        # and inside Tier-2+ chunks (116 milli = Sexdecicentimillillion); never Conway's Sedeci-/Novendeci-
+        for exponent, name in ((51, "Sexdecillion"), (60, "Novemdecillion"), (351, "Sexdecicentillion"),
+                               (360, "Novemdecicentillion"), (651, "Sexdeciducentillion"),
+                               (2751, "Sexdecinongentillion"), (2760, "Novemdecinongentillion"),
+                               (3 * (116_000 + 1), "Sexdecicentimillillion"),
+                               (3 * (919_000 + 1), "Novemdecinongentimillillion"),
+                               (3 * (16 * 10**6 + 1), "Sexdecimicrillion")):
+            with self.subTest(exponent=exponent):
+                self.assertEqual(inf.get_full_name_from_exponent(exponent), name)
+        roots = [inf.get_tier1_root(n) for n in range(10, 1000)]
+        self.assertEqual(len(set(roots)), 990)
+        for n, root in zip(range(10, 1000), roots):
+            if n // 10 % 10 == 1 and n % 10 in (6, 9):
+                self.assertTrue(root.startswith(("sexdeci", "novemdeci")), (n, root))
+        rng = random.Random(16)
+        exponents = [3 * (sum(rng.choice((16, 19, 116, 319, 916, 0, 1)) * 1000**t for t in range(6)) + 1) for _ in range(5000)]
+        names = {inf.get_full_name_from_exponent(e) for e in exponents if e <= inf.MAX_NAMED_EXPONENT}
+        names |= {inf.get_tier1_name(i) for i in range(1, 1001)}
+        self.assertFalse([n for n in names if re.search(r"(?i)sedeci|novendeci", n)])
+        self.assertIn("Sexdecillion", names)
+
     def test_stress_monotonic_and_accurate_across_every_group_boundary(self):
         rng = random.Random(3)
         values = {10**k + d for k in range(1, 3012) for d in (-1, 0, 1)}
