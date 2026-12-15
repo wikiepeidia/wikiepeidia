@@ -77,7 +77,10 @@ def remember(lifetime, stats, days, observed):
     if usable or not previous:
         return lifetime, stats
     print("::notice::WakaTime all-time is still calculating; the card uses the last complete snapshot.")
-    return json.loads(previous[0][0]), json.loads(previous[0][1])
+    saved = json.loads(previous[0][0])
+    # The all-time total only grows: keep today's if it already beats the saved one
+    fresher = (lifetime.get("total_seconds") or 0) > (saved.get("total_seconds") or 0)
+    return (lifetime if fresher else saved), json.loads(previous[0][1])
 
 
 def missing_ranges(first, last, limit=4, span=30):
