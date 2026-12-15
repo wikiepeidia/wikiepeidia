@@ -9,15 +9,18 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/pet.yml, .github/scripts/pet.py]
+    # pet.py imports the rank card (and through it the WakaTime archive) and the number names
+    paths: [.github/workflows/pet.yml, .github/scripts/pet.py, .github/scripts/profile_activity.py,
+            .github/scripts/wakatime_archive.py, .github/scripts/infinite_number.py]
 
 concurrency:
   group: pet
 
 jobs:
   pet:
-    # Ordinary issues are left alone; each run also sweeps "pet:" issues a cancelled queued run missed
-    if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'pet:')
+    # Ordinary issues are left alone; each run also sweeps "pet:" issues a cancelled queued run missed.
+    # Loose on purpose: pet.py also takes " pet : feed", and ignores titles that aren't commands
+    if: github.event_name != 'issues' || contains(github.event.issue.title, 'pet')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -30,7 +33,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE: ${{ github.event.issue.number }}
+          TITLE: ${{ github.event.issue.title }}
         run: |
+          shopt -s nocasematch
+          [[ "$TITLE" =~ ^[[:space:]]*pet[[:space:]]*: ]] || exit 0  # same test as pet.py's COMMAND
           gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" --add-label pet
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" -f status="In progress" --silent || true
 
