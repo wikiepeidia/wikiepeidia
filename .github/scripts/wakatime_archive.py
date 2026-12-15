@@ -67,20 +67,29 @@ def remember(lifetime, stats, days, observed):
     results = query([*((sql, []) for sql in SCHEMA), (UPSERT_DAYS, [json.dumps(days)]),
                      ("""SELECT all_time_since_today, stats_all_time FROM wakatime_snapshots
                          WHERE usable ORDER BY fetched_at DESC LIMIT 1""", []),
+                     # Biggest incomplete lifetime since then; jsonb_typeof skips a cast whose error would sink the batch
+                     ("""SELECT all_time_since_today FROM wakatime_snapshots
+                         WHERE NOT usable AND fetched_at > ALL (SELECT fetched_at FROM wakatime_snapshots
+                                                          WHERE usable ORDER BY fetched_at DESC LIMIT 1)
+                           AND jsonb_typeof(all_time_since_today->'total_seconds') = 'number'
+                         ORDER BY all_time_since_today->'total_seconds' DESC LIMIT 1""", []),
                      ("INSERT INTO wakatime_snapshots (usable, all_time_since_today, stats_all_time) "
                       "VALUES ($1::boolean, $2::jsonb, $3::jsonb)", [str(usable).lower(), json.dumps(lifetime), json.dumps(stats)])])
     if results is None:
         return lifetime, stats
-    previous = results[len(SCHEMA) + 1]
+    previous, pending = results[len(SCHEMA) + 1], results[len(SCHEMA) + 2]
     print(f"::notice::WakaTime archive: saved {len(days)} recent days and an all-time snapshot "
           f"({'usable' if usable else 'incomplete'}).")
-    if usable or not previous:
+    if usable:
         return lifetime, stats
-    print("::notice::WakaTime all-time is still calculating; the card uses the last complete snapshot.")
-    saved = json.loads(previous[0][0])
-    # The all-time total only grows: keep today's if it already beats the saved one
-    fresher = (lifetime.get("total_seconds") or 0) > (saved.get("total_seconds") or 0)
-    return (lifetime if fresher else saved), json.loads(previous[0][1])
+    # The all-time total only grows: show the biggest seen since the last usable answer (ties keep the saved one)
+    lifetime = max([json.loads(rows[0][0]) for rows in (previous, pending) if rows] + [lifetime],
+                   key=lambda answer: answer.get("total_seconds") or 0)
+    if not previous:
+        return lifetime, stats
+    print("::notice::WakaTime all-time is still calculating; the card uses the last complete snapshot's stats "
+          "and the biggest total seen since.")
+    return lifetime, json.loads(previous[0][1])
 
 
 def missing_ranges(first, last, limit=4, span=30):
