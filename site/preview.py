@@ -26,6 +26,8 @@ def preview(raw):
         if history:
             counts[0] = min(counts[0], sum(history.values()))
         notes.append("GitHub couldn't count every commit for this account, so the commit count is an estimate.")
+    if data["others_partial"]:
+        notes.append("GitHub couldn't count every PR, issue and review for this account, so those counts are estimates.")
     if data["hidden"]:
         notes.append("GitHub hides this account from search, so its commits, PRs, issues and reviews count as 0 here.")
     if data["repos_capped"]:
