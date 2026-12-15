@@ -1,4 +1,6 @@
 // Reads public GitHub data without a login, then hands it to the README's own Python (py/) to draw the cards.
+import { tr, translate, translateCard } from "./i18n.js";
+
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 const MODULES = ["infinite_number", "wakatime_archive", "profile_activity", "pet", "preview"];
 const API = "https://api.github.com";
@@ -65,11 +67,11 @@ function showQuota() {
   const seconds = Math.ceil(wait / 1000);
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   const some = `${lookups} lookup${lookups === 1 ? "" : "s"}`;
-  $("quota").textContent = !lookups ? `You've used GitHub's free lookups for now. More in ${clock}.`
-    : wait ? `${some} left. More in ${clock}.` : `${some} left. GitHub limits how many you get per minute.`;
+  $("quota").textContent = tr(!lookups ? `You've used GitHub's free lookups for now. More in ${clock}.`
+    : wait ? `${some} left. More in ${clock}.` : `${some} left. GitHub limits how many you get per minute.`);
   $("paws").hidden = !busy;
   $("go").disabled = busy || !lookups;
-  $("go").textContent = lookups ? "Show my rank" : `Wait ${clock}`;
+  $("go").textContent = tr(lookups ? "Show my rank" : `Wait ${clock}`);
 }
 
 const OUT = "GitHub only allows a few lookups at a time without a login. Try again when the timer runs out.";
@@ -169,8 +171,8 @@ function showImage(id, svg, alt) {
   // An <img> can't run scripts, and follows the light or dark theme the way it does in the README
   const image = $(id);
   URL.revokeObjectURL(image.src);
-  image.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-  image.alt = alt;
+  image.src = URL.createObjectURL(new Blob([translateCard(svg)], { type: "image/svg+xml" }));
+  image.alt = tr(alt);
 }
 
 let counting;
@@ -184,7 +186,7 @@ function countUp(id, text) {
   const start = performance.now();
   const frame = (now) => {
     const done = Math.min(1, Math.max(0, now - start) / 900);
-    $(id).textContent = done === 1 ? text : before + (target * (1 - (1 - done) ** 3)).toLocaleString("en-US", format) + after;
+    $(id).textContent = tr(done === 1 ? text : before + (target * (1 - (1 - done) ** 3)).toLocaleString("en-US", format) + after);
     if (done < 1) counting = requestAnimationFrame(frame);
   };
   frame(start);
@@ -196,14 +198,14 @@ function show(result) {
     multiplier: result.multiplier, xp: result.xp,
     parts: `${result.rank_part} for the rank, ${result.stats_part} for the contributions`,
   };
-  for (const [id, text] of Object.entries(texts)) $(id).textContent = text;
-  ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { $(`n-${id}`).textContent = result.counts[i]; });
+  for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text);
+  ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { $(`n-${id}`).textContent = tr(result.counts[i]); });
   $("summary").style.setProperty("--from", result.colours[0]);
   $("summary").style.setProperty("--to", result.colours[1]);
   $("card-figure").hidden = !result.card;
   if (result.card) showImage("card", result.card, `@${result.login}'s README rank card: grade ${result.rank}, ${result.tier}`);
   showImage("pet", result.pet, `The README pet after a feed from @${result.login}: ${result.xp}`);
-  $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: note })));
+  $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));
   $("result").hidden = false;
   countUp("multiplier", result.multiplier);
 }
@@ -213,7 +215,7 @@ async function run(name) {
   const turn = ++latest;
   const say = (text, failed = false) => {
     if (turn !== latest) return;  // a newer lookup has taken over
-    $("status").textContent = text;
+    $("status").textContent = tr(text);
     $("status").classList.toggle("failed", failed);
   };
   $("result").hidden = true;
@@ -231,7 +233,7 @@ async function run(name) {
     if (turn !== latest) return;
     show(result);
     say("");
-    document.title = `@${result.login}: ${result.rank} · README rank`;
+    document.title = tr(`@${result.login}: ${result.rank} · README rank`);
     history.replaceState(null, "", `?user=${result.login}`);
   } catch (error) {
     if (!(error instanceof Problem)) console.error(error);
@@ -246,7 +248,7 @@ $("lookup").addEventListener("submit", (event) => {
   event.preventDefault();
   const name = $("user").value.trim().replace(/^@/, "");
   if (!/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(name)) {
-    $("status").textContent = "GitHub usernames use letters, numbers and hyphens, up to 39 characters.";
+    $("status").textContent = tr("GitHub usernames use letters, numbers and hyphens, up to 39 characters.");
     $("status").classList.add("failed");
     $("user").focus();
     return;
@@ -254,6 +256,8 @@ $("lookup").addEventListener("submit", (event) => {
   run(name);
 });
 
+translate(document.documentElement);
+$("result").ariaLabel = tr($("result").ariaLabel);
 addEventListener("storage", ({ key }) => {  // another tab did a lookup
   if (key === "quota") spent = load(local, "quota") ?? {};
 });
