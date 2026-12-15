@@ -324,9 +324,11 @@ class TestPage(unittest.TestCase):
         self.assertTrue(self.page.url.endswith("?user=newbie"))
 
     def test_outages_are_explained_and_a_retry_works(self):
-        for offline, message in (("api.github.com", "Couldn't reach GitHub"), ("cdn.jsdelivr.net", "The card drawer didn't load")):
+        # The card drawer goes first: any lookup starts loading it, and once loaded it can't be taken offline
+        for offline, message in (("cdn.jsdelivr.net", "The card drawer didn't load"), ("api.github.com", "Couldn't reach GitHub")):
             with self.subTest(offline=offline):
                 self.github.offline = (offline,)
+                self.page.evaluate("sessionStorage.clear()")  # or the second lookup wouldn't ask GitHub
                 self.look_up("octocat")
                 expect(self.page.locator("#status")).to_contain_text(message, timeout=90_000)
                 expect(self.page.locator("#result")).to_be_hidden()
