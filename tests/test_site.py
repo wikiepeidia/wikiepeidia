@@ -108,6 +108,45 @@ class TestBuild(unittest.TestCase):
         self.assertEqual(set(json.loads(re.search(r"const MODULES = (\[.*?\])", script)[1])), shipped)
 
 
+def card_texts(svg):
+    """Every piece of text a visitor can read in a card, without what is the same in every language."""
+    root = ET.fromstring(svg)
+    texts = {piece.strip() for element in root.iter() if element.tag.endswith(("}text", "}tspan"))
+             for piece in (element.text, element.tail if element.tag.endswith("tspan") else None) if piece and piece.strip()}
+    return {text for text in texts if not text.startswith("@") and text not in pa.TIERS and re.search("[A-Za-z]", text)}
+
+
+class TestTranslations(unittest.TestCase):
+    def setUp(self):
+        self.table = json.loads((REPO_ROOT / "site" / "translations.json").read_text(encoding="utf8"))
+
+    def test_every_entry_has_four_languages_with_the_same_placeholders(self):
+        holes = lambda text: sorted(re.findall(r"{\w+}", text))  # noqa: E731
+        for english, others in self.table.items():
+            with self.subTest(english=english):
+                self.assertEqual(len(others), 4)
+                for other in others:
+                    self.assertTrue(other.strip())
+                    self.assertEqual(holes(other), holes(english))
+
+    def test_every_pet_stage_and_full_mood_is_translated(self):
+        for _, _, name in pet.STAGES:
+            self.assertIn(name, self.table)
+            self.assertIn(pet.LOOKS[name][1][0], self.table)
+
+    def test_every_note_is_translated(self):
+        source = (REPO_ROOT / "site" / "preview.py").read_text(encoding="utf8")
+        notes = re.findall(r'notes\.append\("(.+)"\)', source)
+        self.assertEqual(len(notes), source.count("notes.append("))
+        for note in notes:
+            self.assertIn(note, self.table)
+
+    def test_every_message_is_translated(self):
+        script = (REPO_ROOT / "site" / "app.js").read_text(encoding="utf8")
+        for message in re.findall(r'new Problem\("(.+?)"\)', script) + re.findall(r'const OUT = "(.+)";', script):
+            self.assertIn(message, self.table)
+
+
 class FakeGitHub:
     """Answers every request the page makes; `spend` is what GitHub says is left of each limit."""
 
@@ -189,13 +228,17 @@ class TestPage(unittest.TestCase):
 
     def setUp(self):
         self.github = FakeGitHub()
-        self.context = self.browser.new_context()
-        self.addCleanup(self.context.close)
-        self.context.route("**/*", self.github)
+        self.context = self.new_context("en-US")
         self.page = self.open()
 
-    def open(self, query=""):
-        page = self.context.new_page()
+    def new_context(self, locale):
+        context = self.browser.new_context(locale=locale)
+        self.addCleanup(context.close)
+        context.route("**/*", self.github)
+        return context
+
+    def open(self, query="", context=None):
+        page = (context or self.context).new_page()
         page.errors = []
         page.on("pageerror", lambda error: page.errors.append(str(error)))
         page.goto(self.url + query)
@@ -292,6 +335,96 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#notes")).to_contain_text("the commit count is an estimate", timeout=90_000)
         expect(self.page.locator("#notes")).to_contain_text("newly hatched pet")
         expect(self.page.locator("#n-commits")).not_to_have_text("484,000,000")
+
+    def test_the_whole_page_speaks_the_visitors_language(self):
+        texts = """[...document.querySelectorAll("main *")].flatMap((e) => [...e.childNodes])
+                   .filter((n) => n.nodeType === 3 && !n.parentElement.closest("noscript")).map((n) => n.data.trim()).filter(Boolean)"""
+        english = set(self.page.evaluate(texts))
+        same = {"Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🐾", "·"}
+        for locale, button, number in (("vi-VN", "Xem hạng", "2.560"), ("fr-CA", "Voir mon rang", "2\u202f560"),
+                                       ("zh-TW", "查看等级", "2,560"), ("pt-BR", "Ver o meu rank", "2560")):
+            with self.subTest(locale=locale):
+                page = self.open("?user=octocat", self.new_context(locale))
+                expect(page.locator("#result")).to_be_visible(timeout=90_000)
+                expect(page.locator("#go")).to_have_text(button)
+                page.locator("details summary").click()
+                expect(page.locator("#n-commits")).to_have_text(number)
+                self.assertEqual(english & set(page.evaluate(texts)) - same, set())
+                self.assertEqual(page.evaluate("document.documentElement.scrollWidth <= innerWidth"), True)
+                self.assertEqual(page.errors, [])
+
+    def test_other_languages_get_english(self):
+        page = self.open(context=self.new_context("de-DE"))
+        expect(page.locator("#go")).to_have_text("Show my rank")
+        self.assertEqual(page.locator("html").get_attribute("lang"), "en")
+
+    def test_small_numbers_get_real_names_and_huge_ones_keep_theirs(self):
+        numbers = ["×1.3 Million", "+1 Million XP", "2.5 Billion", "3 Trillion", "7.2 Quadrillion", "+999 Millillion", "×889.0", "@user1,234", "9 Sep 2018"]
+        for locale, wanted in (
+                ("vi-VN", ["×1,3 triệu", "+1 triệu XP", "2,5 tỷ", "3 nghìn tỷ", "7,2 triệu tỷ", "+999 Millillion", "×889,0"]),
+                ("fr-FR", ["×1,3 million", "+1 million XP", "2,5 milliards", "3 billions", "7,2 billiards", "+999 Millillion", "×889,0"]),
+                ("zh-CN", ["×130万", "+100万 XP", "25亿", "3万亿", "7,200万亿", "+999 Millillion", "×889.0"]),
+                ("pt-PT", ["×1,3 milhões", "+1 milhão XP", "2,5 mil milhões", "3 biliões", "7,2 mil biliões", "+999 Millillion", "×889,0"])):
+            with self.subTest(locale=locale):
+                page = self.open(context=self.new_context(locale))
+                found = page.evaluate("async (all) => { const { tr } = await import('./i18n.js'); return all.map(tr); }", numbers)
+                self.assertEqual(found[:7], wanted)
+                self.assertNotIn("Sep 2018", found[8])
+
+    def test_cards_are_fully_translated_and_still_fit(self):
+        cards = []
+        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder), contextlib.redirect_stdout(io.StringIO()):
+            Path("images").mkdir()
+            joined = TODAY - timedelta(400)
+            # Each grade with another streak: none, in progress, tied, a record, and quiet, busy and burning months
+            histories = [{}, {TODAY: 3}, {TODAY - timedelta(n): 1 + n % 5 for n in range(27)},
+                         {TODAY - timedelta(n): 2 for n in (*range(1, 4), *range(20, 23))},
+                         {TODAY - timedelta(n): 1 for n in (*range(2), *range(40, 60))}]
+            growing = [[int(median * 1.3 ** step / 20) for median in (1000, 50, 25, 2, 50, 10)] for step in range(60)]
+            levels = list({pa.readme_rank(*counts): counts for counts in growing}.values())
+            self.assertEqual({pa.readme_rank(*counts) for counts in levels}, set(pa.TIERS))
+            for i in range(45):
+                counts = levels[i % 9]
+                pa.render_rank_streak(histories[i % 5], joined, TODAY, pa.readme_rank(*counts), counts)
+                cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
+        now = time.time()
+        for start, _, _ in pet.STAGES:
+            state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * start * start, "owner": "octocat", "rank": "B", "score": 50.0}
+            pet.apply(state, "octocat", "feed", now, ("B", 50.0, COUNTS, "full"))
+            cards.append(pet.render(state, now))
+        # What app.js itself builds around a name or a number
+        spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
+                  "@octocat: B · README rank", "Top 50.09%", "×2.3 for the rank, ×2.0 for the contributions", "+1 to +2 XP",
+                  "Wait 0:25", "1 lookup left. More in 0:25.", "2 lookups left. More in 0:25.",
+                  "3 lookups left. GitHub limits how many you get per minute.", "Reading @octocat's public GitHub activity…",
+                  "You've used GitHub's free lookups for now. More in 0:25.", "GitHub answered with an error (500). Try again in a minute."}
+        texts = sorted(spoken.union(*map(card_texts, cards)))
+        read = """async ([texts, cards]) => {
+            const { tr, translateCard } = await import("./i18n.js");
+            const tight = [];
+            for (const card of cards) {
+              const root = new DOMParser().parseFromString(translateCard(card), "image/svg+xml").documentElement;
+              const probe = document.body.appendChild(document.createElement("div"));
+              probe.attachShadow({mode: "open"}).append(root);
+              for (const text of root.querySelectorAll("text[textLength]")) {
+                const room = Number(text.getAttribute("textLength"));
+                text.removeAttribute("textLength");
+                const needed = text.getBoundingClientRect().width;
+                if (room / needed < .7) tight.push([text.textContent, Math.round(room), Math.round(needed)]);
+              }
+              probe.remove();
+            }
+            return [texts.filter((text) => tr(text) === text), tight];
+        }"""
+        # The same in that language on purpose: "+12 commits", "999 Millillion", "Top 5.0%", "Bronze", "Bug"…
+        same = re.compile(r"[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?))?|Top [\d.]+%|Bug|INFERNO|meh")
+        for locale in ("vi-VN", "fr-FR", "zh-CN", "pt-PT"):
+            with self.subTest(locale=locale):
+                page = self.open(context=self.new_context(locale))
+                unchanged, tight = page.evaluate(read, [texts, cards])
+                self.assertEqual([text for text in unchanged if not same.fullmatch(text)], [])
+                # English squeezes the giant number names just as hard
+                self.assertEqual([entry for entry in tight if not re.search("[A-Z][a-z]{5,}illion", entry[0])], [])
 
     def test_missing_calendar_hides_the_card_but_keeps_the_rank(self):
         self.github.calendar = False
