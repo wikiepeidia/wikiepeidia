@@ -400,6 +400,11 @@ def read_command(text):
     return None, quoted
 
 
+def gain(base, mult, lv):
+    """XP one visit pays: the roll, times the visitor's multiplier, times the pet's level bonus."""
+    return int(base * mult) * level_bonus(lv) // BONUS_ONE
+
+
 def apply(state, user, action, now, stats=None):
     """Update the pet for one issue and return the reply to post on it."""
     if action not in VISIT_XP:
@@ -410,7 +415,7 @@ def apply(state, user, action, now, stats=None):
     lo, hi = VISIT_ROLL[action]
     base = roll(lo, hi)
     before = level(state["xp"])
-    gained = int(base * mult) * level_bonus(before) // BONUS_ONE
+    gained = gain(base, mult, before)
     state["xp"] += gained
     state[action + "s"] += 1
     if action == "feed":

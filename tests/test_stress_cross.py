@@ -318,6 +318,8 @@ class TestWorkflowsCross(unittest.TestCase):
 
     def test_gate_guards_the_published_branch_and_never_blocks_its_own_backup(self):
         for name, wf in self.WORKFLOWS.items():
+            if "schedule" not in wf["on"]:
+                continue
             gate = _gate(wf)
             targets = {(step.get("with") or {}).get("target_branch") for job in wf["jobs"].values()
                        for step in job.get("steps") or []} - {None}

@@ -1,0 +1,50 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #0d1117);
+  --panel: light-dark(#f6f8fa, #161b22);
+  --line: light-dark(#d1d9e0, #30363d);
+  --field: light-dark(#818b98, #656c76);
+  --text: light-dark(#1f2328, #f0f6fc);
+  --muted: light-dark(#59636e, #b2becb);
+  --link: light-dark(#0969da, #4493f8);
+  --bad: light-dark(#b42318, #ff8f85);
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", sans-serif }
+main { max-width: 688px; margin: 0 auto; padding: 48px 24px 64px }
+h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.2; text-wrap: balance }
+h2 { margin: 40px 0 4px; font-size: 21px }
+p { margin: 0 0 12px }
+a { color: var(--link) }
+header p { color: var(--muted); max-width: 58ch }
+label { display: block; margin: 24px 0 6px; font-weight: 600 }
+.row { display: flex; flex-wrap: wrap; gap: 8px }
+input { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 0 14px; font: inherit; color: inherit;
+  background: var(--panel); border: 1px solid var(--field); border-radius: 10px }
+button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px;
+  font: inherit; font-weight: 600; color: #fff; text-decoration: none; background: #0969da; border: 0; border-radius: 10px; cursor: pointer }
+button:hover, .button:hover { background: #0757b5 }
+button:disabled { opacity: .6; cursor: not-allowed }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px }
+#quota { margin: 8px 0 0; font-variant-numeric: tabular-nums }
+button { min-width: 152px; font-variant-numeric: tabular-nums }
+#status { min-height: 24px; margin-top: 12px; color: var(--muted) }
+#status.failed { color: var(--bad) }
+#summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px 32px; padding: 20px 24px;
+  color: #fff; background: linear-gradient(135deg, var(--from), var(--to)); border-radius: 14px }
+#summary p { margin: 0; overflow-wrap: anywhere }
+.caption { font-weight: 600 }
+.big { font-size: 34px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums }
+figure { margin: 24px 0 16px }
+img { display: block; max-width: 100%; height: auto }
+#card { margin: 0 auto }
+.small, details { color: var(--muted); font-size: 14px }
+#notes { margin: 24px 0; padding-left: 20px }
+#notes:empty { display: none }
+details { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line) }
+summary { cursor: pointer; font-weight: 600; color: var(--text) }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 24px }
+dt { font-size: 13px }
+dd { margin: 0; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums }

@@ -1,0 +1,238 @@
+// Reads public GitHub data without a login, then hands it to the README's own Python (py/) to draw the cards.
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+const MODULES = ["infinite_number", "wakatime_archive", "profile_activity", "pet", "preview"];
+const API = "https://api.github.com";
+const DAYS_API = "https://github-contributions-api.jogruber.de/v4/";  // GitHub itself only gives daily counts to logged-in apps
+const PET_STATE = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.json";
+const REPO_PAGES = 10;
+const KEEP = 10 * 60 * 1000;  // reuse an answer this long instead of spending another lookup
+// What GitHub gives each IP address without a login, and what one lookup takes. Commit searches have their own count.
+const LIMITS = { core: { limit: 60, cost: 2 }, commits: { limit: 10, cost: 1 }, issues: { limit: 10, cost: 3 } };
+
+const $ = (id) => document.getElementById(id);
+
+class Problem extends Error {}
+
+function load(store, key) {
+  try { return JSON.parse(store().getItem(key)); } catch { return null; }  // storage blocked or garbled
+}
+
+function save(store, key, value) {
+  try { store().setItem(key, JSON.stringify(value)); } catch { /* storage full or blocked */ }
+}
+
+const local = () => localStorage;
+const session = () => sessionStorage;
+
+// GitHub's own counts, from the headers of its answers (its /rate_limit page leaves searches out).
+// Kept in localStorage so a refresh or another tab still knows them; nothing about the visitor is stored.
+let spent = load(local, "quota") ?? {};
+
+function count(path, response) {
+  const bucket = path.startsWith("search/commits") ? "commits" : path.startsWith("search/") ? "issues" : "core";
+  const header = (name) => Number(response.headers.get(name));
+  let left = header("x-ratelimit-remaining"), reset = header("x-ratelimit-reset") * 1000;
+  if (response.status === 403 || response.status === 429) {
+    if (header("retry-after")) reset = Date.now() + header("retry-after") * 1000;
+    else if (left || !reset) reset = Date.now() + 60_000;  // a block that isn't about the count
+    left = 0;
+  } else if (!reset) return;
+  const known = spent[bucket];
+  // Answers to parallel requests arrive out of order, so within one window the lowest count is the latest
+  if (known && Math.abs(known.reset - reset) < 5000) left = Math.min(left, known.left);
+  spent[bucket] = { left, reset };
+  save(local, "quota", spent);
+}
+
+function quota() {
+  const buckets = Object.entries(LIMITS).map(([name, { limit, cost }]) => {
+    const known = spent[name];
+    const fresh = !(known?.reset > Date.now());
+    return { lookups: Math.floor((fresh ? limit : known.left) / cost), wait: fresh ? 0 : known.reset - Date.now() };
+  });
+  const lookups = Math.min(...buckets.map((bucket) => bucket.lookups));
+  return { lookups, wait: Math.max(...buckets.filter((bucket) => bucket.lookups === lookups).map((bucket) => bucket.wait)) };
+}
+
+let busy = false;
+function showQuota() {
+  const { lookups, wait } = quota();
+  const seconds = Math.ceil(wait / 1000);
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const some = `${lookups} lookup${lookups === 1 ? "" : "s"}`;
+  $("quota").textContent = !lookups ? `You've used GitHub's free lookups for now. More in ${clock}.`
+    : wait ? `${some} left. More in ${clock}.` : `${some} left. GitHub limits how many you get per minute.`;
+  $("go").disabled = busy || !lookups;
+  $("go").textContent = lookups ? "Show my rank" : `Wait ${clock}`;
+}
+
+const OUT = "GitHub only allows a few lookups at a time without a login. Try again when the timer runs out.";
+
+async function github(path, { hiddenOk = false } = {}) {
+  let response;
+  try {
+    response = await fetch(`${API}/${path}`, { headers: { Accept: "application/vnd.github+json" } });
+  } catch {
+    throw new Problem("Couldn't reach GitHub. Check your connection and try again.");
+  }
+  count(path, response);
+  if (response.ok) return response.json();
+  if (response.status === 404) throw new Problem("No GitHub user has that name. Check the spelling.");
+  if (response.status === 422 && hiddenOk) return null;  // accounts GitHub keeps out of search
+  if (response.status === 403 || response.status === 429) {
+    throw new Problem(OUT);
+  }
+  throw new Problem(`GitHub answered with an error (${response.status}). Try again in a minute.`);
+}
+
+async function optional(url) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function stars(login, repos) {
+  const pages = Math.min(REPO_PAGES, Math.ceil(repos / 100));
+  const lists = await Promise.all(Array.from({ length: pages }, (_, i) =>
+    github(`users/${login}/repos?type=owner&per_page=100&page=${i + 1}`)));
+  return lists.flat().reduce((sum, repo) => sum + repo.stargazers_count, 0);
+}
+
+async function lookup(name) {
+  const key = `lookup:${name.toLowerCase()}`;
+  const saved = load(session, key);
+  if (saved && Date.now() - saved.at < KEEP) return saved.data;
+  if (!quota().lookups) throw new Problem(OUT);
+
+  const user = await github(`users/${name}`);
+  if (user.type === "Organization") throw new Problem("That's an organization. Ranks are for personal accounts.");
+  const { login } = user;
+  const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+  const search = (query, kind = "issues") => github(`search/${kind}?q=${query}&per_page=1`, { hiddenOk: true });
+  const [commits, prs, issues, reviews, starCount, calendar] = await Promise.all([
+    search(`author:${login}`, "commits"),
+    search(`author:${login}+type:pr`),
+    search(`author:${login}+type:issue`),
+    search(`reviewed-by:${login}+type:pr+updated:>=${yearAgo}`),  // the README counts the past year's reviews
+    stars(login, user.public_repos),
+    optional(DAYS_API + login),
+  ]);
+  const found = [commits, prs, issues, reviews];
+  const data = {
+    login,
+    created_at: user.created_at,
+    today: new Date().toISOString().slice(0, 10),
+    counts: [...found.map((result) => result?.total_count ?? 0), starCount, user.followers],
+    commits_partial: Boolean(commits?.incomplete_results),
+    hidden: found.includes(null),
+    repos_capped: user.public_repos > REPO_PAGES * 100,
+    days: calendar?.contributions?.map((day) => [day.date, day.count]) ?? null,
+  };
+  if (data.days) save(session, key, { at: Date.now(), data });  // don't keep an answer with a hole in it
+  return data;
+}
+
+let python;
+function startPython() {
+  python ??= (async () => {
+    const [{ loadPyodide }, ...sources] = await Promise.all([
+      import(`${PYODIDE}pyodide.mjs`),
+      ...MODULES.map(async (name) => {
+        const response = await fetch(`py/${name}.py`);
+        if (!response.ok) throw new Error(`${name}.py: ${response.status}`);
+        return response.text();
+      }),
+    ]);
+    const pyodide = await loadPyodide({ indexURL: PYODIDE, stdout: () => {} });
+    MODULES.forEach((name, i) => pyodide.FS.writeFile(`${name}.py`, sources[i]));
+    return pyodide.pyimport("preview");
+  })();
+  python.catch((error) => { console.error(error); python = undefined; });  // let the next try start over
+  return python;
+}
+
+function showImage(id, svg, alt) {
+  // An <img> can't run scripts, and follows the light or dark theme the way it does in the README
+  const image = $(id);
+  URL.revokeObjectURL(image.src);
+  image.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  image.alt = alt;
+}
+
+function show(result) {
+  const texts = {
+    who: `@${result.login}`, grade: result.rank, tier: result.tier, top: `Top ${result.top}`,
+    multiplier: result.multiplier, xp: result.xp,
+    parts: `${result.rank_part} for the rank, ${result.stats_part} for the contributions`,
+  };
+  for (const [id, text] of Object.entries(texts)) $(id).textContent = text;
+  ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { $(`n-${id}`).textContent = result.counts[i]; });
+  $("summary").style.setProperty("--from", result.colours[0]);
+  $("summary").style.setProperty("--to", result.colours[1]);
+  $("card-figure").hidden = !result.card;
+  if (result.card) showImage("card", result.card, `@${result.login}'s README rank card: grade ${result.rank}, ${result.tier}`);
+  showImage("pet", result.pet, `The README pet after a feed from @${result.login}: ${result.xp}`);
+  $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: note })));
+  $("result").hidden = false;
+}
+
+let latest = 0;
+async function run(name) {
+  const turn = ++latest;
+  const say = (text, failed = false) => {
+    if (turn !== latest) return;  // a newer lookup has taken over
+    $("status").textContent = text;
+    $("status").classList.toggle("failed", failed);
+  };
+  $("result").hidden = true;
+  busy = true;
+  showQuota();
+  say(`Reading @${name}'s public GitHub activity…`);
+  try {
+    const drawing = startPython().catch(() => {
+      throw new Problem("The card drawer didn't load. Check your connection and try again.");
+    });
+    drawing.catch(() => {});  // reported below; a failed lookup may get there first
+    const [data, state] = await Promise.all([lookup(name), optional(PET_STATE)]);
+    say("Drawing the cards. The first time downloads about 6 MB…");
+    const result = JSON.parse((await drawing).preview(JSON.stringify({ ...data, pet: state })));
+    if (turn !== latest) return;
+    show(result);
+    say("");
+    document.title = `@${result.login}: ${result.rank} · README rank`;
+    history.replaceState(null, "", `?user=${result.login}`);
+  } catch (error) {
+    if (!(error instanceof Problem)) console.error(error);
+    say(error instanceof Problem ? error.message : "Something broke while drawing the cards. Try again.", true);
+  } finally {
+    if (turn === latest) busy = false;
+    showQuota();
+  }
+}
+
+$("lookup").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = $("user").value.trim().replace(/^@/, "");
+  if (!/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(name)) {
+    $("status").textContent = "GitHub usernames use letters, numbers and hyphens, up to 39 characters.";
+    $("status").classList.add("failed");
+    $("user").focus();
+    return;
+  }
+  run(name);
+});
+
+addEventListener("storage", ({ key }) => {  // another tab did a lookup
+  if (key === "quota") spent = load(local, "quota") ?? {};
+});
+setInterval(showQuota, 1000);
+showQuota();
+
+const asked = new URLSearchParams(location.search).get("user");
+if (asked) {
+  $("user").value = asked;
+  $("lookup").requestSubmit();
+}
