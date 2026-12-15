@@ -219,7 +219,10 @@ class TestInfiniteNumberStress(unittest.TestCase):
                                (264, "Septenoctogintillion"), (291, "Sexnonagintillion"), (294, "Septennonagintillion"),
                                (300, "Novemnonagintillion"), (312, "Trescentillion"), (330, "Novemcentillion"),
                                (621, "Sexducentillion"), (903, "Trecentillion"), (912, "Tretrecentillion"),
-                               (3000, "Novemnonagintanongentillion"), (3 * (26_000 + 1), "Sexvigintimillillion")):
+                               (3000, "Novemnonagintanongentillion"), (3 * (26_000 + 1), "Sexvigintimillillion"),
+                               # Tres- before viginti keeps its spelling at every hundred and tier, like Sexdeci-
+                               (372, "Tresviginticentillion"), (402, "Tretrigintacentillion"),
+                               (3 * (23_000 + 1), "Tresvigintimillillion")):
             with self.subTest(exponent=exponent):
                 self.assertEqual(inf.get_full_name_from_exponent(exponent), name)
         units = ("", "un", "duo", "tre", "quattuor", "quin", "sex", "septen", "octo", "novem")

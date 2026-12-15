@@ -3,8 +3,9 @@
 Uses the unified Roblox / idle-game naming system from chuchoagaran.github.io:
 - Tier 1 (10^3..10^3000): dictionary short-scale names the way idle games
   spell them, one prefix per unit (Sexdecillion, Novemdecillion,
-  Sexvigintillion, Septenvigintillion, Novemtrigintillion), with Tres- only in
-  Tresvigintillion and Trescentillion (Trecentillion is 10^903).
+  Sexvigintillion, Septenvigintillion, Novemtrigintillion), with Tres- only
+  before viginti at every hundred (Tresvigintillion, Tresviginticentillion) and
+  in Trescentillion (Trecentillion is 10^903).
 - Tier 2+ (10^3003..10^9,007,199,254,740,991): Roblox EternityNum /
   Bowers-Munafo SI-style prefixes (Millillion, Micrillion, Nanillion,
   Picillion, Femtillion) without IEEE-754 float overflow or Python int-to-str
@@ -45,7 +46,8 @@ def get_tier1_root(number: int) -> str:
     units = number % 10
     tens = (number // 10) % 10
     hundreds = (number // 100) % 10
-    # The one irregular unit: Tresvigintillion (10^72) and Trescentillion (10^312, apart from 10^903 Trecentillion)
+    # The one irregular unit: Tres- before viginti at every hundred (Tresvigintillion 10^72, Tresviginticentillion
+    # 10^372, like Sexdeci-) and before a bare centi (Trescentillion 10^312, apart from 10^903 Trecentillion)
     tres = "s" if units == 3 and (tens == 2 or (tens == 0 and hundreds == 1)) else ""
     return TIER1_UNITS[units] + tres + TIER1_TENS[tens] + TIER1_HUNDREDS[hundreds]
 
