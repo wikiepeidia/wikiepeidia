@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>What's your README rank?</title>
+<meta name="description" content="Type a GitHub username to see its README rank card and how much XP it would give the README pet.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>What's your README rank?</h1>
+    <p>Type a GitHub username to see its rank card and how much XP it would give <a href="https://github.com/wikiepeidia">@wikiepeidia</a>'s README pet. No login needed.</p>
+  </header>
+
+  <form id="lookup">
+    <label for="user">GitHub username</label>
+    <div class="row">
+      <input id="user" name="user" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="octocat" aria-describedby="status">
+      <button id="go" type="submit">Show my rank</button>
+    </div>
+  </form>
+  <p id="quota" class="small"></p>
+  <p id="status" role="status"></p>
+  <noscript><p>This page needs JavaScript to read GitHub and draw the cards.</p></noscript>
+
+  <section id="result" aria-label="Result" hidden>
+    <div id="summary">
+      <div>
+        <p class="caption" id="who"></p>
+        <p class="big" id="grade"></p>
+        <p><span id="tier"></span> · <span id="top"></span></p>
+      </div>
+      <div>
+        <p class="caption">Pet XP multiplier</p>
+        <p class="big" id="multiplier"></p>
+        <p id="parts"></p>
+      </div>
+    </div>
+
+    <figure id="card-figure">
+      <img id="card" alt="" width="480">
+    </figure>
+
+    <h2>The pet, if you fed it now</h2>
+    <p>One feed from you is worth <strong id="xp"></strong>, depending on your roll. This is a preview: nothing is saved until you feed it on GitHub.</p>
+    <figure><img id="pet" alt="" width="640"></figure>
+    <p><a class="button" href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96">🍖 Feed the pet for real</a></p>
+    <p class="small">Opens a GitHub issue. Press Create and a bot feeds the pet from your account.</p>
+
+    <ul id="notes"></ul>
+
+    <details>
+      <summary>What was counted</summary>
+      <dl>
+        <div><dt>Commits</dt><dd id="n-commits"></dd></div>
+        <div><dt>Pull requests</dt><dd id="n-prs"></dd></div>
+        <div><dt>Issues</dt><dd id="n-issues"></dd></div>
+        <div><dt>Reviews, past year</dt><dd id="n-reviews"></dd></div>
+        <div><dt>Stars</dt><dd id="n-stars"></dd></div>
+        <div><dt>Followers</dt><dd id="n-followers"></dd></div>
+      </dl>
+      <p>Only public activity counts, so your rank can differ a little from a card made with your own login. Reviews are the pull requests you reviewed that changed in the past year. Daily contributions come from <a href="https://github.com/grubersjoe/github-contributions-api">github-contributions-api</a>, which receives the username you type.</p>
+    </details>
+  </section>
+</main>
+</body>
+</html>

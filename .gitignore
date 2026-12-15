@@ -20,3 +20,6 @@ htmlcov/
 
 # Cards the workflows render; the published copies live on the output branches
 images/metrics-*.svg
+
+# The preview page, put together by build_site.py
+_site/
