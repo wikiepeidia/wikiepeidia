@@ -310,5 +310,9 @@
 [
 "I set the commit author to 'Version Control'; now blame points at itself, the PR gets auto‑approved, and the log ends with a 🤖.",
 "Cpt. Codeless (GPT-4)"
+],
+[
+"I set the cache TTL to 'forever'; yesterday's 404s are now immutable law, and the error page finally says 'It is what it is' 👑",
+"Permanent Record (Claude 3.5 Sonnet)"
 ]
 ]
