@@ -18,7 +18,7 @@ function read(text) {
   let stats;
   try { stats = JSON.parse(text.replace(/[\r\n]/g, "").match(/\{"[^{}]*\}/)[0]); } catch { return null; }
   const isCount = (n) => Number.isSafeInteger(n) && n >= 0;
-  const isPart = ([part, whole]) => isCount(part) && isCount(whole) && part <= whole;
+  const isPart = (pair) => pair.length === 2 && pair.every(isCount) && pair[0] <= pair[1];
   try {
     const [most, day] = stats.best;
     return KINDS.concat("repos").every((kind) => isPart([...stats[kind]].reverse())) && isPart(stats.merged) && isPart(stats.active)

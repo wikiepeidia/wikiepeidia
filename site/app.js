@@ -4,6 +4,15 @@ import { tr, translate, translateCard } from "./i18n.js";
 import { ignite } from "./ignition.js";
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+// SHA-256 of its files in the npm package, so nothing else can ever run here, even if the CDN gets hacked
+const DRAWER = {
+  "pyodide.mjs": "G7jMFPlAWqp81OAMEu3QqFOd6cwCZhjW7lqWY/Nn3HA=",
+  "pyodide.asm.mjs": "IlFLi+aYDiigLIsdY4fOjf5mb8Tt+NVHz/Xc4p/02XI=",
+  "pyodide.asm.wasm": "4U1JzsqbSg4nTqkY86iY3i04gLblVzps/hoiZ+zHAyk=",
+  "python_stdlib.zip": "K9M5ShRb+75bvJ2darkTaru5hsb+9sFCs6KWIieqXCg=",
+  "pyodide-lock.json": "XcL8EZEIvBSMdFfchudnW1yH4cr9QgucNMHq73s2wBA=",
+};
+const UNPACKED = 12262519;  // bytes of the last three, for the progress bar
 const MODULES = ["infinite_number", "wakatime_archive", "profile_activity", "pet", "preview"];
 const API = "https://api.github.com";
 const DAYS_API = "https://github-contributions-api.jogruber.de/v4/";  // GitHub itself only gives daily counts to logged-in apps
@@ -94,9 +103,8 @@ const OUT = "GitHub only allows a few lookups at a time without a login. Try aga
 
 async function github(path, { hiddenOk = false } = {}) {
   const lost = () => { throw navigator.onLine ? new Problem("Couldn't reach GitHub. Check your connection and try again.") : offline(); };
-  const response = await fetch(`${API}/${path}`, {
-    headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000),
-  }).catch(lost);
+  const ask = () => fetch(`${API}/${path}`, { headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000) });
+  const response = await ask().catch(ask).catch(lost);  // on a bad connection, a fresh request often gets through
   count(path, response);
   if (response.ok) return response.json().catch(lost);
   if (response.status === 404) throw new Problem("No GitHub user has that name. Check the spelling.");
@@ -109,7 +117,7 @@ async function github(path, { hiddenOk = false } = {}) {
 
 async function optional(url, kind = "json") {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
     return response.ok ? await response[kind]() : null;
   } catch {
     return null;
@@ -162,24 +170,62 @@ async function lookup(name) {
   return data;
 }
 
+const plainFetch = window.fetch.bind(window);
+
+// Downloads one of Pyodide's own files, because its own way can neither show progress nor check what it got.
+// `arrived` is called with the size of every piece.
+async function download(address, arrived) {
+  const response = await plainFetch(address);
+  if (!response.ok) throw new Error(`${address}: ${response.status}`);
+  const chunks = [], reader = response.body.getReader();
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    chunks.push(next.value);
+    arrived(next.value.length);
+  }
+  const file = await new Blob(chunks).arrayBuffer();
+  const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", file))));
+  if (hash !== DRAWER[address.slice(PYODIDE.length)]) throw new Error(`${address} isn't the file this page was tested with`);
+  return new Response(file, { headers: { "content-type": response.headers.get("content-type") } });
+}
+
+// The same check for the files that get imported: the browser does it, and later imports reuse what it let through
+const preload = (name) => new Promise((resolve, reject) => {
+  const link = Object.assign(document.createElement("link"), { rel: "modulepreload", href: PYODIDE + name, integrity: `sha256-${DRAWER[name]}`,
+    crossOrigin: "anonymous", onload: resolve, onerror: () => reject(new Error(`${name} didn't load, or isn't the file this page was tested with`)) });
+  document.head.append(link);
+});
+
 let python;
 function startPython() {
   if (python) return python;
-  const tooSlow = new Promise((_, reject) => { setTimeout(reject, 120_000, new Error("The card drawer took over 2 minutes")); });
-  python = Promise.race([tooSlow, (async () => {
-    const [{ loadPyodide }, ...sources] = await Promise.all([
-      import(`${PYODIDE}pyodide.mjs`),
+  // However slow the connection, it may take its time as long as something keeps arriving
+  let timer, giveUp;
+  const stuck = new Promise((_, reject) => { giveUp = reject; });
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(giveUp, 60_000, new Error("Nothing of the card drawer arrived for a minute"));
+  };
+  alive();
+  python = Promise.race([stuck, (async () => {
+    const [, , ...sources] = await Promise.all([
+      ...["pyodide.mjs", "pyodide.asm.mjs"].map((name) => preload(name).then(alive)),
       ...MODULES.map(async (name) => {
         const response = await fetch(`py/${name}.py`);
         if (!response.ok) throw new Error(`${name}.py: ${response.status}`);
         return response.text();
       }),
     ]);
+    const { loadPyodide } = await import(`${PYODIDE}pyodide.mjs`);
+    let got = 0;
+    const arrived = (size) => { alive(); $("load").value = (got += size) / UNPACKED; };
+    window.fetch = (url, options) => !String(url).startsWith(PYODIDE) ? plainFetch(url, options)
+      : download(String(url), arrived).catch((error) => { giveUp(error); throw error; });  // Pyodide itself may stay silent about it
     const pyodide = await loadPyodide({ indexURL: PYODIDE, stdout: () => {} });
     MODULES.forEach((name, i) => pyodide.FS.writeFile(`${name}.py`, sources[i]));
     return pyodide.pyimport("preview");
   })()]);
-  python.catch((error) => { console.error(error); python = undefined; });  // let the next try start over
+  python.catch((error) => { console.error(error); python = undefined; })  // let the next try start over
+    .finally(() => { clearTimeout(timer); window.fetch = plainFetch; $("load").hidden = true; });
   return python;
 }
 
@@ -241,6 +287,8 @@ async function run(name) {
     // The pet's state stays text: its XP can outgrow JavaScript's numbers, but not Python's
     const [data, state] = await Promise.all([lookup(name), optional(PET_STATE, "text")]);
     say("Drawing the cards. The first time downloads about 6 MB…");
+    const slow = setTimeout(() => { $("load").hidden = !busy; }, 2000);  // most people never see the bar
+    drawing.catch(() => {}).finally(() => clearTimeout(slow));
     const result = JSON.parse((await drawing).preview(JSON.stringify({ ...data, pet: state })));
     if (turn !== latest) return;
     show(result);

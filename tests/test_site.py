@@ -218,6 +218,8 @@ class FakeGitHub:
         self.offline = ()  # addresses containing one of these don't answer
         self.throttled = None  # an address GitHub answers with "wait 10 minutes"
         self.poison = ""  # extra markup in the published cards
+        self.lossy = False  # every address loses its first request
+        self.tampered = None  # an address that answers with somebody else's code
         self.stalled = None  # nor does this one, but the connection stays open
 
     def __call__(self, route):
@@ -226,11 +228,16 @@ class FakeGitHub:
             return route.abort()
         if self.stalled and self.stalled in url:
             return None
+        if self.tampered and self.tampered in url:
+            return route.fulfill(headers={"access-control-allow-origin": "*"}, content_type="text/javascript",
+                                 body="window.hacked = true; export const loadPyodide = () => { window.hacked = true; };")
         if url.startswith(("http://127.0.0.1", "https://cdn.jsdelivr.net/pyodide/", "blob:", "data:")):
             return route.continue_()
         if url.startswith("https://wikiepeidia.github.io/wikiepeidia/"):  # the real address, served from the build
             return route.fulfill(path=Path(self.site, url.split("?")[0].removeprefix("https://wikiepeidia.github.io/wikiepeidia/") or "index.html"))
         self.calls.append(url)
+        if self.lossy and self.calls.count(url) == 1:
+            return route.abort()
         if self.throttled and self.throttled in url:
             return route.fulfill(status=429, headers={"access-control-allow-origin": "*", "access-control-expose-headers": "*",
                                                       "retry-after": "600"}, json={})
@@ -272,6 +279,11 @@ class FakeGitHub:
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        while getattr(self.server, "hang", False):
+            time.sleep(.1)
+        super().do_GET()
+
     def log_message(self, *args):
         pass
 
@@ -302,6 +314,7 @@ class TestPage(unittest.TestCase):
         cls.site = folder.name
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=folder.name))
         threading.Thread(target=server.serve_forever, daemon=True).start()
+        cls.server = server
         cls.addClassCleanup(server.server_close)
         cls.addClassCleanup(server.shutdown)
         cls.url = f"http://127.0.0.1:{server.server_port}/"
@@ -509,7 +522,25 @@ class TestPage(unittest.TestCase):
             await kept.put(location.href, new Response("old", { headers: { "content-type": "text/html" } })); }""")
         page.goto(self.url + "?user=octocat")
         expect(page.locator("h1")).to_have_text("What's your README rank?")
+        kept = "caches.open('rank-preview').then((kept) => kept.match('details.html')).then((copy) => Boolean(copy))"
+        self.assertTrue(page.evaluate(kept))
+        details = Path(self.site, "details.html")
+        self.addCleanup(details.write_bytes, details.read_bytes())
+        details.unlink()
+        page.evaluate("fetch('details.html')")
+        self.wait_until(page, f"window.gone || ({kept}.then((there) => {{ window.gone = !there; }}), false)")  # taken down means gone
         self.assertNotIn("octocat", str(page.evaluate("caches.open('rank-preview').then((kept) => kept.keys()).then((all) => all.map((one) => one.url))")))
+
+    def test_hanging_network_falls_back_to_the_kept_copy(self):
+        context = self.new_context("en-US", "allow")
+        page = self.open(context=context)
+        page.evaluate("navigator.serviceWorker.ready.then(() => {})")
+        # Connected, but nothing comes: the server takes the request and never answers
+        self.server.hang = True
+        self.addCleanup(setattr, self.server, "hang", False)
+        page.goto(self.url + "details.html")
+        self.paste(MORE, page)
+        expect(page.locator("#more-commits-public")).to_have_text("1,900", timeout=20_000)
 
     def test_garbled_lines_never_break_the_details_page(self):
         self.page.locator("#more a").click()
@@ -565,7 +596,8 @@ class TestPage(unittest.TestCase):
     def test_more_stats_refuse_anything_else(self):
         status = self.page.locator("#more-status")
         for line in ("hello", "{}", '{"login":"octocat"}', MORE.replace("[2131,231]", "[1,231]"), MORE.replace("2131", '"<img>"'),
-                     MORE.replace('"octocat"', '"<b>x</b>"'), MORE.replace("2026-08-27", "soon"), MORE.replace("[325", "[-1")):
+                     MORE.replace('"octocat"', '"<b>x</b>"'), MORE.replace("2026-08-27", "soon"), MORE.replace("[45,51]", "[45,51,null]"), MORE.replace("[2131,231]", "[0,2131,231]"),
+                     MORE.replace("[45,51]", "[45]"), MORE.replace("[45,51]", '"45"'), MORE.replace("[325", "[-1")):
             with self.subTest(line=line):
                 self.paste(line)
                 expect(status).to_contain_text("That isn't what the command prints")
@@ -702,6 +734,12 @@ class TestPage(unittest.TestCase):
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
 
+    def test_lost_requests_are_sent_once_more(self):
+        self.github.lossy = True
+        self.look_up("octocat")
+        expect(self.page.locator("#n-commits")).to_have_text(f"{COUNTS[0]:,}", timeout=90_000)
+        self.assertEqual({self.github.calls.count(url) for url in self.github.github_calls()}, {2})
+
     def test_a_stalled_request_gives_up(self):
         self.page.add_init_script("""const timeout = AbortSignal.timeout.bind(AbortSignal);
             AbortSignal.timeout = (ms) => timeout(ms / 60);""")
@@ -719,9 +757,44 @@ class TestPage(unittest.TestCase):
         page = self.open(context=context)
         expect(page.locator("#quota")).to_contain_text("3 lookups left")
 
+    def test_a_slow_card_drawer_gets_all_the_time_it_needs(self):
+        # It gives up after 3 seconds of silence here instead of a minute, and the download takes 6
+        self.page.add_init_script("""const later = setTimeout, plain = fetch;
+            window.setTimeout = (run, ms, ...args) => later(run, ms === 60_000 ? 3000 : ms, ...args);
+            window.fetch = async (url, options) => {
+              const response = await plain(url, options);
+              if (!String(url).includes("python_stdlib")) return response;
+              const bytes = new Uint8Array(await response.arrayBuffer()), part = Math.ceil(bytes.length / 12);
+              let at = 0;
+              return new Response(new ReadableStream({ pull: (out) => new Promise((done) => later(() => {
+                if (at < bytes.length) out.enqueue(bytes.slice(at, at += part)); else out.close();
+                done();
+              }, 500)) }), { headers: { "content-type": "application/zip" } });
+            };""")
+        self.page.reload()
+        self.page.evaluate("""() => { window.bars = [];
+            const look = () => { const bar = document.getElementById("load"); if (!bar.hidden) bars.push(bar.value); requestAnimationFrame(look); };
+            look(); }""")
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        bars = self.page.evaluate("bars")
+        self.assertEqual(bars, sorted(bars))
+        self.assertGreater(len(set(bars)), 4)  # it moves
+        self.assertAlmostEqual(bars[-1], 1, delta=.01)  # and ends full, so the size in app.js is right
+        expect(self.page.locator("#load")).to_be_hidden()
+
+    def test_changed_card_drawer_code_never_runs(self):
+        for name in ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"):
+            with self.subTest(name=name):
+                self.github.tampered = f"full/{name}"
+                page = self.open("?user=octocat", self.new_context("en-US"))
+                expect(page.locator("#status")).to_contain_text("The card drawer didn't load", timeout=60_000)
+                self.assertFalse(page.evaluate("'hacked' in window"))
+                expect(page.locator("#result")).to_be_hidden()
+
     def test_a_stalled_card_drawer_gives_up(self):
         self.page.add_init_script("""const later = setTimeout;
-            window.setTimeout = (run, ms, ...args) => later(run, ms === 120_000 ? 500 : ms, ...args);""")
+            window.setTimeout = (run, ms, ...args) => later(run, ms === 60_000 ? 500 : ms, ...args);""")
         self.page.reload()
         self.github.stalled = "cdn.jsdelivr.net"
         self.look_up("octocat")
