@@ -1,6 +1,7 @@
 // More stats for whoever wants them, private work included, without this page ever holding a token: they run GitHub's
-// own tool themselves and paste the one line it prints. That line is read here, and never sent or saved.
-import { tr } from "./i18n.js";
+// own tool themselves and paste the one line it prints. That line is read here, and never sent or saved (the page's
+// content policy wouldn't let it).
+import { tr, translate } from "./i18n.js";
 import { ignite } from "./ignition.js";
 
 const $ = (id) => document.getElementById(id);
@@ -21,7 +22,7 @@ function read(text) {
   try {
     const [most, day] = stats.best;
     return KINDS.concat("repos").every((kind) => isPart([...stats[kind]].reverse())) && isPart(stats.merged) && isPart(stats.active)
-      && isCount(stats.hidden) && isCount(most) && !Number.isNaN(Date.parse(day)) && /^[\w-]+$/.test(stats.login) ? stats : null;
+      && isCount(stats.hidden) && typeof stats.capped === "boolean" && isCount(most) && /^\d{4}-\d\d-\d\d$/.test(day) && !Number.isNaN(Date.parse(day)) && /^[\w-]+$/.test(stats.login ?? "") ? stats : null;
   } catch { return null; }  // something is missing
 }
 
@@ -43,10 +44,14 @@ function show(stats) {
   for (const [id, text] of Object.entries(texts)) $(`more-${id}`).textContent = text;
   $("more-hidden").parentElement.hidden = !stats.hidden;
   $("more-scope").hidden = anyPrivate;
+  $("more-capped").hidden = !stats.capped;
   $("more-result").hidden = false;
   const cells = Object.keys(texts).filter((id) => id !== "login" && id !== "best").map((id) => $(`more-${id}`));  // a date doesn't roll
   ignite($("more-result"), null, { cells, ladders: {} });
 }
+
+translate(document.documentElement);
+navigator.serviceWorker?.register("sw.js").catch(() => {});  // opens this page offline too
 
 $("more-line").addEventListener("input", ({ target }) => {
   if (!TOKEN.test(target.value)) return;

@@ -10,6 +10,7 @@ import http.server
 import io
 import json
 import os
+import random
 import re
 import sys
 import tempfile
@@ -45,7 +46,7 @@ def asked(**changes):
 
 
 # What the command for more stats prints
-MORE = ('{"active":[177,368],"best":[325,"2026-08-27"],"commits":[2131,231],"hidden":0,"issues":[24,0],"login":"octocat",'
+MORE = ('{"active":[177,368],"best":[325,"2026-08-27"],"capped":false,"commits":[2131,231],"hidden":0,"issues":[24,0],"login":"octocat",'
         '"merged":[45,51],"pulls":[49,4],"repos":[55,1],"reviews":[60,2]}')
 
 
@@ -129,7 +130,10 @@ class TestBuild(unittest.TestCase):
             build_site.build(folder)
             shipped = {path.stem for path in Path(folder, "py").iterdir()}
             script = Path(folder, "app.js").read_text(encoding="utf8")
+            kept = set(json.loads(re.search(r"const FILES = (\[.*?\])", Path(folder, "sw.js").read_text(encoding="utf8"))[1]))
+            files = {path.name for path in Path(folder).iterdir() if path.is_file()}
         self.assertEqual(set(json.loads(re.search(r"const MODULES = (\[.*?\])", script)[1])), shipped)
+        self.assertEqual(kept - {"./"}, files - {"index.html", "sw.js"})  # everything is there offline
 
 
 def card_texts(svg):
@@ -174,9 +178,9 @@ class TestTranslations(unittest.TestCase):
         for message in more:
             self.assertIn(message, self.table)
 
-    def test_the_whole_optional_part_is_translated(self):
-        page = (REPO_ROOT / "site" / "index.html").read_text(encoding="utf8")
-        part = re.sub(r"<code.*?</code>", "", re.search(r'<details id="more">.*?</details>', page, re.S)[0], flags=re.S)
+    def test_the_whole_details_page_is_translated(self):
+        page = (REPO_ROOT / "site" / "details.html").read_text(encoding="utf8")
+        part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>", "", page, flags=re.S)
         for text in filter(None, (" ".join(piece.split()) for piece in re.split(r"<[^>]+>", part))):
             self.assertIn(text, self.table)
 
@@ -185,7 +189,7 @@ class TestCommand(unittest.TestCase):
     """The command people run for more stats: it has to be safe to run, and the same in every terminal."""
 
     def setUp(self):
-        page = (REPO_ROOT / "site" / "index.html").read_text(encoding="utf8")
+        page = (REPO_ROOT / "site" / "details.html").read_text(encoding="utf8")
         self.command = html.unescape(re.search(r'<code id="more-command".*?>(.*?)</code>', page, re.S)[1])
 
     def test_only_reads_and_never_asks_for_names_or_the_token(self):
@@ -308,8 +312,8 @@ class TestPage(unittest.TestCase):
         self.context = self.new_context("en-US")
         self.page = self.open()
 
-    def new_context(self, locale):
-        context = self.browser.new_context(locale=locale)
+    def new_context(self, locale, offline_copy="block"):
+        context = self.browser.new_context(locale=locale, service_workers=offline_copy)
         self.addCleanup(context.close)
         context.route("**/*", self.github)
         return context
@@ -456,14 +460,15 @@ class TestPage(unittest.TestCase):
 
     def paste(self, line, page=None):
         page = page or self.page
-        if not page.locator("#more-line").is_visible():
-            page.locator("#more summary").click()
+        if not page.url.endswith("details.html"):
+            page.locator("#more a").click()
         page.locator("#more-line").fill(line)
         page.locator("#more-form button[type=submit]").click()
 
     def test_more_stats_come_from_the_pasted_line_and_go_nowhere(self):
-        expect(self.page.locator("#more-line")).to_be_hidden()  # only for people who open it
-        before = len(self.github.calls)
+        self.page.locator("#more a").click()
+        expect(self.page.locator("#more-line")).to_be_visible()
+        self.github.calls.clear()
         # The way it looks when a narrow terminal broke the line and the command was copied along
         self.paste('gh api graphql -f query="{viewer{login}}" --jq "{login}|tojson"\n' + MORE.replace('"hidden"', '"hid\nden"'))
         text = lambda name: self.page.locator(f"#more-{name}")  # noqa: E731
@@ -473,10 +478,82 @@ class TestPage(unittest.TestCase):
             expect(text(name)).to_have_text(value)
         expect(text("scope")).to_be_hidden()
         expect(text("hidden")).to_be_hidden()
-        self.assertEqual(self.github.calls[before:], [])
+        expect(text("capped")).to_be_hidden()
+        self.assertEqual(self.github.calls, [])
         stored = self.page.evaluate("JSON.stringify([localStorage, sessionStorage, document.cookie, location.href])")
         self.assertNotIn("octocat", stored)
         self.assertEqual(self.page.errors, [])
+
+    def test_saved_stats_open_without_internet(self):
+        for locale, number in (("en-US", "1,900"), ("vi-VN", "1.900")):
+            with self.subTest(locale=locale):
+                context = self.new_context(locale, "allow")
+                page = self.open(context=context)  # one visit while online, and not even to the stats
+                page.evaluate("navigator.serviceWorker.ready.then(() => {})")
+                context.set_offline(True)
+                page.goto(self.url + "?user=octocat")
+                expect(page.locator("#status")).to_contain_text("offline" if locale == "en-US" else "ngoại tuyến")
+                self.paste(MORE, page)
+                expect(page.locator("#more-commits-public")).to_have_text(number)
+                page.reload()  # straight to the stats, too
+                self.paste(MORE, page)
+                expect(page.locator("#more-commits-public")).to_have_text(number)
+                self.assertEqual(page.errors, [])
+                context.set_offline(False)
+
+    def test_online_pages_are_never_the_old_copy(self):
+        context = self.new_context("en-US", "allow")
+        page = self.open(context=context)
+        page.evaluate("navigator.serviceWorker.ready.then(() => {})")
+        page.evaluate("""async () => { const kept = await caches.open("rank-preview");
+            await kept.put(location.href, new Response("old", { headers: { "content-type": "text/html" } })); }""")
+        page.goto(self.url + "?user=octocat")
+        expect(page.locator("h1")).to_have_text("What's your README rank?")
+        self.assertNotIn("octocat", str(page.evaluate("caches.open('rank-preview').then((kept) => kept.keys()).then((all) => all.map((one) => one.url))")))
+
+    def test_garbled_lines_never_break_the_details_page(self):
+        self.page.locator("#more a").click()
+        expect(self.page.locator("#more-line")).to_be_visible()
+        dice = random.Random(24)
+        lines = ["{" * 100_000, '{"' * 100_000, MORE + "x" * 1_000_000, "null", "[]", '{"login":null}', MORE * 2]
+        for _ in range(600):
+            line = list(MORE)
+            for _ in range(dice.randint(1, 4)):
+                at = dice.randrange(len(line))
+                line[at:at + dice.randint(0, 3)] = dice.choice(["", "0", "9" * 20, "-", '"', "[", "]", "null", ".5", "1e999", "<b>", "\n", "\u202e"])
+            lines.append("".join(line))
+        shown = self.page.evaluate("""(lines) => lines.map((line) => {
+            document.getElementById("more-line").value = line;
+            document.getElementById("more-form").requestSubmit();
+            const result = document.getElementById("more-result");
+            return result.hidden ? null : result.innerText;
+        })""", lines)
+        self.assertEqual(self.page.errors, [])
+        good = [text for text in shown if text]
+        self.assertGreater(len(good), 10)
+        self.assertGreater(len(shown) - len(good), 100)
+        for text in good:
+            name, numbers = text.split("\n", 1)
+            self.assertNotIn(name, ("@", "@undefined", "@null"))
+            self.assertNotRegex(numbers, "NaN|undefined|Invalid|null|-\\d|∞")
+
+    def test_more_stats_admit_when_the_split_is_incomplete(self):
+        self.paste(MORE.replace("false", "true"))
+        expect(self.page.locator("#more-capped")).to_contain_text("some private work may be counted as public")
+
+    def test_the_browser_keeps_the_details_page_from_sending_anything(self):
+        loaded = []
+        self.page.locator("#more a").click()
+        expect(self.page.locator("#more-line")).to_be_visible()
+        self.page.on("request", lambda request: loaded.append(request.url))
+        self.page.reload()
+        self.assertEqual([url for url in loaded if not url.startswith((self.url, "data:"))], [])  # no outside code
+        self.github.calls.clear()
+        for leak in ("fetch('https://api.github.com/users/x')", "new Promise((ok, no) => Object.assign(new Image(), { onload: ok, onerror: no, src: 'https://api.github.com/users/x' }))",
+                     "import('https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs')"):
+            with self.subTest(leak=leak[:12]):
+                self.assertTrue(self.page.evaluate(f"() => {leak}.then(() => false, () => true)"))
+        self.assertEqual(self.github.calls, [])
 
     def test_more_stats_without_private_details_say_what_to_do(self):
         self.paste(re.sub(r"(commits|pulls|reviews)(\":\[\d+),\d+", r"\1\2,0", MORE).replace('"hidden":0', '"hidden":13'))
@@ -506,8 +583,9 @@ class TestPage(unittest.TestCase):
                 expect(self.page.locator("#more-status")).to_contain_text("Never paste a token into a website")
 
     def test_copy_gives_exactly_the_command_on_the_page(self):
+        self.page.locator("#more a").click()
+        expect(self.page.locator("#more-copy")).to_be_visible()
         self.page.evaluate("navigator.clipboard.writeText = async (text) => { window.copied = text; }")
-        self.page.locator("#more summary").click()
         self.page.locator("#more-copy").click()
         expect(self.page.locator("#more-copy")).to_have_text("Copied")
         self.assertEqual(self.page.evaluate("copied"), self.page.locator("#more-command").text_content())
@@ -774,11 +852,30 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#grade")).to_contain_text(f"Rank {pa.readme_rank(*COUNTS)},")
 
     def test_bad_names_never_reach_github(self):
-        for name in ("<img src=x>", "a/../b", "-dash", "a" * 40):
+        for name in ("<img src=x>", "a/../b", "-dash", "a" * 40, "octo cat", "octo_cat", "đức", "🐾", "@", "a?b=c", "octocat%00", "octocat\u200b"):
             with self.subTest(name=name):
                 self.look_up(name)
                 expect(self.page.locator("#status")).to_contain_text("letters, numbers and hyphens")
         self.assertEqual(self.github.github_calls(), [])
+
+    def test_unknown_user_after_a_real_one_leaves_nothing_behind(self):
+        self.github.uses = 7
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(self.page.locator("#status")).to_contain_text("README rank")
+        counted = lambda: sum("abacus" in url for url in self.github.calls)  # noqa: E731
+        before = counted()
+        for name in ("nobody-here", "a" * 39, "0"):
+            with self.subTest(name=name):
+                self.github.status = 404
+                self.look_up(name)
+                expect(self.page.locator("#status")).to_contain_text("No GitHub user has that name")
+                expect(self.page.locator("#result")).to_be_hidden()  # octocat's cards under that message would mislead
+                expect(self.page.locator("#go")).to_be_enabled()
+        self.assertEqual(counted(), before)  # only real ones count
+        self.github.status = 200
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible()
 
     def test_unknown_users_and_organizations_are_explained(self):
         self.github.status = 404
