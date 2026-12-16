@@ -57,17 +57,14 @@ def label(x, y, value, style="", anchor="start", max_width=None):
             f'{escape(str(value))}</text>')
 
 
-def save(filename, title, body, height, gradient=("#153f78", "#55328b"), always_dark=False):
+def save(filename, title, body, height, gradient=("#153f78", "#55328b")):
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="{height}" '
            f'viewBox="0 0 480 {height}" role="img"><title>{escape(str(title))}</title>',
            f'<style>{STYLE}</style>',
            '<defs><linearGradient id="ink" x2="1" y2="1" gradientUnits="objectBoundingBox">'
            f'<stop stop-color="{gradient[0]}"/><stop offset="1" stop-color="{gradient[1]}"/></linearGradient></defs>',
            f'<rect class="surface" width="480" height="{height}" rx="14"/>', *body, '</svg>']
-    text = "\n".join(svg) + "\n"
-    if always_dark:
-        text = text.replace("@media (prefers-color-scheme: dark)", "@media all")
-    Path("images", filename).write_bytes(text.encode())
+    Path("images", filename).write_bytes(("\n".join(svg) + "\n").encode())
 
 
 def shown_top(score, target):
@@ -328,30 +325,55 @@ RAINBOW = {"light": ("#b91c1c", "#c2410c", "#b45309", "#15803d", "#1d4ed8", "#7e
            "dark": ("#f87171", "#fb923c", "#fbbf24", "#4ade80", "#60a5fa", "#c084fc")}
 
 
-# The hidden card: S with "Top 0.00%". It's dark in both themes, so only these colours need to be readable.
-SUMMIT = ("#0a0618", "#150c2b", "#2a1d4d")  # card, footer strip, bar track
-SUMMIT_GLOW = .3  # strength of the coloured light behind the text
-SUMMIT_NEON = ("#ffe45e", "#5cf2ff", "#7dff9b", "#ff8ad8", "#c9a2ff", "#ffb26b")  # one per stat, as in RANK_LEVERS
+# The hidden card: S with "Top 0.00%". Night in dark mode, a bright morning in light mode.
+CONQUEROR = "Conqueror"
+SUMMIT = {
+    "light": {"card": "#fdfbff", "strip": "#f6f0ff", "track": "#e9defa", "line": "#b9a3e3", "dots": "#a45cff", "sign": "#1f2328", "comet": "#4c1d95",
+              "ink": ("#5b21b6", "#b5179e"), "lit": "#7b2cff66", "glow": .16,
+              "neon": ("#855600", "#0b6b85", "#126b34", "#be185d", "#7e22ce", "#b03608")},
+    "dark": {"card": "#0a0618", "strip": "#150c2b", "track": "#2a1d4d", "line": "#4c3a80", "dots": "#ffffff", "sign": "#ffffff", "comet": "#ffffff",
+             "ink": ("#1b0638", "#5b1a8f"), "lit": "#ffffff55", "glow": .3,
+             "neon": ("#ffe45e", "#5cf2ff", "#7dff9b", "#ff8ad8", "#c9a2ff", "#ffb26b")},
+}  # neon: one per stat, in the order of RANK_LEVERS
+PRISM = ("#ff2bd6", "#ffb300", "#faff5c", "#2bffb1", "#00d9ff", "#a45cff", "#ff2bd6")
+
+
+def conquered(rank, counts):
+    return bool(counts) and rank == "S" and rank_score(*counts) <= TOP_ZERO
+
+
+def tier(rank, counts=None):
+    return CONQUEROR if conquered(rank, counts) else TIERS.get(rank, "unranked")
+
+
+def summit_style(theme):
+    look = SUMMIT[theme]
+    # The big 100% runs through the readable colours; everything else may use the loud ones
+    digits = [look["neon"][i] for i in (3, 5, 0, 2, 1, 4, 3)]
+    return (f'.surface {{ fill: {look["card"]} }} .stat-strip {{ fill: {look["strip"]}; stroke: {look["line"]} }} '
+            f'.track, .bar-track {{ fill: {look["track"]} }} .bar-track, .divider {{ stroke: {look["line"]} }} '
+            f'.dot {{ fill: {look["dots"]} }} .summit {{ fill: {look["sign"]} }} .comet {{ stroke: {look["comet"]} }} .glow {{ stop-opacity: {look["glow"]} }} '
+            f'.lit {{ filter: drop-shadow(0 0 3px {look["lit"]}) }} '
+            f'#ink stop:first-child {{ stop-color: {look["ink"][0]} }} #ink stop:last-child {{ stop-color: {look["ink"][1]} }} ' +
+            " ".join(f".d{i} {{ stop-color: {colour} }}" for i, colour in enumerate(digits)) + " " +
+            " ".join(f".t{i} {{ fill: {colour} }}" for i, colour in enumerate(look["neon"])))
 
 
 def summit_back(height):
-    """Goes behind everything: the night sky, its glow, and the colours and moves the rest of the card uses."""
-    card, strip, track = SUMMIT
-    loop = ("#ff2bd6", "#ffb300", "#faff5c", "#2bffb1", "#00d9ff", "#a45cff", "#ff2bd6")
-    stops = "".join(f'<stop offset="{i / 6:.3f}" stop-color="{colour}"/>' for i, colour in enumerate(loop))
-    glow = lambda name, colour: (f'<radialGradient id="{name}"><stop stop-color="{colour}" stop-opacity="{SUMMIT_GLOW}"/>'
+    """Goes behind everything: the sky, its glow, and the colours and moves the rest of the card uses."""
+    prism = lambda name, stop: (f'<linearGradient id="{name}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="172" y2="0" '
+                                'spreadMethod="repeat">' +
+                                "".join(f'<stop offset="{i / 6:.3f}" {stop(i)}/>' for i in range(7)) + '</linearGradient>')
+    glow = lambda name, colour: (f'<radialGradient id="{name}"><stop class="glow" stop-color="{colour}"/>'
                                  f'<stop offset="1" stop-color="{colour}" stop-opacity="0"/></radialGradient>')
-    stars = "".join(f'<circle cx="{(i * 137 + 23) % 470 + 5}" cy="{96 + i * 89 % (height - 110)}" r="{.6 + i % 3 * .35:.2f}" '
-                    f'fill="#fff" opacity="{.25 + i % 4 * .12:.2f}"/>' for i in range(46))
-    return [f'<defs><linearGradient id="prism" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="172" y2="0" spreadMethod="repeat">'
-            f'{stops}</linearGradient>{glow("glow-a", "#ff2bd6")}{glow("glow-b", "#00d9ff")}{glow("glow-c", "#7b2cff")}'
+    stars = "".join(f'<circle class="dot" cx="{(i * 137 + 23) % 470 + 5}" cy="{96 + i * 89 % (height - 110)}" '
+                    f'r="{.6 + i % 3 * .35:.2f}" opacity="{.25 + i % 4 * .12:.2f}"/>' for i in range(46))
+    return ['<defs>' + prism("prism", lambda i: f'stop-color="{PRISM[i]}"') + prism("digits", lambda i: f'class="d{i}"') +
+            glow("glow-a", "#ff2bd6") + glow("glow-b", "#00d9ff") + glow("glow-c", "#7b2cff") +
             '<linearGradient id="peak" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".5"/>'
             '<stop offset=".7" stop-color="#7b2cff" stop-opacity=".12"/></linearGradient></defs>',
-            f'<style>.surface {{ fill: {card} }} .stat-strip {{ fill: {strip}; stroke: #4c3a80 }} .track {{ fill: {track} }} '
-            f'.bar-track {{ fill: {track}; stroke: #8f7fc4 }} .divider {{ stroke: #3a2b66 }} '
-            '.score { fill: url(#prism) } .lit { filter: drop-shadow(0 0 3px #ffffff55) } '
-            '.summit { font-weight: 650; fill: #fff } .sweep { opacity: .45 } ' +
-            "".join(f".t{i} {{ fill: {colour} }} " for i, colour in enumerate(SUMMIT_NEON)) +
+            f'<style>{summit_style("light")} .score {{ fill: url(#digits) }} .summit {{ font-weight: 650 }} .sweep {{ opacity: .45 }} '
+            f'.crown {{ fill: #ffe45e }} @media (prefers-color-scheme: dark) {{ {summit_style("dark")} }} '
             '@media (prefers-reduced-motion: no-preference) { '
             '.flow { animation: flow 3s linear infinite } @keyframes flow { from { transform: translateX(-172px) } } '
             '.comet { animation: comet 7s linear infinite } @keyframes comet { to { stroke-dashoffset: -100 } } '
@@ -390,9 +412,10 @@ def summit_panel(body, y, counts):
                  label(376, y + 134, "Top 0.00%", "meta", "middle")])
     for i, (_, plural, index) in enumerate(RANK_LEVERS):
         text, line = f"{compact_number(counts[index])} {plural}", y + 64 + 19 * i
-        body.append(f'<path class="t{i}" transform="translate(18,{line - 11})" aria-hidden="true" '
+        # The rank page makes each of these dance (ignition.js)
+        body.append(f'<g class="dance"><path class="t{i}" transform="translate(18,{line - 11})" aria-hidden="true" '
                     'd="M6 0l1.8 4.1 4.2.4-3.2 2.9 1 4.3L6 9.4 2.2 11.7l1-4.3L0 4.5l4.2-.4z"/>')
-        body.append(label(37, line, text, f"comparison t{i}", max_width=_fit_width(text, 15, 245)))
+        body.append(label(37, line, text, f"comparison t{i}", max_width=_fit_width(text, 15, 245)) + '</g>')
     body.append(label(18, y + 180, "Nothing left to climb. Go touch grass", "meta"))
     return y + 192, ", top 0.00% reached"
 
@@ -458,7 +481,7 @@ def rank_panel(body, y, rank, counts):
     index = grades.index(rank)
     score = rank_score(*counts)
     upper, (target, upcoming) = RANK_LEVELS[index][0], RANK_LEVELS[index - 1] if index else (TOP_ZERO, None)
-    if not upcoming and score <= target:
+    if conquered(rank, counts):
         return summit_panel(body, y, counts)
     within = min(max((upper - score) / (upper - target), 0), 1)
     progress = min(99, math.floor(100 * within + 0.5))  # rounds .5 up, but never claims 100% before it flips
@@ -572,11 +595,12 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         if day == today - timedelta(days=1) or (day == today and count):
             current = run
     gradient, accent, badge, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"])
-    summit = rank == "S" and counts and rank_score(*counts) <= TOP_ZERO
-    body = banner("MYTHIC  ·  EVERY STAT CONQUERED" if summit else
-                  f"GITHUB README RANK  ·  {TIERS.get(rank, 'UNRANKED').upper()}", f"Grade {rank}", accent)
+    summit = conquered(rank, counts)
+    body = banner(f"{CONQUEROR.upper()}  ·  EVERY STAT MAXED" if summit else
+                  f"GITHUB README RANK  ·  {tier(rank).upper()}", f"Grade {rank}", accent)
     if summit:
         body[1] = summit_peaks()
+        body[3] = body[3].replace("</text>", '<tspan class="crown"> ★</tspan></text>')
     total_str = f"{total:,}" if total < 10**15 else compact_number(total, threshold=10**15)
     headline = f"{total_str} contributions since {joined.day} {joined:%b %Y}"
     body.append(label(18, 116, headline, "name", max_width=_fit_width(headline, 17, 444)))
@@ -698,10 +722,10 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         comet = (f'<rect x="1.5" y="1.5" width="477" height="{card_height - 3}" rx="13" fill="none" stroke-linecap="round" '
                  'pathLength="100" ')
         body.append(f'<g class="fx" aria-hidden="true">{comet}stroke="url(#prism)" stroke-width="3"/>'
-                    f'{comet}stroke="#fff" stroke-width="3" stroke-dasharray="5 45" class="comet lit"/></g>')
-    save("metrics-activity.svg", f"README rank {rank} ({TIERS.get(rank, 'unranked')}){progress_note}, "
+                    f'{comet}stroke-width="3" stroke-dasharray="5 45" class="comet lit"/></g>')
+    save("metrics-activity.svg", f"README rank {rank} ({tier(rank, counts)}){progress_note}, "
          f"current streak {current} days, best {longest} days, {avg_title} contributions a day",
-         body, card_height, ("#1b0638", "#5b1a8f") if summit else gradient, always_dark=bool(summit))
+         body, card_height, gradient)
 
 
 def waka_data(endpoint, token):

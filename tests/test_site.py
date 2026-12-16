@@ -212,6 +212,7 @@ class FakeGitHub:
         self.user = {"login": "octocat", "type": "User", "created_at": "2024-01-25T18:44:36Z", "public_repos": 2, "followers": 30}
         self.left = {"core": 58, "commits": 9, "issues": 7}
         self.xp = 5000
+        self.search, self.stars = None, [5, 7]
         self.calendar, self.pet, self.commits = True, True, {"total_count": COUNTS[0], "incomplete_results": False}
         self.uses, self.published = None, False  # no counter yet, and none of the README's own cards
         self.partial = False  # issue, PR and review searches that gave up early
@@ -257,12 +258,14 @@ class FakeGitHub:
         if "pet.json" in url:
             return self.reply(route, pet.NEW_PET | {"xp": self.xp}) if self.pet else route.abort()
         if "/search/commits" in url:
-            return self.reply(route, self.commits, "commits")
+            return self.reply(route, self.commits | ({"total_count": self.search["commits"]} if self.search else {}), "commits")
         if "/search/issues" in url:
             count = COUNTS[3] if "reviewed-by" in url else COUNTS[1] if "type:pr" in url else COUNTS[2]
+            if self.search:
+                count = self.search["reviews" if "reviewed-by" in url else "prs" if "type:pr" in url else "issues"]
             return self.reply(route, {"total_count": count, "incomplete_results": self.partial}, "issues")
         if "/repos" in url:
-            return self.reply(route, [{"stargazers_count": 5}, {"stargazers_count": 7}], "core")
+            return self.reply(route, [{"stargazers_count": count} for count in self.stars], "core")
         if "api.github.com/users/" in url:
             return self.reply(route, self.user, "core")
         return route.abort()
@@ -393,6 +396,40 @@ class TestPage(unittest.TestCase):
         calm.wait_for_timeout(300)
         self.assertEqual(calm.locator(".dash > div").count(), 0)  # only the cards themselves, no show on top
         self.assertEqual(calm.evaluate("[...shown]"), [pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS))])
+
+    def test_a_conquerors_numbers_dance_forever(self):
+        self.github.search = {"commits": 239426, "prs": 2582, "issues": 4719, "reviews": 4539}
+        self.github.stars, self.github.user["followers"] = [1091240], 84781
+        page = self.open("?user=octocat", self.new_context("fr-FR"))
+        self.wait_until(page, "document.querySelector('#card ~ div') && !document.querySelector('#pet ~ div')")
+        expect(page.locator("#grade")).to_have_text("Rang S, Conquérant")
+        rows = page.evaluate("""() => new Promise((done) => {
+            const texts = [...document.querySelector("#card ~ div").shadowRoot.querySelectorAll(".dance text")];
+            const seen = texts.map(() => new Set()), start = performance.now();
+            const look = () => {
+              texts.forEach((text, i) => seen[i].add(text.textContent));
+              if (performance.now() - start < 6000) requestAnimationFrame(look); else done(seen.map((all) => [...all]));
+            };
+            look();
+        })""")
+        plain = lambda text: re.sub(r"\s", " ", text)
+        for shown, real in zip(rows, ("1 091 240 étoiles", "2 582 PR", "239 426 commits", "4 719 issues", "4 539 revues", "84 781 abonnés")):
+            self.assertIn(real, map(plain, shown))  # it stops at the real number every time
+            self.assertGreater(len(shown), 20)
+        self.assertEqual(plain(page.locator("#n-stars").text_content()), "1 091 240")  # and the page's own list stays still
+        # Looking up someone else ends the party
+        self.github.stars = [5]
+        page.locator("#user").fill("hubot")
+        page.locator("#go").click()
+        self.wait_until(page, "!document.querySelector('.dash > div')")
+        # Nobody has to watch it
+        self.github.stars = [1091240]
+        calm = self.context.new_page()
+        calm.emulate_media(reduced_motion="reduce")
+        calm.goto(self.url + "?user=octocat")
+        expect(calm.locator("#grade")).to_have_text("Rank S, Conqueror", timeout=90_000)
+        self.assertEqual(calm.locator(".dash > div").count(), 0)
+        self.assertEqual(page.errors, [])
 
     def test_gauge_sweeps_and_numbers_roll_to_the_real_ones(self):
         page = self.open(context=self.new_context("zh-CN"))  # its date comes before the count

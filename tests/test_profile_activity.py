@@ -444,12 +444,15 @@ class TestFormattingAndRank(unittest.TestCase):
 
         conquered = (239426, 2582, 4719, 4539, 1091240, 84781)  # @sindresorhus in December 2026
         root, svg_text = card(*conquered)
-        for text in ("MYTHIC  ·  EVERY STAT CONQUERED", "Grade S", "Top 0.00% reached", "100%", "Top 0.00%", "1,091,240 stars",
+        for text in ("CONQUEROR  ·  EVERY STAT MAXED", "Top 0.00% reached", "100%", "Top 0.00%", "1,091,240 stars",
                      "2,582 PRs", "239,426 commits", "4,719 issues", "4,539 reviews", "84,781 followers"):
             self.assertIn(f">{text}<", svg_text)
         self.assertNotIn("illion", svg_text)
         self.assertIn("top 0.00% reached", root.findtext("{http://www.w3.org/2000/svg}title"))
-        self.assertNotIn("prefers-color-scheme", svg_text)  # dark in both themes
+        self.assertIn(">Grade S<tspan class=\"crown\"> ★</tspan><", svg_text)
+        self.assertIn("(Conqueror)", svg_text)
+        self.assertNotIn("mythic", svg_text.lower())
+        self.assertEqual(svg_text.count('<g class="dance">'), 6)
         # Everything that moves waits for someone who doesn't mind; mythic()'s own sweep is tested above
         still, moving = svg_text.split("@media (prefers-reduced-motion: no-preference)")
         self.assertNotIn("animation:", still)
@@ -461,8 +464,8 @@ class TestFormattingAndRank(unittest.TestCase):
         need = pa.rank_needs((10**9,) * 4 + (0, 10**9), 4, pa.TOP_ZERO)
         for stars, opened in ((need, True), (need - 1, False)):
             svg_text = card(*(10**9,) * 4, stars, 10**9)[1]
-            self.assertEqual(("CONQUERED" in svg_text, ">Top 0.00%<" in svg_text), (opened, opened))
-        self.assertIn("CONQUERED", card(*(10**3000,) * 6)[1])
+            self.assertEqual(("CONQUEROR" in svg_text, ">Top 0.00%<" in svg_text), (opened, opened))
+        self.assertIn("CONQUEROR", card(*(10**3000,) * 6)[1])
 
     def test_rank_needs_outliers(self):
         zero = (0,) * 6
@@ -582,12 +585,16 @@ class TestRankStreakRendering(unittest.TestCase):
         self.assertGreaterEqual(contrast("#b2becb", "#161b22"), 4.5)  # .capped dark
         for colour, card in zip(pa.BEYOND, ("#f6f8fa", "#161b22")):
             self.assertGreaterEqual(contrast(colour, card), 4.5)
-        # The hidden card, also where its pink, blue and violet glows are at their brightest
-        for glow in (None, "#ff2bd6", "#00d9ff", "#7b2cff"):
-            card = pa.mix(pa.SUMMIT[0], glow, pa.SUMMIT_GLOW) if glow else pa.SUMMIT[0]
-            for colour in (*pa.SUMMIT_NEON, "#f0f6fc", "#b2becb"):
-                self.assertGreaterEqual(contrast(colour, card), 4.5)
-        self.assertGreaterEqual(contrast("#b2becb", pa.SUMMIT[1]), 4.5)
+        # The hidden card in both themes, also where its pink, blue and violet glows are at their brightest
+        for look, text, muted in ((pa.SUMMIT["light"], "#1f2328", "#59636e"), (pa.SUMMIT["dark"], "#f0f6fc", "#b2becb")):
+            for glow in (None, "#ff2bd6", "#00d9ff", "#7b2cff"):
+                card = pa.mix(look["card"], glow, look["glow"]) if glow else look["card"]
+                for colour in (*look["neon"], look["sign"], text, muted):
+                    with self.subTest(card=card, colour=colour):
+                        self.assertGreaterEqual(contrast(colour, card), 4.5)
+            self.assertGreaterEqual(contrast(muted, look["strip"]), 4.5)
+            self.assertGreaterEqual(contrast("#e3eeff", look["ink"][0]), 4.5)  # banner kicker
+            self.assertGreaterEqual(contrast("#ffffff", look["ink"][1]), 4.5)
 
     def test_unknown_rank_falls_back_to_jade(self):
         today = date(2026, 4, 6)
