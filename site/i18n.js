@@ -84,7 +84,7 @@ export function translate(root) {
   let changed = false;
   while (walker.nextNode()) {
     const node = walker.currentNode;
-    if (node.parentElement.closest("style, script, noscript")) continue;
+    if (node.parentElement.closest("style, script, noscript, code")) continue;
     const text = tr(node.data);
     if (text !== node.data) { node.data = text; changed = true; }
   }
