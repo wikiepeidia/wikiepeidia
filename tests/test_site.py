@@ -110,9 +110,10 @@ class TestPreview(unittest.TestCase):
         self.assertEqual(result["counts"][0], f"{sum(count for _, count in DAYS):,}")
         self.assertIn("estimate", result["notes"][0])
 
-    def test_missing_calendar_gives_no_card_instead_of_a_false_streak(self):
+    def test_missing_calendar_gives_a_card_without_a_false_streak(self):
         result = self.preview(days=None)
-        self.assertIsNone(result["card"])
+        self.assertIn("Didn&#x27;t load. Try again", result["card"])
+        self.assertNotIn(" days", result["card"])
         self.assertEqual(result["rank"], pa.readme_rank(*COUNTS))
         self.assertTrue(any("daily contribution" in note for note in result["notes"]))
 
@@ -475,11 +476,9 @@ class TestPage(unittest.TestCase):
         calm.goto(self.url + "?user=octocat")
         expect(calm.locator("#grade")).to_have_text("Rank S, Conqueror", timeout=90_000)
         self.assertEqual(calm.locator(".dash > div").count(), 0)
-        # No daily data, so no card to dance on
-        self.github.calendar = False
+        self.github.calendar = False  # it dances without a streak too
         bare = self.open("?user=octocat")
-        self.wait_until(bare, "document.querySelector('#pet ~ div')")
-        self.wait_until(bare, "!document.querySelector('.dash > div')")
+        self.wait_until(bare, "document.querySelector('#card ~ div')?.shadowRoot.querySelector('.dance')")
         self.assertEqual(page.errors + bare.errors, [])
 
     def test_gauge_sweeps_and_numbers_roll_to_the_real_ones(self):
@@ -1032,6 +1031,10 @@ class TestPage(unittest.TestCase):
                            (239426, 2582, 4719, 4539, 1091240, 84781)):
                 pa.render_rank_streak(histories[1], joined, TODAY, "S", counts)
                 cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
+            # A box of four with two rates, and no daily history
+            for counts in ((2189, 1952, 44, 239, 448, 136), (2000, 100, 50, 20, 200, 40)):
+                pa.render_rank_streak(None, joined, TODAY, pa.readme_rank(*counts), counts)
+                cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
             # Every line of the streak pill, in the pill it gets
             for line in STREAK_LINES:
                 with patch.object(pa, "streak_status", return_value=line.format(n="12" if "years" in line else "123")):
@@ -1091,7 +1094,7 @@ class TestPage(unittest.TestCase):
         self.github.calendar = False
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
-        expect(self.page.locator("#card")).to_be_hidden()
+        expect(self.page.locator("#card")).to_be_visible()
         expect(self.page.locator("#notes")).to_contain_text("daily contribution data didn't load")
         expect(self.page.locator("#grade")).to_contain_text(f"Rank {pa.readme_rank(*COUNTS)},")
 
@@ -1176,6 +1179,78 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#who")).to_have_text("@octocat", timeout=90_000)
         expect(self.page.locator("#notes")).to_have_text("@oldcat doesn't exist any more. GitHub sends its old links to @octocat.")
         self.assertTrue(self.page.url.endswith("?user=octocat"))
+        calls = len(self.github.github_calls())
+        self.page.reload()  # the address has the new name now, and the answer is saved under both
+        expect(self.page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        expect(self.page.locator("#notes")).to_be_empty()
+        self.assertEqual(len(self.github.github_calls()), calls)
+
+    def history(self, answer):
+        """Every request for the daily history goes to answer(route, year or "", how many came before it)."""
+        asked = []
+        def handle(route):
+            year = route.request.url.partition("?y=")[2]
+            asked.append(year)
+            answer(route, year, asked.count(year) - 1)
+        self.page.route(re.compile("jogruber"), handle)
+        return asked
+
+    def test_one_lost_year_is_asked_for_again(self):
+        lost = str(date.today().year - 1)
+        self.history(lambda route, year, before: route.fulfill(status=504, headers={"access-control-allow-origin": "*"}, json={}) if not year
+                     else route.abort("connectionreset") if year == lost and not before else route.fallback())
+        self.look_up("octocat")
+        expect(self.page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        expect(self.page.locator("#notes")).to_be_empty()
+
+    def test_blocked_history_service_is_asked_once(self):
+        asked = self.history(lambda route, year, before: route.abort())  # an ad blocker, say
+        self.look_up("octocat")
+        expect(self.page.locator("#notes")).to_contain_text("daily contribution data didn't load", timeout=90_000)
+        self.assertEqual(asked, [""])
+
+    def test_hanging_history_service_goes_year_by_year(self):
+        self.page.add_init_script("const timeout = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (ms) => timeout(ms / 10);")
+        self.page.reload()
+        self.history(lambda route, year, before: route.fallback() if year else None)
+        self.look_up("octocat")
+        expect(self.page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        expect(self.page.locator("#notes")).to_be_empty()
+
+    def test_history_that_cannot_be_complete_any_more_stops_at_once(self):
+        self.github.user["created_at"] = "2008-01-01T00:00:00Z"
+        # 404: the service will never have them
+        asked = self.history(lambda route, year, before: route.fulfill(status=404 if year else 504, headers={"access-control-allow-origin": "*"}, json={}))
+        self.look_up("octocat")
+        expect(self.page.locator("#notes")).to_contain_text("daily contribution data didn't load", timeout=90_000)
+        self.assertLessEqual(len(asked), 5)
+
+    def test_hidden_account_counts_the_same_where_commits_are_refused(self):
+        self.github.refuse_commits = True
+        self.page.route(re.compile("search/issues"), lambda route: route.fulfill(status=422, headers={"access-control-allow-origin": "*"}, json={}))
+        self.look_up("octocat")
+        expect(self.page.locator("#n-commits")).to_have_text("0", timeout=90_000)
+        expect(self.page.locator("#notes")).to_have_text(re.compile("^GitHub hides this account from search[^.]*\\.$"))
+
+    def test_only_counts_roll_not_the_date(self):
+        self.github.calendar = False
+        self.page.evaluate("""() => { window.seen = new Set();
+            const look = () => { const line = document.querySelector("#card ~ div")?.shadowRoot.querySelector(".date"); if (line) seen.add(line.textContent); requestAnimationFrame(look); };
+            look(); }""")
+        self.look_up("octocat")
+        self.wait_until(self.page, "window.seen.size")
+        self.page.wait_for_timeout(1000)
+        self.assertEqual(self.page.evaluate("[...seen]"), ["On GitHub since 25 Jan 2024"])
+
+    def test_millions_of_something_in_french_and_portuguese(self):
+        for locale, texts in (("fr-FR", ["1 revue vaut plus que 24,3 millions d'étoiles", "+1,2 million d'étoiles", "1 issue vaut plus que 109,7 milliards de PR", "+12 étoiles",
+                                         "1 issue vaut plus que 21,9 Decillion revues"]),
+                              ("pt-PT", ["1 revisão vale mais que 24,3 milhões de estrelas", "+1,2 milhões de estrelas", "1 issue vale mais que 109,7 mil milhões de PRs", "+12 estrelas",
+                                         "1 issue vale mais que 21,9 Decillion revisões"])):
+            page = self.open(context=self.new_context(locale))
+            said = page.evaluate("""async (texts) => { const { tr } = await import("./i18n.js"); return texts.map(tr); }""",
+                                 ["1 review beats 24.3 Million stars", "+1.2 Million stars", "1 issue beats 109.7 Billion PRs", "+12 stars", "1 issue beats 21.9 Decillion reviews"])
+            self.assertEqual([text.replace("\u00a0", " ").replace("\u202f", " ") for text in said], texts)
 
     def test_bad_names_never_reach_github(self):
         for name in ("<img src=x>", "a/../b", "-dash", "a" * 40, "octo cat", "octo_cat", "đức", "🐾", "@", "a?b=c", "octocat%00", "octocat\u200b"):

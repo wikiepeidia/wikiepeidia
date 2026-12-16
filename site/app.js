@@ -144,8 +144,9 @@ async function calendar(login, since, slow) {
       const response = await fetch(DAYS_API + login + query, { signal: AbortSignal.timeout(30_000) });
       if (response.ok) return (await response.json()).contributions?.map((day) => [day.date, day.count]) ?? null;
       return response.status >= 500 || response.status === 429 ? "later" : null;
-    } catch {
-      return null;
+    } catch (error) {
+      // Too slow counts as busy, and one year's lost request is worth another; but a service that's blocked never answers
+      return navigator.onLine && (query || error.name === "TimeoutError") ? "later" : null;
     }
   };
   const whole = await ask();
@@ -161,6 +162,7 @@ async function calendar(login, since, slow) {
         days = await ask(`?y=${year}`);
       }
       found.push(days);
+      if (!Array.isArray(days)) years.length = 0;  // it can't be complete any more
     }
   }));
   return found.every(Array.isArray) ? found.flat() : null;  // a missing year would break the streaks
@@ -206,7 +208,8 @@ async function lookup(name, say) {
   const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
   const search = (query, kind = "issues", more) => github(`search/${kind}?q=${query}&per_page=1`, { none: 422, ...more });  // 422: GitHub keeps this account out of search
   const failed = (error) => ({ error });  // one search that fails doesn't cost the rest
-  const [commits, prs, issues, reviews, starred, days] = await Promise.all([
+  const daily = history(login, user.created_at);
+  const [commits, prs, issues, reviews, starred] = await Promise.all([
     // GitHub's gateway turns some browsers away from this search only, with an answer the page isn't even allowed to
     // read. Waiting doesn't help, and the commits can be worked out from the daily contributions.
     search(`author:${login}`, "commits", { pauses: [0] }).catch(failed),
@@ -214,9 +217,9 @@ async function lookup(name, say) {
     search(`author:${login}+type:issue`).catch(failed),
     search(`reviewed-by:${login}+type:pr+updated:>=${yearAgo}`).catch(failed),  // the README counts the past year's reviews
     stars(login, Math.ceil(user.public_repos / 100)),
-    history(login, user.created_at),
   ]);
   if ([prs, issues, reviews].every((result) => result?.error)) throw prs.error;
+  const days = await daily;
   const found = [commits, prs, issues, reviews];
   const counts = [...found.map((result) => result?.error ? null : result?.total_count ?? 0), starred.count, user.followers];
   const missing = counts.map((count) => count === null);
@@ -224,13 +227,12 @@ async function lookup(name, say) {
   else if (commits?.incomplete_results) missing[0] = true;  // nonsense, with nothing to check it against
   const data = {
     login,
-    renamed: login.toLowerCase() !== name.toLowerCase(),
     created_at: user.created_at,
     today: new Date().toISOString().slice(0, 10),
     counts: counts.map((count, i) => missing[i] ? null : count),
     missing,
-    commits_refused: Boolean(commits?.error && days),
-    commits_partial: Boolean(commits?.incomplete_results),
+    commits_refused: Boolean(commits?.error && days && !found.includes(null)),
+    commits_partial: Boolean(commits?.incomplete_results && days),
     others_partial: [prs, issues, reviews].some((result) => result?.incomplete_results),
     hidden: found.includes(null),
     stars_partial: starred.partial,
@@ -318,8 +320,7 @@ function show(result, isExample = false) {
   };
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { texts[`n-${id}`] = result.counts?.[i]; });
   for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text ?? "–");
-  $("card").hidden = !result.card;
-  const card = result.card && showImage("card", result.card, example ? `${who}'s README rank card` : `${who}'s README rank card: grade ${result.rank}, ${result.tier}`);
+  const card = showImage("card", result.card, example ? `${who}'s README rank card` : `${who}'s README rank card: grade ${result.rank}, ${result.tier}`);
   const petCard = showImage("pet", result.pet, example ? `${who}'s README pet` : `The README pet after a feed from ${who}: ${result.feed}`);
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));
   $("result").hidden = false;
@@ -363,12 +364,13 @@ async function run(name) {
     drawing.catch(() => {}).finally(() => clearTimeout(slow));
     const result = JSON.parse((await drawing).preview(JSON.stringify({ ...data, pet: state })));
     if (turn !== latest) return;
-    if (data.renamed) result.notes.unshift(`@${name} doesn't exist any more. GitHub sends its old links to @${result.login}.`);
+    if (data.login.toLowerCase() !== name.toLowerCase()) result.notes.unshift(`@${name} doesn't exist any more. GitHub sends its old links to @${result.login}.`);
     data.missing?.forEach((gone, i) => { if (gone) result.counts[i] = null; });
     show(result);
     const saved = answered(name);
     if (!saved?.counted) countLookup();  // once per answer, however often it's shown again
-    if (saved) save(session, keyOf(name), { ...saved, counted: true });
+    // Under both names: the address gets the new one, and reloading it shouldn't cost another lookup
+    if (saved) for (const key of [name, data.login]) save(session, keyOf(key), { ...saved, counted: true });
     const done = `@${result.login}: ${result.rank} · README rank`;
     say(done);
     $("status").classList.add("sr");  // everyone else sees the cards arrive; a screen reader has to be told
