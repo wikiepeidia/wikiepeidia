@@ -1391,6 +1391,9 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
             for grade, shades in pa.NEEDLE.items():
                 with self.subTest(theme=theme, needle=grade):
                     self.assertGreaterEqual(contrast(shades[theme == "dark"], background), 3)
+            for shade in pa.NEON[theme]:
+                with self.subTest(theme=theme, neon=shade):
+                    self.assertGreaterEqual(contrast(shade, background), 3)
         for theme, background in backgrounds.items():  # the overload rainbow must stay readable too
             for shade in pa.RAINBOW[theme]:
                 with self.subTest(theme=theme, rainbow=shade):
@@ -1450,6 +1453,7 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         for conquered in (False, True):
             svg = "".join(pa.grade_dial(376, 308, "S", 1, conquered=conquered))
             self.assertIn(".aim-line { stroke: url(#aim-needle) }", svg)
+            self.assertIn("drop-shadow", svg)  # neon glows
             self.assertIn('id="aim-needle" gradientUnits="userSpaceOnUse" x1="376" y1="308"', svg)
 
     def test_today_gauge_matches_the_wakatime_dashboard(self):

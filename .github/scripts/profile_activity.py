@@ -465,10 +465,10 @@ def summit_panel(body, y):
     return y + 192, ", top 0.00% reached"
 
 
-def rainbow(name, x1, y1, x2, y2):
+def rainbow(name, x1, y1, x2, y2, colours=RAINBOW):
     """Like themed(), but a rainbow: .name for fills, and .name-line for a needle from (x1, y1) to (x2, y2)."""
-    stops = "".join(f'<stop offset="{i / 5:g}" class="rb{i}"/>' for i in range(6))
-    shades = lambda theme: " ".join(f".rb{i} {{ stop-color: {c} }}" for i, c in enumerate(RAINBOW[theme]))
+    stops = "".join(f'<stop offset="{i / (len(colours["light"]) - 1):g}" class="rb{i}"/>' for i in range(len(colours["light"])))
+    shades = lambda theme: " ".join(f".rb{i} {{ stop-color: {c} }}" for i, c in enumerate(colours[theme]))
     # A needle can be horizontal, so its gradient needs absolute coordinates (a flat box has no height).
     return (f'<defs><linearGradient id="{name}-text">{stops}</linearGradient>'
             f'<linearGradient id="{name}-needle" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" '
@@ -480,10 +480,11 @@ def rainbow(name, x1, y1, x2, y2):
 BEYOND = ("#7c3aed", "#a78bfa")  # "+999 Picillion" on an S card, light and dark
 ABOVE_AVERAGE = "#2da44e"  # GitHub's success green: 100-150% of the daily average on the WakaTime dial
 REDLINE = "#e5484d"  # 150-200%: the red redline
-# The rank needle in light and dark mode, from red at C to violet at A+, and a rainbow at S. It always differs from its
+# The rank needle in light and dark mode, from red at C to violet at A+, and glowing neon at S. It always differs from its
 # grade's own colour, which is the slice it points at.
 NEEDLE = {"C": ("#e11d48", "#fb7185"), "C+": ("#ea580c", "#fb923c"), "B-": ("#b45309", "#fbbf24"), "B": ("#4d7c0f", "#a3e635"),
           "B+": ("#15803d", "#4ade80"), "A-": ("#0f766e", "#2dd4bf"), "A": ("#0369a1", "#38bdf8"), "A+": ("#6d28d9", "#a78bfa")}
+NEON = {"light": ("#ff006e", "#a100ff", "#0084ff"), "dark": ("#ff2e93", "#b14cff", "#00e5ff")}  # hub to tip
 OFF = "#8995a6"  # a dial that has nothing to show
 
 
@@ -643,7 +644,8 @@ def grade_dial(cx, cy, rank, within, conquered=False):
                 f'<circle cx="{cx}" cy="{cy}" r="6" fill="{OFF}"/>']
     tip = angle((ladder.index(rank) + within) / slices)
     x, y = f"{cx + 44*math.cos(tip):.1f}", f"{cy - 44*math.sin(tip):.1f}"
-    parts.extend([themed("aim", *NEEDLE[rank]) if rank in NEEDLE else rainbow("aim", cx, cy, x, y),
+    parts.extend([themed("aim", *NEEDLE[rank]) if rank in NEEDLE else rainbow("aim", cx, cy, x, y, NEON) +
+                  "<style>.aim, .aim-line { filter: drop-shadow(0 0 3px #c026ff) } .aim-line { stroke-width: 5px }</style>",
                   f'<line x1="{cx}" y1="{cy}" x2="{x}" y2="{y}" class="pointer aim-line" stroke-width="3.5" stroke-linecap="round"/>',
                   f'<circle cx="{cx}" cy="{cy}" r="6" class="aim"/>',
                   f'<circle cx="{cx}" cy="{cy}" r="2.5" class="surface"/>'])
