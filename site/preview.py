@@ -67,12 +67,10 @@ def preview(raw):
 
     rank, score = pa.readme_rank(*counts), pa.rank_score(*counts)
     Path("images").mkdir(exist_ok=True)
-    card = None
     if history is None:
-        notes.append("The daily contribution data didn't load, so the full card can't be drawn right now.")
-    else:
-        pa.render_rank_streak(history, min(joined, today), today, rank, counts)
-        card = Path("images", "metrics-activity.svg").read_text(encoding="utf8")
+        notes.append("The daily contribution data didn't load, so the card has no streak right now.")
+    pa.render_rank_streak(history, min(joined, today), today, rank, counts)
+    card = Path("images", "metrics-activity.svg").read_text(encoding="utf8")
 
     state = json.loads(json.dumps(pet.NEW_PET)) | json.loads(data["pet"] or "{}")
     if not data["pet"]:
@@ -81,5 +79,5 @@ def preview(raw):
     pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
     result = board | {"login": login, "card": card, "pet": pet.render(state, now), "notes": notes}
     result["ladders"] = ladders(json.dumps(result))
-    result["giants"] = giants() if card and pa.conquered(rank, counts) else []
+    result["giants"] = giants() if pa.conquered(rank, counts) else []
     return json.dumps(result, ensure_ascii=False)
