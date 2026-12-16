@@ -4,12 +4,29 @@ The page fetches public data (app.js) and passes it here; the cards come from th
 pet.py that draw the README, so the page can't drift from it."""
 
 import json
+import re
 import time
 from datetime import date
 from pathlib import Path
 
+import infinite_number
 import pet
 import profile_activity as pa
+
+
+def ladders(text):
+    """For every number name in the text, up to 25 names to climb through on the way there: Million, Billion, ... it."""
+    missing, below, found = set(re.findall(r"[A-Z][a-z]+llion", text)), [], {}
+    for exponent in range(6, 30_000, 3):  # past Novemmillillion; a bigger name just stands still
+        if not missing:
+            break
+        name = infinite_number.get_full_name_from_exponent(exponent)
+        if name in missing:
+            missing.remove(name)
+            shorter = [step for step in below if len(step) <= len(name) + 2]  # a longer one wouldn't fit
+            found[name] = shorter[::len(shorter) // 25 + 1] + [name]
+        below.append(name)
+    return found
 
 
 def preview(raw):
@@ -49,8 +66,10 @@ def preview(raw):
     low, high = (pet.number(pet.gain(base, mult, lv)) for base in pet.VISIT_ROLL["feed"])
     now = time.time()
     pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
-    return json.dumps({
+    result = {
         "login": login, "rank": rank, "tier": pa.TIERS[rank], "multiplier": pet.times(mult), "rank_part": pet.times(pet.rank_multiplier(score)),
         "stats_part": pet.times(pet.stats_multiplier(counts)), "xp": f"+{low} to +{high} XP",
         "counts": [f"{count:,}" for count in counts], "card": card, "pet": pet.render(state, now), "notes": notes,
-    }, ensure_ascii=False)
+    }
+    result["ladders"] = ladders(json.dumps(result))
+    return json.dumps(result, ensure_ascii=False)
