@@ -85,7 +85,7 @@ class TestPreview(unittest.TestCase):
         state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000}
         result = self.preview(pet=json.dumps(state))
         self.assertEqual(result["multiplier"], pet.times(pet.multiplier(score, COUNTS)))
-        low, high = (int(re.sub(r"\D", "", part)) for part in result["xp"].split(" to "))
+        low, high = (int(re.sub(r"\D", "", part)) for part in result["feed"].split(" to "))
         for _ in range(50):
             fed = json.loads(json.dumps(state))
             pet.apply(fed, "octocat", "feed", time.time(), (pa.readme_rank(*COUNTS), score, COUNTS, "full"))
@@ -256,7 +256,8 @@ class FakeGitHub:
             days = [{"date": str(today - timedelta(n)), "count": n % 7, "level": 1} for n in range(400)]
             return self.reply(route, {"contributions": days}) if self.calendar else route.abort()
         if "pet.json" in url:
-            return self.reply(route, pet.NEW_PET | {"xp": self.xp}) if self.pet else route.abort()
+            board = {"board": pet.board("B", 50.0, COUNTS, self.xp)} if self.published == "all" else {}
+            return self.reply(route, pet.NEW_PET | {"xp": self.xp} | board) if self.pet else route.abort()
         if "/search/commits" in url:
             return self.reply(route, self.commits | ({"total_count": self.search["commits"]} if self.search else {}), "commits")
         if "/search/issues" in url:
@@ -363,6 +364,7 @@ class TestPage(unittest.TestCase):
             self.assertTrue(page.locator(picture).evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
         self.assertTrue(page.url.endswith("?user=octocat"))
         expect(page.get_by_role("link", name="Feed the pet")).to_have_attribute("href", re.compile(r"issues/new\?title=pet%3A\+feed"))
+        expect(page.get_by_role("link", name="Play with it")).to_have_attribute("href", re.compile(r"issues/new\?title=pet%3A\+play"))
         expect(page.get_by_role("link", name="wikiepeidia.github.io")).to_have_attribute("href", "https://wikiepeidia.github.io/")
         # 7 issue searches left and a lookup takes 3
         expect(page.locator("#quota")).to_contain_text("2 lookups left")
@@ -702,17 +704,54 @@ class TestPage(unittest.TestCase):
         self.assertGreaterEqual(pet_card["x"], card["x"] + card["width"])
         self.assertLess(pet_card["y"], card["y"] + card["height"])
 
-    def test_starts_with_the_readmes_own_cards(self):
-        self.github.published = True
-        page = self.open()
-        expect(page.locator("#example")).to_be_visible()
-        self.assertTrue(page.locator("#example-card").evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
+    def test_starts_with_the_owners_whole_board_and_spends_no_lookup(self):
+        self.github.published = "all"
+        for width in (320, 1440):
+            with self.subTest(width=width):
+                page = self.context.new_page()
+                page.set_viewport_size({"width": width, "height": 900})
+                page.goto(self.url)
+                expect(page.locator("#who")).to_have_text("For example, @wikiepeidia right now")
+                expect(page.locator("#grade")).to_have_text("Rank B, Emerald")
+                board = pet.board("B", 50.0, COUNTS, self.github.xp)
+                for cell, text in {"multiplier": board["multiplier"], "feed": board["feed"], "play": board["play"],
+                                   "n-commits": board["counts"][0], "n-followers": board["counts"][5]}.items():
+                    expect(page.locator(f"#{cell}")).to_have_text(text)
+                for picture in ("img#card", "img#pet"):
+                    self.assertTrue(page.locator(picture).evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
+                self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+        self.assertEqual(self.github.github_calls(), [])  # opening the page asks GitHub's API nothing
         page.get_by_label("GitHub username").fill("octocat")
         page.get_by_role("button", name="Show my rank").click()
-        expect(page.locator("#example")).to_have_attribute("aria-busy", "true")
-        expect(page.locator("#result")).to_be_visible(timeout=90_000)
-        expect(page.locator("#example")).to_be_hidden()
-        self.assertFalse(any(url.endswith(".svg") for url in self.github.calls[-8:]))
+        expect(page.locator("#result")).to_have_attribute("aria-busy", "true")
+        expect(page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+
+    def test_owners_board_waits_for_its_numbers(self):
+        self.github.published = True  # the pet's bot hasn't saved a board yet
+        page = self.open()
+        expect(page.locator("img#card")).to_be_visible()
+        self.assertEqual([page.locator(cell).text_content() for cell in ("#grade", "#multiplier", "#feed", "#n-stars")], ["–"] * 4)
+        self.assertEqual(page.errors, [])
+
+    def test_failed_lookup_goes_back_to_the_owners_board(self):
+        self.github.published = "all"
+        example = "For example, @wikiepeidia right now"
+        page = self.open()
+        expect(page.locator("#who")).to_have_text(example)
+        self.github.status = 404
+        for before in "the example stays", "somebody's cards make way for it":
+            with self.subTest(before):
+                page.get_by_label("GitHub username").fill("nobody-here")
+                page.get_by_role("button", name="Show my rank").click()
+                expect(page.locator("#status")).to_contain_text("No GitHub user has that name")
+                expect(page.locator("#who")).to_have_text(example)
+                expect(page.locator("#result")).to_be_visible()
+                expect(page.locator("#result")).to_have_attribute("aria-busy", "false")
+            self.github.status = 200
+            page.get_by_label("GitHub username").fill("octocat")
+            page.get_by_role("button", name="Show my rank").click()
+            expect(page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+            self.github.status = 404
 
     def test_counter_reads_anywhere_but_only_the_real_page_adds(self):
         self.github.uses = 1339
@@ -746,7 +785,7 @@ class TestPage(unittest.TestCase):
     def test_published_cards_cannot_run_code(self):
         self.github.published, self.github.poison = True, '<image href="data:," onerror="window.ran = true"/>'
         page = self.open(context=self.new_context("vi-VN"))
-        expect(page.locator("#example")).to_be_visible()
+        expect(page.locator("#result")).to_be_visible()
         page.wait_for_timeout(500)
         self.assertIsNone(page.evaluate("window.ran"))
 
@@ -871,7 +910,7 @@ class TestPage(unittest.TestCase):
         texts = """[...document.querySelectorAll("main *")].flatMap((e) => [...e.childNodes])
                    .filter((n) => n.nodeType === 3 && !n.parentElement.closest("noscript, code")).map((n) => n.data.trim()).filter(Boolean)"""
         english = set(self.page.evaluate(texts))
-        same = {"Contributions", "Public", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🐾", "·"}
+        same = {"Contributions", "Public", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🎾", "🐾", "·"}
         for locale, button, number in (("vi-VN", "Xem hạng", "2.560"), ("fr-CA", "Voir mon rang", "2\u202f560"),
                                        ("zh-TW", "查看等级", "2,560"), ("pt-BR", "Ver o meu rank", "2560")):
             with self.subTest(locale=locale):
@@ -930,7 +969,7 @@ class TestPage(unittest.TestCase):
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
                   "@octocat: B · README rank", "Rank B+, Platinum", "+1 to +2 XP", "Ranks checked here: 1,234",
-                  "@wikiepeidia's README rank card", "@wikiepeidia's README pet",
+                  "@wikiepeidia's README rank card", "@wikiepeidia's README pet", "For example, @wikiepeidia right now",
                   "Wait 0:25", "1 lookup left. More in 0:25.", "2 lookups left. More in 0:25.",
                   "3 lookups left. GitHub limits how many you get per minute.", "Reading @octocat's public GitHub activity…",
                   "You've used GitHub's free lookups for now. More in 0:25.", "GitHub answered with an error (500). Try again in a minute."}
@@ -967,7 +1006,7 @@ class TestPage(unittest.TestCase):
         self.github.xp = 10 ** 400  # JavaScript reads this as Infinity
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
-        expect(self.page.locator("#xp")).to_contain_text("illion")
+        expect(self.page.locator("#feed")).to_contain_text("illion")
 
     def test_missing_calendar_hides_the_card_but_keeps_the_rank(self):
         self.github.calendar = False

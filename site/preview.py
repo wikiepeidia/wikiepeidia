@@ -71,15 +71,9 @@ def preview(raw):
     state = json.loads(json.dumps(pet.NEW_PET)) | json.loads(data["pet"] or "{}")
     if not data["pet"]:
         notes.append("The pet's current state didn't load, so this shows a newly hatched pet.")
-    mult, lv = pet.multiplier(score, counts), pet.level(state["xp"])
-    low, high = (pet.number(pet.gain(base, mult, lv)) for base in pet.VISIT_ROLL["feed"])
-    now = time.time()
+    board, now = pet.board(rank, score, counts, state["xp"]), time.time()
     pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
-    result = {
-        "login": login, "rank": rank, "tier": pa.tier(rank, counts), "multiplier": pet.times(mult), "rank_part": pet.times(pet.rank_multiplier(score)),
-        "stats_part": pet.times(pet.stats_multiplier(counts)), "xp": f"+{low} to +{high} XP",
-        "counts": [f"{count:,}" for count in counts], "card": card, "pet": pet.render(state, now), "notes": notes,
-    }
+    result = board | {"login": login, "card": card, "pet": pet.render(state, now), "notes": notes}
     result["ladders"] = ladders(json.dumps(result))
     result["giants"] = giants() if card and pa.conquered(rank, counts) else []
     return json.dumps(result, ensure_ascii=False)

@@ -38,14 +38,6 @@
     </div>
   </header>
 
-  <section id="example" aria-labelledby="example-title" hidden>
-    <h2 id="example-title">For example, @wikiepeidia right now</h2>
-    <div class="columns">
-      <img id="example-card" alt="" width="480">
-      <img id="example-pet" alt="" width="640">
-    </div>
-  </section>
-
   <section id="result" aria-label="Result" hidden>
     <div class="columns">
       <div>
@@ -54,18 +46,20 @@
         <ul id="notes"></ul>
       </div>
       <div>
-        <h2>The pet, if you fed it now</h2>
+        <h2>The pet, if you interact with it</h2>
         <table>
           <tbody>
             <tr><th scope="row" id="grade"></th><td id="rank-part"></td></tr>
             <tr><th scope="row">Contributions</th><td id="stats-part"></td></tr>
             <tr class="total"><th scope="row">Pet XP multiplier</th><td id="multiplier"></td></tr>
-            <tr><th scope="row">One feed, depending on your roll</th><td id="xp"></td></tr>
+            <tr><th scope="row">One feed, depending on your roll</th><td id="feed"></td></tr>
+            <tr><th scope="row">One play, depending on your roll</th><td id="play"></td></tr>
           </tbody>
         </table>
         <div class="dash" id="pet-dash"><img id="pet" alt="" width="640"></div>
-        <p><a class="button" href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><span class="treat" aria-hidden="true">🍖</span> Feed the pet for real</a></p>
-        <p class="small">This is only a preview. The button opens a GitHub issue: press Create and a bot feeds the pet from your account.</p>
+        <p class="row"><a class="button" href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><span class="treat" aria-hidden="true">🍖</span> Feed the pet for real</a>
+          <a class="button quiet" href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&amp;body=Just+press+Create+%F0%9F%8E%BE"><span class="treat" aria-hidden="true">🎾</span> Play with it for real</a></p>
+        <p class="small">This is only a preview: every roll is random and the pet keeps growing, so the real numbers can change. The buttons open a GitHub issue: press Create and a bot feeds or plays with the pet from your account.</p>
       </div>
     </div>
 
