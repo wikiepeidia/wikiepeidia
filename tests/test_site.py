@@ -490,7 +490,7 @@ class TestPage(unittest.TestCase):
                             "active": "177 / 368", "best": "325 · Aug 27, 2026", "repos-public": "54", "repos-private": "1"}.items():
             expect(text(name)).to_have_text(value)
         expect(text("scope")).to_be_hidden()
-        expect(text("hidden")).to_be_hidden()
+        expect(text("unknown")).to_be_hidden()
         expect(text("capped")).to_be_hidden()
         self.assertEqual(self.github.calls, [])
         stored = self.page.evaluate("JSON.stringify([localStorage, sessionStorage, document.cookie, location.href])")
@@ -557,7 +557,7 @@ class TestPage(unittest.TestCase):
             document.getElementById("more-line").value = line;
             document.getElementById("more-form").requestSubmit();
             const result = document.getElementById("more-result");
-            return result.hidden ? null : result.innerText;
+            return result.className === "empty" ? null : result.innerText;
         })""", lines)
         self.assertEqual(self.page.errors, [])
         good = [text for text in shown if text]
@@ -601,7 +601,8 @@ class TestPage(unittest.TestCase):
             with self.subTest(line=line):
                 self.paste(line)
                 expect(status).to_contain_text("That isn't what the command prints")
-                expect(self.page.locator("#more-result")).to_be_hidden()
+                expect(self.page.locator("#more-login")).to_have_text("Your stats show up here")
+                expect(self.page.locator("#more-commits-public")).to_have_text("–")  # nothing left of an earlier line
                 self.page.locator("#more-line").fill("")
                 self.page.evaluate("document.getElementById('more-status').textContent = ''")
         self.assertEqual(self.page.errors, [])
@@ -613,6 +614,37 @@ class TestPage(unittest.TestCase):
                 self.page.locator("#more-line").fill(f"my token: {token}")
                 expect(self.page.locator("#more-line")).to_have_value("")
                 expect(self.page.locator("#more-status")).to_contain_text("Never paste a token into a website")
+
+    def test_asking_an_ai_copies_the_question_with_the_whole_command(self):
+        self.page.locator("#more a").click()
+        expect(self.page.locator("#more-command")).to_be_visible()
+        self.page.evaluate("() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; window.open = (...asked) => { window.opened = asked; }; }")
+        for name, address in (("Ask ChatGPT", "https://chatgpt.com/"), ("Ask Claude", "https://claude.ai/new")):
+            with self.subTest(name=name):
+                self.page.get_by_role("link", name=name).click()
+                expect(self.page.locator("#ask-status")).to_have_text("Copied. Paste it into the chat.")
+                self.assertEqual(self.page.evaluate("opened"), [address, "_blank", "noopener"])
+                question, command = self.page.evaluate("copied").split("\n\n")
+                self.assertTrue(question.startswith("Is this command safe to run?"))
+                self.assertEqual(command, self.page.locator("#more-command").text_content())
+        self.page.evaluate("() => { navigator.clipboard.writeText = async () => { throw new Error('blocked'); }; }")
+        self.page.get_by_role("link", name="Ask Claude").click()
+        expect(self.page.locator("#ask-status")).to_contain_text("Your browser blocked copying")
+
+    def test_the_command_is_never_cut_off_and_both_columns_line_up(self):
+        for width in (390, 820, 1440):
+            for locale in ("en-US", "fr-FR"):
+                with self.subTest(width=width, locale=locale):
+                    page = self.open("details.html", self.new_context(locale))
+                    page.set_viewport_size({"width": width, "height": 900})
+                    self.assertTrue(page.locator("#more-command").evaluate("(box) => box.scrollHeight <= box.clientHeight && box.scrollWidth <= box.clientWidth"))
+                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+                    lefts = page.evaluate("""[...document.querySelectorAll("h1, h2, #more-command, #more-line, [type=submit]")]
+                        .map((one) => Math.round(one.getBoundingClientRect().left))""")
+                    self.assertEqual(len(set(lefts)), 2 if width == 1440 else 1)  # one edge for each column
+                    if width == 1440:
+                        paste, stats = (page.locator(one).bounding_box()["y"] for one in ("#more-form h2", "#more-login"))
+                        self.assertAlmostEqual(paste, stats, delta=1)
 
     def test_copy_gives_exactly_the_command_on_the_page(self):
         self.page.locator("#more a").click()
