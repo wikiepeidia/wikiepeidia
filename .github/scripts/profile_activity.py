@@ -214,6 +214,24 @@ def rank_needs(counts, index, target):
     return low
 
 
+# Past S the card's only goal is to read "Top 0.00%". A score of exactly 0 would take infinite stats; this doesn't.
+TOP_ZERO = math.nextafter(0.005, 0)
+
+
+def rank_mix(counts, target):
+    """Increases that reach the target together: the stats furthest from perfect all close in to the same distance."""
+    perfect = 10**30
+    alone = [[count if i == j else perfect for j in range(6)] for i, count in enumerate(counts)]
+    gaps = [rank_score(*one) for one in alone]
+    left = target * (1 - 1e-9)  # so rounding errors in the sum can't push it over
+    for i, gap in enumerate(sorted(gaps)):
+        share = left / (6 - i)
+        if gap > share:
+            break
+        left -= gap  # close enough already: the others may use what it leaves over
+    return [rank_needs(one, i, share) or None for i, one in enumerate(alone)]
+
+
 def daily_history(owner, joined, today):
     query = """query($login:String!, $from:DateTime!, $to:DateTime!) {
       user(login:$login) { contributionsCollection(from:$from, to:$to) {
@@ -263,6 +281,12 @@ RANK_THEMES = {
 }
 TIERS = {"C": "Bronze", "C+": "Gold", "B-": "Jade", "B": "Emerald", "B+": "Platinum",
          "A-": "Diamond", "A": "Master", "A+": "Grandmaster", "S": "Mythic"}
+CONQUEROR = "Conqueror"
+# "+999 ..." for a stat that can't reach the next grade however much of it there is: sillier with every grade, and
+# Femtillion only for a Conqueror, who has that much. A stat that can get there never needs more than about 10^17
+# (past that its points stop moving), so even C's 999 Quintillion stays above every real number on the card.
+NEVER = {"C": "Quintillion", "C+": "Decillion", "B-": "Vigintillion", "B": "Centillion", "B+": "Quingentillion",
+         "A-": "Millillion", "A": "Micrillion", "A+": "Nanillion", "S": "Picillion", CONQUEROR: "Femtillion"}
 RAINBOW_BAR = ("#e5484d", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#a855f7")
 
 
@@ -307,6 +331,100 @@ RAINBOW = {"light": ("#b91c1c", "#c2410c", "#b45309", "#15803d", "#1d4ed8", "#7e
            "dark": ("#f87171", "#fb923c", "#fbbf24", "#4ade80", "#60a5fa", "#c084fc")}
 
 
+# The hidden card: S with "Top 0.00%". Night in dark mode, a bright morning in light mode.
+SUMMIT = {
+    "light": {"card": "#fdfbff", "strip": "#f6f0ff", "track": "#e9defa", "line": "#b9a3e3", "dots": "#a45cff", "sign": "#1f2328", "comet": "#4c1d95",
+              "ink": ("#5b21b6", "#b5179e"), "lit": "#7b2cff66", "glow": .16,
+              "neon": ("#855600", "#0b6b85", "#126b34", "#be185d", "#7e22ce", "#b03608")},
+    "dark": {"card": "#0a0618", "strip": "#150c2b", "track": "#2a1d4d", "line": "#4c3a80", "dots": "#ffffff", "sign": "#ffffff", "comet": "#ffffff",
+             "ink": ("#1b0638", "#5b1a8f"), "lit": "#ffffff55", "glow": .3,
+             "neon": ("#ffe45e", "#5cf2ff", "#7dff9b", "#ff8ad8", "#c9a2ff", "#ffb26b")},
+}  # neon: one per stat, in the order of RANK_LEVERS
+PRISM = ("#ff2bd6", "#ffb300", "#faff5c", "#2bffb1", "#00d9ff", "#a45cff", "#ff2bd6")
+
+
+def conquered(rank, counts):
+    return bool(counts) and rank == "S" and rank_score(*counts) <= TOP_ZERO
+
+
+def tier(rank, counts=None):
+    return CONQUEROR if conquered(rank, counts) else TIERS.get(rank, "unranked")
+
+
+def summit_style(theme):
+    look = SUMMIT[theme]
+    # The big 100% runs through the readable colours; everything else may use the loud ones
+    digits = [look["neon"][i] for i in (3, 5, 0, 2, 1, 4, 3)]
+    return (f'.surface {{ fill: {look["card"]} }} .stat-strip {{ fill: {look["strip"]}; stroke: {look["line"]} }} '
+            f'.track, .bar-track {{ fill: {look["track"]} }} .bar-track, .divider {{ stroke: {look["line"]} }} '
+            f'.dot {{ fill: {look["dots"]} }} .summit {{ fill: {look["sign"]} }} .comet {{ stroke: {look["comet"]} }} .glow {{ stop-opacity: {look["glow"]} }} '
+            f'.lit {{ filter: drop-shadow(0 0 3px {look["lit"]}) }} '
+            f'#ink stop:first-child {{ stop-color: {look["ink"][0]} }} #ink stop:last-child {{ stop-color: {look["ink"][1]} }} ' +
+            " ".join(f".d{i} {{ stop-color: {colour} }}" for i, colour in enumerate(digits)) + " " +
+            " ".join(f".t{i} {{ fill: {colour} }}" for i, colour in enumerate(look["neon"])))
+
+
+def summit_back(height):
+    """Goes behind everything: the sky, its glow, and the colours and moves the rest of the card uses."""
+    prism = lambda name, stop: (f'<linearGradient id="{name}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="172" y2="0" '
+                                'spreadMethod="repeat">' +
+                                "".join(f'<stop offset="{i / 6:.3f}" {stop(i)}/>' for i in range(7)) + '</linearGradient>')
+    glow = lambda name, colour: (f'<radialGradient id="{name}"><stop class="glow" stop-color="{colour}"/>'
+                                 f'<stop offset="1" stop-color="{colour}" stop-opacity="0"/></radialGradient>')
+    stars = "".join(f'<circle class="dot" cx="{(i * 137 + 23) % 470 + 5}" cy="{96 + i * 89 % (height - 110)}" '
+                    f'r="{.6 + i % 3 * .35:.2f}" opacity="{.25 + i % 4 * .12:.2f}"/>' for i in range(46))
+    return ['<defs>' + prism("prism", lambda i: f'stop-color="{PRISM[i]}"') + prism("digits", lambda i: f'class="d{i}"') +
+            glow("glow-a", "#ff2bd6") + glow("glow-b", "#00d9ff") + glow("glow-c", "#7b2cff") +
+            '<linearGradient id="peak" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".5"/>'
+            '<stop offset=".7" stop-color="#7b2cff" stop-opacity=".12"/></linearGradient></defs>',
+            f'<style>{summit_style("light")} .score {{ fill: url(#digits) }} .summit {{ font-weight: 650 }} .sweep {{ opacity: .45 }} '
+            f'.crown {{ fill: #ffe45e }} @media (prefers-color-scheme: dark) {{ {summit_style("dark")} }} '
+            '@media (prefers-reduced-motion: no-preference) { '
+            '.flow { animation: flow 3s linear infinite } @keyframes flow { from { transform: translateX(-172px) } } '
+            '.comet { animation: comet 7s linear infinite } @keyframes comet { to { stroke-dashoffset: -100 } } '
+            '.twinkle { animation: twinkle 2.4s ease-in-out infinite alternate } @keyframes twinkle { from { opacity: .15 } } }</style>',
+            '<g class="fx" aria-hidden="true" clip-path="url(#card)">'
+            '<ellipse cx="440" cy="250" rx="230" ry="190" fill="url(#glow-a)"/>'
+            '<ellipse cx="20" cy="330" rx="260" ry="200" fill="url(#glow-c)"/>'
+            f'<ellipse cx="240" cy="{height - 20}" rx="330" ry="150" fill="url(#glow-b)"/>{stars}</g>']
+
+
+def summit_peaks():
+    """The banner's mountains, climbed: lit by neon, with a flag on top."""
+    sparkle = lambda x, y, size, wait: (
+        f'<path class="twinkle" style="animation-delay: -{wait}s" fill="#fff" d="M{x} {y - size}Q{x} {y} {x + size} {y}'
+        f'Q{x} {y} {x} {y + size}Q{x} {y} {x - size} {y}Q{x} {y} {x} {y - size}z"/>')
+    return ('<g class="fx" aria-hidden="true"><ellipse cx="400" cy="46" rx="90" ry="52" fill="url(#glow-b)"/>'
+            '<path d="M376 85 L443 33 L480 62 V86 H376z" fill="url(#peak)" opacity=".6"/>'
+            '<path d="M326 86 L400 27 L474 86z" fill="url(#peak)"/>'
+            '<path d="M326 86 L400 27 L474 86 M424 46 L443 33 L480 62" fill="none" stroke="url(#prism)" stroke-width="2.5" '
+            'stroke-linejoin="round" class="lit"/>'
+            '<path d="M400 27V7" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'
+            '<path d="M401 7L420 12.5L401 18z" fill="#ffe45e" class="lit"/>' +
+            sparkle(352, 30, 7, 0) + sparkle(452, 17, 6, 1.1) + sparkle(374, 14, 4, 1.7) + sparkle(466, 42, 4, .6) + '</g>')
+
+
+def summit_panel(body, y):
+    """In place of rank_panel: nothing left to reach, so it just shows off."""
+    print("::notice::README rank S: top 0.00% reached")
+    bar_x, bar_y, bar_w = 112, y + 21, 164
+    body.extend([label(18, y + 4, "Top 0.00% reached", "summit"), label(17, y + 39, "100%", "score"),
+                 f'<defs><clipPath id="rank-bar-clip"><rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="12" rx="6"/></clipPath></defs>',
+                 f'<rect class="bar-track" x="{bar_x}" y="{bar_y}" width="{bar_w}" height="12" rx="6"/>',
+                 f'<g class="bar-fill" clip-path="url(#rank-bar-clip)"><rect class="flow" x="{bar_x}" y="{bar_y}" '
+                 f'width="{bar_w + 172}" height="12" fill="url(#prism)"/></g>',
+                 *grade_dial(376, y + 112, "S", 1, conquered=True),
+                 label(376, y + 134, "Top 0.00%", "meta", "middle")])
+    for i, (_, plural, _) in enumerate(RANK_LEVERS):
+        text, line = f"999 {NEVER[CONQUEROR]} {plural}", y + 64 + 19 * i
+        # The rank page makes each of these dance through even sillier numbers (ignition.js)
+        body.append(f'<g class="dance"><path class="t{i}" transform="translate(18,{line - 11})" aria-hidden="true" '
+                    'd="M6 0l1.8 4.1 4.2.4-3.2 2.9 1 4.3L6 9.4 2.2 11.7l1-4.3L0 4.5l4.2-.4z"/>')
+        body.append(label(37, line, text, f"comparison t{i}", max_width=_fit_width(text, 15, 245)) + '</g>')
+    body.append(label(18, y + 180, "Nothing left to climb. Go touch grass", "meta"))
+    return y + 192, ", top 0.00% reached"
+
+
 def rainbow_heat(needle_from, needle_to, needle_y):
     """Paint .heat text and the .heat-line needle as a themed rainbow."""
     stops = "".join(f'<stop offset="{i / 5:g}" class="rb{i}"/>' for i in range(6))
@@ -319,6 +437,7 @@ def rainbow_heat(needle_from, needle_to, needle_y):
             f'@media (prefers-color-scheme: dark) {{ {shades("dark")} }}</style>')
 
 
+BEYOND = ("#7c3aed", "#a78bfa")  # "+999 Picillion" on an S card, light and dark
 ABOVE_AVERAGE = "#2da44e"  # GitHub's success green: 100-150% of the daily average on the WakaTime dial
 REDLINE = "#e5484d"  # 150-200%: the red redline
 
@@ -366,24 +485,28 @@ def rank_panel(body, y, rank, counts):
     grades = [grade for _, grade in RANK_LEVELS]
     index = grades.index(rank)
     score = rank_score(*counts)
-    # Past S the only goal left is a score of 0, which every stat would have to be infinite to reach.
-    upper, (target, upcoming) = RANK_LEVELS[index][0], RANK_LEVELS[index - 1] if index else (0, None)
+    upper, (target, upcoming) = RANK_LEVELS[index][0], RANK_LEVELS[index - 1] if index else (TOP_ZERO, None)
+    if conquered(rank, counts):
+        return summit_panel(body, y)
     within = min(max((upper - score) / (upper - target), 0), 1)
     progress = min(99, math.floor(100 * within + 0.5))  # rounds .5 up, but never claims 100% before it flips
-    goal = upcoming or "the top-0% limit"
-    # Check all six rank inputs and sort dynamically: lowest finite requirement first, capped (+999 Millillion) last.
-    # At S (upcoming is None), top-0% is mathematically unreachable, so every stat sends into +999 Millillion.
-    levers = [(singular, plural, rank_needs(counts, i, target) if upcoming else None)
-              for singular, plural, i in RANK_LEVERS]
+    goal = upcoming or "top 0.00%"
+    # Check all six rank inputs and sort dynamically: lowest finite requirement first, capped (+999 of a name) last.
+    amounts = {i: rank_needs(counts, i, target) for _, _, i in RANK_LEVERS}
+    # Top 0.00% nearly always takes more than one stat, so there the card says how much of each
+    mixed = not upcoming and not any(amounts.values())
+    if mixed:
+        amounts = rank_mix(counts, target)
+    levers = [(singular, plural, amounts[i]) for singular, plural, i in RANK_LEVERS]
     levers.sort(key=lambda item: (item[2] is None, item[2] if item[2] is not None else 0))
-    needs = [(f"+{infinite_number.CAP_DISPLAY if amount is None else compact_number(amount, threshold=1_000_000)} "
+    needs = [(f"+{f'999 {NEVER[rank]}' if amount is None else compact_number(amount, threshold=1_000_000)} "
               f"{singular if amount == 1 else plural}",
               amount is None)
              for singular, plural, amount in levers]
     finite = sum(not capped for _, capped in needs)
     # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
     print(f"::notice::README rank {rank}: {progress}% of the way to {goal} (top {score:.2f}%); "
-          f"needs {' or '.join(text for text, _ in needs)}")
+          f"needs {' and '.join(text for text, capped in needs if not capped) if mixed else ' or '.join(text for text, _ in needs)}")
     # The progress text and bar shift from this grade's WCAG-safe colour to the next grade's as it closes in.
     next_grade = upcoming or rank
     start_light, end_light = RANK_THEMES[rank][2], RANK_THEMES[next_grade][2]
@@ -401,6 +524,8 @@ def rank_panel(body, y, rank, counts):
         f'@media (prefers-color-scheme: dark) {{ .pb0 {{ stop-color: {start_dark} }} .pb1 {{ stop-color: {end_dark} }} }}</style>'
     )
     dial_cy = y + 112
+    if not upcoming:  # a mythic card has no grey: what can't help is violet
+        tint += themed("beyond", *BEYOND)
     body.extend([tint, bar_defs, label(18, y+4, f"Progress to {goal}", "meta"),
                  label(17, y+39, f"{progress}%", "score progress"),
                  f'<rect class="bar-track" x="{bar_x}" y="{bar_y}" width="{bar_w}" height="12" rx="6"/>',
@@ -409,20 +534,19 @@ def rank_panel(body, y, rank, counts):
                  *grade_dial(376, dial_cy, rank, within),
                  label(376, dial_cy + 22, f"Top {score:.2f}%" if not upcoming else
                        f"Top {shown_top(score, target):.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
-    # One lever per line, sorted low -> high; actionable levers (and Mythic S) stay coloured, capped levers step back.
+    # One lever per line, sorted low -> high; actionable levers stay coloured, capped levers step back.
     for i, (need, capped) in enumerate(needs):
-        base = "capped" if (capped and upcoming) else "comparison progress"
+        base = "comparison progress" if not capped else "capped" if upcoming else "capped beyond"
         size = " xtight" if len(need) > 36 else (" tight" if len(need) > 28 else "")
-        font_px = 11.5 if size == " xtight" else (13.5 if size == " tight" else (14.0 if base == "capped" else 15.0))
+        font_px = 11.5 if size == " xtight" else (13.5 if size == " tight" else (14.0 if capped else 15.0))
         body.append(label(18, y+64 + 19*i, need, base + size, max_width=_fit_width(need, font_px, 264)))
-    note = (f"Any one of these reaches {upcoming}" if finite else
-            f"No single stat reaches {upcoming} alone; it takes a mix" if upcoming else
-            f"Mythic ceiling  ·  beyond even {infinite_number.CAP_DISPLAY}")
+    note = (f"The bold ones together reach {goal}" if mixed else f"Any one of these reaches {goal}" if finite else
+            f"No single stat reaches {goal} alone; it takes a mix")
     body.append(label(18, y+66 + 19*len(needs), note, "meta"))
     return y + 192, f", {progress}% of the way to {goal}"
 
 
-def grade_dial(cx, cy, rank, within):
+def grade_dial(cx, cy, rank, within, conquered=False):
     """Every grade from C to S as an equal slice in its vivid colour; the needle sits inside the current slice."""
     ladder = [grade for _, grade in reversed(RANK_LEVELS)]
     slices, radius, gap = len(ladder), 80, 0.012
@@ -432,7 +556,7 @@ def grade_dial(cx, cy, rank, within):
     for i, grade in enumerate(ladder):
         start, end = angle(i / slices) - gap, angle((i + 1) / slices) + gap
         parts.append(f'<path d="M{point(radius, start)} A{radius} {radius} 0 0 1 {point(radius, end)}" fill="none" '
-                     f'stroke="{RANK_THEMES[grade][3]}" stroke-width="{12 if grade == rank else 7}"/>')
+                     f'stroke="{RANK_THEMES[grade][3]}" stroke-width="{12 if grade == rank or conquered else 7}"{' class="lit"' if conquered else ""}/>')
         middle = angle((i + 0.5) / slices)
         parts.append(label(f"{cx + 60*math.cos(middle):.1f}", f"{cy - 60*math.sin(middle) + 4:.1f}", grade,
                            "grade", "middle"))
@@ -476,14 +600,19 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         if day == today - timedelta(days=1) or (day == today and count):
             current = run
     gradient, accent, badge, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"])
-    body = banner(f"GITHUB README RANK  ·  {TIERS.get(rank, 'UNRANKED').upper()}", f"Grade {rank}", accent)
+    summit = conquered(rank, counts)
+    body = banner(f"{CONQUEROR.upper()}  ·  EVERY STAT MAXED" if summit else
+                  f"GITHUB README RANK  ·  {tier(rank).upper()}", f"Grade {rank}", accent)
+    if summit:
+        body[1] = summit_peaks()
+        body[3] = body[3].replace("</text>", '<tspan class="crown"> ★</tspan></text>')
     total_str = f"{total:,}" if total < 10**15 else compact_number(total, threshold=10**15)
     headline = f"{total_str} contributions since {joined.day} {joined:%b %Y}"
     body.append(label(18, 116, headline, "name", max_width=_fit_width(headline, 17, 444)))
     for index, grade in enumerate(("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")):
         x = 18 + index * 50
-        active = grade == rank
-        fill = f'fill="{badge}"' if active else 'class="track"'
+        active = grade == rank or summit
+        fill = f'fill="{RANK_THEMES[grade][2] if summit else badge}"' if active else 'class="track"'
         body.append(f'<rect x="{x}" y="133" width="42" height="30" rx="8" {fill}/>')
         body.append(label(x+21, 154, grade, "kicker" if active else "number", "middle"))
     # The next-grade gauge sits right under the grade row it explains; the streak section moves down.
@@ -593,7 +722,13 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     card_height = strip_y + 74
     if rank == "S":
         body.extend(mythic(card_height))
-    save("metrics-activity.svg", f"README rank {rank} ({TIERS.get(rank, 'unranked')}){progress_note}, "
+    if summit:
+        body[:0] = summit_back(card_height)
+        comet = (f'<rect x="1.5" y="1.5" width="477" height="{card_height - 3}" rx="13" fill="none" stroke-linecap="round" '
+                 'pathLength="100" ')
+        body.append(f'<g class="fx" aria-hidden="true">{comet}stroke="url(#prism)" stroke-width="3"/>'
+                    f'{comet}stroke-width="3" stroke-dasharray="5 45" class="comet lit"/></g>')
+    save("metrics-activity.svg", f"README rank {rank} ({tier(rank, counts)}){progress_note}, "
          f"current streak {current} days, best {longest} days, {avg_title} contributions a day",
          body, card_height, gradient)
 

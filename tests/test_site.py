@@ -62,15 +62,15 @@ class TestPreview(unittest.TestCase):
             return json.loads(preview.preview(json.dumps(asked(**changes))))
 
     def test_names_to_climb_through_end_at_the_real_one(self):
-        ladder = preview.ladders("+1.3 Centillion XP, 7 Novemnonagintanongentillion, 2 Micrillion")
-        self.assertNotIn("Micrillion", ladder)  # out of reach: it just stands still
+        ladder = preview.ladders("+1.3 Centillion XP, 7 Novemnonagintanongentillion, 999 Femtillion, 2 Unmicrillion")
+        self.assertNotIn("Unmicrillion", ladder)  # not on the way: it just stands still
         self.assertEqual(ladder["Centillion"][:4] + ladder["Centillion"][-1:], ["Million", "Billion", "Trillion", "Quadrillion", "Centillion"])
-        exponents = {preview.infinite_number.get_full_name_from_exponent(e): e for e in range(6, 3006, 3)}
+        exponents = {preview.infinite_number.get_full_name_from_exponent(e): e for e in (*range(6, 30_000, 3), *(3 * 1000 ** tier + 3 for tier in range(2, 6)))}
         for name, steps in ladder.items():
             self.assertEqual(steps[-1], name)
             self.assertLessEqual(len(steps), 26)
             self.assertEqual([exponents[step] for step in steps], sorted(exponents[step] for step in steps))
-        self.assertIn("Millillion", self.preview()["ladders"])  # on every card with a stat that can't reach the next rank
+        self.assertIn(pa.NEVER[pa.readme_rank(*COUNTS)], self.preview()["ladders"])  # on every card with a stat that can't reach the next rank
 
     def test_card_is_the_one_the_readme_gets(self):
         result = self.preview()
@@ -85,7 +85,7 @@ class TestPreview(unittest.TestCase):
         state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000}
         result = self.preview(pet=json.dumps(state))
         self.assertEqual(result["multiplier"], pet.times(pet.multiplier(score, COUNTS)))
-        low, high = (int(re.sub(r"\D", "", part)) for part in result["xp"].split(" to "))
+        low, high = (int(re.sub(r"\D", "", part)) for part in result["feed"].split(" to "))
         for _ in range(50):
             fed = json.loads(json.dumps(state))
             pet.apply(fed, "octocat", "feed", time.time(), (pa.readme_rank(*COUNTS), score, COUNTS, "full"))
@@ -157,10 +157,11 @@ class TestTranslations(unittest.TestCase):
                     self.assertTrue(other.strip())
                     self.assertEqual(holes(other), holes(english))
 
-    def test_every_pet_stage_and_full_mood_is_translated(self):
+    def test_every_pet_stage_and_mood_is_translated(self):
         for _, _, name in pet.STAGES:
             self.assertIn(name, self.table)
-            self.assertIn(pet.LOOKS[name][1][0], self.table)
+            for mood in pet.LOOKS[name][1]:
+                self.assertIn(mood, self.table)
 
     def test_every_note_is_translated(self):
         source = (REPO_ROOT / "site" / "preview.py").read_text(encoding="utf8")
@@ -212,6 +213,7 @@ class FakeGitHub:
         self.user = {"login": "octocat", "type": "User", "created_at": "2024-01-25T18:44:36Z", "public_repos": 2, "followers": 30}
         self.left = {"core": 58, "commits": 9, "issues": 7}
         self.xp = 5000
+        self.search, self.stars = None, [5, 7]
         self.calendar, self.pet, self.commits = True, True, {"total_count": COUNTS[0], "incomplete_results": False}
         self.uses, self.published = None, False  # no counter yet, and none of the README's own cards
         self.partial = False  # issue, PR and review searches that gave up early
@@ -255,14 +257,17 @@ class FakeGitHub:
             days = [{"date": str(today - timedelta(n)), "count": n % 7, "level": 1} for n in range(400)]
             return self.reply(route, {"contributions": days}) if self.calendar else route.abort()
         if "pet.json" in url:
-            return self.reply(route, pet.NEW_PET | {"xp": self.xp}) if self.pet else route.abort()
+            board = {"board": pet.board("B", 50.0, COUNTS, self.xp)} if self.published == "all" else {}
+            return self.reply(route, pet.NEW_PET | {"xp": self.xp} | board) if self.pet else route.abort()
         if "/search/commits" in url:
-            return self.reply(route, self.commits, "commits")
+            return self.reply(route, self.commits | ({"total_count": self.search["commits"]} if self.search else {}), "commits")
         if "/search/issues" in url:
             count = COUNTS[3] if "reviewed-by" in url else COUNTS[1] if "type:pr" in url else COUNTS[2]
+            if self.search:
+                count = self.search["reviews" if "reviewed-by" in url else "prs" if "type:pr" in url else "issues"]
             return self.reply(route, {"total_count": count, "incomplete_results": self.partial}, "issues")
         if "/repos" in url:
-            return self.reply(route, [{"stargazers_count": 5}, {"stargazers_count": 7}], "core")
+            return self.reply(route, [{"stargazers_count": count} for count in self.stars], "core")
         if "api.github.com/users/" in url:
             return self.reply(route, self.user, "core")
         return route.abort()
@@ -360,6 +365,7 @@ class TestPage(unittest.TestCase):
             self.assertTrue(page.locator(picture).evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
         self.assertTrue(page.url.endswith("?user=octocat"))
         expect(page.get_by_role("link", name="Feed the pet")).to_have_attribute("href", re.compile(r"issues/new\?title=pet%3A\+feed"))
+        expect(page.get_by_role("link", name="Play with it")).to_have_attribute("href", re.compile(r"issues/new\?title=pet%3A\+play"))
         expect(page.get_by_role("link", name="wikiepeidia.github.io")).to_have_attribute("href", "https://wikiepeidia.github.io/")
         # 7 issue searches left and a lookup takes 3
         expect(page.locator("#quota")).to_contain_text("2 lookups left")
@@ -393,6 +399,51 @@ class TestPage(unittest.TestCase):
         calm.wait_for_timeout(300)
         self.assertEqual(calm.locator(".dash > div").count(), 0)  # only the cards themselves, no show on top
         self.assertEqual(calm.evaluate("[...shown]"), [pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS))])
+
+    def test_a_conquerors_numbers_dance_forever(self):
+        self.github.search = {"commits": 239426, "prs": 2582, "issues": 4719, "reviews": 4539}
+        self.github.stars, self.github.user["followers"] = [1091240], 84781
+        page = self.open("?user=octocat", self.new_context("fr-FR"))
+        self.wait_until(page, "document.querySelector('#card ~ div') && !document.querySelector('#pet ~ div')")
+        expect(page.locator("#grade")).to_have_text("Rang S, Conquérant")
+        rows = page.evaluate("""() => new Promise((done) => {
+            const texts = [...document.querySelector("#card ~ div").shadowRoot.querySelectorAll(".dance text")];
+            const seen = texts.map(() => ({})), start = performance.now();
+            const look = () => {
+              texts.forEach((text, i) => { (seen[i][text.textContent] ??= [0, text.getComputedTextLength()])[0] += 1; });
+              if (performance.now() - start < 6000) requestAnimationFrame(look); else done(seen);
+            };
+            look();
+        })""")
+        names = set()
+        for shown, stat in zip(rows, ("étoiles", "PR", "commits", "issues", "revues", "abonnés")):
+            self.assertGreater(len(shown), 20)
+            for text, (_, width) in shown.items():
+                names.add(re.fullmatch(rf"\d{{1,3}} ([A-Z][a-z]+llion) {stat}", text)[1])
+                self.assertLessEqual(width, 237, text)  # however long the name, it stays clear of the dial
+            rested = max(shown, key=lambda text: shown[text][0])
+            self.assertLess(len(rested), 45)  # the one it stays on is short enough to read
+        self.assertGreater(max(map(len, names)), 40)
+        stars = page.locator("#n-stars").text_content()
+        self.assertEqual(re.sub(r"\s", " ", stars), "1 091 240")  # the page's own list keeps the real numbers, and still
+        # Looking up someone else ends the party
+        self.github.stars = [5]
+        page.locator("#user").fill("hubot")
+        page.locator("#go").click()
+        self.wait_until(page, "!document.querySelector('.dash > div')")
+        # Nobody has to watch it
+        self.github.stars = [1091240]
+        calm = self.context.new_page()
+        calm.emulate_media(reduced_motion="reduce")
+        calm.goto(self.url + "?user=octocat")
+        expect(calm.locator("#grade")).to_have_text("Rank S, Conqueror", timeout=90_000)
+        self.assertEqual(calm.locator(".dash > div").count(), 0)
+        # No daily data, so no card to dance on
+        self.github.calendar = False
+        bare = self.open("?user=octocat")
+        self.wait_until(bare, "document.querySelector('#pet ~ div')")
+        self.wait_until(bare, "!document.querySelector('.dash > div')")
+        self.assertEqual(page.errors + bare.errors, [])
 
     def test_gauge_sweeps_and_numbers_roll_to_the_real_ones(self):
         page = self.open(context=self.new_context("zh-CN"))  # its date comes before the count
@@ -686,17 +737,54 @@ class TestPage(unittest.TestCase):
         self.assertGreaterEqual(pet_card["x"], card["x"] + card["width"])
         self.assertLess(pet_card["y"], card["y"] + card["height"])
 
-    def test_starts_with_the_readmes_own_cards(self):
-        self.github.published = True
-        page = self.open()
-        expect(page.locator("#example")).to_be_visible()
-        self.assertTrue(page.locator("#example-card").evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
+    def test_starts_with_the_owners_whole_board_and_spends_no_lookup(self):
+        self.github.published = "all"
+        for width in (320, 1440):
+            with self.subTest(width=width):
+                page = self.context.new_page()
+                page.set_viewport_size({"width": width, "height": 900})
+                page.goto(self.url)
+                expect(page.locator("#who")).to_have_text("For example, @wikiepeidia right now")
+                expect(page.locator("#grade")).to_have_text("Rank B, Emerald")
+                board = pet.board("B", 50.0, COUNTS, self.github.xp)
+                for cell, text in {"multiplier": board["multiplier"], "feed": board["feed"], "play": board["play"],
+                                   "n-commits": board["counts"][0], "n-followers": board["counts"][5]}.items():
+                    expect(page.locator(f"#{cell}")).to_have_text(text)
+                for picture in ("img#card", "img#pet"):
+                    self.assertTrue(page.locator(picture).evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
+                self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+        self.assertEqual(self.github.github_calls(), [])  # opening the page asks GitHub's API nothing
         page.get_by_label("GitHub username").fill("octocat")
         page.get_by_role("button", name="Show my rank").click()
-        expect(page.locator("#example")).to_have_attribute("aria-busy", "true")
-        expect(page.locator("#result")).to_be_visible(timeout=90_000)
-        expect(page.locator("#example")).to_be_hidden()
-        self.assertFalse(any(url.endswith(".svg") for url in self.github.calls[-8:]))
+        expect(page.locator("#result")).to_have_attribute("aria-busy", "true")
+        expect(page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+
+    def test_owners_board_waits_for_its_numbers(self):
+        self.github.published = True  # the pet's bot hasn't saved a board yet
+        page = self.open()
+        expect(page.locator("img#card")).to_be_visible()
+        self.assertEqual([page.locator(cell).text_content() for cell in ("#grade", "#multiplier", "#feed", "#n-stars")], ["–"] * 4)
+        self.assertEqual(page.errors, [])
+
+    def test_failed_lookup_goes_back_to_the_owners_board(self):
+        self.github.published = "all"
+        example = "For example, @wikiepeidia right now"
+        page = self.open()
+        expect(page.locator("#who")).to_have_text(example)
+        self.github.status = 404
+        for before in "the example stays", "somebody's cards make way for it":
+            with self.subTest(before):
+                page.get_by_label("GitHub username").fill("nobody-here")
+                page.get_by_role("button", name="Show my rank").click()
+                expect(page.locator("#status")).to_contain_text("No GitHub user has that name")
+                expect(page.locator("#who")).to_have_text(example)
+                expect(page.locator("#result")).to_be_visible()
+                expect(page.locator("#result")).to_have_attribute("aria-busy", "false")
+            self.github.status = 200
+            page.get_by_label("GitHub username").fill("octocat")
+            page.get_by_role("button", name="Show my rank").click()
+            expect(page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+            self.github.status = 404
 
     def test_counter_reads_anywhere_but_only_the_real_page_adds(self):
         self.github.uses = 1339
@@ -730,7 +818,7 @@ class TestPage(unittest.TestCase):
     def test_published_cards_cannot_run_code(self):
         self.github.published, self.github.poison = True, '<image href="data:," onerror="window.ran = true"/>'
         page = self.open(context=self.new_context("vi-VN"))
-        expect(page.locator("#example")).to_be_visible()
+        expect(page.locator("#result")).to_be_visible()
         page.wait_for_timeout(500)
         self.assertIsNone(page.evaluate("window.ran"))
 
@@ -855,7 +943,7 @@ class TestPage(unittest.TestCase):
         texts = """[...document.querySelectorAll("main *")].flatMap((e) => [...e.childNodes])
                    .filter((n) => n.nodeType === 3 && !n.parentElement.closest("noscript, code")).map((n) => n.data.trim()).filter(Boolean)"""
         english = set(self.page.evaluate(texts))
-        same = {"Contributions", "Public", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🐾", "·"}
+        same = {"Contributions", "Public", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🎾", "🐾", "·"}
         for locale, button, number in (("vi-VN", "Xem hạng", "2.560"), ("fr-CA", "Voir mon rang", "2\u202f560"),
                                        ("zh-TW", "查看等级", "2,560"), ("pt-BR", "Ver o meu rank", "2560")):
             with self.subTest(locale=locale):
@@ -901,15 +989,21 @@ class TestPage(unittest.TestCase):
                 counts = levels[i % 9]
                 pa.render_rank_streak(histories[i % 5], joined, TODAY, pa.readme_rank(*counts), counts)
                 cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
+            # S takes a mix, one more stat, or nothing at all (the hidden card)
+            for counts in ((52058, 865, 181, 926, 84019, 14993), (1154238, 3716, 1814, 3414, 47467, 92748),
+                           (239426, 2582, 4719, 4539, 1091240, 84781)):
+                pa.render_rank_streak(histories[1], joined, TODAY, "S", counts)
+                cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
         now = time.time()
         for start, _, _ in pet.STAGES:
             state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * start * start, "owner": "octocat", "rank": "B", "score": 50.0}
             pet.apply(state, "octocat", "feed", now, ("B", 50.0, COUNTS, "full"))
-            cards.append(pet.render(state, now))
+            cards += [pet.render(state, now + hours * 3600) for hours in (0, 10, 30, 100)]  # full to starving
+        cards.append(pet.render(json.loads(json.dumps(pet.NEW_PET)), now))  # nobody has fed it yet
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
                   "@octocat: B · README rank", "Rank B+, Platinum", "+1 to +2 XP", "Ranks checked here: 1,234",
-                  "@wikiepeidia's README rank card", "@wikiepeidia's README pet",
+                  "@wikiepeidia's README rank card", "@wikiepeidia's README pet", "For example, @wikiepeidia right now",
                   "Wait 0:25", "1 lookup left. More in 0:25.", "2 lookups left. More in 0:25.",
                   "3 lookups left. GitHub limits how many you get per minute.", "Reading @octocat's public GitHub activity…",
                   "You've used GitHub's free lookups for now. More in 0:25.", "GitHub answered with an error (500). Try again in a minute."}
@@ -946,7 +1040,7 @@ class TestPage(unittest.TestCase):
         self.github.xp = 10 ** 400  # JavaScript reads this as Infinity
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
-        expect(self.page.locator("#xp")).to_contain_text("illion")
+        expect(self.page.locator("#feed")).to_contain_text("illion")
 
     def test_missing_calendar_hides_the_card_but_keeps_the_rank(self):
         self.github.calendar = False

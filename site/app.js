@@ -238,35 +238,37 @@ function showImage(id, svg, alt) {
   return translated;
 }
 
-function show(result) {
+let example = false;  // whether the board shows the README's owner, not somebody who was looked up
+function show(result, isExample = false) {
+  example = isExample;
+  const who = `@${result.login}`;
   const texts = {
-    who: `@${result.login}`, grade: `Rank ${result.rank}, ${result.tier}`, multiplier: result.multiplier, xp: result.xp,
-    "rank-part": result.rank_part, "stats-part": result.stats_part,
+    who: example ? `For example, ${who} right now` : who, grade: result.rank && `Rank ${result.rank}, ${result.tier}`,
+    "rank-part": result.rank_part, "stats-part": result.stats_part, multiplier: result.multiplier, feed: result.feed, play: result.play,
   };
-  for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text);
-  ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { $(`n-${id}`).textContent = tr(result.counts[i]); });
+  ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { texts[`n-${id}`] = result.counts?.[i]; });
+  for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text ?? "–");
   $("card").hidden = !result.card;
-  const card = result.card && showImage("card", result.card, `@${result.login}'s README rank card: grade ${result.rank}, ${result.tier}`);
-  const petCard = showImage("pet", result.pet, `The README pet after a feed from @${result.login}: ${result.xp}`);
+  const card = result.card && showImage("card", result.card, example ? `${who}'s README rank card` : `${who}'s README rank card: grade ${result.rank}, ${result.tier}`);
+  const petCard = showImage("pet", result.pet, example ? `${who}'s README pet` : `The README pet after a feed from ${who}: ${result.feed}`);
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));
-  $("example").hidden = true;
   $("result").hidden = false;
-  const { ladders } = result;
-  ignite($("card"), card, { cells: ["rank-part", "stats-part", "multiplier", "xp"].map($), ladders });
+  const { ladders, giants } = result;
+  ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "multiplier", "feed", "play"].map($), ladders });
   ignite($("pet"), petCard, { ladders, delay: 600 });  // once its card has faded in
 }
 
-// Before anyone is looked up: the cards the README shows right now
+let latest = 0;
+
+// While nobody is looked up, the board shows the README's owner: what the README's bots already published, so it
+// costs none of the visitor's lookups
 async function showExample() {
-  const [card, pet] = await Promise.all(["metrics-output/images/metrics-activity.svg", "pet-output/images/pet.svg"]
-    .map((path) => optional(`${PUBLISHED}/${path}`, "text")));
-  if (!card || !pet || !$("result").hidden) return;
-  showImage("example-card", card, "@wikiepeidia's README rank card");
-  showImage("example-pet", pet, "@wikiepeidia's README pet");
-  $("example").hidden = false;
+  const turn = latest;
+  const [card, pet, state] = await Promise.all([optional(`${PUBLISHED}/metrics-output/images/metrics-activity.svg`, "text"),
+    optional(`${PUBLISHED}/pet-output/images/pet.svg`, "text"), optional(PET_STATE)]);
+  if (card && pet && turn === latest) show({ ...state?.board, login: "wikiepeidia", card, pet, notes: [], ladders: {}, giants: [] }, true);
 }
 
-let latest = 0;
 async function run(name) {
   const turn = ++latest;
   const say = (text, failed = false) => {
@@ -277,7 +279,7 @@ async function run(name) {
   };
   busy = true;
   showQuota();
-  for (const id of ["example", "result"]) $(id).ariaBusy = "true";
+  $("result").ariaBusy = "true";
   say(`Reading @${name}'s public GitHub activity…`);
   try {
     const drawing = startPython().catch(() => {
@@ -303,11 +305,14 @@ async function run(name) {
   } catch (error) {
     if (!(error instanceof Problem)) console.error(error);
     say(error instanceof Problem ? error.message : "Something broke while drawing the cards. Try again.", true);
-    if (turn === latest) $("result").hidden = true;  // somebody else's cards under this message would mislead
+    if (turn === latest && !example) {  // somebody else's cards under this message would mislead
+      $("result").hidden = true;
+      showExample();
+    }
   } finally {
     if (turn === latest) {
       busy = false;
-      for (const id of ["example", "result"]) $(id).ariaBusy = "false";
+      $("result").ariaBusy = "false";
     }
     showQuota();
   }

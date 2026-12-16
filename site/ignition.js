@@ -1,10 +1,11 @@
 // A new rank lands like a car starting up: the needle sweeps the whole dial and drops back to the real grade, while
 // the numbers roll up like an odometer, giant ones climbing through the names (Million, Billion, ... Centillion), and
 // the bars fill. The cards are <img>s, which nothing can reach into, so a live copy plays on top of each one and is
-// gone when the show ends.
+// gone when the show ends. Only the hidden card's copy stays, because its numbers keep dancing.
 import { lang } from "./i18n.js";
 
 const LENGTH = 1800;
+const DANCE = 2400, ROOM = 236;  // one round of the endless dance, and how wide its lines may get before they hit the dial
 // A count and maybe its name. A date that comes first (Chinese) is not a count
 const NUMBER = /(\d(?:[\d.,\u00a0\u202f]*\d)?)(?![\d年月日])(?: ([A-Z][a-z]+llion))?/;
 const NUMBERS = new RegExp(NUMBER, "g");
@@ -52,8 +53,9 @@ function keepRoom(text) {
 }
 
 const shows = new Map();
-/** Plays the show over `image` (no `svg`: there is no card) and rolls every number in `cells` along with it. */
-export function ignite(image, svg, { cells = [], ladders, delay = 0 }) {
+/** Plays the show over `image` (no `svg`: there is no card) and rolls every number in `cells` along with it.
+    With `giants` (names of numbers) the hidden card's lines then dance through those forever. */
+export function ignite(image, svg, { cells = [], ladders, giants = [], delay = 0 }) {
   shows.get(image)?.();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
@@ -103,9 +105,41 @@ export function ignite(image, svg, { cells = [], ladders, delay = 0 }) {
       node.data = t === 1 ? final[i] : final[i].replace(numbers, (all, number, name) =>
         ladders[name] ? climb(number, path(node, ladders[name]), eased) : roll(number, from, eased) + (name ? ` ${name}` : ""));
     });
-    if (t === 1) return end();
+    if (t === 1) return giants.length ? party(now) : end();
     squeezes.forEach((squeeze) => squeeze());
     frame = requestAnimationFrame(draw);
+  };
+  // Every stat maxed: its numbers never calm down. They take turns to jump while absurd numbers flash by, rest on one,
+  // and go again. The page's own list keeps the real numbers, and the card stays still for anyone who prefers reduced motion.
+  const party = (began) => {
+    for (const cell of cells) cell.style.height = "";
+    const any = (names) => `${Math.ceil(Math.random() * 999)} ${names[Math.floor(Math.random() * names.length)]}`;
+    const short = giants.filter((name) => name.length <= 30);  // it rests on one you can read
+    const dancers = [...stage.shadowRoot.querySelectorAll(".dance")].map((row, i, { length }) => {
+      const text = row.querySelector("text");
+      text.removeAttribute("textLength");
+      row.style.transformOrigin = `90px ${text.getAttribute("y") - 5}px`;
+      row.animate([
+        { transform: "none", easing: "ease-out" }, { transform: "translateY(-5px) rotate(-3deg) scale(1.08)", offset: .12, easing: "ease-in" },
+        { transform: "none", offset: .24, easing: "ease-out" }, { transform: "translateY(-4px) rotate(3deg) scale(1.06)", offset: .36, easing: "ease-in" },
+        { transform: "none", offset: .48 }, { transform: "none" },
+      ], { duration: DANCE, delay: i * DANCE / length, iterations: Infinity });
+      return { text, words: text.textContent, late: i / length };
+    });
+    const dance = (now) => {
+      for (const dancer of dancers) {
+        const { text, words, late } = dancer, t = (now - began) / DANCE - late, resting = t % 1 > .48;
+        const beat = resting ? Math.floor(t) + .5 : Math.floor(t * DANCE / 80);  // a new number every 80 ms, or one per rest
+        if (t < 0 || beat === dancer.beat) continue;
+        dancer.beat = beat;
+        text.textContent = words.replace(NUMBER, any(resting ? short : giants));
+        text.style.fontSize = "";
+        const width = text.getComputedTextLength();
+        if (width > ROOM) text.style.fontSize = `${15 * ROOM / width}px`;  // the longest names only fit in tiny letters
+      }
+      frame = requestAnimationFrame(dance);
+    };
+    dance(began);
   };
   draw(start);
 }

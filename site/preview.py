@@ -4,6 +4,7 @@ The page fetches public data (app.js) and passes it here; the cards come from th
 pet.py that draw the README, so the page can't drift from it."""
 
 import json
+import random
 import re
 import time
 from datetime import date
@@ -17,7 +18,8 @@ import profile_activity as pa
 def ladders(text):
     """For every number name in the text, up to 25 names to climb through on the way there: Million, Billion, ... it."""
     missing, below, found = set(re.findall(r"[A-Z][a-z]+llion", text)), [], {}
-    for exponent in range(6, 30_000, 3):  # past Novemmillillion; a bigger name just stands still
+    # Past Novemmillillion only the round ones, up to Femtillion; any other name just stands still
+    for exponent in (*range(6, 30_000, 3), *(3 * 1000 ** tier + 3 for tier in range(2, 6))):
         if not missing:
             break
         name = infinite_number.get_full_name_from_exponent(exponent)
@@ -27,6 +29,13 @@ def ladders(text):
             found[name] = shorter[::len(shorter) // 25 + 1] + [name]
         below.append(name)
     return found
+
+
+def giants():
+    """Real names of absurd numbers, Quintillion to 60 letters long, for the hidden card's numbers to dance through."""
+    sizes = [random.randrange(6, 10 ** random.choice((2, 3, 4, 7))) for _ in range(400)]
+    names = {infinite_number.get_full_name_from_exponent(3 * size) for size in sizes + [10 ** (3 * i) + 1 for i in range(1, 6)]}
+    return sorted(name for name in names if len(name) <= 60)
 
 
 def preview(raw):
@@ -62,14 +71,9 @@ def preview(raw):
     state = json.loads(json.dumps(pet.NEW_PET)) | json.loads(data["pet"] or "{}")
     if not data["pet"]:
         notes.append("The pet's current state didn't load, so this shows a newly hatched pet.")
-    mult, lv = pet.multiplier(score, counts), pet.level(state["xp"])
-    low, high = (pet.number(pet.gain(base, mult, lv)) for base in pet.VISIT_ROLL["feed"])
-    now = time.time()
+    board, now = pet.board(rank, score, counts, state["xp"]), time.time()
     pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
-    result = {
-        "login": login, "rank": rank, "tier": pa.TIERS[rank], "multiplier": pet.times(mult), "rank_part": pet.times(pet.rank_multiplier(score)),
-        "stats_part": pet.times(pet.stats_multiplier(counts)), "xp": f"+{low} to +{high} XP",
-        "counts": [f"{count:,}" for count in counts], "card": card, "pet": pet.render(state, now), "notes": notes,
-    }
+    result = board | {"login": login, "card": card, "pet": pet.render(state, now), "notes": notes}
     result["ladders"] = ladders(json.dumps(result))
+    result["giants"] = giants() if card and pa.conquered(rank, counts) else []
     return json.dumps(result, ensure_ascii=False)

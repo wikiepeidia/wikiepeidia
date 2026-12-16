@@ -33,7 +33,7 @@ label { display: block; margin-bottom: 6px; font-weight: 600 }
 .row { display: flex; flex-wrap: wrap; gap: 8px }
 input { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 0 14px; font: inherit; color: inherit;
   background: var(--panel); border: 1px solid var(--field); border-radius: 8px }
-button, .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px;
+button, .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 20px;
   font: inherit; font-weight: 600; color: #fff; text-decoration: none; background: #0969da; border: 0; border-radius: 8px; cursor: pointer }
 button { min-width: 152px; font-variant-numeric: tabular-nums }
 button:hover, .button:hover { background: #0757b5 }
@@ -132,15 +132,15 @@ footer a { padding: 12px 0 }
   #paws span:nth-child(4) { animation-delay: 1s }
   #paws span:nth-child(5) { animation-delay: 1.25s }
 
-  #example, #result { transition: opacity .2s }
+  #result { transition: opacity .2s }
 
   /* The card lands, the table adds itself up line by line, then the pet gets fed */
-  #example img, .dash { animation: rise .5s var(--ease) backwards }
-  #example-pet { animation-delay: .08s }
+  .dash { animation: rise .5s var(--ease) backwards }
   tr { animation: rise .4s .15s var(--ease) backwards }
   tr:nth-child(2) { animation-delay: .25s }
   tr:nth-child(3) { animation-delay: .35s }
   tr:nth-child(4) { animation-delay: .5s }
+  tr:nth-child(5) { animation-delay: .55s }
   #pet-dash { animation: rise .5s .55s var(--ease) backwards }
 
   .odo i { transition: transform .9s var(--ease) }
