@@ -192,11 +192,11 @@ Here are some ideas to get you started
 ## Games
 
 <table>
-  <tr><th scope="row" align="left">Currently playing</th><td lang="zh-Hans">
-    调用栈回溯（最近一次调用在最后）：<br>
-    &nbsp;&nbsp;文件“正在玩的游戏.藤藤蛇”，第 2 行，位于 &lt;模块&gt;<br>
-    &nbsp;&nbsp;&nbsp;&nbsp;打印(游戏.标题)<br>
-    属性错误：“空值类型”对象没有“标题”属性
+    <tr><th scope="row" align="left">Currently playing</th><td lang="ko-KR">
+    댜오용잔휘수（즈이진이시티아오용자이즈이히우）：<br>
+    &nbsp;&nbsp;원젠“정자이완데유시.藤藤蛇”，디 2 싱，웨이위 &lt;모쿠아이&gt;<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;다인(유시.비아오티)<br>
+    슈싱쿠오우：“콩치레이싱”뒤샹메이유“비아오티”슈싱
   </td></tr>
   <tr><th scope="row" align="left">Developing</th><td>
     <a href="https://create.roblox.com/"><img src="images/games/roblox-studio.svg" alt="Roblox Studio" title="Roblox Studio" width="32" height="32"></a>
