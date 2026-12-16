@@ -381,10 +381,10 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
             self.assertIn(f">{row}</th>", games)
         playing = games.split(">Currently playing</th>", 1)[1].split("</td>", 1)[0]
         self.assertNotRegex(playing, r"<(?:pre|code)\b")
-        self.assertIn("正在玩的游戏.藤藤蛇", playing)
-        self.assertIn("&lt;模块&gt;", playing)
-        self.assertIn("打印(游戏.标题)", playing)
-        self.assertIn("属性错误：“空值类型”对象没有“标题”属性", playing)
+        self.assertIn("정자이완데유시.藤藤蛇", playing)
+        self.assertIn("&lt;모쿠아이&gt;", playing)
+        self.assertIn("다인(유시.비아오티)", playing)
+        self.assertIn("슈싱쿠오우：“콩치레이싱”뒤샹메이유“비아오티”슈싱", playing)
         images = re.findall(r'<img src="(images/games/[^"]+)" alt="([^"]+)" title="([^"]+)"', games)
         self.assertEqual(len(images), 18)
         rows = {row: re.findall(r'alt="([^"]+)"', cells) for row, cells in
