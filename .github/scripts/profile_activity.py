@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 import os
 import subprocess
 import time
@@ -230,7 +231,43 @@ def rank_mix(counts, target):
         if gap > share:
             break
         left -= gap  # close enough already: the others may use what it leaves over
-    return [rank_needs(one, i, share) or None for i, one in enumerate(alone)]
+    more = [rank_needs(one, i, share) or 0 for i, one in enumerate(alone)]
+    # Whole steps overshoot (one review is worth a lot), so each stat gives back what the others made unnecessary
+    for i in sorted(filter(more.__getitem__, range(6)), key=lambda i: -more[i]):
+        more[i] = rank_needs([count + (i != j and more[j]) for j, count in enumerate(counts)], i, target)
+    for i, amount in enumerate(more):
+        if amount >= 1_000_000:  # shown as "1.4 Million", so round up: doing what the card says has to be enough
+            step = 10 ** ((len(str(amount)) - 1) // 3 * 3 - 1)
+            more[i] = -(-amount // step) * step
+    return [amount or None for amount in more]
+
+
+def rank_worth(index, count, whole=False):
+    """log10 of the points one more brings: at the current rate, or (whole) what the next one really adds, a bit less."""
+    if index < 4:
+        median, weight = ((1000, 2), (50, 3), (25, 1), (2, 1))[index]  # as in rank_score
+        step = 1 - 2 ** (-1 / median) if whole else math.log(2) / median
+        return math.log10(weight * step) - min(count, 10**300) / median * math.log10(2)
+    median, weight = ((50, 4), (10, 1))[index - 4]
+    return math.log10(weight * median) - math.log10(count + median) - math.log10(count + median + whole)
+
+
+def rank_rate(counts, index, asked):
+    """What a stat that is close to its limit still counts for, next to the most useful of the stats asked for:
+    "1 issue beats 96 Billion PRs". Every extra one is worth less than the last, so it really does beat them.
+    Returns the number's size (as a power of 10) to sort by, and the text."""
+    names = {i: (singular, plural) for singular, plural, i in RANK_LEVERS}
+    one, many = max(asked, key=lambda i: rank_worth(i, counts[i])), index
+    if rank_worth(one, counts[one], True) < rank_worth(many, counts[many], True):
+        one, many = many, one
+    rate = max(0, rank_worth(one, counts[one], True) - rank_worth(many, counts[many]))
+    # Always rounded down, or the one wouldn't quite beat them
+    if rate >= 6:
+        thousands = int(rate) // 3 * 3
+        amount = infinite_number.format_readable_sci(math.floor(10 ** (rate - thousands) * 10) / 10, thousands)
+    else:
+        amount = f"{math.floor(10 ** rate * 10) / 10:g}" if rate < 1 else f"{math.floor(10 ** rate):,}"
+    return rate, f"1 {names[one][0]} beats {amount} {names[many][amount != '1']}"
 
 
 def daily_history(owner, joined, today):
@@ -283,11 +320,13 @@ RANK_THEMES = {
 TIERS = {"C": "Bronze", "C+": "Gold", "B-": "Jade", "B": "Emerald", "B+": "Platinum",
          "A-": "Diamond", "A": "Master", "A+": "Grandmaster", "S": "Mythic"}
 CONQUEROR = "Conqueror"
+UNKNOWN = ("#1f2937", "#475569"), "#cbd5e1", "#475569", "#64748b"  # the same four colours for a card without a rank
 # "+999 ..." for a stat that can't reach the next grade however much of it there is: sillier with every grade, and
 # Femtillion only for a Conqueror, who has that much. A stat that can get there never needs more than about 10^17
 # (past that its points stop moving), so even C's 999 Quintillion stays above every real number on the card.
+# From A- on, "1 issue beats ..." lines get silly too: up to 10^12,044 for a bot with 40 million commits. Still less.
 NEVER = {"C": "Quintillion", "C+": "Decillion", "B-": "Vigintillion", "B": "Centillion", "B+": "Quingentillion",
-         "A-": "Millillion", "A": "Micrillion", "A+": "Nanillion", "S": "Picillion", CONQUEROR: "Femtillion"}
+         "A-": "Centimillillion", "A": "Micrillion", "A+": "Nanillion", "S": "Picillion", CONQUEROR: "Femtillion"}
 RAINBOW_BAR = ("#e5484d", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#a855f7")
 
 
@@ -349,7 +388,7 @@ def conquered(rank, counts):
 
 
 def tier(rank, counts=None):
-    return CONQUEROR if conquered(rank, counts) else TIERS.get(rank, "unranked")
+    return CONQUEROR if conquered(rank, counts) else TIERS.get(rank, "unknown")
 
 
 def summit_style(theme):
@@ -498,7 +537,7 @@ def rank_panel(body, y, rank, counts):
     # Then the card says how much of each gets there together, so there's always something within reach.
     mixed = min(filter(None, amounts.values()), default=math.inf) > MOST_OF_ANYTHING
     if mixed:
-        amounts = rank_mix(counts, target)
+        amounts = dict(enumerate(rank_mix(counts, target)))
     levers = [(singular, plural, amounts[i]) for singular, plural, i in RANK_LEVERS]
     levers.sort(key=lambda item: (item[2] is None, item[2] if item[2] is not None else 0))
     needs = [(f"+{f'999 {NEVER[rank]}' if amount is None else compact_number(amount, threshold=1_000_000)} "
@@ -525,6 +564,7 @@ def rank_panel(body, y, rank, counts):
         f'@media (prefers-color-scheme: dark) {{ .pb0 {{ stop-color: {start_dark} }} .pb1 {{ stop-color: {end_dark} }} }}</style>'
     )
     dial_cy = y + 112
+    boxed = mixed and not needs[1][1]
     if not upcoming:  # a mythic card has no grey: what can't help is violet
         tint += themed("beyond", *BEYOND)
     body.extend([tint, bar_defs, label(18, y+4, f"Progress to {goal}", "meta"),
@@ -535,6 +575,8 @@ def rank_panel(body, y, rank, counts):
                  *grade_dial(376, dial_cy, rank, within),
                  label(376, dial_cy + 22, f"Top {score:.2f}%" if not upcoming else
                        f"Top {shown_top(score, target):.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
+    if boxed:
+        return quest_box(body, y, rank, counts, {i: n for i, n in amounts.items() if n}, goal), f", {progress}% of the way to {goal}"
     # One lever per line, sorted low -> high; actionable levers stay coloured, capped levers step back.
     for i, (need, capped) in enumerate(needs):
         base = "comparison progress" if not capped else "capped" if upcoming else "capped beyond"
@@ -542,13 +584,49 @@ def rank_panel(body, y, rank, counts):
         size = "" if capped else " xtight" if len(need) > 36 else " tight" if len(need) > 28 else ""
         font_px = 11.5 if size == " xtight" else (13.5 if size == " tight" else (14.0 if capped else 15.0))
         body.append(label(18, y+64 + 19*i, need, base + size, max_width=_fit_width(need, font_px, 264)))
-    note = f"The bold ones together reach {goal}" if mixed and not needs[1][1] else f"Any one of these reaches {goal}"
-    body.append(label(18, y+66 + 19*len(needs), note, "meta"))
+    body.append(label(18, y+66 + 19*len(needs), f"Any one of these reaches {goal}", "meta"))
     return y + 192, f", {progress}% of the way to {goal}"
 
 
+def quest_box(body, y, rank, counts, asked, goal):
+    """The stats it takes together, boxed and each with its own progress; under it, how little the others still count."""
+    names = {i: (singular, plural) for singular, plural, i in RANK_LEVERS}
+    last = y + 71 + 19 * len(asked)
+    body += [f'<rect x="18" y="{y + 51}" width="264" height="{last - y - 41}" rx="10" fill="none" class="progress-line" stroke-width="1.5"/>',
+             label(30, y + 70, f"Together these reach {goal}", "meta")]
+    for i, (index, amount) in enumerate(sorted(asked.items(), key=lambda item: item[1])):
+        line, text = y + 90 + 19 * i, f"+{compact_number(amount, threshold=1_000_000)} {names[index][amount != 1]}"
+        body += [label(30, line, text, "comparison progress", max_width=_fit_width(text, 15, 158)),
+                 f'<rect class="bar-track" x="198" y="{line - 9}" width="72" height="8" rx="4"/>',
+                 f'<rect class="bar-fill progress" x="198" y="{line - 9}" width="{max(3, 72 * counts[index] / (counts[index] + amount)):.1f}" height="8" rx="4"/>']
+    # Smallest number first, by its real size: a Sextillion belongs below a Million, however short its line is
+    rates = sorted(rank_rate(counts, i, asked) for i in range(6) if i not in asked)
+    unreadable = lambda text: len(text) > 80 or re.search(r"\de\d", text)  # even the number's name is too long, or it has none
+    lines = [text for _, text in rates if not unreadable(text)]
+    lines += [f"+999 {NEVER[rank]} {text.split()[-1]}" for _, text in rates if unreadable(text)]
+    for i, text in enumerate(lines):
+        line = last + 29 + 19 * i
+        body.append(label(18, line, text, "capped" if rank != "S" else "capped beyond",
+                          max_width=_fit_width(text, 14, 264 if line < y + 152 else 444)))
+    return y + 208
+
+
+def unknown_panel(body, y, counts):
+    """GitHub didn't give every count. One that's missing isn't 0, so no rank is claimed: only what did arrive."""
+    body.append(label(18, y + 4, "What GitHub answered", "heading"))
+    names = ("Commits", "Pull requests", "Issues", "Reviews", "Stars", "Followers")
+    for i, (name, count) in enumerate(zip(names, counts)):
+        text = "–" if count is None else compact_number(count)
+        body += [label(18, y + 35 + 22 * i, name, "meta" if count is None else ""),
+                 label(268, y + 35 + 22 * i, text, "capped" if count is None else "number", "end", max_width=_fit_width(text, 15, 150))]
+    body += [*grade_dial(376, y + 112, None, 0), label(376, y + 134, "Rank unknown", "meta", "middle"),
+             label(18, y + 174, "Without the rest, any rank would be a guess", "meta")]
+    return y + 186, ""
+
+
 def grade_dial(cx, cy, rank, within, conquered=False):
-    """Every grade from C to S as an equal slice in its vivid colour; the needle sits inside the current slice."""
+    """Every grade from C to S as an equal slice in its vivid colour; the needle sits inside the current slice.
+    Without a rank there is a question mark instead of a needle."""
     ladder = [grade for _, grade in reversed(RANK_LEVELS)]
     slices, radius, gap = len(ladder), 80, 0.012
     angle = lambda fraction: math.pi * (1 - fraction)
@@ -561,6 +639,8 @@ def grade_dial(cx, cy, rank, within, conquered=False):
         middle = angle((i + 0.5) / slices)
         parts.append(label(f"{cx + 60*math.cos(middle):.1f}", f"{cy - 60*math.sin(middle) + 4:.1f}", grade,
                            "grade", "middle"))
+    if rank is None:
+        return [*parts, label(cx, cy, "?", "score", "middle")]
     tip = angle((ladder.index(rank) + within) / slices)
     parts.extend([f'<line x1="{cx}" y1="{cy}" x2="{cx + 44*math.cos(tip):.1f}" y2="{cy - 44*math.sin(tip):.1f}" '
                   'class="pointer" stroke-width="3.5" stroke-linecap="round"/>',
@@ -631,6 +711,7 @@ def streak_status(current, longest, record, quiet):
 
 
 def render_rank_streak(history, joined, today, rank, counts=None):
+    loaded, history = history is not None, history or {}
     total = run = current = longest = 0
     best_end = last = None
     for offset in range((today - joined).days + 1):
@@ -643,16 +724,16 @@ def render_rank_streak(history, joined, today, rank, counts=None):
             longest, best_end = run, day
         if day == today - timedelta(days=1) or (day == today and count):
             current = run
-    gradient, accent, badge, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"])
+    gradient, accent, badge, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"]) if rank else UNKNOWN
     summit = conquered(rank, counts)
     body = banner(f"{CONQUEROR.upper()}  ·  EVERY STAT MAXED" if summit else
-                  f"GITHUB README RANK  ·  {tier(rank).upper()}", f"Grade {rank}", accent)
+                  f"GITHUB README RANK  ·  {tier(rank).upper()}", f"Grade {rank}" if rank else "Rank can't be calculated", accent)
     if summit:
         body[1] = summit_peaks()
         body[3] = body[3].replace("</text>", '<tspan class="crown"> ★</tspan></text>')
     total_str = f"{total:,}" if total < 10**15 else compact_number(total, threshold=10**15)
-    headline = f"{total_str} contributions since {joined.day} {joined:%b %Y}"
-    body.append(label(18, 116, headline, "name", max_width=_fit_width(headline, 17, 444)))
+    headline = f"{total_str} contributions since {joined.day} {joined:%b %Y}" if loaded else f"On GitHub since {joined.day} {joined:%b %Y}"
+    body.append(label(18, 116, headline, "name" if loaded else "name date", max_width=_fit_width(headline, 17, 444)))
     for index, grade in enumerate(("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")):
         x = 18 + index * 50
         active = grade == rank or summit
@@ -660,12 +741,16 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         body.append(f'<rect x="{x}" y="133" width="42" height="30" rx="8" {fill}/>')
         body.append(label(x+21, 154, grade, "kicker" if active else "number", "middle"))
     # The next-grade gauge sits right under the grade row it explains; the streak section moves down.
-    panel_end, progress_note = rank_panel(body, 196, rank, counts) if counts else (196, "")
+    panel_end, progress_note = (196, "") if not counts else rank_panel(body, 196, rank, counts) if rank else unknown_panel(body, 196, counts)
     if panel_end > 196:
         top = panel_end + 40
         body.append(f'<line x1="18" y1="{top - 34}" x2="462" y2="{top - 34}" class="divider"/>')
     else:
         top = 200
+    if not loaded:  # the rank doesn't need the daily history, so it still gets its card
+        body += [label(18, top, "Contribution streak", "heading"), label(462, top - 2, "Didn't load. Try again", "meta", "end"),
+                 *(f'<rect x="{18 + i * 14.8:.1f}" y="{top + 18}" width="12" height="12" rx="3" class="track"/>' for i in range(30))]
+        return finish_rank_card(body, top + 48, rank, counts, gradient, progress_note)
     # A record in progress (current = longest) turns both bars rainbow. Otherwise the record keeps the tier
     # colour and the current bar warms from slate toward it as it closes in.
     if current and current >= longest:
@@ -757,18 +842,20 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         f'<tspan class="number">{escape(avg_num)}</tspan>'
         f'<tspan class="stat-unit"> / day</tspan></text>',
     ])
-    card_height = strip_y + 74
+    finish_rank_card(body, strip_y + 74, rank, counts, gradient, f"{progress_note}, current streak {current} days, "
+                     f"best {longest} days, {avg_title} contributions a day")
+
+
+def finish_rank_card(body, card_height, rank, counts, gradient, notes):
     if rank == "S":
         body.extend(mythic(card_height))
-    if summit:
+    if conquered(rank, counts):
         body[:0] = summit_back(card_height)
         comet = (f'<rect x="1.5" y="1.5" width="477" height="{card_height - 3}" rx="13" fill="none" stroke-linecap="round" '
                  'pathLength="100" ')
         body.append(f'<g class="fx" aria-hidden="true">{comet}stroke="url(#prism)" stroke-width="3"/>'
                     f'{comet}stroke-width="3" stroke-dasharray="5 45" class="comet lit"/></g>')
-    save("metrics-activity.svg", f"README rank {rank} ({tier(rank, counts)}){progress_note}, "
-         f"current streak {current} days, best {longest} days, {avg_title} contributions a day",
-         body, card_height, gradient)
+    save("metrics-activity.svg", f"README rank {rank or '?'} ({tier(rank, counts)}){notes}", body, card_height, gradient)
 
 
 def waka_data(endpoint, token):

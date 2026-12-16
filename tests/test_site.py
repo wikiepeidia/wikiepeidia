@@ -47,7 +47,7 @@ STREAK_LINES = ["First commit loading...", "Day 1 again. {n} to go", *pa.MILESTO
 
 def asked(**changes):
     return {"login": "octocat", "created_at": "2024-01-25T18:44:36Z", "today": str(TODAY), "counts": COUNTS, "days": DAYS,
-            "commits_refused": False, "commits_partial": False, "others_partial": False, "hidden": False, "stars_partial": False, "missing": [False] * 6, "pet": None} | changes
+            "commits_refused": False, "commits_partial": False, "others_partial": False, "hidden": False, "stars_partial": False, "pet": None} | changes
 
 
 # What the command for more stats prints
@@ -110,11 +110,33 @@ class TestPreview(unittest.TestCase):
         self.assertEqual(result["counts"][0], f"{sum(count for _, count in DAYS):,}")
         self.assertIn("estimate", result["notes"][0])
 
-    def test_missing_calendar_gives_no_card_instead_of_a_false_streak(self):
+    def test_missing_calendar_gives_a_card_without_a_false_streak(self):
         result = self.preview(days=None)
-        self.assertIsNone(result["card"])
+        self.assertIn("Didn&#x27;t load. Try again", result["card"])
+        self.assertNotIn(" days", result["card"])
         self.assertEqual(result["rank"], pa.readme_rank(*COUNTS))
         self.assertTrue(any("daily contribution" in note for note in result["notes"]))
+
+    def test_a_missing_count_means_no_rank_and_no_xp(self):
+        for gone in range(6):
+            with self.subTest(gone=gone):
+                result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
+                self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts"})  # nothing made up
+                self.assertEqual(result["counts"], [None if i == gone else f"{count:,}" for i, count in enumerate(COUNTS)])
+                self.assertIn("Rank unknown", result["card"])
+                self.assertNotIn("octocat", result["pet"])  # nobody fed it
+                self.assertEqual([note for note in result["notes"] if "rank" in note], [
+                    "GitHub didn't answer for the counts shown as –, so the rank can't be calculated. Try again in a minute.",
+                    "The pet is shown as it is now, not fed: the XP you'd give depends on your rank."])
+
+    def test_commits_are_only_worked_out_when_the_rest_is_known(self):
+        refused = {"commits_refused": True, "pet": json.dumps(pet.NEW_PET)}
+        result = self.preview(counts=[None, *COUNTS[1:]], **refused)
+        self.assertTrue(result["rank"])
+        self.assertEqual(result["counts"][0], f"{sum(count for _, count in DAYS) - sum(COUNTS[1:4]):,}")
+        result = self.preview(counts=[None, 40, None, 65, 12, 30], **refused)  # the missing issues would count as commits
+        self.assertEqual(result["counts"], [None, "40", None, "65", "12", "30"])
+        self.assertNotIn("worked out", "".join(result["notes"]))
 
     def test_brand_new_empty_account(self):
         result = self.preview(created_at=f"{TODAY}T00:00:00Z", counts=[0] * 6, days=[[str(TODAY), 0]])
@@ -475,11 +497,9 @@ class TestPage(unittest.TestCase):
         calm.goto(self.url + "?user=octocat")
         expect(calm.locator("#grade")).to_have_text("Rank S, Conqueror", timeout=90_000)
         self.assertEqual(calm.locator(".dash > div").count(), 0)
-        # No daily data, so no card to dance on
-        self.github.calendar = False
+        self.github.calendar = False  # it dances without a streak too
         bare = self.open("?user=octocat")
-        self.wait_until(bare, "document.querySelector('#pet ~ div')")
-        self.wait_until(bare, "!document.querySelector('.dash > div')")
+        self.wait_until(bare, "document.querySelector('#card ~ div')?.shadowRoot.querySelector('.dance')")
         self.assertEqual(page.errors + bare.errors, [])
 
     def test_gauge_sweeps_and_numbers_roll_to_the_real_ones(self):
@@ -1032,6 +1052,10 @@ class TestPage(unittest.TestCase):
                            (239426, 2582, 4719, 4539, 1091240, 84781)):
                 pa.render_rank_streak(histories[1], joined, TODAY, "S", counts)
                 cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
+            # A box of four with two rates, and no daily history
+            for counts in ((2189, 1952, 44, 239, 448, 136), (2000, 100, 50, 20, 200, 40), (12_345, None, None, None, 1184, None)):
+                pa.render_rank_streak(None, joined, TODAY, None if None in counts else pa.readme_rank(*counts), counts)
+                cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
             # Every line of the streak pill, in the pill it gets
             for line in STREAK_LINES:
                 with patch.object(pa, "streak_status", return_value=line.format(n="12" if "years" in line else "123")):
@@ -1045,6 +1069,7 @@ class TestPage(unittest.TestCase):
         cards.append(pet.render(json.loads(json.dumps(pet.NEW_PET)), now))  # nobody has fed it yet
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
+                  "@octocat: Rank unknown · README rank", "@octocat's README rank card: rank unknown", "The README pet right now",
                   "@octocat: B · README rank", "Rank B+, Platinum", "+1 to +2 XP", "Ranks checked here: 1,234",
                   "@wikiepeidia's README rank card", "@wikiepeidia's README pet", "For example, @wikiepeidia right now",
                   "@oldcat doesn't exist any more. GitHub sends its old links to @octocat.",
@@ -1071,7 +1096,7 @@ class TestPage(unittest.TestCase):
             return [texts.filter((text) => tr(text) === text), tight];
         }"""
         # The same in that language on purpose: "+12 commits", "999 Millillion", "Top 5.0%", "Bronze", "Bug"…
-        same = re.compile(r"[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?))?|Top [\d.]+%|Bug|INFERNO|meh")
+        same = re.compile(r"[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests")
         for locale in ("vi-VN", "fr-FR", "zh-CN", "pt-PT"):
             with self.subTest(locale=locale):
                 page = self.open(context=self.new_context(locale))
@@ -1091,7 +1116,7 @@ class TestPage(unittest.TestCase):
         self.github.calendar = False
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
-        expect(self.page.locator("#card")).to_be_hidden()
+        expect(self.page.locator("#card")).to_be_visible()
         expect(self.page.locator("#notes")).to_contain_text("daily contribution data didn't load")
         expect(self.page.locator("#grade")).to_contain_text(f"Rank {pa.readme_rank(*COUNTS)},")
 
@@ -1116,11 +1141,18 @@ class TestPage(unittest.TestCase):
                 expect(self.page.locator(f"#n-{gone}")).to_have_text("–", timeout=90_000)
                 expect(self.page.locator("#go")).to_be_enabled()
                 expect(self.page.locator("#notes")).to_contain_text(missing)
-                expect(self.page.locator("#grade")).to_contain_text("Rank ")
                 expect(self.page.locator("#n-followers")).to_have_text("30")
+                expect(self.page.locator("#grade")).to_have_text("Rank unknown")  # it would be a guess
+                for cell in ("rank-part", "stats-part", "multiplier", "feed", "play"):
+                    expect(self.page.locator(f"#{cell}")).to_have_text("–")
+                expect(self.page.locator("img#card")).to_have_attribute("alt", "@octocat's README rank card: rank unknown")
+                expect(self.page.locator("#pet-title")).to_have_text("The README pet right now")
+                expect(self.page.locator("img#pet")).to_have_attribute("alt", "The README pet right now")
+                expect(self.page.locator("#status")).to_have_text("@octocat: Rank unknown · README rank")
         expect(self.page.locator("#n-commits")).to_have_text("–")  # no history to work them out from
         self.github.broken = ()
         self.look_up("octocat")  # a hole isn't kept: the next try asks again
+        expect(self.page.locator("#pet-title")).to_have_text("The pet, if you interact with it", timeout=90_000)
         expect(self.page.locator("#n-prs")).to_have_text(f"{COUNTS[1]:,}", timeout=90_000)
         expect(self.page.locator("#notes")).to_be_empty()
 
@@ -1135,6 +1167,12 @@ class TestPage(unittest.TestCase):
         self.look_up("octocat")
         expect(self.page.locator("#n-stars")).to_have_text("174", timeout=90_000)  # two lists of 12, and those
         expect(self.page.locator("#notes")).to_have_text("Not every repository could be loaded, so there may be more stars than counted here.")
+
+    def test_half_a_star_count_is_not_passed_off_as_all_of_it(self):
+        self.github.user["public_repos"], self.github.broken = 250, ("&page=2",)  # and the search for the most starred fails too
+        self.look_up("octocat")
+        expect(self.page.locator("#n-stars")).to_have_text("–", timeout=90_000)
+        expect(self.page.locator("#grade")).to_have_text("Rank unknown")
 
     def test_more_than_a_thousand_repositories_still_count_the_most_starred(self):
         self.github.user["public_repos"], self.github.top = 1032, [5000]
@@ -1176,6 +1214,83 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#who")).to_have_text("@octocat", timeout=90_000)
         expect(self.page.locator("#notes")).to_have_text("@oldcat doesn't exist any more. GitHub sends its old links to @octocat.")
         self.assertTrue(self.page.url.endswith("?user=octocat"))
+        calls = len(self.github.github_calls())
+        self.page.reload()  # the address has the new name now, and the answer is saved under both
+        expect(self.page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        expect(self.page.locator("#notes")).to_be_empty()
+        self.assertEqual(len(self.github.github_calls()), calls)
+
+    def history(self, answer):
+        """Every request for the daily history goes to answer(route, year or "", how many came before it)."""
+        asked = []
+        def handle(route):
+            year = route.request.url.partition("?y=")[2]
+            asked.append(year)
+            answer(route, year, asked.count(year) - 1)
+        self.page.route(re.compile("jogruber"), handle)
+        return asked
+
+    def test_one_lost_year_is_asked_for_again(self):
+        lost = str(date.today().year - 1)
+        self.history(lambda route, year, before: route.fulfill(status=504, headers={"access-control-allow-origin": "*"}, json={}) if not year
+                     else route.abort("connectionreset") if year == lost and not before else route.fallback())
+        self.look_up("octocat")
+        expect(self.page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        expect(self.page.locator("#notes")).to_be_empty()
+
+    def test_blocked_history_service_is_asked_once(self):
+        asked = self.history(lambda route, year, before: route.abort())  # an ad blocker, say
+        self.look_up("octocat")
+        expect(self.page.locator("#notes")).to_contain_text("daily contribution data didn't load", timeout=90_000)
+        self.assertEqual(asked, [""])
+
+    def test_hanging_history_service_goes_year_by_year(self):
+        self.page.add_init_script("const timeout = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (ms) => timeout(ms / 10);")
+        self.page.reload()
+        self.history(lambda route, year, before: route.fallback() if year else None)
+        self.look_up("octocat")
+        expect(self.page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        expect(self.page.locator("#notes")).to_be_empty()
+
+    def test_history_that_cannot_be_complete_any_more_stops_at_once(self):
+        self.github.user["created_at"] = "2008-01-01T00:00:00Z"
+        # 404: the service will never have them
+        asked = self.history(lambda route, year, before: route.fulfill(status=404 if year else 504, headers={"access-control-allow-origin": "*"}, json={}))
+        self.look_up("octocat")
+        expect(self.page.locator("#notes")).to_contain_text("daily contribution data didn't load", timeout=90_000)
+        self.assertLessEqual(len(asked), 5)
+
+    def test_hidden_account_counts_the_same_where_commits_are_refused(self):
+        self.github.refuse_commits = True
+        self.page.route(re.compile("search/issues"), lambda route: route.fulfill(status=422, headers={"access-control-allow-origin": "*"}, json={}))
+        self.look_up("octocat")
+        expect(self.page.locator("#n-commits")).to_have_text("–", timeout=90_000)
+        expect(self.page.locator("#notes li")).to_have_text([re.compile("^GitHub hides this account from search"), re.compile("^The pet is shown as it is now")])
+        expect(self.page.locator("#grade")).to_have_text("Rank unknown")
+        calls = len(self.github.github_calls())
+        self.look_up("octocat")  # asking again wouldn't help, so it costs nothing
+        self.page.wait_for_timeout(1500)
+        self.assertEqual(len(self.github.github_calls()), calls)
+
+    def test_only_counts_roll_not_the_date(self):
+        self.github.calendar = False
+        self.page.evaluate("""() => { window.seen = new Set();
+            const look = () => { const line = document.querySelector("#card ~ div")?.shadowRoot.querySelector(".date"); if (line) seen.add(line.textContent); requestAnimationFrame(look); };
+            look(); }""")
+        self.look_up("octocat")
+        self.wait_until(self.page, "window.seen.size")
+        self.page.wait_for_timeout(1000)
+        self.assertEqual(self.page.evaluate("[...seen]"), ["On GitHub since 25 Jan 2024"])
+
+    def test_millions_of_something_in_french_and_portuguese(self):
+        for locale, texts in (("fr-FR", ["1 revue vaut plus que 24,3 millions d'étoiles", "+1,2 million d'étoiles", "1 issue vaut plus que 109,7 milliards de PR", "+12 étoiles",
+                                         "1 issue vaut plus que 21,9 Decillion revues"]),
+                              ("pt-PT", ["1 revisão vale mais que 24,3 milhões de estrelas", "+1,2 milhões de estrelas", "1 issue vale mais que 109,7 mil milhões de PRs", "+12 estrelas",
+                                         "1 issue vale mais que 21,9 Decillion revisões"])):
+            page = self.open(context=self.new_context(locale))
+            said = page.evaluate("""async (texts) => { const { tr } = await import("./i18n.js"); return texts.map(tr); }""",
+                                 ["1 review beats 24.3 Million stars", "+1.2 Million stars", "1 issue beats 109.7 Billion PRs", "+12 stars", "1 issue beats 21.9 Decillion reviews"])
+            self.assertEqual([text.replace("\u00a0", " ").replace("\u202f", " ") for text in said], texts)
 
     def test_bad_names_never_reach_github(self):
         for name in ("<img src=x>", "a/../b", "-dash", "a" * 40, "octo cat", "octo_cat", "đức", "🐾", "@", "a?b=c", "octocat%00", "octocat\u200b"):

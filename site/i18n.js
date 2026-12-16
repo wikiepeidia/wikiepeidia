@@ -71,6 +71,9 @@ export function tr(text) {
       const match = key.match(pattern);
       if (!match) continue;
       done = translated.replace(/\{(\w+)\}/g, (_, name) => tr(match.groups[name]));
+      // French and Portuguese count millions "of" something: "24,3 millions d'étoiles"
+      if (match.groups.what) done = done.replace(/ (millions?|milliards?|billi(?:on|ard)s?|milhão|milhões|bilião|biliões) (?!XP)(.)/,
+        (_, unit, next) => ` ${unit} ${lang === "fr" && /[aeiouéê]/i.test(next) ? "d'" : "de "}${next}`);
       break;
     }
   }
@@ -102,7 +105,7 @@ function fit(text, was, shapes) {
     else if (box.right <= was.left) left = Math.max(left, box.right + GAP);
     else if (shape.tagName === "rect" && box.left <= was.left && box.right >= was.right) {  // the box it sits in
       left = Math.max(left, box.left + GAP);
-      right = Math.min(right, box.right - GAP);
+      right = Math.min(right, box.right - (text.matches(".capped") && shape.matches(".surface") ? 18 : GAP));  // the rank card's margin
     }
   }
   const middle = (was.left + was.right) / 2;
