@@ -122,7 +122,7 @@ export function translateCard(svg) {
   host.attachShadow({ mode: "open" }).append(card);  // keeps the card's styles off the page
   document.body.append(host);
   const shapes = [...card.querySelectorAll("text, rect, path, circle, line, polyline")]
-    .filter((shape) => !shape.closest("defs, .sweep"));
+    .filter((shape) => !shape.closest("defs, .sweep, .fx"));
   for (const text of card.querySelectorAll("text")) {
     const was = text.getBoundingClientRect();
     if (!translate(text)) continue;

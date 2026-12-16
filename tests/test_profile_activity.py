@@ -6,6 +6,7 @@ import io
 import json
 import math
 import os
+import random
 import re
 import sys
 import tempfile
@@ -165,25 +166,18 @@ class TestFormattingAndRank(unittest.TestCase):
         along = (1 - math.atan2(308 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 2 + (75 - pa.rank_score(*counts)) / 12.5, places=1)
         self.assertEqual(root.attrib["height"], "630")  # streak section, 30-day heatmap and footer strip below the panel
-        # S: top-0% is unreachable, so all six stats send into +999 Millillion in Mythic styling
-        s_counts = (99999, 9999, 9999, 999, 99999, 99999)
-        with contextlib.redirect_stdout(io.StringIO()):
+        # S: the goal is "Top 0.00%", which one stat rarely reaches, so the bold ones are what it takes together
+        s_counts = (52058, 865, 181, 926, 84019, 14993)  # @anuraghazra in December 2026
+        with contextlib.redirect_stdout(io.StringIO()) as log:
             pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "S", s_counts)
+        self.assertIn("needs +128 issues and +36,596 followers and +947,907 stars\n", log.getvalue())
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
-        self.assertIn("Progress to the top-0% limit", svg_text)
-        self.assertIn("Mythic ceiling  ·  beyond even 999 Millillion", svg_text)
-        self.assertNotIn("Any one of these", svg_text)
-        self.assertEqual(
-            re.findall(r'<text x="18" y="\d+" class="comparison progress[^"]*"[^>]*>([^<]+)<', svg_text),
-            [
-                "+999 Millillion stars",
-                "+999 Millillion PRs",
-                "+999 Millillion commits",
-                "+999 Millillion issues",
-                "+999 Millillion reviews",
-                "+999 Millillion followers",
-            ],
-        )
+        for text in (">Progress to top 0.00%<", ">92%<", ">Top 0.08%<", ">The bold ones together reach top 0.00%<"):
+            self.assertIn(text, svg_text)
+        self.assertEqual(re.findall(r'<text x="18" y="\d+" class="(comparison progress|capped beyond)"[^>]*>([^<]+)<', svg_text), [
+            ("comparison progress", "+128 issues"), ("comparison progress", "+36,596 followers"),
+            ("comparison progress", "+947,907 stars"), ("capped beyond", "+999 Millillion PRs"),
+            ("capped beyond", "+999 Millillion commits"), ("capped beyond", "+999 Millillion reviews")])
         x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
         along = (1 - math.atan2(308 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 8 + (1 - pa.rank_score(*s_counts)), places=1)  # inside the S slice
@@ -411,7 +405,7 @@ class TestFormattingAndRank(unittest.TestCase):
             ("B", 80, 0),
             ("S", 1, 0),              # S runs from 1 toward 0
             ("S", 0.5, 50),
-            ("S", 0, 99),             # the unreachable top-0% limit still never shows 100
+            ("S", 0.005, 99),         # still shows "Top 0.01%"
         ]
         for rank, score, expected in cases:
             with self.subTest(rank=rank, score=score):
@@ -420,6 +414,55 @@ class TestFormattingAndRank(unittest.TestCase):
         for limit, grade in pa.RANK_LEVELS:
             with self.subTest(limit=limit), patch.object(pa, "rank_score", return_value=limit):
                 self.assertEqual(pa.readme_rank(), grade)
+
+    def test_rank_mix_is_just_enough_to_read_top_zero(self):
+        rng = random.Random(7)
+        for _ in range(150):
+            counts = [int(median * 10 ** rng.uniform(0, 5)) for median in (1000, 50, 25, 2, 50, 10)]
+            if pa.rank_score(*counts) <= pa.TOP_ZERO:
+                continue
+            with self.subTest(counts=counts):
+                more = [extra or 0 for extra in pa.rank_mix(counts, pa.TOP_ZERO)]
+                score = pa.rank_score(*(count + extra for count, extra in zip(counts, more)))
+                self.assertEqual(f"{score:.2f}", "0.00")
+                self.assertGreater(score, pa.TOP_ZERO * .8)  # nothing much to spare
+
+    def test_a_single_stat_that_reaches_top_zero_is_enough(self):
+        body = []
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            pa.rank_panel(body, 196, "S", (1154238, 3716, 1814, 3414, 47467, 92748))
+        self.assertIn("needs +358,829 stars or +999 Millillion PRs or", log.getvalue())
+        self.assertIn(">Any one of these reaches top 0.00%<", "".join(body))
+
+    def test_every_stat_conquered_unlocks_the_hidden_card(self):
+        today = date(2026, 12, 16)
+
+        def card(*counts):
+            with contextlib.redirect_stdout(io.StringIO()):
+                pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, pa.readme_rank(*counts), counts)
+            return _parse_svg(Path("images/metrics-activity.svg")), Path("images/metrics-activity.svg").read_text(encoding="utf8")
+
+        conquered = (239426, 2582, 4719, 4539, 1091240, 84781)  # @sindresorhus in December 2026
+        root, svg_text = card(*conquered)
+        for text in ("MYTHIC  ·  EVERY STAT CONQUERED", "Grade S", "Top 0.00% reached", "100%", "Top 0.00%", "1,091,240 stars",
+                     "2,582 PRs", "239,426 commits", "4,719 issues", "4,539 reviews", "84,781 followers"):
+            self.assertIn(f">{text}<", svg_text)
+        self.assertNotIn("illion", svg_text)
+        self.assertIn("top 0.00% reached", root.findtext("{http://www.w3.org/2000/svg}title"))
+        self.assertNotIn("prefers-color-scheme", svg_text)  # dark in both themes
+        # Everything that moves waits for someone who doesn't mind; mythic()'s own sweep is tested above
+        still, moving = svg_text.split("@media (prefers-reduced-motion: no-preference)")
+        self.assertNotIn("animation:", still)
+        self.assertEqual(re.findall(r"animation: (\w+)", moving.split("</style>")[0]), ["flow", "comet", "twinkle"])
+        ids = re.findall(r' id="([^"]+)"', svg_text)
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertLessEqual(set(re.findall(r"url\(#([^)]+)\)", svg_text)), set(ids))
+        # It opens exactly when the card starts to read "Top 0.00%", and only then
+        need = pa.rank_needs((10**9,) * 4 + (0, 10**9), 4, pa.TOP_ZERO)
+        for stars, opened in ((need, True), (need - 1, False)):
+            svg_text = card(*(10**9,) * 4, stars, 10**9)[1]
+            self.assertEqual(("CONQUERED" in svg_text, ">Top 0.00%<" in svg_text), (opened, opened))
+        self.assertIn("CONQUERED", card(*(10**3000,) * 6)[1])
 
     def test_rank_needs_outliers(self):
         zero = (0,) * 6
@@ -537,6 +580,14 @@ class TestRankStreakRendering(unittest.TestCase):
         self.assertGreaterEqual(contrast("#b2becb", "#1d242e"), 4.5)
         self.assertGreaterEqual(contrast("#59636e", "#f6f8fa"), 4.5)  # .capped light
         self.assertGreaterEqual(contrast("#b2becb", "#161b22"), 4.5)  # .capped dark
+        for colour, card in zip(pa.BEYOND, ("#f6f8fa", "#161b22")):
+            self.assertGreaterEqual(contrast(colour, card), 4.5)
+        # The hidden card, also where its pink, blue and violet glows are at their brightest
+        for glow in (None, "#ff2bd6", "#00d9ff", "#7b2cff"):
+            card = pa.mix(pa.SUMMIT[0], glow, pa.SUMMIT_GLOW) if glow else pa.SUMMIT[0]
+            for colour in (*pa.SUMMIT_NEON, "#f0f6fc", "#b2becb"):
+                self.assertGreaterEqual(contrast(colour, card), 4.5)
+        self.assertGreaterEqual(contrast("#b2becb", pa.SUMMIT[1]), 4.5)
 
     def test_unknown_rank_falls_back_to_jade(self):
         today = date(2026, 4, 6)
