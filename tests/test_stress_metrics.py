@@ -231,8 +231,7 @@ class TestStreakStress(_InTempDir):
             rank = pa.readme_rank(*counts)
             svg_text, texts = self.render_streak(history, joined, today, rank, counts)
             root = ET.fromstring(svg_text)
-            # The hidden card (S with top 0.00%) is dark in both themes
-            self.assertEqual("@media (prefers-color-scheme: dark)" in svg_text, counts[0] != 10**3000)
+            self.assertIn("@media (prefers-color-scheme: dark)", svg_text)
             ids = [node.get("id") for node in root.iter() if node.get("id")]
             self.assertEqual(len(ids), len(set(ids)), ids)
             self.assertTrue(any(text.startswith("Grade ") for text in texts))

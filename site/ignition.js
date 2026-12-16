@@ -1,10 +1,10 @@
 // A new rank lands like a car starting up: the needle sweeps the whole dial and drops back to the real grade, while
 // the numbers roll up like an odometer, giant ones climbing through the names (Million, Billion, ... Centillion), and
 // the bars fill. The cards are <img>s, which nothing can reach into, so a live copy plays on top of each one and is
-// gone when the show ends.
+// gone when the show ends. Only the hidden card's copy stays, because its numbers keep dancing.
 import { lang } from "./i18n.js";
 
-const LENGTH = 1800;
+const LENGTH = 1800, DANCE = 2400;
 // A count and maybe its name. A date that comes first (Chinese) is not a count
 const NUMBER = /(\d(?:[\d.,\u00a0\u202f]*\d)?)(?![\d年月日])(?: ([A-Z][a-z]+llion))?/;
 const NUMBERS = new RegExp(NUMBER, "g");
@@ -64,6 +64,7 @@ export function ignite(image, svg, { cells = [], ladders, delay = 0 }) {
     image.style.opacity = "";
     for (const cell of cells) cell.style.height = "";
   };
+  const dancers = [];
   shows.set(image, end);
 
   for (const cell of cells) cell.style.height = `${cell.getBoundingClientRect().height}px`;  // room for the final text, which may wrap
@@ -82,6 +83,10 @@ export function ignite(image, svg, { cells = [], ladders, delay = 0 }) {
     }
     const top = card.querySelector('.meta[text-anchor="middle"]');
     if (top) rolls.push([top.firstChild, NUMBER, 1]);  // "Top 49.5%" runs down, because lower is better
+    for (const row of card.querySelectorAll(".dance")) {
+      const text = row.querySelector("text").firstChild;
+      dancers.push([row, text, text.data]);
+    }
     const needle = card.querySelector(".pointer");
     if (needle) sweep(needle);
     for (const bar of card.querySelectorAll('.bar-fill, .track + rect[fill]:not([fill="none"]), .meter')) {
@@ -103,9 +108,30 @@ export function ignite(image, svg, { cells = [], ladders, delay = 0 }) {
       node.data = t === 1 ? final[i] : final[i].replace(numbers, (all, number, name) =>
         ladders[name] ? climb(number, path(node, ladders[name]), eased) : roll(number, from, eased) + (name ? ` ${name}` : ""));
     });
-    if (t === 1) return end();
+    if (t === 1) return dancers.length ? party(now) : end();
     squeezes.forEach((squeeze) => squeeze());
     frame = requestAnimationFrame(draw);
+  };
+  // Every stat maxed: its numbers never calm down. They take turns to jump and spin, and land on the real one each time.
+  // The page's own list of numbers stays still, and so does the card for anyone who prefers reduced motion.
+  const party = (began) => {
+    for (const cell of cells) cell.style.height = "";
+    dancers.forEach(([row], i) => {
+      row.style.transformOrigin = `90px ${row.querySelector("text").getAttribute("y") - 5}px`;
+      row.animate([
+        { transform: "none", easing: "ease-out" }, { transform: "translateY(-5px) rotate(-3deg) scale(1.08)", offset: .12, easing: "ease-in" },
+        { transform: "none", offset: .24, easing: "ease-out" }, { transform: "translateY(-4px) rotate(3deg) scale(1.06)", offset: .36, easing: "ease-in" },
+        { transform: "none", offset: .48 }, { transform: "none" },
+      ], { duration: DANCE, delay: i * DANCE / dancers.length, iterations: Infinity });
+    });
+    const dance = (now) => {
+      dancers.forEach(([, text, real], i) => {
+        const t = (now - began) / DANCE - i / dancers.length, spin = Math.min(1, (t % 1) / .48);
+        text.data = t < 0 || spin === 1 ? real : real.replace(NUMBER, (number) => roll(number, 0, 1 - (1 - spin) ** 3));
+      });
+      frame = requestAnimationFrame(dance);
+    };
+    dance(began);
   };
   draw(start);
 }

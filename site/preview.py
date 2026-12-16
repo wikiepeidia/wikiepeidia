@@ -67,7 +67,7 @@ def preview(raw):
     now = time.time()
     pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
     result = {
-        "login": login, "rank": rank, "tier": pa.TIERS[rank], "multiplier": pet.times(mult), "rank_part": pet.times(pet.rank_multiplier(score)),
+        "login": login, "rank": rank, "tier": pa.tier(rank, counts), "multiplier": pet.times(mult), "rank_part": pet.times(pet.rank_multiplier(score)),
         "stats_part": pet.times(pet.stats_multiplier(counts)), "xp": f"+{low} to +{high} XP",
         "counts": [f"{count:,}" for count in counts], "card": card, "pet": pet.render(state, now), "notes": notes,
     }
