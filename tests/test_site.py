@@ -54,6 +54,17 @@ class TestPreview(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             return json.loads(preview.preview(json.dumps(asked(**changes))))
 
+    def test_names_to_climb_through_end_at_the_real_one(self):
+        ladder = preview.ladders("+1.3 Centillion XP, 7 Novemnonagintanongentillion, 2 Micrillion")
+        self.assertNotIn("Micrillion", ladder)  # out of reach: it just stands still
+        self.assertEqual(ladder["Centillion"][:4] + ladder["Centillion"][-1:], ["Million", "Billion", "Trillion", "Quadrillion", "Centillion"])
+        exponents = {preview.infinite_number.get_full_name_from_exponent(e): e for e in range(6, 3006, 3)}
+        for name, steps in ladder.items():
+            self.assertEqual(steps[-1], name)
+            self.assertLessEqual(len(steps), 26)
+            self.assertEqual([exponents[step] for step in steps], sorted(exponents[step] for step in steps))
+        self.assertIn("Millillion", self.preview()["ladders"])  # on every card with a stat that can't reach the next rank
+
     def test_card_is_the_one_the_readme_gets(self):
         result = self.preview()
         history = {date.fromisoformat(day): count for day, count in DAYS}
@@ -320,7 +331,7 @@ class TestPage(unittest.TestCase):
         # Every text the multiplier ever shows: without motion that is the final one, and no counting up to it
         calm.add_init_script("""addEventListener("DOMContentLoaded", () => { window.shown = new Set();
             const multiplier = document.getElementById("multiplier");
-            new MutationObserver(() => shown.add(multiplier.textContent)).observe(multiplier, {childList: true}); })""")
+            new MutationObserver(() => shown.add(multiplier.textContent)).observe(multiplier, {childList: true, characterData: true, subtree: true}); })""")
         calm.goto(self.url + "?user=octocat")
         expect(calm.locator("#paws")).to_be_visible()
         self.assertEqual(calm.evaluate(moving), 0)
@@ -328,7 +339,85 @@ class TestPage(unittest.TestCase):
         expect(calm.locator("#result")).to_be_visible(timeout=90_000)
         self.assertEqual(calm.evaluate(moving), 0)
         calm.wait_for_timeout(300)
+        self.assertEqual(calm.locator(".dash > div").count(), 0)  # only the cards themselves, no show on top
         self.assertEqual(calm.evaluate("[...shown]"), [pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS))])
+
+    def test_gauge_sweeps_and_numbers_roll_to_the_real_ones(self):
+        page = self.open(context=self.new_context("zh-CN"))  # its date comes before the count
+        page.evaluate("""() => { window.seen = [];
+            const look = () => {
+              const stages = document.querySelectorAll("#card ~ div"), card = document.getElementById("card");
+              if (stages.length) {
+                const root = stages[0].shadowRoot, turn = new DOMMatrix(getComputedStyle(root.querySelector(".pointer")).transform);
+                const [a, b] = [stages[0], card].map((e) => e.getBoundingClientRect());
+                seen.push({ stages: stages.length, covered: !card.complete || Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.height - b.height) < 1,
+                  turn: Math.atan2(turn.b, turn.a) * 180 / Math.PI, headline: root.querySelector(".name").textContent,
+                  multiplier: document.getElementById("multiplier").textContent });
+              }
+              requestAnimationFrame(look);
+            };
+            look(); }""")
+        page.get_by_label(re.compile("GitHub")).fill("octocat")
+        page.locator("#go").click()
+        over = "seen.length > 0 && !document.querySelector('#card ~ div')"
+        self.wait_until(page, over)
+        seen = page.evaluate("seen")
+        self.assertTrue(all(frame["covered"] and frame["stages"] == 1 for frame in seen))
+        turns = [frame["turn"] for frame in seen]
+        self.assertAlmostEqual(max(turns) - min(turns), 180, delta=8)  # the whole dial, whatever the rank
+        self.assertAlmostEqual(turns[-1], 0, delta=2)  # and back to where Python drew the needle
+        headlines = [re.search(r"(\S+日).*?([\d,]+)\D*$", frame["headline"]).groups() for frame in seen]
+        self.assertEqual(len({day for day, _ in headlines}), 1)
+        self.assertGreater(len({count for _, count in headlines}), 5)
+        self.assertGreater(len({frame["multiplier"] for frame in seen}), 5)
+        expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
+        self.assertEqual(page.locator("#card").evaluate("card => card.style.opacity"), "")
+
+        rolled = "import('./ignition.js').then(({ roll }) => [%s])"
+        self.assertEqual(page.evaluate(rolled % "roll('49.5', 1, 0), roll('100.0', 1, 0), roll('100.0', 1, .5), roll('2,752', 0, .15)"),
+                         ["99.9", "100.0", "100.0", "0,413"])
+
+        # Two lookups in a row: the first show makes way for the second
+        page.evaluate("""() => { seen.length = 0; const form = document.getElementById("lookup");
+            form.requestSubmit(); setTimeout(() => form.requestSubmit(), 600); }""")
+        page.wait_for_timeout(900)
+        self.wait_until(page, over)
+        self.assertEqual({frame["stages"] for frame in page.evaluate("seen")}, {1})
+        expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
+        self.assertEqual(page.errors, [])
+
+    def test_giant_numbers_climb_through_the_names_and_stay_in_the_pet_card(self):
+        self.github.xp = 13 * 10**302
+        for width in (1280, 390):
+            with self.subTest(width=width):
+                page = self.open(context=self.new_context("en-US"))
+                page.set_viewport_size({"width": width, "height": 900})
+                page.evaluate("""() => { window.seen = []; window.outside = [];
+                    const look = () => {
+                      const stage = document.querySelector("#pet ~ div");
+                      if (stage) {
+                        const card = stage.shadowRoot.firstChild, edge = card.getBoundingClientRect().right;
+                        seen.push({ total: card.querySelector(".value").textContent, below: document.querySelector("a.button").offsetTop,
+                          bar: card.querySelector(".bar").getBoundingClientRect().left - card.querySelector(".track").getBoundingClientRect().left });
+                        for (const text of card.querySelectorAll("text")) {
+                          const tile = text.matches(".value") && text.previousElementSibling.previousElementSibling.getBoundingClientRect().right;
+                          if (text.getBoundingClientRect().right > (tile || edge)) outside.push(text.textContent);
+                        }
+                      }
+                      requestAnimationFrame(look);
+                    };
+                    look(); }""")
+                page.get_by_label("GitHub username").fill("octocat")
+                page.locator("#go").click()
+                self.wait_until(page, "seen.length > 0 && !document.querySelector('#pet ~ div')")
+                seen = page.evaluate("seen")
+                names = list(dict.fromkeys(frame["total"].split()[1] for frame in seen))
+                self.assertEqual((names[0], names[-1]), ("Million", "Centillion"))
+                self.assertGreater(len(names), 8)
+                self.assertEqual(page.evaluate("outside"), [])
+                self.assertEqual(len({frame["below"] for frame in seen}), 1)  # nothing jumps
+                self.assertLess(max(abs(frame["bar"]) for frame in seen), 1)  # and its bar grows from the left end
+                self.assertEqual(page.errors, [])
 
     def test_keyboard_only_on_a_phone(self):
         page = self.page
