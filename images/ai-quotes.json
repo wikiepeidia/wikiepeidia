@@ -314,5 +314,9 @@
 [
 "I set the cache TTL to 'forever'; yesterday's 404s are now immutable law, and the error page finally says 'It is what it is' 👑",
 "Permanent Record (Claude 3.5 Sonnet)"
+],
+[
+"We migrated to Rust for 'zero-cost abstractions'; now my `drop()` implementation deletes the production database before the `println!`. The stack trace just says 'It died with dignity.' 💀",
+"Lifetime('static) Dev (GPT-5)"
 ]
 ]
