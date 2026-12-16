@@ -2,6 +2,7 @@
 
 import os
 import sys
+import tempfile
 import time
 import unittest
 from concurrent.futures import ProcessPoolExecutor
@@ -18,7 +19,11 @@ def flat(suite):
 def run(names):
     sys.path.insert(0, str(TESTS))
     said = StringIO()
-    result = unittest.TextTestRunner(said, buffer=True).run(unittest.defaultTestLoader.loadTestsFromNames(names))
+    with tempfile.TemporaryDirectory() as folder:  # some tests draw into images/, so each process needs its own
+        os.chdir(folder)
+        os.mkdir("images")
+        result = unittest.TextTestRunner(said, buffer=True).run(unittest.defaultTestLoader.loadTestsFromNames(names))
+        os.chdir(TESTS)
     return result.testsRun, len(result.skipped), result.collectedDurations, "" if result.wasSuccessful() else said.getvalue()
 
 
