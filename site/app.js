@@ -2,6 +2,7 @@
 import { countLookup } from "./counter.js";
 import { tr, translate, translateCard } from "./i18n.js";
 import { ignite } from "./ignition.js";
+import "./details.js";
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 const MODULES = ["infinite_number", "wakatime_archive", "profile_activity", "pet", "preview"];
