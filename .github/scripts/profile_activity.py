@@ -327,6 +327,7 @@ RAINBOW = {"light": ("#b91c1c", "#c2410c", "#b45309", "#15803d", "#1d4ed8", "#7e
 
 # The hidden card: S with "Top 0.00%". Night in dark mode, a bright morning in light mode.
 CONQUEROR = "Conqueror"
+BEYOND_COUNTING = "999 Femtillion"  # what it says it has of everything: far past the 999 Millillion a plain S is sent after
 SUMMIT = {
     "light": {"card": "#fdfbff", "strip": "#f6f0ff", "track": "#e9defa", "line": "#b9a3e3", "dots": "#a45cff", "sign": "#1f2328", "comet": "#4c1d95",
               "ink": ("#5b21b6", "#b5179e"), "lit": "#7b2cff66", "glow": .16,
@@ -399,8 +400,8 @@ def summit_peaks():
             sparkle(352, 30, 7, 0) + sparkle(452, 17, 6, 1.1) + sparkle(374, 14, 4, 1.7) + sparkle(466, 42, 4, .6) + '</g>')
 
 
-def summit_panel(body, y, counts):
-    """In place of rank_panel: nothing left to reach, so it shows what got there."""
+def summit_panel(body, y):
+    """In place of rank_panel: nothing left to reach, so it just shows off."""
     print("::notice::README rank S: top 0.00% reached")
     bar_x, bar_y, bar_w = 112, y + 21, 164
     body.extend([label(18, y + 4, "Top 0.00% reached", "summit"), label(17, y + 39, "100%", "score"),
@@ -410,9 +411,9 @@ def summit_panel(body, y, counts):
                  f'width="{bar_w + 172}" height="12" fill="url(#prism)"/></g>',
                  *grade_dial(376, y + 112, "S", 1, conquered=True),
                  label(376, y + 134, "Top 0.00%", "meta", "middle")])
-    for i, (_, plural, index) in enumerate(RANK_LEVERS):
-        text, line = f"{compact_number(counts[index])} {plural}", y + 64 + 19 * i
-        # The rank page makes each of these dance (ignition.js)
+    for i, (_, plural, _) in enumerate(RANK_LEVERS):
+        text, line = f"{BEYOND_COUNTING} {plural}", y + 64 + 19 * i
+        # The rank page makes each of these dance through even sillier numbers (ignition.js)
         body.append(f'<g class="dance"><path class="t{i}" transform="translate(18,{line - 11})" aria-hidden="true" '
                     'd="M6 0l1.8 4.1 4.2.4-3.2 2.9 1 4.3L6 9.4 2.2 11.7l1-4.3L0 4.5l4.2-.4z"/>')
         body.append(label(37, line, text, f"comparison t{i}", max_width=_fit_width(text, 15, 245)) + '</g>')
@@ -482,7 +483,7 @@ def rank_panel(body, y, rank, counts):
     score = rank_score(*counts)
     upper, (target, upcoming) = RANK_LEVELS[index][0], RANK_LEVELS[index - 1] if index else (TOP_ZERO, None)
     if conquered(rank, counts):
-        return summit_panel(body, y, counts)
+        return summit_panel(body, y)
     within = min(max((upper - score) / (upper - target), 0), 1)
     progress = min(99, math.floor(100 * within + 0.5))  # rounds .5 up, but never claims 100% before it flips
     goal = upcoming or "top 0.00%"
