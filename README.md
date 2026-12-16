@@ -192,7 +192,7 @@ Here are some ideas to get you started
 ## Games
 
 <table>
-    <tr><th scope="row" align="left">Currently playing</th><td lang="ko-KR">
+  <tr><th scope="row" align="left">Currently playing</th><td lang="ko">
     댜오용잔휘수（즈이진이시티아오용자이즈이히우）：<br>
     &nbsp;&nbsp;원젠“정자이완데유시.藤藤蛇”，디 2 싱，웨이위 &lt;모쿠아이&gt;<br>
     &nbsp;&nbsp;&nbsp;&nbsp;다인(유시.비아오티)<br>
