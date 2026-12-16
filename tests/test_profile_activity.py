@@ -590,7 +590,7 @@ class TestFormattingAndRank(unittest.TestCase):
 
     def test_the_never_numbers_grow_with_the_rank_and_beat_every_real_one(self):
         names = {}
-        for exponent in (*range(3, 3006, 3), *(3 * 1000 ** tier + 3 for tier in range(2, 6))):
+        for exponent in (*range(3, 3006, 3), 300_003, *(3 * 1000 ** tier + 3 for tier in range(2, 6))):
             names[pa.infinite_number.get_full_name_from_exponent(exponent)] = exponent
         ladder = [names[pa.NEVER[grade]] for grade in (*reversed([grade for _, grade in pa.RANK_LEVELS]), pa.CONQUEROR)]
         self.assertEqual(ladder, sorted(set(ladder)))
@@ -636,6 +636,24 @@ class TestFormattingAndRank(unittest.TestCase):
             biggest = max([biggest, *real])
         self.assertGreater(biggest, 12)  # the tuning really gets to absurd amounts...
         self.assertLessEqual(biggest, 18)  # ...and they stay under 10^18, a thousand times less than 999 Quintillion
+
+    def test_never_numbers_beat_every_real_rate_of_their_rank(self):
+        """Even with the most anybody on GitHub has of something (40 million commits, 300,000 PRs...) and nothing else."""
+        sizes = {pa.infinite_number.get_full_name_from_exponent(e): e for e in (*range(3, 13_000, 3), 300_003, *(3 * 1000 ** tier + 3 for tier in range(2, 6)))}
+        rng, most, biggest = random.Random(30), (40_000_000, 300_000, 40_000, 40_000, 1_200_000, 400_000), {}
+        specialists = [(40_000_000, 284_921, 0, 0, 109, 0), (40_000_000, 14_095, 0, 0, 1_200_000, 4), (660, 71, 0, 1173, 11_559, 0)]
+        for counts in specialists + [[rng.choice((0, round(10 ** rng.uniform(0, math.log10(top))), top)) for top in most] for _ in range(4000)]:
+            body, rank = [], pa.readme_rank(*counts)
+            if pa.conquered(rank, counts):
+                continue
+            with contextlib.redirect_stdout(io.StringIO()):
+                pa.rank_panel(body, 196, rank, counts)
+            for name in re.findall(r">1 \w+ beats [\d.,]+(?: (\w+illion))? \w+<", "".join(body)):
+                biggest[rank] = max(biggest.get(rank, 0), sizes[name] if name else 0)
+        self.assertLessEqual({"A-", "A", "A+", "S"}, set(biggest))
+        for rank, size in biggest.items():
+            self.assertGreater(sizes[pa.NEVER[rank]], size, rank)
+        self.assertGreater(biggest["A-"], 12_000)
 
     def test_rank_mix_is_just_enough_to_read_top_zero(self):
         rng = random.Random(7)

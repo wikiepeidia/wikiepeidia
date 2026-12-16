@@ -19,7 +19,7 @@ def ladders(text):
     """For every number name in the text, up to 25 names to climb through on the way there: Million, Billion, ... it."""
     missing, below, found = set(re.findall(r"[A-Z][a-z]+llion", text)), [], {}
     # Past Novemmillillion only the round ones, up to Femtillion; any other name just stands still
-    for exponent in (*range(6, 30_000, 3), *(3 * 1000 ** tier + 3 for tier in range(2, 6))):
+    for exponent in (*range(6, 30_000, 3), 300_003, *(3 * 1000 ** tier + 3 for tier in range(2, 6))):  # 300,003: what A- uses
         if not missing:
             break
         name = infinite_number.get_full_name_from_exponent(exponent)
