@@ -48,6 +48,55 @@ def _json_response(obj) -> _FakeHTTPResponse:
     return _FakeHTTPResponse(json.dumps(obj).encode("utf8"))
 
 
+# Commits, PRs, issues, reviews, stars and followers of the busiest people (and bots) on GitHub, December 2026
+HEAVYWEIGHTS = {
+    "flaviomartil": (2189, 1952, 44, 239, 448, 136),
+    "chenrui333": (1327422, 61361, 2830, 20499, 270, 941),
+    "bfoley13": (645, 52623, 7, 287, 6, 9),
+    "fabaff": (1634213, 26097, 1001, 2645, 1137, 777),
+    "bdraco": (993930, 26830, 1823, 11323, 187, 2251),
+    "p-linnane": (429224, 20195, 148, 7512, 6, 183),
+    "kim-em": (101931, 33701, 12640, 11418, 556, 708),
+    "vkameswaran": (286, 20574, 15, 5431, 4, 20),
+    "shuyangzhou": (60023, 18338, 0, 29, 21, 62),
+    "suzuki-shunsuke": (57189, 16797, 2844, 151, 4687, 626),
+    "chenjiahan": (82417, 16600, 442, 2960, 1517, 1862),
+    "wilkinsona": (3537623, 405, 14243, 59, 219, 2333),
+    "yegor256": (89651, 4504, 12858, 14990, 9118, 5351),
+    "andrew": (79720, 4082, 10569, 1572, 2501, 3708),
+    "hadley": (146869, 4967, 8226, 382, 20618, 26845),
+    "JoshuaKGoldberg": (22211, 8278, 8553, 1957, 8419, 3001),
+    "bpasero": (1427147, 4440, 7387, 1219, 154, 3078),
+    "simonw": (68035, 2108, 7558, 120, 67823, 18393),
+    "sijie": (18296, 1448, 6655, 191, 66, 546),
+    "frenck": (529327, 17448, 2069, 19800, 11766, 5267),
+    "krehel": (370293, 12113, 11, 33695, 26, 48),
+    "vinayakkulkarni": (31930, 1825, 305, 3430, 1507, 687),
+    "cpanato": (82309, 8464, 469, 6022, 316, 509),
+    "khipp": (260202, 4775, 10, 14844, 0, 66),
+    "sindresorhus": (239062, 2571, 4620, 135, 1091322, 84790),
+    "jwasham": (235935, 6, 11, 0, 381066, 27399),
+    "getify": (151679, 101, 860, 3, 216490, 45505),
+    "donnemartin": (136177, 459, 264, 11, 481501, 24904),
+    "CyC2018": (372813, 121, 12, 1, 186825, 14725),
+    "justjavac": (210691, 1946, 159, 34, 203258, 17299),
+    "torvalds": (461936627, 87, 10, 3, 270717, 333995),
+    "trekhleb": (136443, 70, 102, 1, 258561, 18147),
+    "996icu": (44300, 1, 0, 0, 277219, 8662),
+    "claude": (54146774, 14, 12, 0, 0, 276818),
+    "karpathy": (176930, 79, 39, 2, 515187, 238065),
+    "gustavoguanabara": (11303, 1, 8, 0, 31083, 118774),
+    "yyx990803": (1210129, 292, 473, 17, 16835, 110752),
+    "gaearon": (1154238, 3716, 1806, 86, 47467, 92751),
+    "ruanyf": (63709, 14, 91, 0, 225947, 88224),
+    "peng-zhihui": (12, 4, 5, 0, 87000, 87830),
+    "bradtraversy": (67574, 238, 2, 6, 185853, 76795),
+    "BrewTestBot": (5698444, 271648, 403, 0, 0, 499),
+    "renovate-bot": (14200891, 206932, 40, 0, 362, 2658),
+    "anuraghazra": (52058, 864, 181, 139, 84018, 14994),
+}
+
+
 class TestFormattingAndRank(unittest.TestCase):
     def test_clipped_boundaries(self):
         self.assertEqual(pa.clipped("", 24), "")
@@ -190,20 +239,49 @@ class TestFormattingAndRank(unittest.TestCase):
             body = []
             pa.rank_panel(body, 196, "A", counts)
         text = "".join(body)
-        self.assertIn("No single stat reaches A+ alone; it takes a mix", text)
+        self.assertIn("The bold ones together reach A+", text)
         self.assertNotIn("Approaches 0%", text)  # that note is only for S
-        # Every lever is capped, so all six read +999 Micrillion in muted .capped style
-        self.assertEqual(
-            re.findall(r'class="capped[^"]*"[^>]*>([^<]+)<', text),
-            [
-                "+999 Micrillion stars",
-                "+999 Micrillion PRs",
-                "+999 Micrillion commits",
-                "+999 Micrillion issues",
-                "+999 Micrillion reviews",
-                "+999 Micrillion followers",
-            ],
-        )
+        # What it asks for is enough, and not a single one could be dropped
+        asked = {word: int(amount.replace(",", "")) for amount, word in re.findall(r'class="comparison[^"]*"[^>]*>\+([\d,]+) (\w+)<', text)}
+        self.assertGreater(len(asked), 1)
+        order = ("commit", "PR", "issue", "review", "star", "follower")
+        after = [count + next((amount for word, amount in asked.items() if word.rstrip("s") == name), 0) for name, count in zip(order, counts)]
+        self.assertEqual(pa.readme_rank(*after), "A+")
+        for i, (now, then) in enumerate(zip(counts, after)):
+            if now != then:
+                self.assertEqual(pa.readme_rank(*after[:i], now, *after[i + 1:]), "A")
+
+    def test_the_heaviest_accounts_on_github_always_have_a_goal_in_reach(self):
+        for login, counts in HEAVYWEIGHTS.items():
+            rank = pa.readme_rank(*counts)
+            with self.subTest(login=login, rank=rank), contextlib.redirect_stdout(io.StringIO()):
+                body = []
+                pa.rank_panel(body, 196, rank, counts)
+                text = "".join(body)
+                if pa.conquered(rank, counts):
+                    self.assertEqual(login, "sindresorhus")
+                    continue
+                goals = re.findall(r'class="comparison[^"]*"[^>]*>\+([\d.,]+( Million)?) \w+<', text)
+                self.assertTrue(goals)
+                self.assertTrue(all(not million or float(goal.split()[0]) < 2 for goal, million in goals), goals)
+                self.assertIn("together reach" if "together" in text else "Any one of these", text)
+
+    def test_random_stuck_profiles_can_always_do_what_the_card_asks(self):
+        rng = random.Random(27)
+        stuck = 0
+        for _ in range(3000):
+            counts = [int(median * 10 ** rng.uniform(-2, 4)) for median in (1000, 50, 25, 2, 50, 10)]
+            rank = pa.readme_rank(*counts)
+            if rank == "S":
+                continue
+            target = pa.RANK_LEVELS[[grade for _, grade in pa.RANK_LEVELS].index(rank) - 1][0]
+            if min(filter(None, (pa.rank_needs(counts, i, target) for i in range(6))), default=math.inf) <= pa.MOST_OF_ANYTHING:
+                continue
+            stuck += 1
+            mix = pa.rank_mix(counts, target)
+            self.assertTrue(any(mix), counts)
+            self.assertLessEqual(pa.rank_score(*(count + (more or 0) for count, more in zip(counts, mix))), target, counts)
+        self.assertGreater(stuck, 50)
 
     def test_rank_progress_rounds_half_up_but_never_shows_100_early(self):
         def shown(score):
@@ -245,7 +323,7 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertNotIn("+∞", joined)
         self.assertIn(">Any one of these reaches B+<", joined)
 
-    def test_rank_hint_shows_absurd_amounts_in_full_illion_names(self):
+    def test_rank_hint_never_asks_for_billions(self):
         # An A+ profile one hair from S: only stars can still close the gap, and it takes 12.2 Billion of them
         counts = (4295, 10**6, 10**6, 10**6, 100, 542)
         self.assertEqual(pa.readme_rank(*counts), "A+")
@@ -257,12 +335,12 @@ class TestFormattingAndRank(unittest.TestCase):
         log, body = io.StringIO(), []
         with contextlib.redirect_stdout(log):
             pa.rank_panel(body, 196, "A+", counts)
-        self.assertIn("needs +12.2 Billion stars or +999 Nanillion PRs or +999 Nanillion commits", log.getvalue())
+        # Billions of stars is no goal, so the card asks for a little of two things instead
+        self.assertIn("needs +1,000 commits and +3,777 stars", log.getvalue())
         text = "".join(body)
-        self.assertIn(">+12.2 Billion stars<", text)
-        self.assertIn("Any one of these reaches S", text)
-        self.assertIn(">+999 Nanillion PRs<", text)
-        self.assertIn(">+999 Nanillion commits<", text)
+        self.assertIn(">+3,777 stars<", text)
+        self.assertIn("The bold ones together reach S", text)
+        self.assertEqual(pa.readme_rank(counts[0] + 1000, *counts[1:4], counts[4] + 3777, counts[5]), "S")
 
         # Dynamic sort: PRs < stars puts PRs on top, and calculable 79 Quadrillion / 39 Trillion stay above capped 999 Centillion
         # RANK_LEVERS order: (stars, PRs, commits, issues, reviews, followers)

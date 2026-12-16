@@ -216,6 +216,7 @@ def rank_needs(counts, index, target):
 
 # Past S the card's only goal is to read "Top 0.00%". A score of exactly 0 would take infinite stats; this doesn't.
 TOP_ZERO = math.nextafter(0.005, 0)
+MOST_OF_ANYTHING = 1_000_000  # about the most stars or followers anybody has; asking for more isn't a goal
 
 
 def rank_mix(counts, target):
@@ -493,8 +494,9 @@ def rank_panel(body, y, rank, counts):
     goal = upcoming or "top 0.00%"
     # Check all six rank inputs and sort dynamically: lowest finite requirement first, capped (+999 of a name) last.
     amounts = {i: rank_needs(counts, i, target) for _, _, i in RANK_LEVERS}
-    # Top 0.00% nearly always takes more than one stat, so there the card says how much of each
-    mixed = not upcoming and not any(amounts.values())
+    # Once the other stats are maxed out, no single one is enough, or only with more than anybody on GitHub has.
+    # Then the card says how much of each gets there together, so there's always something within reach.
+    mixed = min(filter(None, amounts.values()), default=math.inf) > MOST_OF_ANYTHING
     if mixed:
         amounts = rank_mix(counts, target)
     levers = [(singular, plural, amounts[i]) for singular, plural, i in RANK_LEVERS]
@@ -503,7 +505,6 @@ def rank_panel(body, y, rank, counts):
               f"{singular if amount == 1 else plural}",
               amount is None)
              for singular, plural, amount in levers]
-    finite = sum(not capped for _, capped in needs)
     # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
     print(f"::notice::README rank {rank}: {progress}% of the way to {goal} (top {score:.2f}%); "
           f"needs {' and '.join(text for text, capped in needs if not capped) if mixed else ' or '.join(text for text, _ in needs)}")
@@ -541,8 +542,7 @@ def rank_panel(body, y, rank, counts):
         size = "" if capped else " xtight" if len(need) > 36 else " tight" if len(need) > 28 else ""
         font_px = 11.5 if size == " xtight" else (13.5 if size == " tight" else (14.0 if capped else 15.0))
         body.append(label(18, y+64 + 19*i, need, base + size, max_width=_fit_width(need, font_px, 264)))
-    note = (f"The bold ones together reach {goal}" if mixed else f"Any one of these reaches {goal}" if finite else
-            f"No single stat reaches {goal} alone; it takes a mix")
+    note = f"The bold ones together reach {goal}" if mixed and not needs[1][1] else f"Any one of these reaches {goal}"
     body.append(label(18, y+66 + 19*len(needs), note, "meta"))
     return y + 192, f", {progress}% of the way to {goal}"
 

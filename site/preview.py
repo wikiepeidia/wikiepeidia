@@ -47,6 +47,10 @@ def preview(raw):
     if data["days"] is not None:
         # The service lists the whole current year, days that haven't happened yet included
         history = {day: count for day, count in ((date.fromisoformat(d), c) for d, c in data["days"]) if day <= today}
+    if data.get("commits_refused"):
+        # A contribution is a commit, PR, issue or review, so without the last three it's the commits
+        counts[0] = max(0, sum(history.values()) - sum(counts[1:4]))
+        notes.append("GitHub wouldn't count the commits just now, so they are worked out from the daily contributions.")
     if data["commits_partial"]:
         # GitHub's commit search gives up on huge accounts and answers nonsense (484 million for torvalds)
         if history:
