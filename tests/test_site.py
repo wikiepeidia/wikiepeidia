@@ -271,7 +271,18 @@ class FakeGitHub:
         if self.tampered and self.tampered in url:
             return route.fulfill(headers={"access-control-allow-origin": "*"}, content_type="text/javascript",
                                  body="window.hacked = true; export const loadPyodide = () => { window.hacked = true; };")
-        if url.startswith(("http://127.0.0.1", "https://cdn.jsdelivr.net/pyodide/", "blob:", "data:")):
+        if url.startswith("https://cdn.jsdelivr.net/pyodide/"):  # 6 MB, downloaded once instead of for every test
+            copy = Path(tempfile.gettempdir(), "pyodide-for-tests", *url.partition("/pyodide/")[2].split("/"))
+            if not copy.exists():
+                answer = route.fetch()
+                if not answer.ok:
+                    return route.fulfill(response=answer)
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                part = copy.with_name(f"{copy.name}.{os.getpid()}")  # several test runners may get here at once
+                part.write_bytes(answer.body())
+                part.replace(copy)
+            return route.fulfill(path=copy, headers={"access-control-allow-origin": "*"})
+        if url.startswith(("http://127.0.0.1", "blob:", "data:")):
             return route.continue_()
         if url.startswith("https://wikiepeidia.github.io/wikiepeidia/"):  # the real address, served from the build
             return route.fulfill(path=Path(self.site, url.split("?")[0].removeprefix("https://wikiepeidia.github.io/wikiepeidia/") or "index.html"))
@@ -726,7 +737,7 @@ class TestPage(unittest.TestCase):
 
     def test_asking_an_ai_copies_the_question_with_the_whole_command(self):
         self.page.locator("#more a").click()
-        expect(self.page.locator("#more-command")).to_be_visible()
+        expect(self.page.locator("#more-form button")).to_be_enabled()  # the script is ready
         self.page.evaluate("() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; window.open = (...asked) => { window.opened = asked; }; }")
         for name, address in (("Ask ChatGPT", "https://chatgpt.com/"), ("Ask Claude", "https://claude.ai/new")):
             with self.subTest(name=name):
@@ -757,7 +768,7 @@ class TestPage(unittest.TestCase):
 
     def test_copy_gives_exactly_the_command_on_the_page(self):
         self.page.locator("#more a").click()
-        expect(self.page.locator("#more-copy")).to_be_visible()
+        expect(self.page.locator("#more-form button")).to_be_enabled()  # the script is ready
         self.page.evaluate("navigator.clipboard.writeText = async (text) => { window.copied = text; }")
         self.page.locator("#more-copy").click()
         expect(self.page.locator("#more-copy")).to_have_text("Copied")
@@ -1129,26 +1140,33 @@ class TestPage(unittest.TestCase):
         days = sum(n % 7 for n in range(400))
         expect(self.page.locator("#n-commits")).to_have_text(f"{max(0, days - sum(COUNTS[1:4])):,}")
 
-    def test_counts_github_never_gave_show_as_missing_and_the_rest_still_loads(self):
-        missing = "GitHub didn't answer for the counts shown as –"
-        for broken, gone in (("type:issue", "issues"), ("reviewed-by", "reviews"), (("/repos", "search/repositories"), "stars"),
-                             (("author:octocat+type:pr", "search/commits", "jogruber"), "prs")):
-            with self.subTest(gone=gone):
-                self.github.broken = (broken,) if isinstance(broken, str) else broken
-                self.github.left = {"core": 58, "commits": 9, "issues": 9}
-                self.page.evaluate("sessionStorage.clear()")
-                self.look_up("octocat")
-                expect(self.page.locator(f"#n-{gone}")).to_have_text("–", timeout=90_000)
-                expect(self.page.locator("#go")).to_be_enabled()
-                expect(self.page.locator("#notes")).to_contain_text(missing)
-                expect(self.page.locator("#n-followers")).to_have_text("30")
-                expect(self.page.locator("#grade")).to_have_text("Rank unknown")  # it would be a guess
-                for cell in ("rank-part", "stats-part", "multiplier", "feed", "play"):
-                    expect(self.page.locator(f"#{cell}")).to_have_text("–")
-                expect(self.page.locator("img#card")).to_have_attribute("alt", "@octocat's README rank card: rank unknown")
-                expect(self.page.locator("#pet-title")).to_have_text("The README pet right now")
-                expect(self.page.locator("img#pet")).to_have_attribute("alt", "The README pet right now")
-                expect(self.page.locator("#status")).to_have_text("@octocat: Rank unknown · README rank")
+    def hole(self, gone, *broken):
+        self.github.broken = broken
+        self.look_up("octocat")
+        expect(self.page.locator(f"#n-{gone}")).to_have_text("–", timeout=90_000)
+        expect(self.page.locator("#go")).to_be_enabled()
+        expect(self.page.locator("#notes")).to_contain_text("GitHub didn't answer for the counts shown as –")
+        expect(self.page.locator("#n-followers")).to_have_text("30")
+        expect(self.page.locator("#grade")).to_have_text("Rank unknown")  # it would be a guess
+        for cell in ("rank-part", "stats-part", "multiplier", "feed", "play"):
+            expect(self.page.locator(f"#{cell}")).to_have_text("–")
+        expect(self.page.locator("img#card")).to_have_attribute("alt", "@octocat's README rank card: rank unknown")
+        expect(self.page.locator("#pet-title")).to_have_text("The README pet right now")
+        expect(self.page.locator("img#pet")).to_have_attribute("alt", "The README pet right now")
+        expect(self.page.locator("#status")).to_have_text("@octocat: Rank unknown · README rank")
+
+    # One test for each, so they can run at the same time
+    def test_missing_issues_mean_no_rank(self):
+        self.hole("issues", "type:issue")
+
+    def test_missing_reviews_mean_no_rank(self):
+        self.hole("reviews", "reviewed-by")
+
+    def test_missing_stars_mean_no_rank(self):
+        self.hole("stars", "/repos", "search/repositories")
+
+    def test_missing_prs_and_commits_mean_no_rank_until_the_next_try(self):
+        self.hole("prs", "author:octocat+type:pr", "search/commits", "jogruber")
         expect(self.page.locator("#n-commits")).to_have_text("–")  # no history to work them out from
         self.github.broken = ()
         self.look_up("octocat")  # a hole isn't kept: the next try asks again

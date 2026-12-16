@@ -2,7 +2,7 @@ name: Rank preview page
 
 on:
   pull_request:
-    paths: &paths [.github/workflows/pages.yml, 'site/**', tests/test_site.py, .github/scripts/build_site.py,
+    paths: &paths [.github/workflows/pages.yml, 'site/**', tests/test_site.py, tests/fast.py, .github/scripts/build_site.py,
                    .github/scripts/pet.py, .github/scripts/profile_activity.py, .github/scripts/wakatime_archive.py,
                    .github/scripts/infinite_number.py]
   push:
@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: '3.14'  # what Pyodide runs in the visitor's browser
       - run: pip install pyyaml playwright  # the tests use the runner's own Chrome
-      - run: python -m unittest discover -s tests
+      - run: python tests/fast.py
       - run: python .github/scripts/build_site.py _site
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'

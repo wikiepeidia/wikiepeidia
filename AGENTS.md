@@ -21,7 +21,7 @@ Leave a blank line before the trailers, place `chuchoagaran` above all AI co-aut
 
 ## Branch & Pull Request Workflow
 
-When adding features or non-trivial fixes in this repository (and the user asks to commit/ship), prefer creating a topic branch and opening a Pull Request into `main` (via `gh pr create`) rather than pushing directly to `main`, unless the user explicitly asks for a direct push to `main`. Run `python -m unittest discover -s tests` before opening the PR.
+When adding features or non-trivial fixes in this repository (and the user asks to commit/ship), prefer creating a topic branch and opening a Pull Request into `main` (via `gh pr create`) rather than pushing directly to `main`, unless the user explicitly asks for a direct push to `main`. Run `python tests/fast.py` (the whole suite on every core) before opening the PR; while working, run only what you touch, like `python tests/fast.py gauge pet`.
 
 ## Mock renders in Pull Requests
 
