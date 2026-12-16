@@ -20,6 +20,7 @@ const PUBLISHED = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia";  
 const PET_STATE = `${PUBLISHED}/pet-output/images/pet.json`;
 const REPO_PAGES = 10;
 const KEEP = 10 * 60 * 1000;  // reuse an answer this long instead of spending another lookup
+const HISTORY_WAIT = 60_000;  // how long to keep asking for the years of a very busy account
 // What GitHub gives each IP address without a login, and what one lookup takes (more than 100 repositories: one more
 // core request per extra 100). GitHub counts commit searches apart from the others: 12 in a minute went through.
 const LIMITS = { core: { limit: 60, cost: 2 }, commits: { limit: 10, cost: 1 }, issues: { limit: 10, cost: 3 } };
@@ -101,14 +102,15 @@ function showQuota() {
 
 const OUT = "GitHub only allows a few lookups at a time without a login. Try again when the timer runs out.";
 
-async function github(path, { hiddenOk = false } = {}) {
+async function github(path, { none } = {}) {  // none: the status that means there's no answer, instead of an error
   const lost = () => { throw navigator.onLine ? new Problem("Couldn't reach GitHub. Check your connection and try again.") : offline(); };
   const ask = () => fetch(`${API}/${path}`, { headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000) });
-  const response = await ask().catch(ask).catch(lost);  // on a bad connection, a fresh request often gets through
+  let response = await ask().catch(ask).catch(lost);  // on a bad connection, a fresh request often gets through
+  if (response.status >= 500) response = await ask().catch(lost);  // GitHub timing out on a busy account, usually once
   count(path, response);
   if (response.ok) return response.json().catch(lost);
+  if (response.status === none) return null;
   if (response.status === 404) throw new Problem("No GitHub user has that name. Check the spelling.");
-  if (response.status === 422 && hiddenOk) return null;  // accounts GitHub keeps out of search
   if (response.status === 403 || response.status === 429) {
     throw new Problem(OUT);
   }
@@ -124,18 +126,66 @@ async function optional(url, kind = "json") {
   }
 }
 
+const rest = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Every day's contributions, or null. The service asks GitHub for each year of the account, and one slow year (the
+// busiest accounts have several) fails them all. It remembers the years it did get, so those accounts go year by year.
+async function calendar(login, since, slow) {
+  const ask = async (query = "") => {
+    try {
+      const response = await fetch(DAYS_API + login + query, { signal: AbortSignal.timeout(30_000) });
+      if (response.ok) return (await response.json()).contributions?.map((day) => [day.date, day.count]) ?? null;
+      return response.status >= 500 || response.status === 429 ? "later" : null;
+    } catch {
+      return null;
+    }
+  };
+  const whole = await ask();
+  if (whole !== "later") return whole;
+  slow();
+  const years = [], found = [], deadline = Date.now() + HISTORY_WAIT;
+  for (let year = new Date().getUTCFullYear(); year >= since; year--) years.push(year);
+  await Promise.all([1, 2, 3].map(async () => {  // three at a time: it allows 10 requests per 10 seconds
+    for (let year = years.shift(); year; year = years.shift()) {
+      let days = await ask(`?y=${year}`);
+      while (days === "later" && Date.now() < deadline) {
+        await rest(2000);
+        days = await ask(`?y=${year}`);
+      }
+      found.push(days);
+    }
+  }));
+  return found.every(Array.isArray) ? found.flat() : null;  // a missing year would break the streaks
+}
+
 async function stars(login, pages) {
   const lists = await Promise.all(Array.from({ length: pages }, (_, i) =>
     github(`users/${login}/repos?type=owner&per_page=100&page=${i + 1}`)));
   return lists.flat().reduce((sum, repo) => sum + repo.stargazers_count, 0);
 }
 
-async function lookup(name) {
+// GitHub never says what a renamed account is called now, but it still sends its old repositories' addresses to their
+// new home. Two that people often have: the one with their profile README, and their website.
+async function newName(old) {
+  for (const repo of [old, `${old}.github.io`]) {
+    const owner = (await github(`repos/${old}/${repo}`, { none: 404 }))?.owner;
+    if (owner?.type === "User" && owner.login.toLowerCase() !== old.toLowerCase()) return owner.login;
+  }
+  throw new Problem("No GitHub user has that name. Check the spelling.");
+}
+
+async function lookup(name, say) {
+  const slow = () => busy && say(`@${name} is so busy that GitHub needs a while for all those years. Up to a minute…`);
+  const history = async (login, created) => calendar(login, Number(created.slice(0, 4)), slow);
   const saved = answered(name);
+  if (saved && !saved.data.days) {  // the counts are still good, so only ask for what was missing
+    saved.data.days = await history(saved.data.login, saved.data.created_at);
+    save(session, keyOf(name), saved);
+  }
   if (saved) return saved.data;
   if (!quota().lookups) throw new Problem(OUT);
 
-  const user = await github(`users/${name}`);
+  const user = await github(`users/${name}`, { none: 404 }) ?? await github(`users/${await newName(name)}`);
   if (user.type === "Organization") throw new Problem("That's an organization. Ranks are for personal accounts.");
   const { login } = user;
   const pages = Math.min(REPO_PAGES, Math.ceil(user.public_repos / 100));
@@ -145,28 +195,34 @@ async function lookup(name) {
     throw new Problem(`@${login} has too many repositories for the GitHub requests you have left. Try again in ${minutes} min, or try a smaller account.`);
   }
   const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
-  const search = (query, kind = "issues") => github(`search/${kind}?q=${query}&per_page=1`, { hiddenOk: true });
-  const [commits, prs, issues, reviews, starCount, calendar] = await Promise.all([
-    search(`author:${login}`, "commits"),
+  const search = (query, kind = "issues") => github(`search/${kind}?q=${query}&per_page=1`, { none: 422 });  // 422: GitHub keeps this account out of search
+  const refused = { refused: true };
+  const [commits, prs, issues, reviews, starCount, days] = await Promise.all([
+    // GitHub's gateway turns some browsers away from this search only, with an answer the page isn't even allowed to
+    // read. The commits can be worked out from the daily contributions, so that never costs the whole lookup.
+    search(`author:${login}`, "commits").catch(() => refused),
     search(`author:${login}+type:pr`),
     search(`author:${login}+type:issue`),
     search(`reviewed-by:${login}+type:pr+updated:>=${yearAgo}`),  // the README counts the past year's reviews
     stars(login, pages),
-    optional(DAYS_API + login),
+    history(login, user.created_at),
   ]);
+  if (commits === refused && !days) throw new Problem("GitHub isn't giving out this account's commits right now. Try again in a minute.");
   const found = [commits, prs, issues, reviews];
   const data = {
     login,
+    renamed: login.toLowerCase() !== name.toLowerCase(),
     created_at: user.created_at,
     today: new Date().toISOString().slice(0, 10),
     counts: [...found.map((result) => result?.total_count ?? 0), starCount, user.followers],
+    commits_refused: commits === refused,
     commits_partial: Boolean(commits?.incomplete_results),
     others_partial: [prs, issues, reviews].some((result) => result?.incomplete_results),
     hidden: found.includes(null),
     repos_capped: user.public_repos > REPO_PAGES * 100,
-    days: calendar?.contributions?.map((day) => [day.date, day.count]) ?? null,
+    days,
   };
-  if (data.days) save(session, keyOf(name), { at: Date.now(), data });  // don't keep an answer with a hole in it
+  save(session, keyOf(name), { at: Date.now(), data });
   return data;
 }
 
@@ -287,12 +343,13 @@ async function run(name) {
     });
     drawing.catch(() => {});  // reported below; a failed lookup may get there first
     // The pet's state stays text: its XP can outgrow JavaScript's numbers, but not Python's
-    const [data, state] = await Promise.all([lookup(name), optional(PET_STATE, "text")]);
+    const [data, state] = await Promise.all([lookup(name, say), optional(PET_STATE, "text")]);
     say("Drawing the cards. The first time downloads about 6 MB…");
     const slow = setTimeout(() => { $("load").hidden = !busy; }, 2000);  // most people never see the bar
     drawing.catch(() => {}).finally(() => clearTimeout(slow));
     const result = JSON.parse((await drawing).preview(JSON.stringify({ ...data, pet: state })));
     if (turn !== latest) return;
+    if (data.renamed) result.notes.unshift(`@${name} doesn't exist any more. GitHub sends its old links to @${result.login}.`);
     show(result);
     const saved = answered(name);
     if (!saved?.counted) countLookup();  // once per answer, however often it's shown again
