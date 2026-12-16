@@ -1,6 +1,7 @@
 // Reads public GitHub data without a login, then hands it to the README's own Python (py/) to draw the cards.
 import { countLookup } from "./counter.js";
 import { tr, translate, translateCard } from "./i18n.js";
+import { ignite } from "./ignition.js";
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 const MODULES = ["infinite_number", "wakatime_archive", "profile_activity", "pet", "preview"];
@@ -183,27 +184,11 @@ function startPython() {
 
 function showImage(id, svg, alt) {
   // An <img> can't run scripts, and follows the light or dark theme the way it does in the README
-  const image = $(id);
+  const image = $(id), translated = translateCard(svg);
   URL.revokeObjectURL(image.src);
-  image.src = URL.createObjectURL(new Blob([translateCard(svg)], { type: "image/svg+xml" }));
+  image.src = URL.createObjectURL(new Blob([translated], { type: "image/svg+xml" }));
   image.alt = tr(alt);
-}
-
-let counting;
-function countUp(id, text) {
-  cancelAnimationFrame(counting);
-  const [, before, digits, after] = text.match(/^(\D*)([\d,.]+)(.*)$/) ?? [];
-  if (!digits || matchMedia("(prefers-reduced-motion: reduce)").matches) return;  // show() already wrote the text
-  const target = Number(digits.replaceAll(",", ""));
-  const places = digits.split(".")[1]?.length ?? 0;
-  const format = { minimumFractionDigits: places, maximumFractionDigits: places };
-  const start = performance.now();
-  const frame = (now) => {
-    const done = Math.min(1, Math.max(0, now - start) / 900);
-    $(id).textContent = tr(done === 1 ? text : before + (target * (1 - (1 - done) ** 3)).toLocaleString("en-US", format) + after);
-    if (done < 1) counting = requestAnimationFrame(frame);
-  };
-  frame(start);
+  return translated;
 }
 
 function show(result) {
@@ -214,12 +199,14 @@ function show(result) {
   for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text);
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { $(`n-${id}`).textContent = tr(result.counts[i]); });
   $("card").hidden = !result.card;
-  if (result.card) showImage("card", result.card, `@${result.login}'s README rank card: grade ${result.rank}, ${result.tier}`);
-  showImage("pet", result.pet, `The README pet after a feed from @${result.login}: ${result.xp}`);
+  const card = result.card && showImage("card", result.card, `@${result.login}'s README rank card: grade ${result.rank}, ${result.tier}`);
+  const petCard = showImage("pet", result.pet, `The README pet after a feed from @${result.login}: ${result.xp}`);
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));
   $("example").hidden = true;
   $("result").hidden = false;
-  countUp("multiplier", result.multiplier);
+  const { ladders } = result;
+  ignite($("card"), card, { cells: ["rank-part", "stats-part", "multiplier", "xp"].map($), ladders });
+  ignite($("pet"), petCard, { ladders, delay: 600 });  // once its card has faded in
 }
 
 // Before anyone is looked up: the cards the README shows right now
