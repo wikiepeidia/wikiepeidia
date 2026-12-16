@@ -751,8 +751,45 @@ class TestRankStreakRendering(unittest.TestCase):
         warm = pa.mix("#8995a6", pa.RANK_THEMES["B"][3], 6 / 12)
         self.assertIn(f'fill="{warm}" aria-hidden="true"', svg_text)
         svg_text = card(record)
-        self.assertIn(">On ice. Commit something<", svg_text)
+        self.assertIn(">264 days. The repo misses you<", svg_text)
         self.assertRegex(svg_text, r'<path transform="[^"]+" fill="#8995a6"')
+
+    def test_unreachable_stats_share_one_font_size(self):
+        median = (1000, 50, 25, 2, 50, 10)
+        ranks = {pa.readme_rank(*counts): counts for counts in ([int(m * 1.3 ** step / 20) for m in median] for step in range(60))}
+        self.assertEqual(set(ranks), set(pa.TIERS))
+        for rank, counts in ranks.items():
+            with self.subTest(rank=rank), contextlib.redirect_stdout(io.StringIO()):
+                body = []
+                pa.rank_panel(body, 196, rank, counts)
+                found = re.findall(r'class="(capped[^"]*)" text-anchor="start"([^>]*)>\+999', "".join(body))
+                self.assertLessEqual(len(set(found)), 1, found)
+                self.assertTrue(all("tight" not in style and not squeezed for style, squeezed in found))
+
+    def test_streak_pill_has_a_line_for_every_run_chase_and_silence(self):
+        say = pa.streak_status
+        for (current, longest, record, quiet), line in {
+                (0, 0, False, None): "First commit loading...", (0, 5, False, 2): "On ice. Commit something",
+                (0, 5, False, 6): "On ice. Commit something", (0, 5, False, 7): "7 days off. Touching grass?",
+                (0, 5, False, 364): "364 days. The repo misses you", (0, 5, False, 365): "1 year off. Send a postcard",
+                (0, 5, False, 729): "1 year off. Send a postcard", (0, 5, False, 730): "2 years. Forgot the password?",
+                (0, 5, False, 7 * 365): "7 years. Repo in a museum", (0, 5, False, 10 * 366): "10 years. Certified fossil",
+                (0, 5, False, 50 * 366): "50 years. Retired with git", (0, 5, False, 100 * 366): "100 years. Git is a myth",
+                (1, 1, True, 0): "Day 1. It begins", (1, 1, False, 0): "Tied! 1 more day beats it",
+                (29, 29, True, 0): "New record!", (30, 30, True, 0): "30 days! Officially a habit",
+                (31, 31, True, 0): "New record! Who are you?", (30, 400, False, 0): "30 days! Officially a habit",
+                (1000, 1000, True, 1): "1,000 days! Touch grass", (1, 400, False, 0): "Day 1 again. 400 to go",
+                (3, 16, False, 0): "14 days to a new record", (4, 16, False, 0): "Warming up. 13 days to go",
+                (8, 16, False, 0): "Over halfway! 9 to go", (12, 16, False, 0): "5 to go. Record sweating",
+                (14, 16, False, 0): "3 days left. Record is scared", (15, 16, False, 0): "2 days left. Don't sleep!",
+                (16, 16, False, 0): "Tied! 1 more day beats it", (1, 3, False, 0): "Warming up. 3 days to go"}.items():
+            with self.subTest(current=current, longest=longest, quiet=quiet):
+                self.assertEqual(say(current, longest, record, quiet), line)
+        # Nothing it can say is too long for the pill, however long the streak, the chase or the silence
+        runs = [*range(1, 800), 1000, 1024, 1337, 2000, 3650, 9999]
+        said = {say(0, 5, False, quiet) for quiet in range(0, 300 * 365, 3)} | {say(run, run, True, 0) for run in runs}
+        said |= {say(run, best, False, 0) for run in runs[::7] for best in (run, run + 1, run + 2, 2 * run, 3 * run, 5 * run, 9999) if best >= run}
+        self.assertLessEqual(max(map(len, said)), 29, max(said, key=len))
 
     def test_stress_random_histories_match_a_brute_force_streak_count(self):
         import random
