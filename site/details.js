@@ -106,3 +106,5 @@ $("more-copy").addEventListener("click", async () => {
     getSelection().selectAllChildren($("more-command"));  // copying is blocked: Ctrl+C does it
   }
 });
+
+$("more-form").querySelector("button").disabled = false;  // before this, a click would send the form and reload the page
