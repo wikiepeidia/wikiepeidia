@@ -5,6 +5,7 @@ Only Pyodide comes from its CDN. They are skipped where Playwright isn't install
 
 import contextlib
 import functools
+import html
 import http.server
 import io
 import json
@@ -41,6 +42,11 @@ DAYS = [[str(TODAY - timedelta(n)), n % 7] for n in range(400)]
 def asked(**changes):
     return {"login": "octocat", "created_at": "2024-01-25T18:44:36Z", "today": str(TODAY), "counts": COUNTS, "days": DAYS,
             "commits_partial": False, "others_partial": False, "hidden": False, "repos_capped": False, "pet": None} | changes
+
+
+# What the command for more stats prints
+MORE = ('{"active":[177,368],"best":[325,"2026-08-27"],"commits":[2131,231],"hidden":0,"issues":[24,0],"login":"octocat",'
+        '"merged":[45,51],"pulls":[49,4],"repos":[55,1],"reviews":[60,2]}')
 
 
 class TestPreview(unittest.TestCase):
@@ -163,6 +169,35 @@ class TestTranslations(unittest.TestCase):
         script = (REPO_ROOT / "site" / "app.js").read_text(encoding="utf8")
         for message in re.findall(r'new Problem\("(.+?)"\)', script) + re.findall(r'const OUT = "(.+)";', script):
             self.assertIn(message, self.table)
+        more = re.findall(r'say\("(.+?)"', (REPO_ROOT / "site" / "details.js").read_text(encoding="utf8"))
+        self.assertEqual(len(more), 3)
+        for message in more:
+            self.assertIn(message, self.table)
+
+    def test_the_whole_optional_part_is_translated(self):
+        page = (REPO_ROOT / "site" / "index.html").read_text(encoding="utf8")
+        part = re.sub(r"<code.*?</code>", "", re.search(r'<details id="more">.*?</details>', page, re.S)[0], flags=re.S)
+        for text in filter(None, (" ".join(piece.split()) for piece in re.split(r"<[^>]+>", part))):
+            self.assertIn(text, self.table)
+
+
+class TestCommand(unittest.TestCase):
+    """The command people run for more stats: it has to be safe to run, and the same in every terminal."""
+
+    def setUp(self):
+        page = (REPO_ROOT / "site" / "index.html").read_text(encoding="utf8")
+        self.command = html.unescape(re.search(r'<code id="more-command".*?>(.*?)</code>', page, re.S)[1])
+
+    def test_only_reads_and_never_asks_for_names_or_the_token(self):
+        self.assertTrue(self.command.startswith('gh api graphql -f query="{viewer{login '))
+        self.assertNotRegex(self.command, r"mutation|token|email|nameWithOwner|\bname\b|\burl\b|\btitle\b")
+
+    def test_is_one_command_in_every_shell(self):
+        # Between double quotes, bash, PowerShell and cmd leave everything but these alone
+        self.assertEqual(self.command.count('"'), 4)
+        self.assertNotRegex(self.command, r"[$`!%^\\\n]")
+        outside = self.command.split('"')[::2]
+        self.assertEqual(outside, ["gh api graphql -f query=", " --jq ", ""])
 
 
 class FakeGitHub:
@@ -419,6 +454,72 @@ class TestPage(unittest.TestCase):
                 self.assertLess(max(abs(frame["bar"]) for frame in seen), 1)  # and its bar grows from the left end
                 self.assertEqual(page.errors, [])
 
+    def paste(self, line, page=None):
+        page = page or self.page
+        if not page.locator("#more-line").is_visible():
+            page.locator("#more summary").click()
+        page.locator("#more-line").fill(line)
+        page.locator("#more-form button[type=submit]").click()
+
+    def test_more_stats_come_from_the_pasted_line_and_go_nowhere(self):
+        expect(self.page.locator("#more-line")).to_be_hidden()  # only for people who open it
+        before = len(self.github.calls)
+        # The way it looks when a narrow terminal broke the line and the command was copied along
+        self.paste('gh api graphql -f query="{viewer{login}}" --jq "{login}|tojson"\n' + MORE.replace('"hidden"', '"hid\nden"'))
+        text = lambda name: self.page.locator(f"#more-{name}")  # noqa: E731
+        expect(text("commits-public")).to_have_text("1,900")
+        for name, value in {"login": "@octocat", "commits-private": "231", "issues-private": "0", "merged": "45 / 51",
+                            "active": "177 / 368", "best": "325 · Aug 27, 2026", "repos-public": "54", "repos-private": "1"}.items():
+            expect(text(name)).to_have_text(value)
+        expect(text("scope")).to_be_hidden()
+        expect(text("hidden")).to_be_hidden()
+        self.assertEqual(self.github.calls[before:], [])
+        stored = self.page.evaluate("JSON.stringify([localStorage, sessionStorage, document.cookie, location.href])")
+        self.assertNotIn("octocat", stored)
+        self.assertEqual(self.page.errors, [])
+
+    def test_more_stats_without_private_details_say_what_to_do(self):
+        self.paste(re.sub(r"(commits|pulls|reviews)(\":\[\d+),\d+", r"\1\2,0", MORE).replace('"hidden":0', '"hidden":13'))
+        expect(self.page.locator("#more-commits-public")).to_have_text("2,131")
+        expect(self.page.locator("#more-commits-private")).to_have_text("–")  # not a 0 we can't be sure of
+        expect(self.page.locator("#more-hidden")).to_have_text("13")
+        expect(self.page.locator("#more-scope")).to_contain_text("gh auth refresh -s read:user")
+
+    def test_more_stats_refuse_anything_else(self):
+        status = self.page.locator("#more-status")
+        for line in ("hello", "{}", '{"login":"octocat"}', MORE.replace("[2131,231]", "[1,231]"), MORE.replace("2131", '"<img>"'),
+                     MORE.replace('"octocat"', '"<b>x</b>"'), MORE.replace("2026-08-27", "soon"), MORE.replace("[325", "[-1")):
+            with self.subTest(line=line):
+                self.paste(line)
+                expect(status).to_contain_text("That isn't what the command prints")
+                expect(self.page.locator("#more-result")).to_be_hidden()
+                self.page.locator("#more-line").fill("")
+                self.page.evaluate("document.getElementById('more-status').textContent = ''")
+        self.assertEqual(self.page.errors, [])
+
+    def test_a_pasted_token_is_thrown_away_at_once(self):
+        for token in ("ghp_" + "a1" * 18, "gho_" + "a1" * 18, "github_pat_" + "a1" * 30):
+            with self.subTest(token=token[:11]):
+                self.paste("", self.page)
+                self.page.locator("#more-line").fill(f"my token: {token}")
+                expect(self.page.locator("#more-line")).to_have_value("")
+                expect(self.page.locator("#more-status")).to_contain_text("Never paste a token into a website")
+
+    def test_copy_gives_exactly_the_command_on_the_page(self):
+        self.page.evaluate("navigator.clipboard.writeText = async (text) => { window.copied = text; }")
+        self.page.locator("#more summary").click()
+        self.page.locator("#more-copy").click()
+        expect(self.page.locator("#more-copy")).to_have_text("Copied")
+        self.assertEqual(self.page.evaluate("copied"), self.page.locator("#more-command").text_content())
+
+    def test_more_stats_in_vietnamese_on_a_phone(self):
+        page = self.open(context=self.new_context("vi-VN"))
+        page.set_viewport_size({"width": 320, "height": 640})
+        self.paste(MORE, page)
+        expect(page.locator("#more-commits-public")).to_have_text("1.900")
+        expect(page.locator("#more-command")).to_contain_text("gh api graphql -f query=")  # never translated
+        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
+
     def test_keyboard_only_on_a_phone(self):
         page = self.page
         page.set_viewport_size({"width": 320, "height": 640})
@@ -569,9 +670,9 @@ class TestPage(unittest.TestCase):
 
     def test_the_whole_page_speaks_the_visitors_language(self):
         texts = """[...document.querySelectorAll("main *")].flatMap((e) => [...e.childNodes])
-                   .filter((n) => n.nodeType === 3 && !n.parentElement.closest("noscript")).map((n) => n.data.trim()).filter(Boolean)"""
+                   .filter((n) => n.nodeType === 3 && !n.parentElement.closest("noscript, code")).map((n) => n.data.trim()).filter(Boolean)"""
         english = set(self.page.evaluate(texts))
-        same = {"Contributions", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🐾", "·"}
+        same = {"Contributions", "Public", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🐾", "·"}
         for locale, button, number in (("vi-VN", "Xem hạng", "2.560"), ("fr-CA", "Voir mon rang", "2\u202f560"),
                                        ("zh-TW", "查看等级", "2,560"), ("pt-BR", "Ver o meu rank", "2560")):
             with self.subTest(locale=locale):
