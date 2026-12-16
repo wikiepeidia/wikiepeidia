@@ -6,8 +6,9 @@ const NUMBER = /\d(?:[\d.,  ]*\d)?(?![\d年月日])/;  // a date that comes f
 const NUMBERS = new RegExp(NUMBER, "g");
 
 // Every digit keeps its place ("0,413" on the way to "2,752"), so this works in every language and nothing shifts
-function roll(number, start, t) {
-  const digits = number.replace(/\D/g, ""), from = start * (10 ** digits.length - 1);
+// start 0 counts up from nothing, start 1 counts a percentage down from 99.9 (never above 100.0)
+export function roll(number, start, t) {
+  const digits = number.replace(/\D/g, ""), from = start * Math.min(1000, 10 ** digits.length - 1);
   const now = String(Math.round(from + (digits - from) * t)).padStart(digits.length, "0");
   let i = 0;
   return number.replace(/\d/g, () => now[i++]);
