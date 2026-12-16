@@ -175,8 +175,11 @@ async function stars(login, pages) {
   const some = left("core").left < Math.min(pages, REPO_PAGES) ? [null] : await Promise.all(
     Array.from({ length: Math.min(pages, REPO_PAGES) }, (_, i) => list(`users/${login}/repos?type=owner&per_page=100&page=${i + 1}`)));
   const partial = pages > REPO_PAGES || some.includes(null);
-  if (partial) some.push((await list(`search/repositories?q=user:${login}+fork:true&sort=stars&order=desc&per_page=100`))?.items);
-  if (pages && !some.some(Boolean)) return { count: null };
+  if (partial) {
+    const top = await list(`search/repositories?q=user:${login}+fork:true&sort=stars&order=desc&per_page=100`);
+    if (!top) return { count: null };  // what's missing could be most of them
+    some.push(top.items);
+  }
   const each = new Map(some.flatMap((repos) => repos ?? []).map((repo) => [repo.id, repo.stargazers_count]));
   return { count: [...each.values()].reduce((sum, count) => sum + count, 0), partial };
 }
@@ -221,24 +224,23 @@ async function lookup(name, say) {
   if ([prs, issues, reviews].every((result) => result?.error)) throw prs.error;
   const days = await daily;
   const found = [commits, prs, issues, reviews];
-  const counts = [...found.map((result) => result?.error ? null : result?.total_count ?? 0), starred.count, user.followers];
-  const missing = counts.map((count) => count === null);
-  if (days) missing[0] = false;  // worked out from them
-  else if (commits?.incomplete_results) missing[0] = true;  // nonsense, with nothing to check it against
+  const counts = [...found.map((result) => result?.total_count ?? null), starred.count, user.followers];  // null: not 0, but unknown
+  if (commits?.incomplete_results && !days) counts[0] = null;  // nonsense, with nothing to check it against
   const data = {
     login,
     created_at: user.created_at,
     today: new Date().toISOString().slice(0, 10),
-    counts: counts.map((count, i) => missing[i] ? null : count),
-    missing,
-    commits_refused: Boolean(commits?.error && days && !found.includes(null)),
+    counts,
+    commits_refused: Boolean(commits?.error && days),
     commits_partial: Boolean(commits?.incomplete_results && days),
     others_partial: [prs, issues, reviews].some((result) => result?.incomplete_results),
     hidden: found.includes(null),
     stars_partial: starred.partial,
     days,
   };
-  if (!missing.includes(true)) save(session, keyOf(name), { at: Date.now(), data });  // else the next try asks again
+  // Kept, unless asking again could fill a hole: not when GitHub hides the account, or the history stands in for the commits
+  const hole = counts.some((count, i) => count === null && found[i] !== null && !(i === 0 && days));
+  if (!hole) save(session, keyOf(name), { at: Date.now(), data });
   return data;
 }
 
@@ -310,18 +312,19 @@ function showImage(id, svg, alt) {
   return translated;
 }
 
+const NO_RANK = "No rank this time";  // GitHub didn't give every count
 let example = false;  // whether the board shows the README's owner, not somebody who was looked up
 function show(result, isExample = false) {
   example = isExample;
   const who = `@${result.login}`;
   const texts = {
-    who: example ? `For example, ${who} right now` : who, grade: result.rank && `Rank ${result.rank}, ${result.tier}`,
+    who: example ? `For example, ${who} right now` : who, grade: result.rank ? `Rank ${result.rank}, ${result.tier}` : example ? null : NO_RANK,
     "rank-part": result.rank_part, "stats-part": result.stats_part, multiplier: result.multiplier, feed: result.feed, play: result.play,
   };
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { texts[`n-${id}`] = result.counts?.[i]; });
   for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text ?? "–");
-  const card = showImage("card", result.card, example ? `${who}'s README rank card` : `${who}'s README rank card: grade ${result.rank}, ${result.tier}`);
-  const petCard = showImage("pet", result.pet, example ? `${who}'s README pet` : `The README pet after a feed from ${who}: ${result.feed}`);
+  const card = showImage("card", result.card, example ? `${who}'s README rank card` : !result.rank ? `${who}'s README card, without a rank` : `${who}'s README rank card: grade ${result.rank}, ${result.tier}`);
+  const petCard = showImage("pet", result.pet, example ? `${who}'s README pet` : !result.rank ? "The README pet right now" : `The README pet after a feed from ${who}: ${result.feed}`);
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));
   $("result").hidden = false;
   const { ladders, giants } = result;
@@ -365,13 +368,12 @@ async function run(name) {
     const result = JSON.parse((await drawing).preview(JSON.stringify({ ...data, pet: state })));
     if (turn !== latest) return;
     if (data.login.toLowerCase() !== name.toLowerCase()) result.notes.unshift(`@${name} doesn't exist any more. GitHub sends its old links to @${result.login}.`);
-    data.missing?.forEach((gone, i) => { if (gone) result.counts[i] = null; });
     show(result);
     const saved = answered(name);
     if (!saved?.counted) countLookup();  // once per answer, however often it's shown again
     // Under both names: the address gets the new one, and reloading it shouldn't cost another lookup
     if (saved) for (const key of [name, data.login]) save(session, keyOf(key), { ...saved, counted: true });
-    const done = `@${result.login}: ${result.rank} · README rank`;
+    const done = `@${result.login}: ${result.rank ?? NO_RANK} · README rank`;
     say(done);
     $("status").classList.add("sr");  // everyone else sees the cards arrive; a screen reader has to be told
     document.title = tr(done);

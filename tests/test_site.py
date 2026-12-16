@@ -47,7 +47,7 @@ STREAK_LINES = ["First commit loading...", "Day 1 again. {n} to go", *pa.MILESTO
 
 def asked(**changes):
     return {"login": "octocat", "created_at": "2024-01-25T18:44:36Z", "today": str(TODAY), "counts": COUNTS, "days": DAYS,
-            "commits_refused": False, "commits_partial": False, "others_partial": False, "hidden": False, "stars_partial": False, "missing": [False] * 6, "pet": None} | changes
+            "commits_refused": False, "commits_partial": False, "others_partial": False, "hidden": False, "stars_partial": False, "pet": None} | changes
 
 
 # What the command for more stats prints
@@ -116,6 +116,26 @@ class TestPreview(unittest.TestCase):
         self.assertNotIn(" days", result["card"])
         self.assertEqual(result["rank"], pa.readme_rank(*COUNTS))
         self.assertTrue(any("daily contribution" in note for note in result["notes"]))
+
+    def test_a_missing_count_means_no_rank_and_no_xp(self):
+        for gone in range(6):
+            with self.subTest(gone=gone):
+                result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
+                self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts"})  # nothing made up
+                self.assertEqual(result["counts"], [None if i == gone else f"{count:,}" for i, count in enumerate(COUNTS)])
+                self.assertIn("No rank this time", result["card"])
+                self.assertNotIn("octocat", result["pet"])  # nobody fed it
+                self.assertEqual([note for note in result["notes"] if "no rank" in note], [
+                    "GitHub didn't answer for the counts shown as –, so there's no rank this time. Try again in a minute."])
+
+    def test_commits_are_only_worked_out_when_the_rest_is_known(self):
+        refused = {"commits_refused": True, "pet": json.dumps(pet.NEW_PET)}
+        result = self.preview(counts=[None, *COUNTS[1:]], **refused)
+        self.assertTrue(result["rank"])
+        self.assertEqual(result["counts"][0], f"{sum(count for _, count in DAYS) - sum(COUNTS[1:4]):,}")
+        result = self.preview(counts=[None, 40, None, 65, 12, 30], **refused)  # the missing issues would count as commits
+        self.assertEqual(result["counts"], [None, "40", None, "65", "12", "30"])
+        self.assertEqual(len(result["notes"]), 1)
 
     def test_brand_new_empty_account(self):
         result = self.preview(created_at=f"{TODAY}T00:00:00Z", counts=[0] * 6, days=[[str(TODAY), 0]])
@@ -1032,8 +1052,8 @@ class TestPage(unittest.TestCase):
                 pa.render_rank_streak(histories[1], joined, TODAY, "S", counts)
                 cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
             # A box of four with two rates, and no daily history
-            for counts in ((2189, 1952, 44, 239, 448, 136), (2000, 100, 50, 20, 200, 40)):
-                pa.render_rank_streak(None, joined, TODAY, pa.readme_rank(*counts), counts)
+            for counts in ((2189, 1952, 44, 239, 448, 136), (2000, 100, 50, 20, 200, 40), (12_345, None, None, None, 1184, None)):
+                pa.render_rank_streak(None, joined, TODAY, None if None in counts else pa.readme_rank(*counts), counts)
                 cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
             # Every line of the streak pill, in the pill it gets
             for line in STREAK_LINES:
@@ -1048,6 +1068,7 @@ class TestPage(unittest.TestCase):
         cards.append(pet.render(json.loads(json.dumps(pet.NEW_PET)), now))  # nobody has fed it yet
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
+                  "@octocat: No rank this time · README rank", "@octocat's README card, without a rank", "The README pet right now",
                   "@octocat: B · README rank", "Rank B+, Platinum", "+1 to +2 XP", "Ranks checked here: 1,234",
                   "@wikiepeidia's README rank card", "@wikiepeidia's README pet", "For example, @wikiepeidia right now",
                   "@oldcat doesn't exist any more. GitHub sends its old links to @octocat.",
@@ -1074,7 +1095,7 @@ class TestPage(unittest.TestCase):
             return [texts.filter((text) => tr(text) === text), tight];
         }"""
         # The same in that language on purpose: "+12 commits", "999 Millillion", "Top 5.0%", "Bronze", "Bug"…
-        same = re.compile(r"[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?))?|Top [\d.]+%|Bug|INFERNO|meh")
+        same = re.compile(r"[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests")
         for locale in ("vi-VN", "fr-FR", "zh-CN", "pt-PT"):
             with self.subTest(locale=locale):
                 page = self.open(context=self.new_context(locale))
@@ -1119,8 +1140,13 @@ class TestPage(unittest.TestCase):
                 expect(self.page.locator(f"#n-{gone}")).to_have_text("–", timeout=90_000)
                 expect(self.page.locator("#go")).to_be_enabled()
                 expect(self.page.locator("#notes")).to_contain_text(missing)
-                expect(self.page.locator("#grade")).to_contain_text("Rank ")
                 expect(self.page.locator("#n-followers")).to_have_text("30")
+                expect(self.page.locator("#grade")).to_have_text("No rank this time")  # it would be a guess
+                for cell in ("rank-part", "stats-part", "multiplier", "feed", "play"):
+                    expect(self.page.locator(f"#{cell}")).to_have_text("–")
+                expect(self.page.locator("img#card")).to_have_attribute("alt", "@octocat's README card, without a rank")
+                expect(self.page.locator("img#pet")).to_have_attribute("alt", "The README pet right now")
+                expect(self.page.locator("#status")).to_have_text("@octocat: No rank this time · README rank")
         expect(self.page.locator("#n-commits")).to_have_text("–")  # no history to work them out from
         self.github.broken = ()
         self.look_up("octocat")  # a hole isn't kept: the next try asks again
@@ -1138,6 +1164,12 @@ class TestPage(unittest.TestCase):
         self.look_up("octocat")
         expect(self.page.locator("#n-stars")).to_have_text("174", timeout=90_000)  # two lists of 12, and those
         expect(self.page.locator("#notes")).to_have_text("Not every repository could be loaded, so there may be more stars than counted here.")
+
+    def test_half_a_star_count_is_not_passed_off_as_all_of_it(self):
+        self.github.user["public_repos"], self.github.broken = 250, ("&page=2",)  # and the search for the most starred fails too
+        self.look_up("octocat")
+        expect(self.page.locator("#n-stars")).to_have_text("–", timeout=90_000)
+        expect(self.page.locator("#grade")).to_have_text("No rank this time")
 
     def test_more_than_a_thousand_repositories_still_count_the_most_starred(self):
         self.github.user["public_repos"], self.github.top = 1032, [5000]
@@ -1229,8 +1261,13 @@ class TestPage(unittest.TestCase):
         self.github.refuse_commits = True
         self.page.route(re.compile("search/issues"), lambda route: route.fulfill(status=422, headers={"access-control-allow-origin": "*"}, json={}))
         self.look_up("octocat")
-        expect(self.page.locator("#n-commits")).to_have_text("0", timeout=90_000)
+        expect(self.page.locator("#n-commits")).to_have_text("–", timeout=90_000)
         expect(self.page.locator("#notes")).to_have_text(re.compile("^GitHub hides this account from search[^.]*\\.$"))
+        expect(self.page.locator("#grade")).to_have_text("No rank this time")
+        calls = len(self.github.github_calls())
+        self.look_up("octocat")  # asking again wouldn't help, so it costs nothing
+        self.page.wait_for_timeout(1500)
+        self.assertEqual(len(self.github.github_calls()), calls)
 
     def test_only_counts_roll_not_the_date(self):
         self.github.calendar = False
