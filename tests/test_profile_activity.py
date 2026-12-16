@@ -358,7 +358,7 @@ class TestFormattingAndRank(unittest.TestCase):
                     path = Path("images/metrics-activity.svg")
                     _parse_svg(path)
                     text = path.read_text(encoding="utf8")
-                    for part in (">Grade ?<", ">GITHUB README RANK  ·  UNRANKED<", ">?<", ">No rank this time<", "README rank ? (unranked)"):
+                    for part in (">Rank can&#x27;t be calculated<", ">GITHUB README RANK  ·  UNKNOWN<", ">?<", ">Rank unknown<", "README rank ? (unknown)"):
                         self.assertIn(part, text)
                     self.assertNotRegex(text, r"None|Top |Progress|reach|beats|\+\d|999|class=\"pointer|Mythic|Bronze")
                     self.assertEqual(text.count(">–<"), len(gone))
@@ -897,7 +897,7 @@ class TestRankStreakRendering(unittest.TestCase):
         _parse_svg(Path("images/metrics-activity.svg"))
         self.assertIn("#1a2e05", svg_text)
         self.assertIn("#4d7c0f", svg_text)
-        self.assertIn("UNRANKED", svg_text)
+        self.assertIn("UNKNOWN", svg_text)
         self.assertNotIn("sweep", svg_text)
 
     def test_only_mythic_shines_and_the_shine_respects_reduced_motion(self):

@@ -320,7 +320,7 @@ RANK_THEMES = {
 TIERS = {"C": "Bronze", "C+": "Gold", "B-": "Jade", "B": "Emerald", "B+": "Platinum",
          "A-": "Diamond", "A": "Master", "A+": "Grandmaster", "S": "Mythic"}
 CONQUEROR = "Conqueror"
-UNRANKED = ("#1f2937", "#475569"), "#cbd5e1", "#475569", "#64748b"  # the same four colours for a card without a rank
+UNKNOWN = ("#1f2937", "#475569"), "#cbd5e1", "#475569", "#64748b"  # the same four colours for a card without a rank
 # "+999 ..." for a stat that can't reach the next grade however much of it there is: sillier with every grade, and
 # Femtillion only for a Conqueror, who has that much. A stat that can get there never needs more than about 10^17
 # (past that its points stop moving), so even C's 999 Quintillion stays above every real number on the card.
@@ -388,7 +388,7 @@ def conquered(rank, counts):
 
 
 def tier(rank, counts=None):
-    return CONQUEROR if conquered(rank, counts) else TIERS.get(rank, "unranked")
+    return CONQUEROR if conquered(rank, counts) else TIERS.get(rank, "unknown")
 
 
 def summit_style(theme):
@@ -611,7 +611,7 @@ def quest_box(body, y, rank, counts, asked, goal):
     return y + 208
 
 
-def unranked_panel(body, y, counts):
+def unknown_panel(body, y, counts):
     """GitHub didn't give every count. One that's missing isn't 0, so no rank is claimed: only what did arrive."""
     body.append(label(18, y + 4, "What GitHub answered", "heading"))
     names = ("Commits", "Pull requests", "Issues", "Reviews", "Stars", "Followers")
@@ -619,7 +619,7 @@ def unranked_panel(body, y, counts):
         text = "–" if count is None else compact_number(count)
         body += [label(18, y + 35 + 22 * i, name, "meta" if count is None else ""),
                  label(268, y + 35 + 22 * i, text, "capped" if count is None else "number", "end", max_width=_fit_width(text, 15, 150))]
-    body += [*grade_dial(376, y + 112, None, 0), label(376, y + 134, "No rank this time", "meta", "middle"),
+    body += [*grade_dial(376, y + 112, None, 0), label(376, y + 134, "Rank unknown", "meta", "middle"),
              label(18, y + 174, "Without the rest, any rank would be a guess", "meta")]
     return y + 186, ""
 
@@ -724,10 +724,10 @@ def render_rank_streak(history, joined, today, rank, counts=None):
             longest, best_end = run, day
         if day == today - timedelta(days=1) or (day == today and count):
             current = run
-    gradient, accent, badge, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"]) if rank else UNRANKED
+    gradient, accent, badge, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"]) if rank else UNKNOWN
     summit = conquered(rank, counts)
     body = banner(f"{CONQUEROR.upper()}  ·  EVERY STAT MAXED" if summit else
-                  f"GITHUB README RANK  ·  {tier(rank).upper()}", f"Grade {rank or '?'}", accent)
+                  f"GITHUB README RANK  ·  {tier(rank).upper()}", f"Grade {rank}" if rank else "Rank can't be calculated", accent)
     if summit:
         body[1] = summit_peaks()
         body[3] = body[3].replace("</text>", '<tspan class="crown"> ★</tspan></text>')
@@ -741,7 +741,7 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         body.append(f'<rect x="{x}" y="133" width="42" height="30" rx="8" {fill}/>')
         body.append(label(x+21, 154, grade, "kicker" if active else "number", "middle"))
     # The next-grade gauge sits right under the grade row it explains; the streak section moves down.
-    panel_end, progress_note = (196, "") if not counts else rank_panel(body, 196, rank, counts) if rank else unranked_panel(body, 196, counts)
+    panel_end, progress_note = (196, "") if not counts else rank_panel(body, 196, rank, counts) if rank else unknown_panel(body, 196, counts)
     if panel_end > 196:
         top = panel_end + 40
         body.append(f'<line x1="18" y1="{top - 34}" x2="462" y2="{top - 34}" class="divider"/>')
