@@ -405,18 +405,24 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#grade")).to_have_text("Rang S, Conquérant")
         rows = page.evaluate("""() => new Promise((done) => {
             const texts = [...document.querySelector("#card ~ div").shadowRoot.querySelectorAll(".dance text")];
-            const seen = texts.map(() => new Set()), start = performance.now();
+            const seen = texts.map(() => ({})), start = performance.now();
             const look = () => {
-              texts.forEach((text, i) => seen[i].add(text.textContent));
-              if (performance.now() - start < 6000) requestAnimationFrame(look); else done(seen.map((all) => [...all]));
+              texts.forEach((text, i) => { (seen[i][text.textContent] ??= [0, text.getComputedTextLength()])[0] += 1; });
+              if (performance.now() - start < 6000) requestAnimationFrame(look); else done(seen);
             };
             look();
         })""")
-        plain = lambda text: re.sub(r"\s", " ", text)
-        for shown, real in zip(rows, ("1 091 240 étoiles", "2 582 PR", "239 426 commits", "4 719 issues", "4 539 revues", "84 781 abonnés")):
-            self.assertIn(real, map(plain, shown))  # it stops at the real number every time
+        names = set()
+        for shown, stat in zip(rows, ("étoiles", "PR", "commits", "issues", "revues", "abonnés")):
             self.assertGreater(len(shown), 20)
-        self.assertEqual(plain(page.locator("#n-stars").text_content()), "1 091 240")  # and the page's own list stays still
+            for text, (_, width) in shown.items():
+                names.add(re.fullmatch(rf"\d{{1,3}} ([A-Z][a-z]+llion) {stat}", text)[1])
+                self.assertLessEqual(width, 237, text)  # however long the name, it stays clear of the dial
+            rested = max(shown, key=lambda text: shown[text][0])
+            self.assertLess(len(rested), 45)  # the one it stays on is short enough to read
+        self.assertGreater(max(map(len, names)), 40)
+        stars = page.locator("#n-stars").text_content()
+        self.assertEqual(re.sub(r"\s", " ", stars), "1 091 240")  # the page's own list keeps the real numbers, and still
         # Looking up someone else ends the party
         self.github.stars = [5]
         page.locator("#user").fill("hubot")
@@ -429,7 +435,12 @@ class TestPage(unittest.TestCase):
         calm.goto(self.url + "?user=octocat")
         expect(calm.locator("#grade")).to_have_text("Rank S, Conqueror", timeout=90_000)
         self.assertEqual(calm.locator(".dash > div").count(), 0)
-        self.assertEqual(page.errors, [])
+        # No daily data, so no card to dance on
+        self.github.calendar = False
+        bare = self.open("?user=octocat")
+        self.wait_until(bare, "document.querySelector('#pet ~ div')")
+        self.wait_until(bare, "!document.querySelector('.dash > div')")
+        self.assertEqual(page.errors + bare.errors, [])
 
     def test_gauge_sweeps_and_numbers_roll_to_the_real_ones(self):
         page = self.open(context=self.new_context("zh-CN"))  # its date comes before the count

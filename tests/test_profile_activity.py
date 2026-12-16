@@ -444,10 +444,11 @@ class TestFormattingAndRank(unittest.TestCase):
 
         conquered = (239426, 2582, 4719, 4539, 1091240, 84781)  # @sindresorhus in December 2026
         root, svg_text = card(*conquered)
-        for text in ("CONQUEROR  ·  EVERY STAT MAXED", "Top 0.00% reached", "100%", "Top 0.00%", "1,091,240 stars",
-                     "2,582 PRs", "239,426 commits", "4,719 issues", "4,539 reviews", "84,781 followers"):
+        for text in ("CONQUEROR  ·  EVERY STAT MAXED", "Top 0.00% reached", "100%", "Top 0.00%"):
             self.assertIn(f">{text}<", svg_text)
-        self.assertNotIn("illion", svg_text)
+        self.assertEqual(re.findall(r'class="comparison t\d"[^>]*>([^<]+)<', svg_text),
+                         [f"999 Femtillion {stat}" for stat in ("stars", "PRs", "commits", "issues", "reviews", "followers")])
+        self.assertEqual(pa.infinite_number.format_readable_sci(999, 3 * 10**15 + 3), pa.BEYOND_COUNTING)  # a real name
         self.assertIn("top 0.00% reached", root.findtext("{http://www.w3.org/2000/svg}title"))
         self.assertIn(">Grade S<tspan class=\"crown\"> ★</tspan><", svg_text)
         self.assertIn("(Conqueror)", svg_text)

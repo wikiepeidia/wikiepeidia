@@ -251,8 +251,8 @@ function show(result) {
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));
   $("example").hidden = true;
   $("result").hidden = false;
-  const { ladders } = result;
-  ignite($("card"), card, { cells: ["rank-part", "stats-part", "multiplier", "xp"].map($), ladders });
+  const { ladders, giants } = result;
+  ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "multiplier", "xp"].map($), ladders });
   ignite($("pet"), petCard, { ladders, delay: 600 });  // once its card has faded in
 }
 
