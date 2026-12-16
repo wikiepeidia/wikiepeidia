@@ -47,6 +47,10 @@ def preview(raw):
     if data["days"] is not None:
         # The service lists the whole current year, days that haven't happened yet included
         history = {day: count for day, count in ((date.fromisoformat(d), c) for d, c in data["days"]) if day <= today}
+    if data.get("commits_refused"):
+        # A contribution is a commit, PR, issue or review, so without the last three it's the commits
+        counts[0] = max(0, sum(history.values()) - sum(counts[1:4]))
+        notes.append("GitHub wouldn't count the commits just now, so they are worked out from the daily contributions.")
     if data["commits_partial"]:
         # GitHub's commit search gives up on huge accounts and answers nonsense (484 million for torvalds)
         if history:
@@ -56,8 +60,10 @@ def preview(raw):
         notes.append("GitHub couldn't count every PR, issue and review for this account, so those counts are estimates.")
     if data["hidden"]:
         notes.append("GitHub hides this account from search, so its commits, PRs, issues and reviews count as 0 here.")
-    if data["repos_capped"]:
-        notes.append("This account has over 1,000 repositories; only the stars on the first 1,000 are counted.")
+    if data.get("stars_partial"):
+        notes.append("Not every repository could be loaded, so there may be more stars than counted here.")
+    if True in data.get("missing", ()):
+        notes.append("GitHub didn't answer for the counts shown as –, so the real rank may be higher. Try again in a minute.")
 
     rank, score = pa.readme_rank(*counts), pa.rank_score(*counts)
     Path("images").mkdir(exist_ok=True)
