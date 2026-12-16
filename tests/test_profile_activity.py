@@ -131,7 +131,7 @@ class TestFormattingAndRank(unittest.TestCase):
             pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "B-", counts)
         # Each refresh writes all six levers (sorted low -> high, capped last) to the Actions run summary
         self.assertIn("::notice::README rank B-: 90% of the way to B (top 63.70%); "
-                      "needs +3 stars or +3 followers or +5 PRs or +11 issues or +601 commits or +999 Millillion reviews",
+                      "needs +3 stars or +3 followers or +5 PRs or +11 issues or +601 commits or +999 Vigintillion reviews",
                       log.getvalue())
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
         root = _parse_svg(Path("images/metrics-activity.svg"))
@@ -150,7 +150,7 @@ class TestFormattingAndRank(unittest.TestCase):
             ("comparison progress", "+5 PRs"),
             ("comparison progress", "+11 issues"),
             ("comparison progress", "+601 commits"),
-            ("capped", "+999 Millillion reviews"),
+            ("capped", "+999 Vigintillion reviews"),
         ])
         self.assertEqual([b - a for (a, _, _), (b, _, _) in zip(lines, lines[1:])], [19, 19, 19, 19, 19])
         self.assertIn("Any one of these reaches B", svg_text)
@@ -176,8 +176,8 @@ class TestFormattingAndRank(unittest.TestCase):
             self.assertIn(text, svg_text)
         self.assertEqual(re.findall(r'<text x="18" y="\d+" class="(comparison progress|capped beyond)"[^>]*>([^<]+)<', svg_text), [
             ("comparison progress", "+128 issues"), ("comparison progress", "+36,596 followers"),
-            ("comparison progress", "+947,907 stars"), ("capped beyond", "+999 Millillion PRs"),
-            ("capped beyond", "+999 Millillion commits"), ("capped beyond", "+999 Millillion reviews")])
+            ("comparison progress", "+947,907 stars"), ("capped beyond", "+999 Picillion PRs"),
+            ("capped beyond", "+999 Picillion commits"), ("capped beyond", "+999 Picillion reviews")])
         x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
         along = (1 - math.atan2(308 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 8 + (1 - pa.rank_score(*s_counts)), places=1)  # inside the S slice
@@ -192,16 +192,16 @@ class TestFormattingAndRank(unittest.TestCase):
         text = "".join(body)
         self.assertIn("No single stat reaches A+ alone; it takes a mix", text)
         self.assertNotIn("Approaches 0%", text)  # that note is only for S
-        # Every lever is capped, so all six read +999 Millillion in muted .capped style
+        # Every lever is capped, so all six read +999 Micrillion in muted .capped style
         self.assertEqual(
             re.findall(r'class="capped[^"]*"[^>]*>([^<]+)<', text),
             [
-                "+999 Millillion stars",
-                "+999 Millillion PRs",
-                "+999 Millillion commits",
-                "+999 Millillion issues",
-                "+999 Millillion reviews",
-                "+999 Millillion followers",
+                "+999 Micrillion stars",
+                "+999 Micrillion PRs",
+                "+999 Micrillion commits",
+                "+999 Micrillion issues",
+                "+999 Micrillion reviews",
+                "+999 Micrillion followers",
             ],
         )
 
@@ -229,8 +229,8 @@ class TestFormattingAndRank(unittest.TestCase):
             pa.rank_panel(body, 196, "B", counts)
         # Dynamic sort: +47 stars sits above +71 PRs, followed by the four capped stats
         self.assertIn("README rank B: 3% of the way to B+ (top 62.17%); needs +47 stars or +71 PRs", log.getvalue())
-        self.assertIn("needs +47 stars or +71 PRs or +999 Millillion commits or +999 Millillion issues "
-                      "or +999 Millillion reviews or +999 Millillion followers", log.getvalue())
+        self.assertIn("needs +47 stars or +71 PRs or +999 Centillion commits or +999 Centillion issues "
+                      "or +999 Centillion reviews or +999 Centillion followers", log.getvalue())
         # A- by one stat: only stars. A by one stat: nothing; maxing both PRs and stars does it
         self.assertEqual([pa.rank_needs(counts, i, 37.5) is not None for i in range(6)],
                          [False, False, False, False, True, False])
@@ -241,7 +241,7 @@ class TestFormattingAndRank(unittest.TestCase):
         # Single-digit 3% progress bar sits at x=84, width=192 with visible minimum sliver (>= 6.0)
         self.assertIn('<rect class="bar-track" x="84" y="217" width="192" height="12" rx="6"/>', joined)
         self.assertLess(joined.index(">+47 stars<"), joined.index(">+71 PRs<"))
-        self.assertLess(joined.index(">+71 PRs<"), joined.index(">+999 Millillion commits<"))
+        self.assertLess(joined.index(">+71 PRs<"), joined.index(">+999 Centillion commits<"))
         self.assertNotIn("+∞", joined)
         self.assertIn(">Any one of these reaches B+<", joined)
 
@@ -257,16 +257,16 @@ class TestFormattingAndRank(unittest.TestCase):
         log, body = io.StringIO(), []
         with contextlib.redirect_stdout(log):
             pa.rank_panel(body, 196, "A+", counts)
-        self.assertIn("needs +12.2 Billion stars or +999 Millillion PRs or +999 Millillion commits", log.getvalue())
+        self.assertIn("needs +12.2 Billion stars or +999 Nanillion PRs or +999 Nanillion commits", log.getvalue())
         text = "".join(body)
         self.assertIn(">+12.2 Billion stars<", text)
         self.assertIn("Any one of these reaches S", text)
-        self.assertIn(">+999 Millillion PRs<", text)
-        self.assertIn(">+999 Millillion commits<", text)
+        self.assertIn(">+999 Nanillion PRs<", text)
+        self.assertIn(">+999 Nanillion commits<", text)
 
-        # Dynamic sort: PRs < stars puts PRs on top, and calculable 79 Sextillion / 39 Millillion stay above capped 999 Millillion
+        # Dynamic sort: PRs < stars puts PRs on top, and calculable 79 Quadrillion / 39 Trillion stay above capped 999 Centillion
         # RANK_LEVERS order: (stars, PRs, commits, issues, reviews, followers)
-        with patch.object(pa, "rank_needs", side_effect=[49, 12, 39 * 10**3003, 79 * 10**21, None, None]), \
+        with patch.object(pa, "rank_needs", side_effect=[49, 12, 39 * 10**12, 79 * 10**15, None, None]), \
              contextlib.redirect_stdout(io.StringIO()):
             outlier_body = []
             pa.rank_panel(outlier_body, 196, "B", counts)
@@ -275,10 +275,10 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(shown, [
             "+12 PRs",
             "+49 stars",
-            "+79 Sextillion issues",
-            "+39 Millillion commits",
-            "+999 Millillion reviews",
-            "+999 Millillion followers",
+            "+39 Trillion commits",
+            "+79 Quadrillion issues",
+            "+999 Centillion reviews",
+            "+999 Centillion followers",
         ])
 
     def test_commits_jump_from_infinity_to_a_real_number_as_prs_close_the_gap(self):
@@ -323,7 +323,7 @@ class TestFormattingAndRank(unittest.TestCase):
         _, p_100m, w_100m, l_100m = panel_state((live[0] + 100_000_000, *live[1:]))
         _, p_999mi, w_999mi, l_999mi = panel_state((live[0] + 999 * 10**3003, *live[1:]))
         self.assertEqual((p_now, l_now[:2]), (5, ["+45 stars", "+70 PRs"]))
-        self.assertEqual((p_100m, l_100m[:3]), (30, ["+28 stars", "+44 PRs", "+999 Millillion commits"]))
+        self.assertEqual((p_100m, l_100m[:3]), (30, ["+28 stars", "+44 PRs", "+999 Centillion commits"]))
         self.assertEqual((p_999mi, w_999mi, l_999mi), (p_100m, w_100m, l_100m))
         self.assertGreater(w_100m, w_now)
         # 999 Millillion of every stat reaches Grade S cleanly with zero OverflowError
@@ -334,7 +334,7 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertEqual(p_68, 99)
         self.assertEqual(l_68[:5], ["+1 star", "+1 issue", "+1 follower", "+2 PRs", "+58 commits"])
 
-        # 4) Huge existing count (12.1B stars) must not stall at 1 ULP and falsely return +999 Millillion
+        # 4) Huge existing count (12.1B stars) must not stall at 1 ULP and falsely return +999 Centillion
         near_s_12_1b = (4295, 10**6, 10**6, 10**6, 100 + 12_100_000_000, 542)
         self.assertEqual(pa.rank_needs(near_s_12_1b, 4, 1), 79_758_695)
         _, _, _, l_near = panel_state(near_s_12_1b)
@@ -415,6 +415,55 @@ class TestFormattingAndRank(unittest.TestCase):
             with self.subTest(limit=limit), patch.object(pa, "rank_score", return_value=limit):
                 self.assertEqual(pa.readme_rank(), grade)
 
+    def test_the_never_numbers_grow_with_the_rank_and_beat_every_real_one(self):
+        names = {}
+        for exponent in (*range(3, 3006, 3), *(3 * 1000 ** tier + 3 for tier in range(2, 6))):
+            names[pa.infinite_number.get_full_name_from_exponent(exponent)] = exponent
+        ladder = [names[pa.NEVER[grade]] for grade in (*reversed([grade for _, grade in pa.RANK_LEVELS]), pa.CONQUEROR)]
+        self.assertEqual(ladder, sorted(set(ladder)))
+        self.assertEqual(len(ladder), 10)
+
+        def shown(counts):
+            """Every line on the card as (coloured, exponent of its size), top to bottom."""
+            body, rank = [], pa.readme_rank(*counts)
+            with contextlib.redirect_stdout(io.StringIO()):
+                pa.rank_panel(body, 196, rank, counts)
+            lines = re.findall(r'class="(comparison|capped)[^"]*" text-anchor="start"[^>]*>\+([\d.,]+)(?: ([A-Z]\w+llion))? ', "".join(body))
+            self.assertEqual(len(lines), 6, counts)
+            never = f"999 {pa.NEVER[rank]}"
+            self.assertEqual({f"{n} {name}" for kind, n, name in lines if kind == "capped"} - {never}, set())
+            return [(kind == "comparison", names[name] + len(n.split(".")[0]) if name else len(n)) for kind, n, name in lines]
+
+        # Stars and followers close in on a limit without ever reaching it, so the biggest real numbers come from
+        # profiles where that limit is exactly the next grade. These are tuned to it, then nudged one step at a time.
+        rng, medians, biggest = random.Random(3), (1000, 50, 25, 2, 50, 10), 0
+        limits = [limit for limit, _ in pa.RANK_LEVELS[:-1]] + [pa.TOP_ZERO]
+        profiles = [tuple(rng.choice((0, 1, 5, 40, 700, 10**5, 10**9)) for _ in range(6)) for _ in range(400)]
+        while len(profiles) < 1200:
+            counts = [int(median * 10 ** rng.uniform(-2, 3)) for median in medians]
+            limit, i = rng.choice(limits), rng.choice((4, 5))
+            at = lambda other: pa.rank_score(*(10**40 if k == i else other if k == 9 - i else n for k, n in enumerate(counts)))
+            if at(0) <= limit or at(10**30) > limit:
+                continue
+            low, high = 0, 10**30
+            while low < high:
+                middle = (low + high) // 2
+                low, high = (low, middle) if at(middle) <= limit else (middle + 1, high)
+            counts[i] = rng.choice((0, 10 ** rng.randrange(12)))
+            for nudge in range(3):
+                counts[9 - i] = low + nudge
+                profiles.append(tuple(counts))
+        for counts in profiles:
+            if pa.conquered(pa.readme_rank(*counts), counts):
+                continue
+            lines = shown(counts)
+            real = [size for coloured, size in lines if coloured]
+            self.assertEqual(lines, sorted(lines, key=lambda line: not line[0]), counts)  # real ones first
+            self.assertEqual(real, sorted(real), counts)
+            biggest = max([biggest, *real])
+        self.assertGreater(biggest, 12)  # the tuning really gets to absurd amounts...
+        self.assertLessEqual(biggest, 18)  # ...and they stay under 10^18, a thousand times less than 999 Quintillion
+
     def test_rank_mix_is_just_enough_to_read_top_zero(self):
         rng = random.Random(7)
         for _ in range(150):
@@ -431,7 +480,7 @@ class TestFormattingAndRank(unittest.TestCase):
         body = []
         with contextlib.redirect_stdout(io.StringIO()) as log:
             pa.rank_panel(body, 196, "S", (1154238, 3716, 1814, 3414, 47467, 92748))
-        self.assertIn("needs +358,829 stars or +999 Millillion PRs or", log.getvalue())
+        self.assertIn("needs +358,829 stars or +999 Picillion PRs or", log.getvalue())
         self.assertIn(">Any one of these reaches top 0.00%<", "".join(body))
 
     def test_every_stat_conquered_unlocks_the_hidden_card(self):
@@ -448,7 +497,7 @@ class TestFormattingAndRank(unittest.TestCase):
             self.assertIn(f">{text}<", svg_text)
         self.assertEqual(re.findall(r'class="comparison t\d"[^>]*>([^<]+)<', svg_text),
                          [f"999 Femtillion {stat}" for stat in ("stars", "PRs", "commits", "issues", "reviews", "followers")])
-        self.assertEqual(pa.infinite_number.format_readable_sci(999, 3 * 10**15 + 3), pa.BEYOND_COUNTING)  # a real name
+        self.assertEqual(pa.infinite_number.format_readable_sci(999, 3 * 10**15 + 3), f"999 {pa.NEVER[pa.CONQUEROR]}")  # a real name
         self.assertIn("top 0.00% reached", root.findtext("{http://www.w3.org/2000/svg}title"))
         self.assertIn(">Grade S<tspan class=\"crown\"> ★</tspan><", svg_text)
         self.assertIn("(Conqueror)", svg_text)
