@@ -322,8 +322,9 @@ CONQUEROR = "Conqueror"
 # "+999 ..." for a stat that can't reach the next grade however much of it there is: sillier with every grade, and
 # Femtillion only for a Conqueror, who has that much. A stat that can get there never needs more than about 10^17
 # (past that its points stop moving), so even C's 999 Quintillion stays above every real number on the card.
+# From A- on, "1 issue beats ..." lines get silly too: up to 10^12,044 for a bot with 40 million commits. Still less.
 NEVER = {"C": "Quintillion", "C+": "Decillion", "B-": "Vigintillion", "B": "Centillion", "B+": "Quingentillion",
-         "A-": "Millillion", "A": "Micrillion", "A+": "Nanillion", "S": "Picillion", CONQUEROR: "Femtillion"}
+         "A-": "Centimillillion", "A": "Micrillion", "A+": "Nanillion", "S": "Picillion", CONQUEROR: "Femtillion"}
 RAINBOW_BAR = ("#e5484d", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#a855f7")
 
 
