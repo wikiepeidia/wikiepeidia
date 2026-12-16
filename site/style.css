@@ -41,7 +41,8 @@ button:disabled { opacity: .6; cursor: not-allowed }
 #quota { margin: 8px 0 0; font-variant-numeric: tabular-nums }
 .progress { min-height: 72px; padding-top: 8px }  /* room for the message and the paws, so nothing below jumps */
 #status { margin: 0 }
-#status.failed { color: var(--bad) }
+#status.failed, #more-status.failed { color: var(--bad) }
+#load { display: block; width: 100%; height: 8px; margin: 8px 0; accent-color: #0969da }
 #paws { display: flex; gap: 14px; margin: 4px 0 0; font-size: 22px;
   color: transparent; text-shadow: 0 0 var(--muted) }  /* the emoji itself is nearly black, so show its silhouette */
 #paws span { rotate: 90deg; translate: 0 -4px }
@@ -78,6 +79,22 @@ dl div { padding: 10px 0; border-top: 1px solid var(--line) }
 dt { color: var(--muted); font-size: 14px }
 dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums }
 
+#more { margin: 40px 0 0 }
+
+/* The page with more stats, for people who already live in a terminal */
+ol { margin: 0 0 16px; padding-left: 20px }
+ol li { margin-bottom: 16px }
+ol label { margin: 0 }
+code { display: block; max-height: 148px; margin: 6px 0; padding: 10px 12px; overflow: auto; overflow-wrap: anywhere; user-select: all;
+  font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px }
+textarea { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; resize: vertical; font: 16px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: inherit; background: var(--panel); border: 1px solid var(--field); border-radius: 8px }
+.quiet { min-width: 96px; color: var(--text); background: var(--panel); border: 1px solid var(--field) }
+.quiet:hover { background: var(--line) }
+#more-status { min-height: 24px; margin: 12px 0 }
+thead th { color: var(--muted); font-size: 14px }
+thead th + th { text-align: right }
+
 footer { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 40px; border-top: 1px solid var(--line) }
 footer a { padding: 12px 0 }
 
@@ -90,6 +107,7 @@ footer a { padding: 12px 0 }
   h1 { font-size: 44px }
   form { margin-top: 12px }
   dl { grid-template-columns: repeat(6, 1fr) }
+  #more-result dl { grid-template-columns: repeat(3, 1fr) }
   #result > .small { max-width: 90ch }
 }
 

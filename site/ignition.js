@@ -52,7 +52,7 @@ function keepRoom(text) {
 }
 
 const shows = new Map();
-/** Plays the show over `image` (hidden: there is no card) and rolls every number in `cells` along with it. */
+/** Plays the show over `image` (no `svg`: there is no card) and rolls every number in `cells` along with it. */
 export function ignite(image, svg, { cells = [], ladders, delay = 0 }) {
   shows.get(image)?.();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -68,7 +68,7 @@ export function ignite(image, svg, { cells = [], ladders, delay = 0 }) {
 
   for (const cell of cells) cell.style.height = `${cell.getBoundingClientRect().height}px`;  // room for the final text, which may wrap
   const rolls = cells.map((cell) => [cell.firstChild, NUMBERS, 0]);
-  if (!image.hidden) {
+  if (svg) {
     const card = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
     card.style.cssText = "display: block; width: 100%; height: auto";
     stage = document.createElement("div");
