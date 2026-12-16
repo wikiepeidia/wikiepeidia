@@ -37,8 +37,8 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 .number { font-weight: 700; font-variant-numeric: tabular-nums }
 .score { font-size: 32px; font-weight: 750; font-variant-numeric: tabular-nums }
 .comparison { font-weight: 650; fill: #a13068 }
-.gauge { stroke: #dce4ed } .needle { stroke: #e5484d } .hub { fill: #1f2328 }
-.grade { font-size: 12px; font-weight: 650; fill: #59636e } .pointer { stroke: #1f2328 }
+.gauge { stroke: #dce4ed }
+.grade { font-size: 12px; font-weight: 650; fill: #59636e }
 @media (prefers-color-scheme: dark) {
   text { fill: #f0f6fc } .meta, .capped { fill: #b2becb }
   .surface { fill: #161b22 } .track { fill: #303b48 }
@@ -46,8 +46,8 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
   .divider { stroke: #30363d }
   .stat-strip { fill: #1d242e; stroke: #30363d }
   .stat-label, .stat-unit { fill: #b2becb } .stat-value { fill: #f0f6fc }
-  .comparison { fill: #fbbfd6 } .gauge { stroke: #303b48 } .hub { fill: #f0f6fc }
-  .grade { fill: #b2becb } .pointer { stroke: #f0f6fc }
+  .comparison { fill: #fbbfd6 } .gauge { stroke: #303b48 }
+  .grade { fill: #b2becb }
 }
 """
 
@@ -363,11 +363,10 @@ def themed(name, light, dark):
             '</style>')
 
 
-# Cool blue when idle, red at the daily average, amber "white hot" from 200% on. Light-theme shades are -700s
-# and dark-theme ones -400s so every blend stays above 4.5:1 contrast on the card (tested).
-# The WakaTime dial: from how many percent of the daily average, its colour there, and the same for text (light, dark)
-PACE = ((0, "#e5484d", "#b91c1c", "#f87171"), (100, "#2da44e", "#15803d", "#4ade80"), (150, "#3b82f6", "#1d4ed8", "#60a5fa"))
-# From 200% the whole dial goes rainbow, and the text and needle go rainbow, in the same -700 / -400 shades so the text stays readable.
+# The WakaTime needle and its text: from how many percent of the daily average, in light and dark mode. All shades are
+# -700s and -400s, which stay above 4.5:1 contrast on the card (tested).
+PACE = ((0, "#b91c1c", "#f87171"), (100, "#15803d", "#4ade80"), (150, "#1d4ed8", "#60a5fa"))
+# From 200% they go rainbow
 RAINBOW = {"light": ("#b91c1c", "#c2410c", "#b45309", "#15803d", "#1d4ed8", "#7e22ce"),
            "dark": ("#f87171", "#fb923c", "#fbbf24", "#4ade80", "#60a5fa", "#c084fc")}
 
@@ -466,32 +465,29 @@ def summit_panel(body, y):
     return y + 192, ", top 0.00% reached"
 
 
-def rainbow_heat(needle_from, needle_to, needle_y):
-    """Paint .heat text and the .heat-line needle as a themed rainbow."""
+def rainbow(name, x1, y1, x2, y2):
+    """Like themed(), but a rainbow: .name for fills, and .name-line for a needle from (x1, y1) to (x2, y2)."""
     stops = "".join(f'<stop offset="{i / 5:g}" class="rb{i}"/>' for i in range(6))
     shades = lambda theme: " ".join(f".rb{i} {{ stop-color: {c} }}" for i, c in enumerate(RAINBOW[theme]))
-    # The pinned needle is horizontal, so its gradient needs absolute coordinates (a flat box has no height).
-    return (f'<defs><linearGradient id="heat-text">{stops}</linearGradient>'
-            f'<linearGradient id="heat-needle" gradientUnits="userSpaceOnUse" x1="{needle_from}" y1="{needle_y}" '
-            f'x2="{needle_to}" y2="{needle_y}">{stops}</linearGradient></defs>'
-            f'<style>{shades("light")} .heat {{ fill: url(#heat-text) }} .heat-line {{ stroke: url(#heat-needle) }} '
+    # A needle can be horizontal, so its gradient needs absolute coordinates (a flat box has no height).
+    return (f'<defs><linearGradient id="{name}-text">{stops}</linearGradient>'
+            f'<linearGradient id="{name}-needle" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" '
+            f'x2="{x2}" y2="{y2}">{stops}</linearGradient></defs>'
+            f'<style>{shades("light")} .{name} {{ fill: url(#{name}-text) }} .{name}-line {{ stroke: url(#{name}-needle) }} '
             f'@media (prefers-color-scheme: dark) {{ {shades("dark")} }}</style>')
 
 
 BEYOND = ("#7c3aed", "#a78bfa")  # "+999 Picillion" on an S card, light and dark
-# One colour for each slice of the rank dial, from red to a rainbow at S. Never the grade's own colour, which the banner wears
-DIAL = {"C": "#e11d48", "C+": "#f4601a", "B-": "#eab308", "B": "#a3c614", "B+": "#30a46c", "A-": "#12a594", "A": "#0090ff", "A+": "#6e56cf",
-        "S": "url(#dial-rainbow)"}
+ABOVE_AVERAGE = "#2da44e"  # GitHub's success green: 100-150% of the daily average on the WakaTime dial
+REDLINE = "#e5484d"  # 150-200%: the red redline
+# The rank needle in light and dark mode, from red at C to violet at A+, and a rainbow at S. It always differs from its
+# grade's own colour, which is the slice it points at.
+NEEDLE = {"C": ("#e11d48", "#fb7185"), "C+": ("#ea580c", "#fb923c"), "B-": ("#b45309", "#fbbf24"), "B": ("#4d7c0f", "#a3e635"),
+          "B+": ("#15803d", "#4ade80"), "A-": ("#0f766e", "#2dd4bf"), "A": ("#0369a1", "#38bdf8"), "A+": ("#6d28d9", "#a78bfa")}
 OFF = "#8995a6"  # a dial that has nothing to show
 
 
-def dial_rainbow(x1, y1, x2, y2):
-    stops = "".join(f'<stop offset="{i / 5:g}" stop-color="{c}"/>' for i, c in enumerate(RAINBOW_BAR))
-    return (f'<defs><linearGradient id="dial-rainbow" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">'
-            f'{stops}</linearGradient></defs>')
-
-
-def dial(cx, cy, fraction, labels, zones, needle="needle"):
+def dial(cx, cy, fraction, labels, zones, needle):
     """Semicircle tachometer, radius 62: needle at fraction (0-1). zones: (from_step, colour) pairs in step
     order (of 40); each colours its ticks and arc up to the next zone's start, the last one up to the end."""
     ends = [start for start, _ in zones[1:]] + [41]
@@ -517,8 +513,8 @@ def dial(cx, cy, fraction, labels, zones, needle="needle"):
     parts.extend([
         f'<line x1="{cx}" y1="{cy}" x2="{cx + 52*math.cos(tip):.1f}" '
         f'y2="{cy - 52*math.sin(tip):.1f}" class="{needle}" stroke-width="4" stroke-linecap="round"/>',
-        f'<circle cx="{cx}" cy="{cy}" r="7" class="hub"/>',
-        f'<circle cx="{cx}" cy="{cy}" r="2.5" fill="#e5484d"/>',
+        f'<circle cx="{cx}" cy="{cy}" r="7" class="{needle.removesuffix("-line")}"/>',
+        f'<circle cx="{cx}" cy="{cy}" r="2.5" class="surface"/>',
     ])
     return parts
 
@@ -628,17 +624,17 @@ def unknown_panel(body, y, counts):
 
 
 def grade_dial(cx, cy, rank, within, conquered=False):
-    """Every grade from C to S as an equal slice in its own colour; the needle sits inside the current slice.
-    With every stat maxed the whole dial is a rainbow. Without a rank it is off: grey, with the needle at rest."""
+    """Every grade from C to S as an equal slice in its vivid colour; the needle sits inside the current slice.
+    Without a rank the dial is off: grey, with the needle at rest."""
     ladder = [grade for _, grade in reversed(RANK_LEVELS)]
     slices, radius, gap = len(ladder), 80, 0.012
     angle = lambda fraction: math.pi * (1 - fraction)
     point = lambda r, a: f"{cx + r*math.cos(a):.1f} {cy - r*math.sin(a):.1f}"
-    parts = [dial_rainbow(0, cy - 30, 0, cy)] if rank else []
+    parts = []
     for i, grade in enumerate(ladder):
         start, end = angle(i / slices) - gap, angle((i + 1) / slices) + gap
         parts.append(f'<path d="M{point(radius, start)} A{radius} {radius} 0 0 1 {point(radius, end)}" fill="none" '
-                     f'stroke="{"url(#prism)" if conquered else DIAL[grade] if rank else OFF}" stroke-width="{12 if grade == rank or conquered else 7}"{' class="lit"' if conquered else ""}/>')
+                     f'stroke="{RANK_THEMES[grade][3] if rank else OFF}" stroke-width="{12 if grade == rank or conquered else 7}"{' class="lit"' if conquered else ""}/>')
         middle = angle((i + 0.5) / slices)
         parts.append(label(f"{cx + 60*math.cos(middle):.1f}", f"{cy - 60*math.sin(middle) + 4:.1f}", grade,
                            "grade", "middle"))
@@ -646,10 +642,11 @@ def grade_dial(cx, cy, rank, within, conquered=False):
         return [*parts, f'<line x1="{cx}" y1="{cy}" x2="{cx - 44}" y2="{cy}" stroke="{OFF}" stroke-width="3.5" stroke-linecap="round"/>',
                 f'<circle cx="{cx}" cy="{cy}" r="6" fill="{OFF}"/>']
     tip = angle((ladder.index(rank) + within) / slices)
-    parts.extend([f'<line x1="{cx}" y1="{cy}" x2="{cx + 44*math.cos(tip):.1f}" y2="{cy - 44*math.sin(tip):.1f}" '
-                  'class="pointer" stroke-width="3.5" stroke-linecap="round"/>',
-                  f'<circle cx="{cx}" cy="{cy}" r="6" class="hub"/>',
-                  f'<circle cx="{cx}" cy="{cy}" r="2.5" fill="{RANK_THEMES[rank][2]}"/>'])
+    x, y = f"{cx + 44*math.cos(tip):.1f}", f"{cy - 44*math.sin(tip):.1f}"
+    parts.extend([themed("aim", *NEEDLE[rank]) if rank in NEEDLE else rainbow("aim", cx, cy, x, y),
+                  f'<line x1="{cx}" y1="{cy}" x2="{x}" y2="{y}" class="pointer aim-line" stroke-width="3.5" stroke-linecap="round"/>',
+                  f'<circle cx="{cx}" cy="{cy}" r="6" class="aim"/>',
+                  f'<circle cx="{cx}" cy="{cy}" r="2.5" class="surface"/>'])
     return parts
 
 
@@ -1078,19 +1075,16 @@ def waka_today_gauge(body, y, days, today, as_of=None):
     change = (f"{'↑' if delta > 0 else '↓'} {delta_str}% {'increase' if delta > 0 else 'decrease'}"
               if delta else "At your daily average")
     week = active + ([seconds] if seconds > 0 else [])
-    # The dial reads the same percentage: 0-200% of the daily average, 100% straight up. Red until the average is
-    # reached, then green, blue from 150%, and from 200% the whole dial is a rainbow. Text and needle follow it.
+    # The dial reads the same percentage: 0-200% of the daily average, 100% straight up, green from 100%
+    # (beating the average is good) and red from 150% (the redline).
+    # The needle and the text are red until the average is reached, then green, blue from 150% and a rainbow from 200%.
     # Past 200% the needle stays pinned and the text says so.
     status = f"OVERLOAD  ·  {pct_str}% of average" if ratio > 2 else f"{pct_str}% of your daily average"
-    if percent >= 200:
-        colour = rainbow_heat(360, 412, y+58) + dial_rainbow(298, 0, 422, 0)
-        zones = ((0, "url(#dial-rainbow)"),)
-    else:
-        colour = themed("heat", *max(zone for zone in PACE if zone[0] <= percent)[2:])
-        zones = tuple((start // 5, shade) for start, shade, *_ in PACE)
+    colour = (rainbow("heat", 360, y+58, 412, y+58) if percent >= 200
+              else themed("heat", *max(pace for pace in PACE if pace[0] <= percent)[1:]))
     body.extend([colour,
                  *dial(360, y+58, min(ratio, 2) / 2, {step: step * 5 for step in range(0, 41, 10)},
-                       zones, needle="heat-line"),
+                       ((20, ABOVE_AVERAGE), (30, REDLINE)), needle="heat-line"),
                  label(360, y+84, status, "comparison heat", "middle", max_width=_fit_width(status, 15, 216)),
                  label(18, y+66, change, "comparison heat", max_width=_fit_width(change, 15, 212)),
                  label(18, y+88, f"Daily average {duration(sum(week) / len(week))}", "meta")])

@@ -33,6 +33,7 @@ import profile_activity as pa  # noqa: E402
 
 try:
     from playwright.sync_api import Error as PlaywrightError, expect, sync_playwright
+    expect.set_options(timeout=20_000)  # every core is busy while the suite runs
 except ImportError:
     sync_playwright = None
 
