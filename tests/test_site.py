@@ -869,6 +869,11 @@ class TestPage(unittest.TestCase):
                 counts = levels[i % 9]
                 pa.render_rank_streak(histories[i % 5], joined, TODAY, pa.readme_rank(*counts), counts)
                 cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
+            # S takes a mix, one more stat, or nothing at all (the hidden card)
+            for counts in ((52058, 865, 181, 926, 84019, 14993), (1154238, 3716, 1814, 3414, 47467, 92748),
+                           (239426, 2582, 4719, 4539, 1091240, 84781)):
+                pa.render_rank_streak(histories[1], joined, TODAY, "S", counts)
+                cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
         now = time.time()
         for start, _, _ in pet.STAGES:
             state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * start * start, "owner": "octocat", "rank": "B", "score": 50.0}
