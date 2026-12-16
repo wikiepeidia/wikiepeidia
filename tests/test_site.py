@@ -123,10 +123,11 @@ class TestPreview(unittest.TestCase):
                 result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
                 self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts"})  # nothing made up
                 self.assertEqual(result["counts"], [None if i == gone else f"{count:,}" for i, count in enumerate(COUNTS)])
-                self.assertIn("No rank this time", result["card"])
+                self.assertIn("Rank unknown", result["card"])
                 self.assertNotIn("octocat", result["pet"])  # nobody fed it
-                self.assertEqual([note for note in result["notes"] if "no rank" in note], [
-                    "GitHub didn't answer for the counts shown as –, so there's no rank this time. Try again in a minute."])
+                self.assertEqual([note for note in result["notes"] if "rank" in note], [
+                    "GitHub didn't answer for the counts shown as –, so the rank can't be calculated. Try again in a minute.",
+                    "The pet is shown as it is now, not fed: the XP you'd give depends on your rank."])
 
     def test_commits_are_only_worked_out_when_the_rest_is_known(self):
         refused = {"commits_refused": True, "pet": json.dumps(pet.NEW_PET)}
@@ -135,7 +136,7 @@ class TestPreview(unittest.TestCase):
         self.assertEqual(result["counts"][0], f"{sum(count for _, count in DAYS) - sum(COUNTS[1:4]):,}")
         result = self.preview(counts=[None, 40, None, 65, 12, 30], **refused)  # the missing issues would count as commits
         self.assertEqual(result["counts"], [None, "40", None, "65", "12", "30"])
-        self.assertEqual(len(result["notes"]), 1)
+        self.assertNotIn("worked out", "".join(result["notes"]))
 
     def test_brand_new_empty_account(self):
         result = self.preview(created_at=f"{TODAY}T00:00:00Z", counts=[0] * 6, days=[[str(TODAY), 0]])
@@ -1068,7 +1069,7 @@ class TestPage(unittest.TestCase):
         cards.append(pet.render(json.loads(json.dumps(pet.NEW_PET)), now))  # nobody has fed it yet
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
-                  "@octocat: No rank this time · README rank", "@octocat's README card, without a rank", "The README pet right now",
+                  "@octocat: Rank unknown · README rank", "@octocat's README rank card: rank unknown", "The README pet right now",
                   "@octocat: B · README rank", "Rank B+, Platinum", "+1 to +2 XP", "Ranks checked here: 1,234",
                   "@wikiepeidia's README rank card", "@wikiepeidia's README pet", "For example, @wikiepeidia right now",
                   "@oldcat doesn't exist any more. GitHub sends its old links to @octocat.",
@@ -1141,15 +1142,17 @@ class TestPage(unittest.TestCase):
                 expect(self.page.locator("#go")).to_be_enabled()
                 expect(self.page.locator("#notes")).to_contain_text(missing)
                 expect(self.page.locator("#n-followers")).to_have_text("30")
-                expect(self.page.locator("#grade")).to_have_text("No rank this time")  # it would be a guess
+                expect(self.page.locator("#grade")).to_have_text("Rank unknown")  # it would be a guess
                 for cell in ("rank-part", "stats-part", "multiplier", "feed", "play"):
                     expect(self.page.locator(f"#{cell}")).to_have_text("–")
-                expect(self.page.locator("img#card")).to_have_attribute("alt", "@octocat's README card, without a rank")
+                expect(self.page.locator("img#card")).to_have_attribute("alt", "@octocat's README rank card: rank unknown")
+                expect(self.page.locator("#pet-title")).to_have_text("The README pet right now")
                 expect(self.page.locator("img#pet")).to_have_attribute("alt", "The README pet right now")
-                expect(self.page.locator("#status")).to_have_text("@octocat: No rank this time · README rank")
+                expect(self.page.locator("#status")).to_have_text("@octocat: Rank unknown · README rank")
         expect(self.page.locator("#n-commits")).to_have_text("–")  # no history to work them out from
         self.github.broken = ()
         self.look_up("octocat")  # a hole isn't kept: the next try asks again
+        expect(self.page.locator("#pet-title")).to_have_text("The pet, if you interact with it", timeout=90_000)
         expect(self.page.locator("#n-prs")).to_have_text(f"{COUNTS[1]:,}", timeout=90_000)
         expect(self.page.locator("#notes")).to_be_empty()
 
@@ -1169,7 +1172,7 @@ class TestPage(unittest.TestCase):
         self.github.user["public_repos"], self.github.broken = 250, ("&page=2",)  # and the search for the most starred fails too
         self.look_up("octocat")
         expect(self.page.locator("#n-stars")).to_have_text("–", timeout=90_000)
-        expect(self.page.locator("#grade")).to_have_text("No rank this time")
+        expect(self.page.locator("#grade")).to_have_text("Rank unknown")
 
     def test_more_than_a_thousand_repositories_still_count_the_most_starred(self):
         self.github.user["public_repos"], self.github.top = 1032, [5000]
@@ -1262,8 +1265,8 @@ class TestPage(unittest.TestCase):
         self.page.route(re.compile("search/issues"), lambda route: route.fulfill(status=422, headers={"access-control-allow-origin": "*"}, json={}))
         self.look_up("octocat")
         expect(self.page.locator("#n-commits")).to_have_text("–", timeout=90_000)
-        expect(self.page.locator("#notes")).to_have_text(re.compile("^GitHub hides this account from search[^.]*\\.$"))
-        expect(self.page.locator("#grade")).to_have_text("No rank this time")
+        expect(self.page.locator("#notes li")).to_have_text([re.compile("^GitHub hides this account from search"), re.compile("^The pet is shown as it is now")])
+        expect(self.page.locator("#grade")).to_have_text("Rank unknown")
         calls = len(self.github.github_calls())
         self.look_up("octocat")  # asking again wouldn't help, so it costs nothing
         self.page.wait_for_timeout(1500)

@@ -59,11 +59,11 @@ def preview(raw):
     if data["others_partial"]:
         notes.append("GitHub couldn't count every PR, issue and review for this account, so those counts are estimates.")
     if data["hidden"]:
-        notes.append("GitHub hides this account from search, so its commits, PRs, issues and reviews can't be counted, and there's no rank.")
+        notes.append("GitHub hides this account from search, so its commits, PRs, issues and reviews can't be counted, and the rank can't be calculated.")
     if data.get("stars_partial"):
         notes.append("Not every repository could be loaded, so there may be more stars than counted here.")
     if None in (counts[4:] if data["hidden"] else counts):
-        notes.append("GitHub didn't answer for the counts shown as –, so there's no rank this time. Try again in a minute.")
+        notes.append("GitHub didn't answer for the counts shown as –, so the rank can't be calculated. Try again in a minute.")
 
     # A missing count isn't 0: a rank from what's left could be grades too low, and the pet's XP with it
     rank, score = (None, None) if None in counts else (pa.readme_rank(*counts), pa.rank_score(*counts))
@@ -81,6 +81,7 @@ def preview(raw):
         board = pet.board(rank, score, counts, state["xp"])
         pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
     else:
+        notes.append("The pet is shown as it is now, not fed: the XP you'd give depends on your rank.")
         board = {"counts": [None if count is None else f"{count:,}" for count in counts]}
     result = board | {"login": login, "card": card, "pet": pet.render(state, now), "notes": notes}
     result["ladders"] = ladders(json.dumps(result))

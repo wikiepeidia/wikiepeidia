@@ -312,18 +312,19 @@ function showImage(id, svg, alt) {
   return translated;
 }
 
-const NO_RANK = "No rank this time";  // GitHub didn't give every count
+const NO_RANK = "Rank unknown";  // GitHub didn't give every count
 let example = false;  // whether the board shows the README's owner, not somebody who was looked up
 function show(result, isExample = false) {
   example = isExample;
   const who = `@${result.login}`;
   const texts = {
     who: example ? `For example, ${who} right now` : who, grade: result.rank ? `Rank ${result.rank}, ${result.tier}` : example ? null : NO_RANK,
+    "pet-title": example || result.rank ? "The pet, if you interact with it" : "The README pet right now",
     "rank-part": result.rank_part, "stats-part": result.stats_part, multiplier: result.multiplier, feed: result.feed, play: result.play,
   };
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { texts[`n-${id}`] = result.counts?.[i]; });
   for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text ?? "–");
-  const card = showImage("card", result.card, example ? `${who}'s README rank card` : !result.rank ? `${who}'s README card, without a rank` : `${who}'s README rank card: grade ${result.rank}, ${result.tier}`);
+  const card = showImage("card", result.card, example ? `${who}'s README rank card` : !result.rank ? `${who}'s README rank card: rank unknown` : `${who}'s README rank card: grade ${result.rank}, ${result.tier}`);
   const petCard = showImage("pet", result.pet, example ? `${who}'s README pet` : !result.rank ? "The README pet right now" : `The README pet after a feed from ${who}: ${result.feed}`);
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));
   $("result").hidden = false;
