@@ -236,7 +236,3 @@ def format_readable_sci(mantissa: int | float | Decimal, exponent: int) -> str:
     if scaled == 0 and group_exp == 0:
         return "0"
     return _format_scaled(neg, scaled, group_exp)
-
-
-# Canonical display value replacing "+∞" for mathematically unreachable rank levers (999 Mi).
-CAP_DISPLAY = format_readable_sci(999, 3003)  # "999 Millillion"

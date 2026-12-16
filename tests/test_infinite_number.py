@@ -53,7 +53,6 @@ class TestChuchoagaranCanonicalParity(unittest.TestCase):
                 self.assertEqual(inf.format_readable_sci(mantissa, exp), expected)
 
     def test_cap_display_is_999_millillion(self):
-        self.assertEqual(inf.CAP_DISPLAY, "999 Millillion")
         self.assertEqual(inf.format_readable(999 * 10**3003), "999 Millillion")
         self.assertEqual(inf.format_readable(Decimal("999e3003")), "999 Millillion")
 

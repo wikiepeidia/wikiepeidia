@@ -331,6 +331,8 @@ class TestRankXP(unittest.TestCase):
                     + 2 * int(10 * pet.multiplier(10.0)) + 5 + 10)
         self.assertEqual(state["xp"], expected)
         self.assertEqual((state["owner"], state["rank"], state["seen"]), ("wikiepeidia", "B", [2453, 35, 21, 60, 17, 2]))
+        self.assertEqual(state["board"], pet.board("B", 53.3, state["seen"], expected))  # what the rank page opens with
+        self.assertEqual(state["board"]["counts"], ["2,453", "35", "21", "60", "17", "2"])
         self.assertIn("rank A+", replies[1])
         self.assertIn("couldn't read", replies[4])
         mult = pet.times(pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2)))
