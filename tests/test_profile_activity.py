@@ -1453,7 +1453,9 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         for conquered in (False, True):
             svg = "".join(pa.grade_dial(376, 308, "S", 1, conquered=conquered))
             self.assertIn(".aim-line { stroke: url(#aim-needle) }", svg)
-            self.assertIn("drop-shadow", svg)  # neon glows
+            for neon in (pa.NEON["light"][0], pa.NEON["dark"][0], "drop-shadow"):  # S star only; S is the plain rainbow
+                self.assertEqual(f"stop-color: {neon} " in svg or f"{neon}(" in svg, conquered)
+            self.assertEqual(pa.RAINBOW["light"][0] in svg, not conquered)
             self.assertIn('id="aim-needle" gradientUnits="userSpaceOnUse" x1="376" y1="308"', svg)
 
     def test_today_gauge_matches_the_wakatime_dashboard(self):
