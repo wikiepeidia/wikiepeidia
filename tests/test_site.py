@@ -362,6 +362,10 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
         self.assertEqual(page.locator("#card").evaluate("card => card.style.opacity"), "")
 
+        rolled = "import('./ignition.js').then(({ roll }) => [%s])"
+        self.assertEqual(page.evaluate(rolled % "roll('49.5', 1, 0), roll('100.0', 1, 0), roll('100.0', 1, .5), roll('2,752', 0, .15)"),
+                         ["99.9", "100.0", "100.0", "0,413"])
+
         # Two lookups in a row: the first show makes way for the second
         page.evaluate("""() => { seen.length = 0; const form = document.getElementById("lookup");
             form.requestSubmit(); setTimeout(() => form.requestSubmit(), 600); }""")
