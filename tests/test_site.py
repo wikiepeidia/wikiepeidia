@@ -121,13 +121,22 @@ class TestPreview(unittest.TestCase):
         for gone in range(6):
             with self.subTest(gone=gone):
                 result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
-                self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts"})  # nothing made up
+                self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts",
+                                                        "rank_part", "stats_part", "multiplier", "feed", "play"})  # no rank, no tier
+                real = self.preview()
+                for part in ("rank_part", "stats_part", "multiplier"):  # an estimate that's never too high
+                    estimate = re.fullmatch(r"at least ×([\d.,]+)", result[part])[1]
+                    self.assertLessEqual(float(estimate.replace(",", "")), float(real[part][1:].replace(",", "")), part)
+                    self.assertGreaterEqual(float(estimate.replace(",", "")), 1)
+                for part in ("feed", "play"):
+                    least, most = ([int(n.replace(",", "")) for n in re.findall(r"\+([\d,]+)", text)] for text in (result[part], real[part]))
+                    self.assertTrue(all(a <= b for a, b in zip(least, most)), (least, most))
                 self.assertEqual(result["counts"], [None if i == gone else f"{count:,}" for i, count in enumerate(COUNTS)])
                 self.assertIn("Rank unknown", result["card"])
                 self.assertNotIn("octocat", result["pet"])  # nobody fed it
-                self.assertEqual([note for note in result["notes"] if "rank" in note], [
+                self.assertEqual([note for note in result["notes"] if "rank" in note or "least" in note], [
                     "GitHub didn't answer for the counts shown as –, so the rank can't be calculated. Try again in a minute.",
-                    "The pet is shown as it is now, not fed: the XP you'd give depends on your rank."])
+                    "The XP only counts the known stats, so it's the least you'd give. The pet is shown as it is now, not fed."])
 
     def test_commits_are_only_worked_out_when_the_rest_is_known(self):
         refused = {"commits_refused": True, "pet": json.dumps(pet.NEW_PET)}
@@ -1081,7 +1090,7 @@ class TestPage(unittest.TestCase):
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
                   "@octocat: Rank unknown · README rank", "@octocat's README rank card: rank unknown", "The README pet right now",
-                  "@octocat: B · README rank", "Rank B+, Platinum", "+1 to +2 XP", "Ranks checked here: 1,234",
+                  "@octocat: B · README rank", "Rank B+, Platinum", "+1 to +2 XP", "at least +1 to +2 XP", "at least ×2.2", "Ranks checked here: 1,234",
                   "@wikiepeidia's README rank card", "@wikiepeidia's README pet", "For example, @wikiepeidia right now",
                   "@oldcat doesn't exist any more. GitHub sends its old links to @octocat.",
                   "@octocat is so busy that GitHub needs a while for all those years. Up to a minute…",
@@ -1149,9 +1158,9 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#n-followers")).to_have_text("30")
         expect(self.page.locator("#grade")).to_have_text("Rank unknown")  # it would be a guess
         for cell in ("rank-part", "stats-part", "multiplier", "feed", "play"):
-            expect(self.page.locator(f"#{cell}")).to_have_text("–")
+            expect(self.page.locator(f"#{cell}")).to_have_text(re.compile(r"^at least [×+]\d"))
         expect(self.page.locator("img#card")).to_have_attribute("alt", "@octocat's README rank card: rank unknown")
-        expect(self.page.locator("#pet-title")).to_have_text("The README pet right now")
+        expect(self.page.locator("#pet-title")).to_have_text("Estimate from the known stats")
         expect(self.page.locator("img#pet")).to_have_attribute("alt", "The README pet right now")
         expect(self.page.locator("#status")).to_have_text("@octocat: Rank unknown · README rank")
 
@@ -1283,7 +1292,7 @@ class TestPage(unittest.TestCase):
         self.page.route(re.compile("search/issues"), lambda route: route.fulfill(status=422, headers={"access-control-allow-origin": "*"}, json={}))
         self.look_up("octocat")
         expect(self.page.locator("#n-commits")).to_have_text("–", timeout=90_000)
-        expect(self.page.locator("#notes li")).to_have_text([re.compile("^GitHub hides this account from search"), re.compile("^The pet is shown as it is now")])
+        expect(self.page.locator("#notes li")).to_have_text([re.compile("^GitHub hides this account from search"), re.compile("^The XP only counts the known stats")])
         expect(self.page.locator("#grade")).to_have_text("Rank unknown")
         calls = len(self.github.github_calls())
         self.look_up("octocat")  # asking again wouldn't help, so it costs nothing
