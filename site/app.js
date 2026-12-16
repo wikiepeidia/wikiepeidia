@@ -2,7 +2,6 @@
 import { countLookup } from "./counter.js";
 import { tr, translate, translateCard } from "./i18n.js";
 import { ignite } from "./ignition.js";
-import "./details.js";
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 const MODULES = ["infinite_number", "wakatime_archive", "profile_activity", "pet", "preview"];
@@ -19,6 +18,7 @@ const LIMITS = { core: { limit: 60, cost: 2 }, commits: { limit: 10, cost: 1 }, 
 const $ = (id) => document.getElementById(id);
 
 class Problem extends Error {}
+const offline = () => new Problem("You're offline. The detailed stats at the bottom still work if you saved the line from your computer.");
 
 function load(store, key) {
   try { return JSON.parse(store().getItem(key)); } catch { return null; }  // storage blocked or garbled
@@ -93,7 +93,7 @@ function showQuota() {
 const OUT = "GitHub only allows a few lookups at a time without a login. Try again when the timer runs out.";
 
 async function github(path, { hiddenOk = false } = {}) {
-  const lost = () => { throw new Problem("Couldn't reach GitHub. Check your connection and try again."); };
+  const lost = () => { throw navigator.onLine ? new Problem("Couldn't reach GitHub. Check your connection and try again.") : offline(); };
   const response = await fetch(`${API}/${path}`, {
     headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000),
   }).catch(lost);
@@ -235,7 +235,7 @@ async function run(name) {
   say(`Reading @${name}'s public GitHub activity…`);
   try {
     const drawing = startPython().catch(() => {
-      throw new Problem("The card drawer didn't load. Check your connection and reload the page.");
+      throw navigator.onLine ? new Problem("The card drawer didn't load. Check your connection and reload the page.") : offline();
     });
     drawing.catch(() => {});  // reported below; a failed lookup may get there first
     // The pet's state stays text: its XP can outgrow JavaScript's numbers, but not Python's
@@ -287,6 +287,8 @@ addEventListener("storage", ({ key }) => {  // another tab did a lookup
 });
 setInterval(showQuota, 1000);
 showQuota();
+
+navigator.serviceWorker?.register("sw.js").catch(() => {});  // without it, only the offline mode is missing
 
 const asked = new URLSearchParams(location.search).get("user");
 if (asked) {

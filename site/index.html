@@ -80,51 +80,7 @@
     <p class="small">Only public activity counts, so your rank can differ a little from a card made with your own login. Reviews are the pull requests you reviewed that changed in the past year. Daily contributions come from <a href="https://github.com/grubersjoe/github-contributions-api">github-contributions-api</a>, which receives the username you type.</p>
   </section>
 
-  <details id="more">
-    <summary>Want more detailed stats about yourself? (optional)</summary>
-    <div class="columns">
-      <form id="more-form">
-        <p>See your past year split into public and private work. Nothing you paste here is sent or saved, and it's gone when you close the page.</p>
-        <ol>
-          <li>On a computer, install <a href="https://cli.github.com">GitHub's own command-line tool</a> and log in:
-            <code translate="no">gh auth login</code></li>
-          <li>Run this. It only reads, and it prints one line with your username, a date and numbers:
-            <code id="more-command" translate="no" tabindex="0">gh api graphql -f query="{viewer{login merged:pullRequests(states:MERGED){totalCount} opened:pullRequests{totalCount} owned:repositories(ownerAffiliations:OWNER){totalCount} locked:repositories(ownerAffiliations:OWNER,privacy:PRIVATE){totalCount} contributionsCollection{totalCommitContributions totalPullRequestContributions totalPullRequestReviewContributions totalIssueContributions restrictedContributionsCount commits:commitContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} pulls:pullRequestContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} reviews:pullRequestReviewContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} issues:issueContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}" --jq "def private: [.[]|select(.repository.isPrivate).contributions.totalCount]|add//0; .data.viewer|{login,repos:[.owned.totalCount,.locked.totalCount],merged:[.merged.totalCount,.opened.totalCount]}+(.contributionsCollection|{commits:[.totalCommitContributions,(.commits|private)],pulls:[.totalPullRequestContributions,(.pulls|private)],reviews:[.totalPullRequestReviewContributions,(.reviews|private)],issues:[.totalIssueContributions,(.issues|private)],hidden:.restrictedContributionsCount}+([.contributionCalendar.weeks[].contributionDays[]]|{active:[(map(select(.contributionCount&gt;0))|length),length],best:(max_by(.contributionCount)|[.contributionCount,.date])}))|tojson"</code>
-            <button id="more-copy" type="button" class="quiet">Copy</button></li>
-          <li><label for="more-line">Paste that line here:</label>
-            <textarea id="more-line" rows="4" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="more-status"></textarea></li>
-        </ol>
-        <button type="submit">Show my stats</button>
-        <p id="more-status" role="status"></p>
-        <p class="small">This page never asks for a password or a token. Don't paste one into any website.</p>
-      </form>
-      <div id="more-result" hidden>
-        <h2 id="more-login"></h2>
-        <table>
-          <thead><tr><th scope="col">Past year</th><th scope="col">Public</th><th scope="col">Private</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Commits</th><td id="more-commits-public"></td><td id="more-commits-private"></td></tr>
-            <tr><th scope="row">Pull requests</th><td id="more-pulls-public"></td><td id="more-pulls-private"></td></tr>
-            <tr><th scope="row">Reviews</th><td id="more-reviews-public"></td><td id="more-reviews-private"></td></tr>
-            <tr><th scope="row">Issues</th><td id="more-issues-public"></td><td id="more-issues-private"></td></tr>
-          </tbody>
-        </table>
-        <dl>
-          <div><dt>Private contributions, kind unknown</dt><dd id="more-hidden"></dd></div>
-          <div><dt>Days with a contribution</dt><dd id="more-active"></dd></div>
-          <div><dt>Busiest day</dt><dd id="more-best"></dd></div>
-          <div><dt>Merged pull requests, all time</dt><dd id="more-merged"></dd></div>
-          <div><dt>Public repositories</dt><dd id="more-repos-public"></dd></div>
-          <div><dt>Private repositories</dt><dd id="more-repos-private"></dd></div>
-        </dl>
-        <div id="more-scope" class="small">
-          <p>If you have private work, your login can't show its details yet. Run this, then the long command again. It only adds permission to read your profile:</p>
-          <code translate="no">gh auth refresh -s read:user</code>
-        </div>
-        <p class="small">These don't change your rank or what the pet gets, which only count public activity.</p>
-      </div>
-    </div>
-  </details>
+  <p id="more"><a href="details.html">Want more detailed stats about yourself? (optional)</a></p>
 
   <footer class="small">
     <a href="https://wikiepeidia.github.io/">← wikiepeidia.github.io</a>
