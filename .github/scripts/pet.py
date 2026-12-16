@@ -405,6 +405,15 @@ def gain(base, mult, lv):
     return int(base * mult) * level_bonus(lv) // BONUS_ONE
 
 
+def board(rank, score, counts, xp):
+    """What the rank page lists next to the cards, as text: for anyone it looks up, and for the owner from pet.json,
+    so the page opens filled in without spending one of the visitor's lookups."""
+    mult, lv = multiplier(score, counts), level(xp)
+    pays = {action: " to ".join(f"+{number(gain(base, mult, lv))}" for base in rolls) + " XP" for action, rolls in VISIT_ROLL.items()}
+    return {"rank": rank, "tier": pa.tier(rank, counts), "multiplier": times(mult), "rank_part": times(rank_multiplier(score)),
+            "stats_part": times(stats_multiplier(counts)), "counts": [f"{count:,}" for count in counts], **pays}
+
+
 def apply(state, user, action, now, stats=None):
     """Update the pet for one issue and return the reply to post on it."""
     if action not in VISIT_XP:
@@ -610,6 +619,8 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
     # A full list may leave older open issues out, so then forget nothing.
     still_open = {issue["number"] for issue in issues} if len(issues) < ISSUE_LIMIT else set(answered)
     state["answered"] = [n for n in answered[:-200] if n in still_open] + answered[-200:]
+    if state.get("seen"):
+        state["board"] = board(state["rank"], state["score"], state["seen"], state["xp"])
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
     SVG_PATH.write_text(render(state, now), encoding="utf8")
