@@ -47,7 +47,7 @@ STREAK_LINES = ["First commit loading...", "Day 1 again. {n} to go", *pa.MILESTO
 
 def asked(**changes):
     return {"login": "octocat", "created_at": "2024-01-25T18:44:36Z", "today": str(TODAY), "counts": COUNTS, "days": DAYS,
-            "commits_refused": False, "commits_partial": False, "others_partial": False, "hidden": False, "repos_capped": False, "pet": None} | changes
+            "commits_refused": False, "commits_partial": False, "others_partial": False, "hidden": False, "stars_partial": False, "missing": [False] * 6, "pet": None} | changes
 
 
 # What the command for more stats prints
@@ -236,7 +236,9 @@ class FakeGitHub:
         self.slow_years = {}  # year, or "all" for the whole history: how many times it times out first
         self.renamed = {}  # old repository address: who has it now
         self.missing = None  # a user address that isn't anybody's
-        self.hiccups = []  # addresses that answer 502 once
+        self.hiccups = []  # addresses that answer 502, once for every time they're listed
+        self.broken = ()  # addresses that always do
+        self.top = None  # stars of the most starred repositories, when the search for those answers
 
     def __call__(self, route):
         url = unquote(route.request.url)
@@ -266,8 +268,10 @@ class FakeGitHub:
             svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><text y="20">Best streak</text>{self.poison}</svg>'
             return (route.fulfill(headers={"access-control-allow-origin": "*"}, content_type="image/svg+xml", body=svg)
                     if self.published else route.abort())
+        if any(part in url for part in self.broken):
+            return route.fulfill(status=502, headers={"access-control-allow-origin": "*"}, json={})
         if any(part in url for part in self.hiccups):
-            self.hiccups = [part for part in self.hiccups if part not in url]
+            self.hiccups.remove(next(part for part in self.hiccups if part in url))
             return route.fulfill(status=502, headers={"access-control-allow-origin": "*"}, json={})
         if "jogruber" in url:
             asked = url.partition("?y=")[2] or "all"
@@ -294,8 +298,11 @@ class FakeGitHub:
             owner = self.renamed.get(url.partition("/repos/")[2])
             return (self.reply(route, {"owner": {"login": owner, "type": "User"}}, "core") if owner else
                     route.fulfill(status=404, headers={"access-control-allow-origin": "*"}, json={}))
+        if "/search/repositories" in url:
+            return self.reply(route, {"items": [{"id": f"top {i}", "stargazers_count": count} for i, count in enumerate(self.top)]}, "issues") if self.top else route.abort()
         if "/repos" in url:
-            return self.reply(route, [{"stargazers_count": count} for count in self.stars], "core")
+            page = url.partition("&page=")[2]
+            return self.reply(route, [{"id": f"{page} {i}", "stargazers_count": count} for i, count in enumerate(self.stars)], "core")
         if self.missing and url.endswith(self.missing):
             return route.fulfill(status=404, headers={"access-control-allow-origin": "*"}, json={})
         if "api.github.com/users/" in url:
@@ -895,9 +902,9 @@ class TestPage(unittest.TestCase):
         self.page.add_init_script("""const timeout = AbortSignal.timeout.bind(AbortSignal);
             AbortSignal.timeout = (ms) => timeout(ms / 60);""")
         self.page.reload()
-        self.github.stalled = "type:pr"
+        self.github.stalled = "search/issues"
         self.look_up("octocat")
-        expect(self.page.locator("#status")).to_contain_text("Couldn't reach GitHub")
+        expect(self.page.locator("#status")).to_contain_text("Couldn't reach GitHub", timeout=15_000)
         expect(self.page.locator("#go")).to_be_enabled()
 
     def test_stalled_translations_leave_the_page_in_english(self):
@@ -1097,11 +1104,43 @@ class TestPage(unittest.TestCase):
         days = sum(n % 7 for n in range(400))
         expect(self.page.locator("#n-commits")).to_have_text(f"{max(0, days - sum(COUNTS[1:4])):,}")
 
-    def test_refused_commit_search_without_a_history_says_so_and_keeps_the_rest(self):
-        self.github.refuse_commits, self.github.calendar = True, False
+    def test_counts_github_never_gave_show_as_missing_and_the_rest_still_loads(self):
+        missing = "GitHub didn't answer for the counts shown as –"
+        for broken, gone in (("type:issue", "issues"), ("reviewed-by", "reviews"), (("/repos", "search/repositories"), "stars"),
+                             (("author:octocat+type:pr", "search/commits", "jogruber"), "prs")):
+            with self.subTest(gone=gone):
+                self.github.broken = (broken,) if isinstance(broken, str) else broken
+                self.github.left = {"core": 58, "commits": 9, "issues": 9}
+                self.page.evaluate("sessionStorage.clear()")
+                self.look_up("octocat")
+                expect(self.page.locator(f"#n-{gone}")).to_have_text("–", timeout=90_000)
+                expect(self.page.locator("#go")).to_be_enabled()
+                expect(self.page.locator("#notes")).to_contain_text(missing)
+                expect(self.page.locator("#grade")).to_contain_text("Rank ")
+                expect(self.page.locator("#n-followers")).to_have_text("30")
+        expect(self.page.locator("#n-commits")).to_have_text("–")  # no history to work them out from
+        self.github.broken = ()
+        self.look_up("octocat")  # a hole isn't kept: the next try asks again
+        expect(self.page.locator("#n-prs")).to_have_text(f"{COUNTS[1]:,}", timeout=90_000)
+        expect(self.page.locator("#notes")).to_be_empty()
+
+    def test_nonsense_commit_count_is_never_shown_without_a_history(self):
+        self.github.commits, self.github.calendar = {"total_count": 484_000_000, "incomplete_results": True}, False
         self.look_up("octocat")
-        expect(self.page.locator("#status")).to_contain_text("isn't giving out this account's commits")
-        expect(self.page.locator("#go")).to_be_enabled()
+        expect(self.page.locator("#n-prs")).to_have_text(f"{COUNTS[1]:,}", timeout=90_000)
+        expect(self.page.locator("#n-commits")).to_have_text("–")
+
+    def test_repository_list_that_fails_is_topped_up_with_the_most_starred(self):
+        self.github.user["public_repos"], self.github.broken, self.github.top = 250, ("&page=2",), [100, 50]
+        self.look_up("octocat")
+        expect(self.page.locator("#n-stars")).to_have_text("174", timeout=90_000)  # two lists of 12, and those
+        expect(self.page.locator("#notes")).to_have_text("Not every repository could be loaded, so there may be more stars than counted here.")
+
+    def test_more_than_a_thousand_repositories_still_count_the_most_starred(self):
+        self.github.user["public_repos"], self.github.top = 1032, [5000]
+        self.look_up("octocat")
+        expect(self.page.locator("#n-stars")).to_have_text("5,120", timeout=90_000)
+        self.assertEqual(sum("/repos?" in url for url in self.github.calls), 10)
 
     def test_busy_account_gets_its_history_year_by_year(self):
         this_year = date.today().year
@@ -1124,8 +1163,8 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#notes")).to_be_empty()
         self.assertEqual(len(self.github.github_calls()), calls)  # GitHub already gave the counts
 
-    def test_one_server_error_is_tried_again(self):
-        self.github.hiccups = ["/users/octocat/repos", "type:pr"]
+    def test_two_server_errors_in_a_row_are_tried_again(self):
+        self.github.hiccups = ["/users/octocat"] * 2 + ["type:pr"] * 2
         self.look_up("octocat")
         expect(self.page.locator("#who")).to_have_text("@octocat", timeout=90_000)
         expect(self.page.locator("#n-stars")).to_have_text("12")
@@ -1210,11 +1249,11 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#status")).to_contain_text("@octocat")
         self.assertEqual(len(self.github.github_calls()), calls)
 
-    def test_account_with_more_repositories_than_requests_left_spends_no_searches(self):
-        self.github.user["public_repos"], self.github.left["core"] = 1000, 9  # needs 10 more requests
+    def test_account_with_more_repositories_than_requests_left_gets_the_most_starred(self):
+        self.github.user["public_repos"], self.github.left["core"], self.github.top = 1000, 9, [300, 20]  # needs 10 more requests
         self.look_up("octocat")
-        expect(self.page.locator("#status")).to_contain_text("too many repositories")
-        self.assertEqual([url for url in self.github.github_calls() if "/search/" in url or "/repos" in url], [])
+        expect(self.page.locator("#n-stars")).to_have_text("320", timeout=90_000)
+        self.assertEqual([url for url in self.github.github_calls() if "/repos?" in url], [])
 
     def test_github_asking_for_a_pause_sets_the_timer(self):
         self.github.status, self.github.headers = 429, {"retry-after": "600"}
@@ -1224,7 +1263,7 @@ class TestPage(unittest.TestCase):
     def test_a_pause_outlasts_parallel_answers(self):
         self.github.throttled = "type:issue"  # the review search after it succeeds
         self.look_up("octocat")
-        expect(self.page.locator("#status")).to_contain_text("Try again when the timer runs out")
+        expect(self.page.locator("#n-issues")).to_have_text("–", timeout=90_000)
         self.page.wait_for_timeout(1500)
         expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait 9:5\d"))
 

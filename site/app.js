@@ -102,11 +102,21 @@ function showQuota() {
 
 const OUT = "GitHub only allows a few lookups at a time without a login. Try again when the timer runs out.";
 
-async function github(path, { none } = {}) {  // none: the status that means there's no answer, instead of an error
+const rest = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// none: the status that means there's no answer, instead of an error. pauses: how long to wait before each new try, for
+// dropped connections and for GitHub timing out on a busy account.
+async function github(path, { none, pauses = [500, 2500] } = {}) {
   const lost = () => { throw navigator.onLine ? new Problem("Couldn't reach GitHub. Check your connection and try again.") : offline(); };
-  const ask = () => fetch(`${API}/${path}`, { headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000) });
-  let response = await ask().catch(ask).catch(lost);  // on a bad connection, a fresh request often gets through
-  if (response.status >= 500) response = await ask().catch(lost);  // GitHub timing out on a busy account, usually once
+  const ask = () => fetch(`${API}/${path}`, { headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  const start = Date.now();
+  let response = await ask();
+  for (const pause of pauses) {
+    if (response?.status < 500 || !navigator.onLine || Date.now() - start > 40_000) break;
+    await rest(pause);
+    response = await ask();
+  }
+  if (!response) lost();
   count(path, response);
   if (response.ok) return response.json().catch(lost);
   if (response.status === none) return null;
@@ -125,8 +135,6 @@ async function optional(url, kind = "json") {
     return null;
   }
 }
-
-const rest = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Every day's contributions, or null. The service asks GitHub for each year of the account, and one slow year (the
 // busiest accounts have several) fails them all. It remembers the years it did get, so those accounts go year by year.
@@ -158,10 +166,17 @@ async function calendar(login, since, slow) {
   return found.every(Array.isArray) ? found.flat() : null;  // a missing year would break the streaks
 }
 
+// Every repository's stars. The 100 most starred take a single search, so they stand in for lists that didn't load or
+// that too few requests are left for, and top up accounts with more repositories than REPO_PAGES lists.
 async function stars(login, pages) {
-  const lists = await Promise.all(Array.from({ length: pages }, (_, i) =>
-    github(`users/${login}/repos?type=owner&per_page=100&page=${i + 1}`)));
-  return lists.flat().reduce((sum, repo) => sum + repo.stargazers_count, 0);
+  const list = (path) => github(path).catch(() => null);
+  const some = left("core").left < Math.min(pages, REPO_PAGES) ? [null] : await Promise.all(
+    Array.from({ length: Math.min(pages, REPO_PAGES) }, (_, i) => list(`users/${login}/repos?type=owner&per_page=100&page=${i + 1}`)));
+  const partial = pages > REPO_PAGES || some.includes(null);
+  if (partial) some.push((await list(`search/repositories?q=user:${login}+fork:true&sort=stars&order=desc&per_page=100`))?.items);
+  if (pages && !some.some(Boolean)) return { count: null };
+  const each = new Map(some.flatMap((repos) => repos ?? []).map((repo) => [repo.id, repo.stargazers_count]));
+  return { count: [...each.values()].reduce((sum, count) => sum + count, 0), partial };
 }
 
 // GitHub never says what a renamed account is called now, but it still sends its old repositories' addresses to their
@@ -188,41 +203,40 @@ async function lookup(name, say) {
   const user = await github(`users/${name}`, { none: 404 }) ?? await github(`users/${await newName(name)}`);
   if (user.type === "Organization") throw new Problem("That's an organization. Ranks are for personal accounts.");
   const { login } = user;
-  const pages = Math.min(REPO_PAGES, Math.ceil(user.public_repos / 100));
-  const core = left("core");
-  if (core.left < pages) {  // stop before spending searches on an answer that can't be finished
-    const minutes = Math.ceil((core.reset - Date.now()) / 60_000);
-    throw new Problem(`@${login} has too many repositories for the GitHub requests you have left. Try again in ${minutes} min, or try a smaller account.`);
-  }
   const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
-  const search = (query, kind = "issues") => github(`search/${kind}?q=${query}&per_page=1`, { none: 422 });  // 422: GitHub keeps this account out of search
-  const refused = { refused: true };
-  const [commits, prs, issues, reviews, starCount, days] = await Promise.all([
+  const search = (query, kind = "issues", more) => github(`search/${kind}?q=${query}&per_page=1`, { none: 422, ...more });  // 422: GitHub keeps this account out of search
+  const failed = (error) => ({ error });  // one search that fails doesn't cost the rest
+  const [commits, prs, issues, reviews, starred, days] = await Promise.all([
     // GitHub's gateway turns some browsers away from this search only, with an answer the page isn't even allowed to
-    // read. The commits can be worked out from the daily contributions, so that never costs the whole lookup.
-    search(`author:${login}`, "commits").catch(() => refused),
-    search(`author:${login}+type:pr`),
-    search(`author:${login}+type:issue`),
-    search(`reviewed-by:${login}+type:pr+updated:>=${yearAgo}`),  // the README counts the past year's reviews
-    stars(login, pages),
+    // read. Waiting doesn't help, and the commits can be worked out from the daily contributions.
+    search(`author:${login}`, "commits", { pauses: [0] }).catch(failed),
+    search(`author:${login}+type:pr`).catch(failed),
+    search(`author:${login}+type:issue`).catch(failed),
+    search(`reviewed-by:${login}+type:pr+updated:>=${yearAgo}`).catch(failed),  // the README counts the past year's reviews
+    stars(login, Math.ceil(user.public_repos / 100)),
     history(login, user.created_at),
   ]);
-  if (commits === refused && !days) throw new Problem("GitHub isn't giving out this account's commits right now. Try again in a minute.");
+  if ([prs, issues, reviews].every((result) => result?.error)) throw prs.error;
   const found = [commits, prs, issues, reviews];
+  const counts = [...found.map((result) => result?.error ? null : result?.total_count ?? 0), starred.count, user.followers];
+  const missing = counts.map((count) => count === null);
+  if (days) missing[0] = false;  // worked out from them
+  else if (commits?.incomplete_results) missing[0] = true;  // nonsense, with nothing to check it against
   const data = {
     login,
     renamed: login.toLowerCase() !== name.toLowerCase(),
     created_at: user.created_at,
     today: new Date().toISOString().slice(0, 10),
-    counts: [...found.map((result) => result?.total_count ?? 0), starCount, user.followers],
-    commits_refused: commits === refused,
+    counts: counts.map((count, i) => missing[i] ? null : count),
+    missing,
+    commits_refused: Boolean(commits?.error && days),
     commits_partial: Boolean(commits?.incomplete_results),
     others_partial: [prs, issues, reviews].some((result) => result?.incomplete_results),
     hidden: found.includes(null),
-    repos_capped: user.public_repos > REPO_PAGES * 100,
+    stars_partial: starred.partial,
     days,
   };
-  save(session, keyOf(name), { at: Date.now(), data });
+  if (!missing.includes(true)) save(session, keyOf(name), { at: Date.now(), data });  // else the next try asks again
   return data;
 }
 
@@ -350,6 +364,7 @@ async function run(name) {
     const result = JSON.parse((await drawing).preview(JSON.stringify({ ...data, pet: state })));
     if (turn !== latest) return;
     if (data.renamed) result.notes.unshift(`@${name} doesn't exist any more. GitHub sends its old links to @${result.login}.`);
+    data.missing?.forEach((gone, i) => { if (gone) result.counts[i] = null; });
     show(result);
     const saved = answered(name);
     if (!saved?.counted) countLookup();  // once per answer, however often it's shown again
