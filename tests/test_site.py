@@ -157,10 +157,11 @@ class TestTranslations(unittest.TestCase):
                     self.assertTrue(other.strip())
                     self.assertEqual(holes(other), holes(english))
 
-    def test_every_pet_stage_and_full_mood_is_translated(self):
+    def test_every_pet_stage_and_mood_is_translated(self):
         for _, _, name in pet.STAGES:
             self.assertIn(name, self.table)
-            self.assertIn(pet.LOOKS[name][1][0], self.table)
+            for mood in pet.LOOKS[name][1]:
+                self.assertIn(mood, self.table)
 
     def test_every_note_is_translated(self):
         source = (REPO_ROOT / "site" / "preview.py").read_text(encoding="utf8")
@@ -965,7 +966,8 @@ class TestPage(unittest.TestCase):
         for start, _, _ in pet.STAGES:
             state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * start * start, "owner": "octocat", "rank": "B", "score": 50.0}
             pet.apply(state, "octocat", "feed", now, ("B", 50.0, COUNTS, "full"))
-            cards.append(pet.render(state, now))
+            cards += [pet.render(state, now + hours * 3600) for hours in (0, 10, 30, 100)]  # full to starving
+        cards.append(pet.render(json.loads(json.dumps(pet.NEW_PET)), now))  # nobody has fed it yet
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
                   "@octocat: B · README rank", "Rank B+, Platinum", "+1 to +2 XP", "Ranks checked here: 1,234",
