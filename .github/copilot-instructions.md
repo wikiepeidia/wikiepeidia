@@ -28,12 +28,33 @@ When a PR changes anything the profile shows as an image (the SVG cards from `.g
 
 ## AI reviewers and credit in Pull Requests
 
-Every PR here is reviewed by a small crowd of AI bots: a solo PR should look like a committee meeting. Codex is the default reviewer and reviews every PR. CodeRabbit is slow and rate-limited, so summon it only when necessary: the user asks for it, or the change is large or risky (security, money, data loss). Don't wait on it for routine PRs.
+AI bots review the PRs here, but both have usage limits that all PRs share, and PR #22 alone used 12 Codex requests. Treat every review as something you pay for: **one bot, one review per PR, two at most**. Codex is the default. CodeRabbit is for large or risky changes (security, money, data loss), for when the user asks, or as the stand-in when Codex is out of quota and the change needs a second look.
 
 | Reviewer | How to summon it | Co-author email |
 |---|---|---|
-| ChatGPT Codex (`chatgpt-codex-connector[bot]`, installed) | Reviews automatically on open; comment `@codex review` after new pushes | `199175422+chatgpt-codex-connector[bot]@users.noreply.github.com` |
-| CodeRabbit (`coderabbitai[bot]`) | Only when necessary (see above): comment `@coderabbitai review` | `136622811+coderabbitai[bot]@users.noreply.github.com` |
+| ChatGPT Codex (`chatgpt-codex-connector[bot]`, installed) | Reviews automatically on open, which is usually the only review a PR needs; `@codex review` asks for another | `199175422+chatgpt-codex-connector[bot]@users.noreply.github.com` |
+| CodeRabbit (`coderabbitai[bot]`) | Only when the rules below say so: comment `@coderabbitai review` on a line by itself | `136622811+coderabbitai[bot]@users.noreply.github.com` |
+
+Before spending a review:
+
+1. **Finish first.** Opening the PR starts Codex's review, so open it only when the work is done, the full test suite passes and any mock renders are ready. Don't open it early and keep pushing.
+2. **Review your own diff first** (`git diff main...HEAD`): edge cases, odd input, failing or slow network, leftovers. A bot shouldn't be the first one to look.
+3. **Check the quota.** If Codex's latest comment on any recent PR says "You have reached your Codex usage limits", don't comment `@codex review` again until the limit has reset; each try only adds another error comment. If CodeRabbit says it's rate-limited, wait as long as it says.
+4. **Pick one bot, never both for the same commit:**
+
+   | Change | Review |
+   |---|---|
+   | Docs, typos, config, translations, small styling | None needed. Don't summon anything |
+   | Normal feature or fix | Codex's automatic one |
+   | Security, money, data loss, or a large change | CodeRabbit once, when the PR is finished |
+   | Codex out of quota, normal change | Your own review, and say so in the PR |
+
+After a review:
+
+- Collect **all** findings, fix them together, run the tests and push **once**. Never one push or one summon per finding.
+- Ask for a second review only if the fixes changed risky or substantial code. For small fixes, reply with the commit and the test that proves it, then resolve the thread.
+- Stop after the second review. Check anything later yourself, and tell the user what no bot has looked at.
+- Don't hold up a routine PR for a bot. If CI passes and the bot is slow or out of quota, say so and let the user decide.
 
 Then:
 
