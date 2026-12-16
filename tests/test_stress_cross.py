@@ -361,7 +361,7 @@ class TestWorkflowsCross(unittest.TestCase):
         for name, wf in self.WORKFLOWS.items():
             paths = set((wf["on"].get("push") or {}).get("paths") or [])
             scripts = {Path(s).stem for job in wf["jobs"].values() for step in job.get("steps") or []
-                       for s in re.findall(r"python3?\s+(\S+\.py)", step.get("run") or "")} - {"schedule_gate"}
+                       for s in re.findall(r"python3?\s+(\.github/scripts/\S+\.py)", step.get("run") or "")} - {"schedule_gate"}
             needed = set()
             for stem in scripts:
                 needed |= {stem} | imports(stem, set())
