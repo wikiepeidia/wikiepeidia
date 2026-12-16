@@ -35,6 +35,8 @@ AI bots review the PRs here, but both have usage limits that all PRs share, and 
 | ChatGPT Codex (`chatgpt-codex-connector[bot]`, installed) | Reviews automatically on open, which is usually the only review a PR needs; `@codex review` asks for another | `199175422+chatgpt-codex-connector[bot]@users.noreply.github.com` |
 | CodeRabbit (`coderabbitai[bot]`) | Only when the rules below say so: comment `@coderabbitai review` on a line by itself | `136622811+coderabbitai[bot]@users.noreply.github.com` |
 
+The limits, from the official docs in December 2026: CodeRabbit gives public repositories 1 to 10 reviews per hour depending on stars (assume 1 here), and every re-review counts. Codex reviews need a paid ChatGPT plan; Plus has five-hour and weekly limits with no published number of reviews.
+
 Before spending a review:
 
 1. **Finish first.** Opening the PR starts Codex's review, so open it only when the work is done, the full test suite passes and any mock renders are ready. Don't open it early and keep pushing.
@@ -70,6 +72,14 @@ Then:
   ```
 
   Give each reviewer a one-line roast or compliment about what it actually found. Never credit a bot that did not review.
+
+## Code Review Rules
+
+For Codex and any other reviewer:
+
+- Report bugs a visitor or the owner would really hit, with the input that triggers them. Put everything in one review.
+- Don't report missing `Co-authored-by` trailers unless the commit exists in this PR and changes the infinite-number code. Earlier reports named commits that didn't exist.
+- Don't report style, wording, or suggestions without a failing case.
 
 ## Delete branches after merge
 
