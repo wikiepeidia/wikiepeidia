@@ -301,7 +301,7 @@ class TestFormattingAndRank(unittest.TestCase):
             near_ties = [([3290, 358, 265, 14, 253, 1653], [3, 2]), ([2502, 604, 165, 12, 2031, 1914], [2, 5]), ([29051, 789, 819, 46, 48839, 3950], [1, 4])]
             for counts, asked in near_ties + [([int(median * 10 ** rng.uniform(-2, 2)) for median in medians], rng.sample(range(6), rng.randint(2, 5))) for _ in range(400)]:
                 for index in set(range(6)) - set(asked):
-                    text = pa.rank_rate(counts, index, asked)
+                    _, text = pa.rank_rate(counts, index, asked)
                     _, one, _, amount, many = re.fullmatch(r"(1) (\w+) (beats) (.+) (\w+)", text).groups()
                     stat = {name: i for singular, plural, i in pa.RANK_LEVERS for name in (singular, plural)}
                     a, b = stat[one], stat[many]
@@ -312,6 +312,59 @@ class TestFormattingAndRank(unittest.TestCase):
                         value *= next(10 ** e for e in range(6, 400, 3) if infinite_number.get_full_name_from_exponent(e) == name)
                     gain = left(a, counts[a]) - left(a, counts[a] + 1)
                     self.assertGreater(gain * Decimal("1.000000001"), left(b, counts[b]) - left(b, counts[b] + value), (text, counts))
+
+    def test_smaller_numbers_are_always_above_bigger_ones(self):
+        """By what they're worth, units included: 999 Thousand, 6.3 Million, 5.8 Sextillion, +999 of a name nothing reaches."""
+        sizes = {pa.infinite_number.get_full_name_from_exponent(e): e for e in (*range(6, 13_000, 3), 300_003, *(3 * 1000 ** tier + 3 for tier in range(2, 6)))}
+        rng, medians, names, mixed = random.Random(31), (1000, 50, 25, 2, 50, 10), set(), 0
+        most = (40_000_000, 300_000, 40_000, 40_000, 1_200_000, 400_000)
+        profiles = [*HEAVYWEIGHTS.values(), *([round(m * 10 ** rng.uniform(-2, 4)) for m in medians] for _ in range(1500)),
+                    *([rng.choice((0, round(10 ** rng.uniform(0, math.log10(top))), top)) for top in most] for _ in range(1500))]
+        for counts in profiles:
+            rank, body = pa.readme_rank(*counts), []
+            if pa.conquered(rank, counts):
+                continue
+            with contextlib.redirect_stdout(io.StringIO()):
+                pa.rank_panel(body, 196, rank, counts)
+            lines = [(int(y), kind, text) for y, kind, text in
+                     re.findall(r'<text x="(?:18|30)" y="(\d+)" class="(comparison|capped)[^"]*"[^>]*>([^<]+)<', "".join(body))]
+            self.assertEqual([y for y, *_ in lines], sorted({y for y, *_ in lines}))  # in the order they are read
+            self.assertEqual(len(lines), 6)
+            groups = {}
+            for _, kind, text in lines:
+                number, name = re.fullmatch(r"(?:\+|1 \w+ beats )([\d.,]+)(?: ([A-Z][a-z]+llion))? \w+", text).groups()
+                value = float(number.replace(",", ""))
+                groups.setdefault(kind, []).append((math.log10(value) if value else -1) + (sizes[name] if name else 0))
+                names.add(name)
+            for kind, values in groups.items():
+                self.assertEqual(values, sorted(values), (counts, [text for _, _, text in lines]))
+            mixed += len(groups) == 2 and len(set(groups["capped"])) > 1
+        self.assertGreater(mixed, 150)
+        self.assertLess({None, "Million", "Billion", "Trillion", "Quadrillion", "Quintillion", "Sextillion", "Decillion", "Centillion"}, names)
+
+    def test_a_million_is_above_a_sextillion(self):
+        body, counts = [], HEAVYWEIGHTS["bradtraversy"]
+        with contextlib.redirect_stdout(io.StringIO()):
+            pa.rank_panel(body, 196, pa.readme_rank(*counts), counts)
+        self.assertEqual(re.findall(r"beats ([^<]+)<", "".join(body)), ["6.3 Million stars", "21.5 Million followers", "5.8 Sextillion commits"])
+
+    def test_no_rank_is_made_up_when_a_count_is_missing(self):
+        whole = HEAVYWEIGHTS["donnemartin"]
+        for gone in ({0}, {3}, {1, 2, 3}, {4}, set(range(5))):
+            for history in (None, {date(2026, 12, 15): 4, date(2026, 12, 16): 2}):
+                with self.subTest(gone=gone, history=history), contextlib.redirect_stdout(io.StringIO()) as log:
+                    counts = [None if i in gone else count for i, count in enumerate(whole)]
+                    pa.render_rank_streak(history, date(2020, 1, 22), date(2026, 12, 16), None, counts)
+                    path = Path("images/metrics-activity.svg")
+                    _parse_svg(path)
+                    text = path.read_text(encoding="utf8")
+                    for part in (">Grade ?<", ">GITHUB README RANK  ·  UNRANKED<", ">?<", ">No rank this time<", "README rank ? (unranked)"):
+                        self.assertIn(part, text)
+                    self.assertNotRegex(text, r"None|Top |Progress|reach|beats|\+\d|999|class=\"pointer|Mythic|Bronze")
+                    self.assertEqual(text.count(">–<"), len(gone))
+                    for i, count in enumerate(whole):
+                        (self.assertNotIn if i in gone else self.assertIn)(f">{count:,}<", text)
+                    self.assertEqual("6 contributions since" in text, history is not None)  # the streak is real either way
 
     def test_a_quest_box_fits_the_card_whatever_the_counts(self):
         rng, boxes, sizes = random.Random(29), 0, set()
