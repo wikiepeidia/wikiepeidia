@@ -6,6 +6,7 @@ import { ignite } from "./ignition.js";
 
 const $ = (id) => document.getElementById(id);
 const KINDS = ["commits", "pulls", "reviews", "issues"];
+const CELLS = [...KINDS, "repos"].flatMap((kind) => [`${kind}-public`, `${kind}-private`]).concat("hidden", "active", "best", "merged");
 const TOKEN = /gh[a-z]_\w{16}|github_pat_\w{16}/;
 
 function say(text, failed = false) {
@@ -26,6 +27,14 @@ function read(text) {
   } catch { return null; }  // something is missing
 }
 
+// The table is there from the start, so people see what they'll get and nothing moves when the numbers arrive
+function clear() {
+  $("more-result").classList.add("empty");
+  $("more-login").textContent = tr("Your stats show up here");
+  for (const id of CELLS) $(`more-${id}`).textContent = "–";
+  for (const id of ["unknown", "scope", "capped"]) $(`more-${id}`).hidden = true;
+}
+
 function show(stats) {
   const locale = document.documentElement.lang, number = (n) => n.toLocaleString(locale);
   const anyPrivate = KINDS.some((kind) => stats[kind][1]);
@@ -42,15 +51,16 @@ function show(stats) {
     texts[`${kind}-private`] = anyPrivate ? number(hidden) : "–";  // 0 would claim something gh may not know
   }
   for (const [id, text] of Object.entries(texts)) $(`more-${id}`).textContent = text;
-  $("more-hidden").parentElement.hidden = !stats.hidden;
+  $("more-unknown").hidden = !stats.hidden;
   $("more-scope").hidden = anyPrivate;
   $("more-capped").hidden = !stats.capped;
-  $("more-result").hidden = false;
-  const cells = Object.keys(texts).filter((id) => id !== "login" && id !== "best").map((id) => $(`more-${id}`));  // a date doesn't roll
+  $("more-result").classList.remove("empty");
+  const cells = CELLS.filter((id) => id !== "best").map((id) => $(`more-${id}`));  // a date doesn't roll
   ignite($("more-result"), null, { cells, ladders: {} });
 }
 
 translate(document.documentElement);
+clear();
 navigator.serviceWorker?.register("sw.js").catch(() => {});  // opens this page offline too
 
 $("more-line").addEventListener("input", ({ target }) => {
@@ -65,12 +75,27 @@ $("more-form").addEventListener("submit", (event) => {
   if (stats) {
     show(stats);
     say("Done. Only you can see these numbers.");
+    $("more-login").scrollIntoView({ block: "nearest" });  // on a phone they're below the button
   } else {
-    $("more-result").hidden = true;
+    clear();
     say("That isn't what the command prints. Copy its whole last line and paste it again.", true);
     $("more-line").focus();
   }
 });
+
+for (const link of document.querySelectorAll("[data-ask]")) {
+  link.addEventListener("click", async (event) => {
+    event.preventDefault();
+    const question = tr("Is this command safe to run? Explain what it reads, whether it can change anything, and whether it sends my data anywhere except GitHub.");
+    let copied = "Copied. Paste it into the chat.";
+    // Copied first: a page that has lost the focus to a new tab isn't allowed to
+    try { await navigator.clipboard.writeText(`${question}\n\n${$("more-command").textContent}`); } catch {
+      copied = "Your browser blocked copying. Copy the command below and paste it into the chat.";
+    }
+    $("ask-status").textContent = tr(copied);
+    open(link.href, "_blank", "noopener");
+  });
+}
 
 $("more-copy").addEventListener("click", async () => {
   try {
