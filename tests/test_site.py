@@ -62,15 +62,15 @@ class TestPreview(unittest.TestCase):
             return json.loads(preview.preview(json.dumps(asked(**changes))))
 
     def test_names_to_climb_through_end_at_the_real_one(self):
-        ladder = preview.ladders("+1.3 Centillion XP, 7 Novemnonagintanongentillion, 2 Micrillion")
-        self.assertNotIn("Micrillion", ladder)  # out of reach: it just stands still
+        ladder = preview.ladders("+1.3 Centillion XP, 7 Novemnonagintanongentillion, 999 Femtillion, 2 Unmicrillion")
+        self.assertNotIn("Unmicrillion", ladder)  # not on the way: it just stands still
         self.assertEqual(ladder["Centillion"][:4] + ladder["Centillion"][-1:], ["Million", "Billion", "Trillion", "Quadrillion", "Centillion"])
-        exponents = {preview.infinite_number.get_full_name_from_exponent(e): e for e in range(6, 3006, 3)}
+        exponents = {preview.infinite_number.get_full_name_from_exponent(e): e for e in (*range(6, 30_000, 3), *(3 * 1000 ** tier + 3 for tier in range(2, 6)))}
         for name, steps in ladder.items():
             self.assertEqual(steps[-1], name)
             self.assertLessEqual(len(steps), 26)
             self.assertEqual([exponents[step] for step in steps], sorted(exponents[step] for step in steps))
-        self.assertIn("Millillion", self.preview()["ladders"])  # on every card with a stat that can't reach the next rank
+        self.assertIn(pa.NEVER[pa.readme_rank(*COUNTS)], self.preview()["ladders"])  # on every card with a stat that can't reach the next rank
 
     def test_card_is_the_one_the_readme_gets(self):
         result = self.preview()

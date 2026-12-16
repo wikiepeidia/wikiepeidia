@@ -274,7 +274,7 @@ class TestInfiniteNumberStress(unittest.TestCase):
         self.assertEqual(fmt(10**3000, threshold=0), "1 Novemnonagintanongentillion")
         self.assertEqual(fmt(10**3003 - 1, threshold=0), "1 Millillion")
         self.assertEqual(fmt(-(10**3003)), "-1 Millillion")
-        self.assertEqual(fmt(10**3003 * 999), inf.CAP_DISPLAY)
+        self.assertEqual(fmt(10**3003 * 999), "999 Millillion")
         for zero in (0, 0.0, -0.0, Decimal("-0"), Decimal("0E+5000"), Decimal("1e-50")):
             self.assertEqual(fmt(zero, threshold=0), "0")
         self.assertEqual(fmt(10**1_000_000, threshold=0), "10 " + inf.get_full_name_from_exponent(999_999))

@@ -281,6 +281,12 @@ RANK_THEMES = {
 }
 TIERS = {"C": "Bronze", "C+": "Gold", "B-": "Jade", "B": "Emerald", "B+": "Platinum",
          "A-": "Diamond", "A": "Master", "A+": "Grandmaster", "S": "Mythic"}
+CONQUEROR = "Conqueror"
+# "+999 ..." for a stat that can't reach the next grade however much of it there is: sillier with every grade, and
+# Femtillion only for a Conqueror, who has that much. A stat that can get there never needs more than about 10^17
+# (past that its points stop moving), so even C's 999 Quintillion stays above every real number on the card.
+NEVER = {"C": "Quintillion", "C+": "Decillion", "B-": "Vigintillion", "B": "Centillion", "B+": "Quingentillion",
+         "A-": "Millillion", "A": "Micrillion", "A+": "Nanillion", "S": "Picillion", CONQUEROR: "Femtillion"}
 RAINBOW_BAR = ("#e5484d", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#a855f7")
 
 
@@ -326,8 +332,6 @@ RAINBOW = {"light": ("#b91c1c", "#c2410c", "#b45309", "#15803d", "#1d4ed8", "#7e
 
 
 # The hidden card: S with "Top 0.00%". Night in dark mode, a bright morning in light mode.
-CONQUEROR = "Conqueror"
-BEYOND_COUNTING = "999 Femtillion"  # what it says it has of everything: far past the 999 Millillion a plain S is sent after
 SUMMIT = {
     "light": {"card": "#fdfbff", "strip": "#f6f0ff", "track": "#e9defa", "line": "#b9a3e3", "dots": "#a45cff", "sign": "#1f2328", "comet": "#4c1d95",
               "ink": ("#5b21b6", "#b5179e"), "lit": "#7b2cff66", "glow": .16,
@@ -412,7 +416,7 @@ def summit_panel(body, y):
                  *grade_dial(376, y + 112, "S", 1, conquered=True),
                  label(376, y + 134, "Top 0.00%", "meta", "middle")])
     for i, (_, plural, _) in enumerate(RANK_LEVERS):
-        text, line = f"{BEYOND_COUNTING} {plural}", y + 64 + 19 * i
+        text, line = f"999 {NEVER[CONQUEROR]} {plural}", y + 64 + 19 * i
         # The rank page makes each of these dance through even sillier numbers (ignition.js)
         body.append(f'<g class="dance"><path class="t{i}" transform="translate(18,{line - 11})" aria-hidden="true" '
                     'd="M6 0l1.8 4.1 4.2.4-3.2 2.9 1 4.3L6 9.4 2.2 11.7l1-4.3L0 4.5l4.2-.4z"/>')
@@ -433,7 +437,7 @@ def rainbow_heat(needle_from, needle_to, needle_y):
             f'@media (prefers-color-scheme: dark) {{ {shades("dark")} }}</style>')
 
 
-BEYOND = ("#7c3aed", "#a78bfa")  # "+999 Millillion" on an S card, light and dark
+BEYOND = ("#7c3aed", "#a78bfa")  # "+999 Picillion" on an S card, light and dark
 ABOVE_AVERAGE = "#2da44e"  # GitHub's success green: 100-150% of the daily average on the WakaTime dial
 REDLINE = "#e5484d"  # 150-200%: the red redline
 
@@ -487,7 +491,7 @@ def rank_panel(body, y, rank, counts):
     within = min(max((upper - score) / (upper - target), 0), 1)
     progress = min(99, math.floor(100 * within + 0.5))  # rounds .5 up, but never claims 100% before it flips
     goal = upcoming or "top 0.00%"
-    # Check all six rank inputs and sort dynamically: lowest finite requirement first, capped (+999 Millillion) last.
+    # Check all six rank inputs and sort dynamically: lowest finite requirement first, capped (+999 of a name) last.
     amounts = {i: rank_needs(counts, i, target) for _, _, i in RANK_LEVERS}
     # Top 0.00% nearly always takes more than one stat, so there the card says how much of each
     mixed = not upcoming and not any(amounts.values())
@@ -495,7 +499,7 @@ def rank_panel(body, y, rank, counts):
         amounts = rank_mix(counts, target)
     levers = [(singular, plural, amounts[i]) for singular, plural, i in RANK_LEVERS]
     levers.sort(key=lambda item: (item[2] is None, item[2] if item[2] is not None else 0))
-    needs = [(f"+{infinite_number.CAP_DISPLAY if amount is None else compact_number(amount, threshold=1_000_000)} "
+    needs = [(f"+{f'999 {NEVER[rank]}' if amount is None else compact_number(amount, threshold=1_000_000)} "
               f"{singular if amount == 1 else plural}",
               amount is None)
              for singular, plural, amount in levers]
