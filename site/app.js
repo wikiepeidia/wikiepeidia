@@ -319,7 +319,7 @@ function show(result, isExample = false) {
   const who = `@${result.login}`;
   const texts = {
     who: example ? `For example, ${who} right now` : who, grade: result.rank ? `Rank ${result.rank}, ${result.tier}` : example ? null : NO_RANK,
-    "pet-title": example || result.rank ? "The pet, if you interact with it" : "The README pet right now",
+    "pet-title": example || result.rank ? "The pet, if you interact with it" : "Estimate from the known stats",
     "rank-part": result.rank_part, "stats-part": result.stats_part, multiplier: result.multiplier, feed: result.feed, play: result.play,
   };
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { texts[`n-${id}`] = result.counts?.[i]; });

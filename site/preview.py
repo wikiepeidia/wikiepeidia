@@ -81,8 +81,12 @@ def preview(raw):
         board = pet.board(rank, score, counts, state["xp"])
         pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
     else:
-        notes.append("The pet is shown as it is now, not fed: the XP you'd give depends on your rank.")
-        board = {"counts": [None if count is None else f"{count:,}" for count in counts]}
+        notes.append("The XP only counts the known stats, so it's the least you'd give. The pet is shown as it is now, not fed.")
+        # More of anything never lowers the rank or the multiplier, so with 0 for the missing ones they can't be too high
+        known = pet.clean(counts)
+        least = pet.board(pa.readme_rank(*known), pa.rank_score(*known), known, state["xp"])
+        board = {part: f"at least {least[part]}" for part in ("rank_part", "stats_part", "multiplier", "feed", "play")}
+        board["counts"] = [None if count is None else f"{count:,}" for count in counts]
     result = board | {"login": login, "card": card, "pet": pet.render(state, now), "notes": notes}
     result["ladders"] = ladders(json.dumps(result))
     result["giants"] = giants() if pa.conquered(rank, counts) else []

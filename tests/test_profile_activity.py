@@ -213,7 +213,7 @@ class TestFormattingAndRank(unittest.TestCase):
                          [pa.RANK_THEMES[g][3] for g in ("C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S")])
         self.assertEqual([width for _, width in slices].count("12"), 1)  # only the current grade is bold
         # The needle sits inside the B- slice (third of nine), 90% of the way across it (cy = 196 + 112 = 308)
-        x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
+        x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer aim-line"', svg_text).groups())
         along = (1 - math.atan2(308 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 2 + (75 - pa.rank_score(*counts)) / 12.5, places=1)
         self.assertEqual(root.attrib["height"], "630")  # streak section, 30-day heatmap and footer strip below the panel
@@ -229,7 +229,7 @@ class TestFormattingAndRank(unittest.TestCase):
             ("comparison progress", "+128 issues"), ("comparison progress", "+36,596 followers"),
             ("comparison progress", "+929,200 stars"), ("capped beyond", "1 issue beats 701 PRs"),
             ("capped beyond", "1 issue beats 611.7 Trillion commits"), ("capped beyond", "1 issue beats 12.4 Quattuorquadragintillion reviews")])
-        x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer"', svg_text).groups())
+        x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer aim-line"', svg_text).groups())
         along = (1 - math.atan2(308 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 8 + (1 - pa.rank_score(*s_counts)), places=1)  # inside the S slice
 
@@ -358,10 +358,11 @@ class TestFormattingAndRank(unittest.TestCase):
                     path = Path("images/metrics-activity.svg")
                     _parse_svg(path)
                     text = path.read_text(encoding="utf8")
-                    for part in (">Rank can&#x27;t be calculated<", ">GITHUB README RANK  ·  UNKNOWN<", ">?<", ">Rank unknown<", "README rank ? (unknown)"):
+                    for part in (">Rank can&#x27;t be calculated<", ">GITHUB README RANK  ·  UNKNOWN<", ">Rank unknown<", "README rank ? (unknown)"):
                         self.assertIn(part, text)
                     self.assertNotRegex(text, r"None|Top |Progress|reach|beats|\+\d|999|class=\"pointer|Mythic|Bronze")
                     self.assertEqual(text.count(">–<"), len(gone))
+                    self.assertEqual(text.count(f'fill="none" stroke="{pa.OFF}" stroke-width="7"'), 9)  # the dial is off, all grey
                     for i, count in enumerate(whole):
                         (self.assertNotIn if i in gone else self.assertIn)(f">{count:,}<", text)
                     self.assertEqual("6 contributions since" in text, history is not None)  # the streak is real either way
@@ -1384,13 +1385,15 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
 
         backgrounds = {"light": "#f6f8fa", "dark": "#161b22"}  # the card surface in each theme
         for theme, background in backgrounds.items():
-            for ratio in [step / 10 for step in range(31)]:
-                with self.subTest(theme=theme, ratio=ratio):
-                    self.assertGreaterEqual(contrast(pa.heat(ratio, theme), background), 4.5)
-        self.assertEqual(pa.heat(0, "light"), "#1d4ed8")  # idle: blue
-        self.assertEqual(pa.heat(1, "light"), "#b91c1c")  # at the daily average: red
-        self.assertEqual(pa.heat(2, "light"), pa.heat(4, "light"))  # 200% and beyond: amber, capped
-        self.assertEqual(pa.heat(4, "dark"), "#fbbf24")
+            for start, *text in pa.PACE:
+                with self.subTest(theme=theme, start=start):
+                    self.assertGreaterEqual(contrast(text[theme == "dark"], background), 4.5)
+            for grade, shades in pa.NEEDLE.items():
+                with self.subTest(theme=theme, needle=grade):
+                    self.assertGreaterEqual(contrast(shades[theme == "dark"], background), 3)
+            for shade in pa.NEON[theme]:
+                with self.subTest(theme=theme, neon=shade):
+                    self.assertGreaterEqual(contrast(shade, background), 3)
         for theme, background in backgrounds.items():  # the overload rainbow must stay readable too
             for shade in pa.RAINBOW[theme]:
                 with self.subTest(theme=theme, rainbow=shade):
@@ -1419,7 +1422,41 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         self.assertIn('id="heat-needle" gradientUnits="userSpaceOnUse" x1="360" y1="176" x2="412" y2="176"', text)
         body = []
         pa.waka_today_gauge(body, 118, [dict(days[0], grand_total={"total_seconds": 2 * 3600}), days[1]], today)
-        self.assertNotIn("heat-text", "".join(body))  # exactly 200% is still amber, not overload
+        self.assertNotIn("OVERLOAD", "".join(body))  # exactly 200% isn't yet, but the rainbow starts there
+        self.assertIn("heat-text", "".join(body))
+
+    def test_today_needle_colour_follows_the_percentage(self):
+        today = date(2026, 11, 30)
+        for seconds, shade in ((0, "#b91c1c"), (990, "#b91c1c"), (994, "#b91c1c"), (1000, "#15803d"), (1490, "#15803d"), (1500, "#1d4ed8"),
+                               (1990, "#1d4ed8"), (1996, "url(#heat-text)"), (2000, "url(#heat-text)"), (99_000, "url(#heat-text)")):
+            with self.subTest(seconds=seconds):
+                body = []
+                pa.waka_today_gauge(body, 118, [{"range": {"date": str(today - timedelta(days=back))}, "grand_total": {"total_seconds": spent}}
+                                                for back, spent in ((0, seconds), (1, 1000))], today)
+                svg = "".join(body)
+                self.assertIn(f".heat {{ fill: {shade} }}", svg)
+                self.assertIn('r="7" class="heat"', svg)  # the hub too
+                strokes = re.findall(r'<line [^>]*stroke="([^"]+)"', svg)  # the dial itself never changes
+                self.assertEqual([strokes.count(colour) for colour in ("#8995a6", pa.ABOVE_AVERAGE, pa.REDLINE)], [20, 10, 11])
+
+    def test_the_rank_needle_never_has_its_grades_colour(self):
+        def hue(colour):
+            return colorsys.rgb_to_hls(*(int(colour[i:i+2], 16) / 255 for i in (1, 3, 5)))[0] * 360
+        self.assertEqual([*pa.NEEDLE, "S"], list(pa.RANK_THEMES))
+        for grade, shades in pa.NEEDLE.items():
+            svg = "".join(pa.grade_dial(376, 308, grade, .5))
+            self.assertIn(f".aim {{ fill: {shades[0]} }} .aim-line {{ stroke: {shades[0]} }}", svg)
+            self.assertNotIn("hub", svg)  # nothing black left
+            for shade in shades:
+                apart = abs(hue(shade) - hue(pa.RANK_THEMES[grade][3]))
+                self.assertGreater(min(apart, 360 - apart), 12, grade)
+        for conquered in (False, True):
+            svg = "".join(pa.grade_dial(376, 308, "S", 1, conquered=conquered))
+            self.assertIn(".aim-line { stroke: url(#aim-needle) }", svg)
+            for neon in (pa.NEON["light"][0], pa.NEON["dark"][0], "drop-shadow"):  # S star only; S is the plain rainbow
+                self.assertEqual(f"stop-color: {neon} " in svg or f"{neon}(" in svg, conquered)
+            self.assertEqual(pa.RAINBOW["light"][0] in svg, not conquered)
+            self.assertIn('id="aim-needle" gradientUnits="userSpaceOnUse" x1="376" y1="308"', svg)
 
     def test_today_gauge_matches_the_wakatime_dashboard(self):
         today = date(2026, 11, 30)
