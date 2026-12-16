@@ -12,29 +12,52 @@
 <script type="module" src="details.js"></script>
 </head>
 <body>
-<main>
-  <header>
-    <h1>Your detailed stats</h1>
-    <p>See your past year split into public and private work. Nothing you paste here is sent or saved, and it's gone when you close the page.</p>
+<main id="details">
+  <header class="columns">
+    <div>
+      <h1>Your detailed stats</h1>
+      <p>See your past year split into public and private work. Nothing you paste here is sent or saved, and it's gone when you close the page.</p>
+    </div>
+    <div id="safe">
+      <h2>Is the command below safe?</h2>
+      <p>Yes. It only reads counts from your own account and can't change anything. But don't just trust us: ask an AI, or check for yourself.</p>
+      <p class="row">
+        <a class="button quiet" data-ask href="https://chatgpt.com/" target="_blank" rel="noopener">Ask ChatGPT</a>
+        <a class="button quiet" data-ask href="https://claude.ai/new" target="_blank" rel="noopener">Ask Claude</a>
+        <a class="button quiet" href="https://deepwiki.com/wikiepeidia/wikiepeidia" target="_blank" rel="noopener">DeepWiki</a>
+        <a class="button quiet" href="https://github.com/wikiepeidia/wikiepeidia/tree/main/site" target="_blank" rel="noopener">Source code</a>
+      </p>
+      <p class="small" id="ask-status" role="status">The two AI buttons copy a question with the whole command, then open the chat. You just paste.</p>
+    </div>
   </header>
+
+  <section>
+    <h2>1. Log in</h2>
+    <p>On a computer, install <a href="https://cli.github.com">GitHub's own command-line tool</a> and log in:</p>
+    <code translate="no">gh auth login</code>
+  </section>
+
+  <section>
+    <div class="row">
+      <div>
+        <h2>2. Run the command</h2>
+        <p>It prints one line with your username, a date and numbers. This is all of it, and Copy takes exactly what you see.</p>
+      </div>
+      <button id="more-copy" type="button" class="quiet">Copy</button>
+    </div>
+    <code id="more-command" translate="no" tabindex="0">gh api graphql -f query="{viewer{login merged:pullRequests(states:MERGED){totalCount} opened:pullRequests{totalCount} owned:repositories(ownerAffiliations:OWNER){totalCount} locked:repositories(ownerAffiliations:OWNER,privacy:PRIVATE){totalCount} contributionsCollection{totalCommitContributions totalPullRequestContributions totalPullRequestReviewContributions totalIssueContributions restrictedContributionsCount commits:commitContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} pulls:pullRequestContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} reviews:pullRequestReviewContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} issues:issueContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}" --jq "def private: [.[]|select(.repository.isPrivate).contributions.totalCount]|add//0; .data.viewer|{login,repos:[.owned.totalCount,.locked.totalCount],merged:[.merged.totalCount,.opened.totalCount]}+(.contributionsCollection|{commits:[.totalCommitContributions,(.commits|private)],pulls:[.totalPullRequestContributions,(.pulls|private)],reviews:[.totalPullRequestReviewContributions,(.reviews|private)],issues:[.totalIssueContributions,(.issues|private)],hidden:.restrictedContributionsCount,capped:([.commits,.pulls,.reviews,.issues]|any(length&gt;99))}+([.contributionCalendar.weeks[].contributionDays[]]|{active:[(map(select(.contributionCount&gt;0))|length),length],best:(max_by(.contributionCount)|[.contributionCount,.date])}))|tojson"</code>
+  </section>
 
   <div class="columns">
     <form id="more-form">
-      <ol>
-        <li>On a computer, install <a href="https://cli.github.com">GitHub's own command-line tool</a> and log in:
-          <code translate="no">gh auth login</code></li>
-        <li>Run this. It only reads, and it prints one line with your username, a date and numbers:
-          <code id="more-command" translate="no" tabindex="0">gh api graphql -f query="{viewer{login merged:pullRequests(states:MERGED){totalCount} opened:pullRequests{totalCount} owned:repositories(ownerAffiliations:OWNER){totalCount} locked:repositories(ownerAffiliations:OWNER,privacy:PRIVATE){totalCount} contributionsCollection{totalCommitContributions totalPullRequestContributions totalPullRequestReviewContributions totalIssueContributions restrictedContributionsCount commits:commitContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} pulls:pullRequestContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} reviews:pullRequestReviewContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} issues:issueContributionsByRepository(maxRepositories:100){repository{isPrivate} contributions{totalCount}} contributionCalendar{weeks{contributionDays{date contributionCount}}}}}}" --jq "def private: [.[]|select(.repository.isPrivate).contributions.totalCount]|add//0; .data.viewer|{login,repos:[.owned.totalCount,.locked.totalCount],merged:[.merged.totalCount,.opened.totalCount]}+(.contributionsCollection|{commits:[.totalCommitContributions,(.commits|private)],pulls:[.totalPullRequestContributions,(.pulls|private)],reviews:[.totalPullRequestReviewContributions,(.reviews|private)],issues:[.totalIssueContributions,(.issues|private)],hidden:.restrictedContributionsCount,capped:([.commits,.pulls,.reviews,.issues]|any(length&gt;99))}+([.contributionCalendar.weeks[].contributionDays[]]|{active:[(map(select(.contributionCount&gt;0))|length),length],best:(max_by(.contributionCount)|[.contributionCount,.date])}))|tojson"</code>
-          <button id="more-copy" type="button" class="quiet">Copy</button></li>
-        <li><label for="more-line">Paste that line here:</label>
-          <textarea id="more-line" rows="4" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="more-status"></textarea>
-          <span class="small">Keep that line in a file and this page can show it again, even without internet.</span></li>
-      </ol>
+      <h2><label for="more-line">3. Paste the line it printed</label></h2>
+      <textarea id="more-line" rows="6" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="more-status"></textarea>
       <button type="submit">Show my stats</button>
       <p id="more-status" role="status"></p>
+      <p class="small">Keep that line in a file and this page can show it again, even without internet.</p>
       <p class="small">This page never asks for a password or a token. Don't paste one into any website.</p>
     </form>
-    <div id="more-result" hidden>
+    <section id="more-result" class="empty">
       <h2 id="more-login"></h2>
       <table>
         <thead><tr><th scope="col">Past year</th><th scope="col">Public</th><th scope="col">Private</th></tr></thead>
@@ -43,23 +66,23 @@
           <tr><th scope="row">Pull requests</th><td id="more-pulls-public"></td><td id="more-pulls-private"></td></tr>
           <tr><th scope="row">Reviews</th><td id="more-reviews-public"></td><td id="more-reviews-private"></td></tr>
           <tr><th scope="row">Issues</th><td id="more-issues-public"></td><td id="more-issues-private"></td></tr>
+          <tr id="more-unknown"><th scope="row">Private, kind unknown</th><td></td><td id="more-hidden"></td></tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="row">Days with a contribution</th><td id="more-active" colspan="2"></td></tr>
+          <tr><th scope="row">Busiest day</th><td id="more-best" colspan="2"></td></tr>
+          <tr><th scope="row">Merged pull requests, all time</th><td id="more-merged" colspan="2"></td></tr>
+          <tr><th scope="row">Public repositories</th><td id="more-repos-public" colspan="2"></td></tr>
+          <tr><th scope="row">Private repositories</th><td id="more-repos-private" colspan="2"></td></tr>
         </tbody>
       </table>
-      <dl>
-        <div><dt>Private contributions, kind unknown</dt><dd id="more-hidden"></dd></div>
-        <div><dt>Days with a contribution</dt><dd id="more-active"></dd></div>
-        <div><dt>Busiest day</dt><dd id="more-best"></dd></div>
-        <div><dt>Merged pull requests, all time</dt><dd id="more-merged"></dd></div>
-        <div><dt>Public repositories</dt><dd id="more-repos-public"></dd></div>
-        <div><dt>Private repositories</dt><dd id="more-repos-private"></dd></div>
-      </dl>
       <div id="more-scope" class="small">
         <p>If you have private work, your login can't show its details yet. Run this, then the long command again. It only adds permission to read your profile:</p>
         <code translate="no">gh auth refresh -s read:user</code>
       </div>
       <p id="more-capped" class="small">You were active in 100 or more repositories, so some private work may be counted as public.</p>
       <p class="small">These don't change your rank or what the pet gets, which only count public activity.</p>
-    </div>
+    </section>
   </div>
 
   <footer class="small">
