@@ -20,6 +20,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import unquote
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +39,10 @@ except ImportError:
 COUNTS = [2560, 40, 20, 65, 12, 30]
 TODAY = date(2026, 12, 15)
 DAYS = [[str(TODAY - timedelta(n)), n % 7] for n in range(400)]
+
+
+STREAK_LINES = ["First commit loading...", "Day 1 again. {n} to go", *pa.MILESTONES.values(), *pa.LAST_DAYS.values(),
+                *(line for table in (pa.RECORD_RUN, pa.CHASE, pa.QUIET) for _, line in table)]
 
 
 def asked(**changes):
@@ -162,6 +167,10 @@ class TestTranslations(unittest.TestCase):
             self.assertIn(name, self.table)
             for mood in pet.LOOKS[name][1]:
                 self.assertIn(mood, self.table)
+
+    def test_every_streak_line_is_translated(self):
+        for line in STREAK_LINES:
+            self.assertIn(line, self.table)
 
     def test_every_note_is_translated(self):
         source = (REPO_ROOT / "site" / "preview.py").read_text(encoding="utf8")
@@ -993,6 +1002,11 @@ class TestPage(unittest.TestCase):
             for counts in ((52058, 865, 181, 926, 84019, 14993), (1154238, 3716, 1814, 3414, 47467, 92748),
                            (239426, 2582, 4719, 4539, 1091240, 84781)):
                 pa.render_rank_streak(histories[1], joined, TODAY, "S", counts)
+                cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
+            # Every line of the streak pill, in the pill it gets
+            for line in STREAK_LINES:
+                with patch.object(pa, "streak_status", return_value=line.format(n="12" if "years" in line else "123")):
+                    pa.render_rank_streak(histories[1], joined, TODAY, "B", levels[3])
                 cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
         now = time.time()
         for start, _, _ in pet.STAGES:

@@ -537,7 +537,8 @@ def rank_panel(body, y, rank, counts):
     # One lever per line, sorted low -> high; actionable levers stay coloured, capped levers step back.
     for i, (need, capped) in enumerate(needs):
         base = "comparison progress" if not capped else "capped" if upcoming else "capped beyond"
-        size = " xtight" if len(need) > 36 else (" tight" if len(need) > 28 else "")
+        # The grey lines always fit, and differ only in their last word, so a smaller one would stand out
+        size = "" if capped else " xtight" if len(need) > 36 else " tight" if len(need) > 28 else ""
         font_px = 11.5 if size == " xtight" else (13.5 if size == " tight" else (14.0 if capped else 15.0))
         body.append(label(18, y+64 + 19*i, need, base + size, max_width=_fit_width(need, font_px, 264)))
     note = (f"The bold ones together reach {goal}" if mixed else f"Any one of these reaches {goal}" if finite else
@@ -587,14 +588,57 @@ def heat_style(light, dark):
     return f"<style>{levels(light)} @media (prefers-color-scheme: dark) {{ {levels(dark)} }}</style>"
 
 
+# What the pill next to "Contribution streak" says. It has room for 29 characters, and site/translations.json needs
+# every line too. A milestone shows on that day only; the rest are (from where on, line), and the last that fits wins.
+MILESTONES = {
+    7: "1 week straight. Cute!", 30: "30 days! Officially a habit", 50: "50 days! Halfway to 100",
+    60: "60 days! Send coffee", 69: "69 days. Nice", 90: "90 days! A whole season", 100: "100 days! Triple digits!",
+    200: "200 days! Is this a job?", 300: "300 days! This is Sparta", 365: "365 days! One full orbit",
+    404: "404 days. Grass not found", 500: "500 days! Server on fire", 666: "666 days. Devilish",
+    730: "2 years straight! Blink twice", 777: "777 days! Jackpot", 1000: "1,000 days! Touch grass",
+    1024: "1,024 days! A full kilobyte", 1337: "1,337 days. So leet", 2000: "2,000 days! Still human?",
+    3650: "10 years straight! Legend",
+}
+RECORD_RUN = [(1, "Day 1. It begins"), (2, "New record!"), (30, "New record! Who are you?"), (100, "New record! Unstoppable"),
+              (365, "New record! Are you a bot?"), (1000, "New record! Final boss")]
+CHASE = [(0, "{n} days to a new record"), (.25, "Warming up. {n} days to go"), (.5, "Over halfway! {n} to go"),
+         (.75, "{n} to go. Record sweating")]  # by share of the record
+LAST_DAYS = {3: "3 days left. Record is scared", 2: "2 days left. Don't sleep!", 1: "Tied! 1 more day beats it"}
+QUIET = [(0, "On ice. Commit something"), (7, "{n} days off. Touching grass?"), (30, "{n} days cold. git who?"),
+         (90, "{n} days. Cobwebs on the repo"), (180, "{n} days. The repo misses you"), (365, "1 year off. Send a postcard"),
+         (2 * 365, "{n} years. Forgot the password?"), (5 * 365, "{n} years. Repo in a museum"), (10 * 365, "{n} years. Certified fossil"),
+         (25 * 365, "{n} years. Passed to the kids"), (50 * 365, "{n} years. Retired with git"), (100 * 365, "{n} years. Git is a myth")]
+
+
+def streak_status(current, longest, record, quiet):
+    """`record`: this run set the longest streak. `quiet`: days since the last contribution, None if there never was one."""
+    def pick(lines, at):
+        return [line for start, line in lines if start <= at][-1]
+    if not current:
+        if quiet is None:
+            return "First commit loading..."
+        return pick(QUIET, quiet).format(n=f"{quiet if quiet < 365 else quiet // 365:,}")
+    if current in MILESTONES:
+        return MILESTONES[current]
+    if record:
+        return pick(RECORD_RUN, current)
+    left = longest - current + 1
+    if current == 1 and longest >= 30:
+        return f"Day 1 again. {left:,} to go"
+    if left in LAST_DAYS and 2 * current >= longest:
+        return LAST_DAYS[left]
+    return pick(CHASE, current / longest).format(n=f"{left:,}")
+
+
 def render_rank_streak(history, joined, today, rank, counts=None):
     total = run = current = longest = 0
-    best_end = None
+    best_end = last = None
     for offset in range((today - joined).days + 1):
         day = joined + timedelta(days=offset)
         count = history.get(day, 0)
         total += count
         run = run + 1 if count else 0
+        last = day if count else last
         if run > longest:
             longest, best_end = run, day
         if day == today - timedelta(days=1) or (day == today and count):
@@ -640,14 +684,8 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         body.append(label(462, y, f"{days:,} day" if days == 1 else f"{days:,} days", "number", "end"))
     # The flame wears the current streak's colour: slate when cold, the tier colour near the record, rainbow on it.
     # best_end only moves when a run beats the record, so a tie leaves it on the older run.
-    if current and current >= longest and best_end >= today - timedelta(days=1):
-        status = "New record!"
-    elif current and current >= longest:
-        status = "Tied! 1 more day beats it"
-    elif current:
-        status = f"{longest - current + 1:,} days to a new record"
-    else:
-        status = "On ice. Commit something"
+    status = streak_status(current, longest, bool(best_end) and current >= longest and best_end >= today - timedelta(days=1),
+                           (today - last).days if last else None)
     chip_w = len(status) * 6.6 + 24
     body.extend([
         themed("strip-accent", badge, accent),
