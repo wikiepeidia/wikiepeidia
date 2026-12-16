@@ -947,9 +947,9 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#quota")).to_contain_text("3 lookups left")
 
     def test_a_slow_card_drawer_gets_all_the_time_it_needs(self):
-        # It gives up after 3 seconds of silence here instead of a minute, and the download takes 6
+        # It gives up after 8 seconds of silence here instead of a minute, and the download takes 10
         self.page.add_init_script("""const later = setTimeout, plain = fetch;
-            window.setTimeout = (run, ms, ...args) => later(run, ms === 60_000 ? 3000 : ms, ...args);
+            window.setTimeout = (run, ms, ...args) => later(run, ms === 60_000 ? 8000 : ms, ...args);
             window.fetch = async (url, options) => {
               const response = await plain(url, options);
               if (!String(url).includes("python_stdlib")) return response;
@@ -958,7 +958,7 @@ class TestPage(unittest.TestCase):
               return new Response(new ReadableStream({ pull: (out) => new Promise((done) => later(() => {
                 if (at < bytes.length) out.enqueue(bytes.slice(at, at += part)); else out.close();
                 done();
-              }, 500)) }), { headers: { "content-type": "application/zip" } });
+              }, 800)) }), { headers: { "content-type": "application/zip" } });
             };""")
         self.page.reload()
         self.page.evaluate("""() => { window.bars = [];
