@@ -200,11 +200,13 @@ function show(result) {
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { $(`n-${id}`).textContent = tr(result.counts[i]); });
   $("card").hidden = !result.card;
   const card = result.card && showImage("card", result.card, `@${result.login}'s README rank card: grade ${result.rank}, ${result.tier}`);
-  showImage("pet", result.pet, `The README pet after a feed from @${result.login}: ${result.xp}`);
+  const petCard = showImage("pet", result.pet, `The README pet after a feed from @${result.login}: ${result.xp}`);
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));
   $("example").hidden = true;
   $("result").hidden = false;
-  ignite($("card"), card, ["rank-part", "stats-part", "multiplier", "xp"].map($));
+  const { ladders } = result;
+  ignite($("card"), card, { cells: ["rank-part", "stats-part", "multiplier", "xp"].map($), ladders });
+  ignite($("pet"), petCard, { ladders, delay: 600 });  // once its card has faded in
 }
 
 // Before anyone is looked up: the cards the README shows right now
