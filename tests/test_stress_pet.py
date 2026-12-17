@@ -421,6 +421,62 @@ class TestPetDecayStress(unittest.TestCase):
                 self.assertRegex(pet.decay_text(dec), r"^×[01]\.\d\d$")
                 ET.fromstring(pet.render(state, 20_050 * self.DAY))
 
+    def test_stress_three_hour_runs_never_duplicate_reviews_or_cheat_decay(self):
+        # Simulates GitHub's real contributionsCollection(from, to), which expands both endpoints to whole UTC days.
+        # Over 20 days of 3-hour runs (including idle days right after active review days), every review must be
+        # counted once and only once, and yesterday's reviews must never leak into today to prevent Pet Decay.
+        import time as _time
+        rng = random.Random(303)
+        start = 20_000 * self.DAY  # exact UTC midnight
+        # Schedule reviews only on days 0, 1, 5, 12 (days 2..4, 6..11, 13..19 are 100% idle!)
+        review_times = sorted(
+            start + d * self.DAY + rng.randrange(1, self.DAY)
+            for d, n in ((0, 5), (1, 3), (5, 7), (12, 4))
+            for _ in range(n)
+        )
+        # Also include an exact boundary review sitting right on a 3-hour check timestamp!
+        review_times = sorted(review_times + [start + 3 * 3600])
+        total_reviews = len(review_times)
+
+        def fake_graphql(login, query, *variables):
+            args = dict(v.split("=", 1) for v in variables)
+            from_day = pet.stamp_time(args["from"]) // self.DAY
+            to_day = pet.stamp_time(args["to"]) // self.DAY
+            # Real GitHub behavior: ALL reviews whose UTC day falls in [from_day, to_day] (newest first), paged by 4
+            matching = [
+                _time.strftime(pet.STAMP, _time.gmtime(ts))
+                for ts in reversed(review_times)
+                if from_day <= ts // self.DAY <= to_day
+            ]
+            offset = int(args["after"]) if "after" in args else 0
+            chunk = matching[offset:offset + 4]
+            more = offset + 4 < len(matching)
+            return {
+                "contributionsCollection": {
+                    "pullRequestReviewContributions": {
+                        "pageInfo": {"hasNextPage": more, "endCursor": str(offset + 4) if more else None},
+                        "nodes": [{"occurredAt": s} for s in chunk],
+                    }
+                }
+            }
+
+        counted = 0
+        checked = _time.strftime(pet.STAMP, _time.gmtime(start))
+        active_review_days = set()
+        with patch.object(pa, "graphql_user", side_effect=fake_graphql):
+            for step in range(1, 20 * 8 + 1):  # 3-hour runs for 20 full days
+                now = start + step * 3 * 3600
+                until = _time.strftime(pet.STAMP, _time.gmtime(now))
+                got = pet.reviews_since("wikiepeidia", checked, until)
+                self.assertIsNotNone(got)
+                counted += got
+                if got:
+                    active_review_days.add(((now - 1) - start) // self.DAY)
+                checked = until
+        self.assertEqual(counted, total_reviews)
+        # Reviews only happened on days 0, 1, 5, 12 — idle days (like day 2 right after day 1) must stay 0!
+        self.assertEqual(active_review_days, {0, 1, 5, 12})
+
 
 if __name__ == "__main__":
     unittest.main()

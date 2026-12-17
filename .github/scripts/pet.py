@@ -320,8 +320,14 @@ def fetch_stats(login, full=True):
 
 
 REVIEWS = 3  # index of reviews in the counts: GitHub only reports the past year's, a rolling window
-SINCE_QUERY = """query($login:String!, $from:DateTime!, $to:DateTime!) { user(login:$login) {
-  contributionsCollection(from: $from, to: $to) { totalPullRequestReviewContributions } } }"""
+SINCE_QUERY = """query($login:String!, $from:DateTime!, $to:DateTime!, $after:String) { user(login:$login) {
+  contributionsCollection(from: $from, to: $to) {
+    pullRequestReviewContributions(first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { occurredAt }
+    }
+  } } }"""
+REVIEW_PAGES = 20  # up to 2,000 PR reviews in a single check window
 
 
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
@@ -336,11 +342,28 @@ def stamp_time(iso):
 
 
 def reviews_since(login, iso, until):
-    """Reviews made between two ISO times, or None if GitHub won't say. Without an explicit `to` GitHub
-    quietly counts a year from `from`, so a stale `from` would read 0 instead of failing."""
+    """Reviews strictly inside the half-open (iso, until] window, or None if GitHub won't say.
+    GitHub's contributionsCollection ignores time-of-day and expands both endpoints to whole UTC days,
+    so filtering each node's exact occurredAt prevents frequent runs from double-counting the same day's
+    reviews or leaking yesterday's reviews across midnight into Pet Decay."""
+    start, end = stamp_time(iso), stamp_time(until)
+    if start == -math.inf or end == -math.inf:
+        return None
+    if end <= start:
+        return 0
     try:
-        return int(pa.graphql_user(login, SINCE_QUERY, f"from={iso}", f"to={until}")["contributionsCollection"]
-                   ["totalPullRequestReviewContributions"])
+        total, after = 0, None
+        for _ in range(REVIEW_PAGES):
+            variables = [f"from={iso}", f"to={until}"] + ([f"after={after}"] if after else [])
+            conn = pa.graphql_user(login, SINCE_QUERY, *variables)["contributionsCollection"]["pullRequestReviewContributions"]
+            for node in conn["nodes"]:
+                if node and start < stamp_time(node.get("occurredAt")) <= end:
+                    total += 1
+            page_info = conn.get("pageInfo") or {}
+            if not page_info.get("hasNextPage") or not page_info.get("endCursor"):
+                break
+            after = page_info["endCursor"]
+        return total
     except Exception as error:
         print(f"::warning::Couldn't count @{login}'s new reviews ({type(error).__name__}).")
         return None
@@ -662,6 +685,8 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since, now=None)
         # Past a year GitHub can't answer for that window any more, so fall back to the totals and move on.
         if checked and state.get("seen") and new_reviews is None and now - stamp_time(checked) < 360 * 86400:
             new_reviews, stamp = 0, checked
+        elif checked and stamp_time(checked) > now:
+            stamp = checked  # minor clock skew must never rewind the review checkpoint
         state.update(owner=owner, rank=mine[0], score=mine[1], checked=stamp)
         grown = grow(state, mine[2], mine[1], new_reviews, now=now)
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
