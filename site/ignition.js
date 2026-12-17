@@ -88,7 +88,7 @@ export function ignite(image, svg, { cells = [], ladders, giants = [], delay = 0
     if (top) rolls.push([top.firstChild, NUMBER, 1]);  // "Top 49.5%" runs down, because lower is better
     const needle = card.querySelector(".pointer");
     if (needle) sweep(needle);
-    for (const bar of card.querySelectorAll('.bar-fill, .track + rect[fill]:not([fill="none"]), .meter')) {
+    for (const bar of card.querySelectorAll('.bar-fill, .track + rect[fill]:not([fill="none"]), .meter, .decay-fill')) {
       // From the bar's own left end: the pet's is a group, and its shimmer reaches further left
       bar.style.transformOrigin = `${(bar.querySelector("rect") ?? bar).getAttribute("x")}px 0`;
       bar.animate({ transform: ["scaleX(0)", "none"] }, { duration: LENGTH, delay, fill: "backwards", easing: "cubic-bezier(.2, .8, .2, 1)" });

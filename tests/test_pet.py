@@ -120,13 +120,18 @@ class TestPet(unittest.TestCase):
     def test_stress_thousands_of_visits(self):
         import random
         rng = random.Random(7)
-        state, last_level = new_pet(), 0
+        state, last_level, expected_xp = new_pet(), 0, 0
         for i in range(5000):
             action = rng.choice(["feed", "play", "pat", "FEED"[:rng.randint(0, 4)]])
+            before_lv = pet.level(state["xp"])
+            dec_before = pet.current_decay(state, i * 60)
             pet.apply(state, f"user{rng.randrange(50)}", action, i * 60)
+            if action in pet.VISIT_XP:
+                expected_xp += pet.gain(pet.VISIT_XP[action], 1, before_lv, dec_before)
             self.assertGreaterEqual(pet.level(state["xp"]), last_level)
             last_level = pet.level(state["xp"])
-        self.assertEqual(state["xp"], 10 * state["feeds"] + 5 * state["plays"])
+        self.assertEqual(state["xp"], expected_xp)
+        self.assertEqual(state["decay"], -3)  # 5000 * 60s spans 4 UTC days -> ×1.3 boost
         self.assertEqual(len(state["recent"]), 10)
         for xp in (0, 9, 10, state["xp"], 10**12, 10**100, 10**700, 10**7000):
             state["xp"] = xp
@@ -199,10 +204,58 @@ class TestRankXP(unittest.TestCase):
         fresh = new_pet()
         self.assertEqual(pet.grow(fresh, counts, 100, new_reviews=50), before)
         self.assertEqual(pet.grow(new_pet(), counts, 100, new_reviews=-3), before)  # junk can't subtract XP
-        with patch.object(pa, "graphql_user", return_value={"contributionsCollection": {"totalPullRequestReviewContributions": 9}}) as q:
-            self.assertEqual(pet.reviews_since("me", "2026-12-14T00:00:00Z", "2026-12-14T06:00:00Z"), 9)
+        review_page = lambda stamps, more=False, cursor=None: {  # noqa: E731
+            "contributionsCollection": {
+                "pullRequestReviewContributions": {
+                    "pageInfo": {"hasNextPage": more, "endCursor": cursor},
+                    "nodes": [{"occurredAt": t} for t in stamps],
+                }
+            }
+        }
+        # GitHub's contributionsCollection returns whole UTC days regardless of from/to hours; reviews_since
+        # must count only reviews strictly inside the half-open (from, to] window so 2h/3h runs never double-count.
+        all_day = [
+            "2026-12-14T00:00:00Z",  # exact `from` boundary: already counted in the previous window
+            "2026-12-14T02:55:40Z",
+            "2026-12-14T03:09:04Z",
+            "2026-12-14T06:00:00Z",  # exact `to` boundary: belongs to this window
+            "2026-12-14T09:30:00Z",  # later the same day: belongs to a later window
+        ]
+        with patch.object(pa, "graphql_user", return_value=review_page(all_day)) as q:
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T00:00:00Z", "2026-12-14T06:00:00Z"), 3)
             self.assertIn("from=2026-12-14T00:00:00Z", q.call_args.args)
             self.assertIn("to=2026-12-14T06:00:00Z", q.call_args.args)
+        # Subsequent windows on the same day and crossing midnight into the next day never re-count those reviews
+        with patch.object(pa, "graphql_user", return_value=review_page(all_day)):
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T06:00:00Z", "2026-12-14T12:00:00Z"), 1)
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T12:00:00Z", "2026-12-14T18:00:00Z"), 0)
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T21:00:00Z", "2026-12-15T00:15:00Z"), 0)
+        # Pagination across >100 reviews collects every page; an outage on page 2 returns None (no partial count)
+        pages = [
+            review_page(["2026-12-14T04:00:00Z", "2026-12-14T03:00:00Z"], more=True, cursor="c1"),
+            review_page(["2026-12-14T02:00:00Z", "2026-12-13T23:59:59Z"], more=False, cursor=None),
+        ]
+        with patch.object(pa, "graphql_user", side_effect=pages) as q:
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T00:00:00Z", "2026-12-14T06:00:00Z"), 3)
+            self.assertEqual(q.call_count, 2)
+            self.assertIn("after=c1", q.call_args_list[1].args)
+        with patch.object(pa, "graphql_user", side_effect=[pages[0], RuntimeError("502")]):
+            self.assertIsNone(pet.reviews_since("me", "2026-12-14T00:00:00Z", "2026-12-14T06:00:00Z"))
+        # A retry can cover more than 2,000 reviews. A broken cursor must leave the whole window unpaid.
+        stamp = "2026-12-14T04:00:00Z"
+        many = [review_page([stamp] * 100, True, f"page{i}") for i in range(20)] + [review_page([stamp])]
+        with patch.object(pa, "graphql_user", side_effect=many):
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T00:00:00Z", stamp), 2001)
+        for cursor in (None, "c1"):
+            days = {}
+            with patch.object(pa, "graphql_user", side_effect=[pages[0], review_page([stamp], True, cursor)]) as query:
+                self.assertIsNone(pet.reviews_since("me", "2026-12-14T00:00:00Z", stamp, by_day=days))
+                self.assertEqual(query.call_count, 2)
+                self.assertEqual(days, {})
+        # Backward or zero-width window returns 0 without touching the API
+        with patch.object(pa, "graphql_user", side_effect=AssertionError("must not query")):
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T06:00:00Z", "2026-12-14T06:00:00Z"), 0)
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T07:00:00Z", "2026-12-14T06:00:00Z"), 0)
         # A gap over a year, an outage, a missing user: None, so grow falls back to the totals
         for failure in (RuntimeError("from and to must be within a year"), TypeError("NoneType")):
             with patch.object(pa, "graphql_user", side_effect=failure):
@@ -235,7 +288,7 @@ class TestRankXP(unittest.TestCase):
         self.assertEqual(asked, [("wikiepeidia", first["checked"])])
         self.assertEqual(second["xp"] - first["xp"], int(7 * 3 * pet.stats_multiplier(owner)))
 
-    def run_owner(self, saved, stats, since):
+    def run_owner(self, saved, stats, since=None, *, now=None, issues=()):
         cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
             os.chdir(tmp)
@@ -243,10 +296,30 @@ class TestRankXP(unittest.TestCase):
                 with patch.object(pet.subprocess, "run") as run:
                     run.return_value.returncode = 0 if saved else 1
                     run.return_value.stdout = json.dumps(saved or {}).encode()
-                    pet.main(stats=stats, since=since)
+                    Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+                    pet.main(stats=stats, since=since, now=now)
                 return json.loads(Path("images/pet.json").read_text(encoding="utf8"))
             finally:
                 os.chdir(cwd)
+
+    def test_delayed_reviews_and_visits_recover_once_per_event_day(self):
+        checked = "2026-12-13T23:00:00Z"
+        now = pet.stamp_time("2026-12-17T00:15:00Z")
+        counts = [0, 0, 0, 3, 0, 0]
+        saved = dict(new_pet(), seen=counts, checked=checked, decay=10, active_day=pet.utc_day(pet.stamp_time(checked)))
+        stamps = ["2026-12-16T23:58:00Z", "2026-12-16T12:00:00Z", "2026-12-14T23:59:00Z"]
+        page = {"pageInfo": {"hasNextPage": False}, "nodes": [{"occurredAt": stamp} for stamp in stamps]}
+        issues = [{"number": 1, "author": {"login": "cat"}, "title": "pet: play", "createdAt": "2026-12-15T00:01:00Z"}]
+        with patch.object(pa, "graphql_user", return_value={"contributionsCollection": {"pullRequestReviewContributions": page}}):
+            result = self.run_owner(saved, lambda login, **kw: stats("C", 100, counts), now=now, issues=issues)
+        self.assertEqual(result["decay"], 7)
+        self.assertEqual(result["active_day"], pet.utc_day(now) - 1)
+        self.assertEqual(result["recent"][0][2], pet.stamp_time(issues[0]["createdAt"]))
+
+    def test_legacy_play_starts_decay_but_a_new_pet_waits(self):
+        for plays, day in ((1, 20000), (0, None)):
+            result = self.run_owner(dict(new_pet(), plays=plays), lambda login: None, now=20000 * pet.DAY)
+            self.assertEqual(result["active_day"], day)
 
     def test_failed_review_lookup_keeps_the_checkpoint_for_a_retry(self):
         owner = (500, 10, 10, 30, 5, 1)
@@ -626,7 +699,7 @@ class TestRankXP(unittest.TestCase):
         svg = pet.render(state, 0)
         self.assertIn('<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; '
                       "visitors bring their own rank<", svg)
-        for y in (86, 106, pet.TILES_Y + 17, pet.TILES_Y + 37, pet.TILES_Y + 68):
+        for y in (86, 106, pet.TILES_Y + 17, pet.TILES_Y + 37, pet.DECAY_Y + 19, pet.GROWS_Y):
             self.assertNotRegex(svg, rf'y="{y}" textLength')  # fits at full size, nothing crushed
         self.assertNotIn("per commit, PR, star", svg)
         self.assertNotIn("rank B =", svg)  # the multiplier moves with every stat; the grade alone misleads
@@ -1106,7 +1179,7 @@ class TestLevelBonus(unittest.TestCase):
         crowd = [[f"a-very-long-visitor-name-{i}", ("feed", "play")[i % 2], 0, 1 + i % 5] for i in range(10)]
         cases = [(0, 0, ()), (69, 1, crowd[:1]), (1_846_901, 1, crowd[:2]), (10**20, 10**9, crowd),
                  (10**99384, 10**30, crowd), (10**10**6, 10**10**6, crowd)]
-        px = {38: 18, 62: 15, 106: 12, pet.TILES_Y + 17: 11, pet.TILES_Y + 37: 16}
+        px = {38: 18, 62: 15, 106: 12, pet.TILES_Y + 17: 11, pet.TILES_Y + 37: 16, pet.DECAY_Y + 19: 14}
         for xp, count, recent in cases:
             with self.subTest(xp=f"10^{len(str(xp)) - 1}"):
                 svg = pet.render(dict(new_pet(), xp=xp, feeds=count, plays=count, owner="wikiepeidia", score=1e-9,
@@ -1124,7 +1197,10 @@ class TestLevelBonus(unittest.TestCase):
                         room = min(x - 20 + 120, 614) - x
                     else:
                         text, size = re.sub("<[^>]+>", "", inner), px.get(y, 13)
-                        room = (x + pet.TILE_W - 20 if x in tiles else 614 if x in (26, 440) else 618) - x
+                        if y == pet.DECAY_Y + 19:
+                            room = (pet.DECAY_WIDTH - 28) // 2  # label and status can each use half
+                        else:
+                            room = (x + pet.TILE_W - 20 if x in tiles else 614 if x in (26, 440) else 618) - x
                     text = text.replace("&#x27;", "'").replace("&amp;", "&")
                     fit = re.search(r'textLength="(\d+)"', attrs)
                     with self.subTest(text=text[:40]):
@@ -1139,6 +1215,377 @@ class TestLevelBonus(unittest.TestCase):
         for digits in (899, 905, 99_384, 10**6):
             with self.subTest(digits=digits):
                 self.assertAlmostEqual(float(pet.stats_multiplier([10**digits] + [0] * 5)), digits, delta=1)
+
+
+class TestPetDecay(unittest.TestCase):
+    """Pet decay & boost: -0.1 XP multiplier per idle UTC day (×1.0 down to ×0.0), +0.1 per active UTC day (×1.1+ boost)."""
+
+    DAY = 86400
+
+    def test_idle_days_reduce_multiplier_by_one_tenth_per_day_down_to_zero(self):
+        day0 = 20_000 * self.DAY + 12 * 3600
+        state = new_pet()
+        pet.apply(state, "alice", "feed", day0)
+        self.assertEqual(pet.current_decay(state, day0), 0)
+        self.assertEqual(pet.decay_text(0), "×1.0")
+        # Next UTC day (day 1) is still in progress: no completed idle day yet
+        self.assertEqual(pet.current_decay(state, day0 + self.DAY), 0)
+        # AFK 1 full day (day 1 missed) -> on day 2 multiplier is ×0.9
+        self.assertEqual(pet.current_decay(state, day0 + 2 * self.DAY), 1)
+        self.assertEqual(pet.decay_text(1), "×0.9")
+        # AFK 3 full days -> on day 4 multiplier is ×0.7
+        self.assertEqual(pet.current_decay(state, day0 + 4 * self.DAY), 3)
+        self.assertEqual(pet.decay_text(3), "×0.7")
+        # AFK 10+ full days -> capped at ×0.0 (dormant), never negative
+        self.assertEqual(pet.current_decay(state, day0 + 11 * self.DAY), 10)
+        self.assertEqual(pet.current_decay(state, day0 + 500 * self.DAY), 10)
+        self.assertEqual(pet.decay_text(10), "×0.0")
+
+    def test_regular_daily_activity_builds_pet_boost_by_one_tenth_per_day(self):
+        start = 20_000 * self.DAY + 3600
+        state = new_pet()
+        counts = [100, 5, 5, 5, 5, 1]
+        pet.grow(state, counts, 50, now=start)
+        self.assertEqual(pet.current_decay(state, start), 0)  # day 0 establishes ×1.0 baseline
+        for day in range(1, 15):
+            counts[0] += 1
+            now = start + day * self.DAY
+            self.assertEqual(pet.current_decay(state, now), -(day - 1))
+            gained = pet.grow(state, counts, 50, now=now)
+            self.assertGreater(gained, 0)
+            self.assertEqual(pet.current_decay(state, now), -day)
+        # 14 consecutive active days after baseline -> ×2.4 boost!
+        self.assertEqual(pet.decay_text(pet.current_decay(state, start + 14 * self.DAY)), "×2.4")
+        # Going AFK reduces boost by 0.1 per completed idle day, crossing smoothly through ×1.0 into decay
+        self.assertEqual(pet.current_decay(state, start + 19 * self.DAY), -10)  # 4 idle days -> ×2.0
+        self.assertEqual(pet.current_decay(state, start + 29 * self.DAY), 0)    # 14 idle days -> ×1.0
+        self.assertEqual(pet.current_decay(state, start + 30 * self.DAY), 1)    # 15 idle days -> ×0.9
+
+    def test_boost_milestone_colours_replies_and_wcag_contrast(self):
+        day0 = 20_000 * self.DAY
+        who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
+        state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
+                     seen=[2635, 64, 29, 60, 21, 2], decay=0, active_day=day0 // self.DAY)
+        # Active on day 1 activates boost: pays ×1.0 today, moves to ×1.1
+        r1 = pet.apply(state, "alice", "feed", day0 + self.DAY, who)
+        self.assertIn("×1.1", r1)
+        self.assertEqual(state["decay"], -1)
+        # Second visit on day 1 pays ×1.1 and notes already boosted today
+        before_xp = state["xp"]
+        r2 = pet.apply(state, "bob", "feed", day0 + self.DAY + 3600, who)
+        self.assertEqual(state["xp"] - before_xp, pet.gain(10, pet.multiplier(who[1], who[2]), pet.level(before_xp), -1))
+        self.assertIn("already boosted +0.1 today", r2)
+        self.assertEqual(state["decay"], -1)
+        # Active on day 2 pays ×1.1 and boosts to ×1.2
+        r3 = pet.apply(state, "carol", "feed", day0 + 2 * self.DAY, who)
+        self.assertIn("×1.1", r3)
+        self.assertIn("×1.2", r3)
+        self.assertEqual(state["decay"], -2)
+
+        for boost, tone, status in (
+            (1, "boost-1", "×1.1 · Boost"),
+            (5, "boost-1", "×1.5 · Boost"),
+            (10, "boost-2", "×2.0 · Boost"),
+            (40, "boost-3", "×5.0 · Boost"),
+            (90, "boost-4", "×10.0 · Boost"),
+            (990, "boost-5", "×100.0 · Boost"),
+            (10**15, "boost-6", "×100 Trillion · Boost"),
+            (10**16, "boost-6", "×1 Quadrillion · Boost"),
+            (999 * 10**304, "boost-6", "×999 Centillion · Boost"),
+            (999 * 10**3004, "boost-6", "×999 Millillion · Boost"),
+        ):
+            with self.subTest(boost=boost):
+                svg = pet.render(dict(state, decay=-boost, active_day=day0 // self.DAY), day0)
+                ET.fromstring(svg)
+                self.assertIn("Pet boost", svg)
+                self.assertNotIn("% boost", svg)
+                self.assertIn(f'class="decay-fill {tone}"', svg)
+                self.assertIn(status, svg)
+                # Every boost stage past ×1.0 renders a full-width bar
+                strip, _, _, track, fill = map(ET.fromstring, pet.decay_meter(-boost))
+                self.assertEqual(fill.get("width"), track.get("width"))
+                self.assertEqual(fill.get("class"), f"decay-fill {tone}")
+
+    def test_infinite_quadrillion_day_boost_scales_xp_and_serializes(self):
+        day0 = 20_000 * self.DAY
+        who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
+        for boost_days, expected_label in (
+            (10**15, "×100 Trillion"),
+            (10**16, "×1 Quadrillion"),
+            (999 * 10**304, "×999 Centillion"),
+            (999 * 10**3004, "×999 Millillion"),
+        ):
+            with self.subTest(boost_days=boost_days):
+                state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
+                             seen=[2635, 64, 29, 60, 21, 2], decay=-boost_days, active_day=day0 // self.DAY)
+                self.assertEqual(pet.decay_text(pet.current_decay(state, day0)), expected_label)
+                board = pet.board("B+", 47.12, state["seen"], state["xp"], decay_pct=-boost_days)
+                self.assertEqual(board["decay"], expected_label)
+                xp_before = state["xp"]
+                reply = pet.apply(state, "alice", "feed", day0 + self.DAY, who)
+                self.assertGreater(state["xp"], xp_before + boost_days)
+                self.assertEqual(state["decay"], -(boost_days + 1))
+                self.assertIn(expected_label, reply)
+                # Round-trip JSON + SVG stays valid even for Millillion-day boosts
+                reloaded = json.loads(json.dumps(state))
+                self.assertEqual(reloaded["decay"], -(boost_days + 1))
+                ET.fromstring(pet.render(reloaded, day0 + self.DAY))
+
+    def test_pre_midnight_commit_and_post_midnight_visit_credit_both_days(self):
+        # CodeRabbit finding: owner commits at 23:55 UTC (day 1), visitor feeds at 00:05 UTC (day 2),
+        # and the workflow runs at 01:00 UTC (day 2). Both UTC days must be credited in order.
+        day0 = 20_000 * self.DAY
+        saved = dict(new_pet(), xp=50_000, owner="wikiepeidia", rank="B+", score=47.12,
+                     checked=time.strftime(pet.STAMP, time.gmtime(day0 + self.DAY + 22 * 3600)),
+                     seen=[100, 5, 5, 5, 5, 1], decay=5, active_day=day0 // self.DAY)
+        day1_iso = time.strftime("%Y-%m-%d", time.gmtime(day0 + self.DAY))
+        run_now = day0 + 2 * self.DAY + 3600  # 01:00Z on day 2
+        visit_iso = time.strftime(pet.STAMP, time.gmtime(day0 + 2 * self.DAY + 300))  # 00:05Z on day 2
+        issues = [{"number": 9, "title": "pet: feed", "author": {"login": "alice"}, "createdAt": visit_iso}]
+        gql = {"contributionsCollection": {
+            "contributionCalendar": {"weeks": [{"contributionDays": [{"date": day1_iso, "contributionCount": 1}]}]},
+            "pullRequestReviewContributions": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []},
+        }}
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+                with patch.object(pet.subprocess, "run") as run, patch.object(pa, "graphql_user", return_value=gql):
+                    run.return_value.returncode, run.return_value.stdout = 0, json.dumps(saved).encode()
+                    pet.main(stats=lambda login, full=True: ("B+", 47.12, [101, 5, 5, 5, 5, 1], "full"), now=run_now)
+                out = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        # Started at decay=5 on day 0 -> day 1 commit recovered 5->4 -> day 2 visit recovered 4->3 (two recoveries!)
+        self.assertEqual(out["decay"], 3)
+        self.assertEqual(out["active_day"], day0 // self.DAY + 2)
+
+    def test_three_idle_days_scale_xp_to_70_percent_and_take_three_active_days_to_recover(self):
+        day0 = 20_000 * self.DAY
+        state = new_pet()
+        who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
+        mult = pet.multiplier(who[1], who[2])
+        pet.apply(state, "owner", "feed", day0, who)
+        # AFK 3 full days (days 1..3 missed): on day 4 decay is 3 steps (×0.7)
+        day4 = day0 + 4 * self.DAY
+        before_xp = state["xp"]
+        reply = pet.apply(state, "helper", "feed", day4, who)
+        self.assertEqual(state["xp"] - before_xp, pet.gain(10, mult, pet.level(before_xp), 3))
+        self.assertIn("×0.7", reply)
+        self.assertIn("×0.8", reply)
+        self.assertEqual(pet.current_decay(state, day4), 2)
+        # Spamming more visits on the same UTC day pays ×0.8 but does NOT recover a second +0.1
+        before_xp2 = state["xp"]
+        reply2 = pet.apply(state, "helper2", "play", day4 + 3600, who)
+        self.assertEqual(state["xp"] - before_xp2, pet.gain(5, mult, pet.level(before_xp2), 2))
+        self.assertEqual(pet.current_decay(state, day4 + 3600), 2)
+        self.assertIn("already recovered +0.1 today", reply2)
+        # Recovering the remaining 0.2 requires 2 more distinct active UTC days (3 active days total)
+        for step in range(1, 3):
+            now = day4 + step * self.DAY
+            expected_before = 2 - (step - 1)
+            self.assertEqual(pet.current_decay(state, now), expected_before)
+            pet.apply(state, f"friend{step}", "feed", now, who)
+            self.assertEqual(pet.current_decay(state, now), expected_before - 1)
+        self.assertEqual(pet.current_decay(state, day4 + 2 * self.DAY), 0)
+
+    def test_partial_recovery_then_afk_again_accumulates_accurately(self):
+        day0 = 20_000 * self.DAY
+        state = new_pet()
+        pet.apply(state, "a", "feed", day0)
+        # AFK 5 days -> ×0.5; active 2 days -> ×0.7 (decay=3)
+        pet.apply(state, "a", "feed", day0 + 6 * self.DAY)
+        pet.apply(state, "a", "feed", day0 + 7 * self.DAY)
+        self.assertEqual(pet.current_decay(state, day0 + 7 * self.DAY), 3)
+        # AFK 3 full days (days 8, 9, 10 missed) -> on day 11 decay is 3 + 3 = 6 (×0.4)
+        self.assertEqual(pet.current_decay(state, day0 + 11 * self.DAY), 6)
+
+    def test_ten_idle_days_pays_zero_xp_and_reopens_the_pet(self):
+        day0 = 20_000 * self.DAY
+        state = new_pet()
+        who = stats("S", 1.0, (5000, 100, 50, 100, 500, 100))
+        pet.apply(state, "legend", "feed", day0, who)
+        xp_before = state["xp"]
+        lv_before = pet.level(xp_before)
+        day11 = day0 + 11 * self.DAY
+        self.assertEqual(pet.current_decay(state, day11), 10)
+        # Invalid command must NOT reopen the dormant pet
+        pet.apply(state, "troll", "dance", day11, who)
+        self.assertEqual(pet.current_decay(state, day11), 10)
+        # First real visit pays strictly 0 XP (never loses XP/levels) and reopens at ×0.1
+        reply = pet.apply(state, "rescuer", "feed", day11, who)
+        self.assertEqual(state["xp"], xp_before)
+        self.assertEqual(pet.level(state["xp"]), lv_before)
+        self.assertEqual(state["feeds"], 2)
+        self.assertEqual(pet.current_decay(state, day11), 9)
+        self.assertIn("+0 XP", reply)
+        self.assertIn("reopened", reply.lower())
+        self.assertIn("×0.1", reply)
+        # A second visit later that same day gets ×0.1 XP (reopened!) and doesn't double-recover
+        reply2 = pet.apply(state, "visitor2", "feed", day11 + 7200, who)
+        self.assertGreater(state["xp"], xp_before)
+        self.assertEqual(pet.current_decay(state, day11 + 7200), 9)
+        self.assertIn("×0.1", reply2)
+
+    def test_owner_commit_also_reopens_dormant_pet_with_zero_xp(self):
+        day0 = 20_000 * self.DAY
+        state = new_pet()
+        counts = [100, 5, 5, 5, 5, 1]
+        pet.grow(state, counts, 50, now=day0)
+        xp_before = state["xp"]
+        day15 = day0 + 15 * self.DAY
+        # No new owner activity -> stays dormant
+        self.assertEqual(pet.grow(state, counts, 50, now=day15), 0)
+        self.assertEqual(pet.current_decay(state, day15), 10)
+        # One new commit -> pays 0 XP at ×0.0, reopens pet to ×0.1
+        counts[0] += 1
+        self.assertEqual(pet.grow(state, counts, 50, now=day15), 0)
+        self.assertEqual(state["xp"], xp_before)
+        self.assertEqual(pet.current_decay(state, day15), 9)
+        # Next day commit -> earns ×0.1 XP and recovers to ×0.2
+        counts[0] += 1
+        gained = pet.grow(state, counts, 50, now=day15 + self.DAY)
+        self.assertGreater(gained, 0)
+        self.assertEqual(pet.current_decay(state, day15 + self.DAY), 8)
+
+    def test_board_includes_decay_and_scales_xp_ranges(self):
+        counts = (2635, 64, 29, 60, 21, 2)
+        full = pet.board("B+", 47.12, counts, 2_331_802, decay_pct=0)
+        decayed = pet.board("B+", 47.12, counts, 2_331_802, decay_pct=3)
+        dormant = pet.board("B+", 47.12, counts, 2_331_802, decay_pct=10)
+        self.assertEqual(full["decay"], "×1.0")
+        self.assertEqual(decayed["decay"], "×0.7")
+        self.assertEqual(dormant["decay"], "×0.0")
+        self.assertEqual(dormant["feed"], "+0 to +0 XP")
+        self.assertEqual(dormant["play"], "+0 to +0 XP")
+        self.assertEqual(full["multiplier"], decayed["multiplier"])
+        low_full = int(re.sub(r"\D", "", full["feed"].split(" to ")[0]))
+        low_dec = int(re.sub(r"\D", "", decayed["feed"].split(" to ")[0]))
+        self.assertLess(low_dec, low_full)
+
+    def test_main_migrates_legacy_state_smoothly_and_is_idempotent_across_idle_runs(self):
+        day0 = 20_000 * self.DAY
+        legacy = {"xp": 2_331_802, "feeds": 1, "plays": 1, "last_fed": day0,
+                  "recent": [["wikiepeidia", "feed", day0, "B+"]], "owner": "wikiepeidia",
+                  "rank": "B+", "score": 47.12, "checked": "2026-12-17T09:15:26Z",
+                  "seen": [2635, 64, 29, 60, 21, 2], "answered": []}
+        same_stats = lambda login, full=True: ("B+", 47.12, [2635, 64, 29, 60, 21, 2], "full")  # noqa: E731
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with patch.object(pet.subprocess, "run") as run:
+                    run.return_value.returncode, run.return_value.stdout = 0, json.dumps(legacy).encode()
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0)
+                    migrated = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual(migrated["decay"], 0)
+                    self.assertEqual(migrated["active_day"], day0 // self.DAY)
+                    self.assertEqual(migrated["board"]["decay"], "×1.0")
+                    # Jump 4 days ahead (3 completed idle days) with no activity, run twice -> both show ×0.7, never double-decay
+                    run.return_value.stdout = json.dumps(migrated).encode()
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0 + 4 * self.DAY)
+                    idle1 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    svg1 = Path("images/pet.svg").read_text(encoding="utf8")
+                    run.return_value.stdout = json.dumps(idle1).encode()
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0 + 4 * self.DAY + 6 * 3600)
+                    idle2 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(idle1["board"]["decay"], "×0.7")
+        self.assertEqual(idle2["board"]["decay"], "×0.7")
+        self.assertIn("×0.7 · 3 days to ×1.0", svg1)
+
+    def test_decay_meter_spans_the_tiles_at_every_step(self):
+        for decay in range(pet.DECAY_MAX + 1):
+            strip, label, status, track, fill = map(ET.fromstring, pet.decay_meter(decay))
+            left, width = int(track.get("x")), int(track.get("width"))
+            self.assertEqual(left, pet.TILES_X + 10)
+            self.assertEqual(left + width, pet.TILES_X + 5 * pet.TILE_W + 4 * pet.TILE_GAP - 10)
+            self.assertEqual(label.get("x"), track.get("x"))
+            self.assertEqual(status.get("text-anchor"), "end")
+            self.assertEqual(int(status.get("x")), left + width)
+            self.assertEqual(label.get("y"), status.get("y"))
+            self.assertGreaterEqual(int(track.get("y")) - int(label.get("y")), 8)
+            self.assertLess(int(track.get("y")) + int(track.get("height")), float(strip.get("y")) + int(strip.get("height")))
+            for attr in ("x", "y", "height"):
+                self.assertEqual(fill.get(attr), track.get(attr))
+            self.assertAlmostEqual(int(fill.get("width")), width * (pet.DECAY_MAX - decay) / pet.DECAY_MAX, delta=0.5)
+
+    def test_decay_meter_renders_all_states_and_passes_wcag_contrast(self):
+        day0 = 20_000 * self.DAY
+        cases = [
+            (0, "decay-ok", "×1.0 · Full XP"),
+            (1, "decay-warn", "×0.9 · 1 day to ×1.0"),
+            (3, "decay-warn", "×0.7 · 3 days to ×1.0"),
+            (5, "decay-bad", "×0.5 · 5 days to ×1.0"),
+            (10, "decay-bad", "×0.0 · Dormant (feed to reopen)"),
+        ]
+        for idle_days, tone, text in cases:
+            with self.subTest(idle_days=idle_days):
+                state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
+                             seen=[2635, 64, 29, 60, 21, 2], decay=0, active_day=day0 // self.DAY)
+                now = day0 + (idle_days + 1 if idle_days else 0) * self.DAY
+                svg = pet.render(state, now)
+                ET.fromstring(svg)
+                self.assertIn("Pet decay", svg)
+                self.assertIn(f'class="decay-fill {tone}"', svg)
+                self.assertIn(text, svg)
+
+        def contrast(a, b):
+            def lum(c):
+                rgb = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+                rgb = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
+                return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+            hi, lo = sorted((lum(a), lum(b)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+
+        light_css, dark_css = pet.STYLE.split("@media (prefers-color-scheme: dark)")
+        for cls in ("decay-ok", "decay-warn", "decay-bad", "boost-1", "boost-2", "boost-3", "boost-4", "boost-5", "boost-6"):
+            light_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", light_css)[1]
+            dark_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", dark_css)[1]
+            self.assertGreaterEqual(contrast(light_fg, "#f6f8fa"), 4.5, cls)
+            self.assertGreaterEqual(contrast(dark_fg, "#161b22"), 4.5, cls)
+
+    def test_same_day_late_commit_does_not_falsely_credit_next_utc_day(self):
+        day10 = 20_000
+        day11 = day10 + 1
+        checked = time.strftime(pet.STAMP, time.gmtime(day10 * self.DAY + 21 * 3600))
+        run_now = day11 * self.DAY + 300
+        cal10 = time.strftime("%Y-%m-%d", time.gmtime(day10 * self.DAY))
+        cal11 = time.strftime("%Y-%m-%d", time.gmtime(day11 * self.DAY))
+        seed = {
+            "xp": 1000, "feeds": 1, "plays": 0, "last_fed": day10 * self.DAY, "recent": [],
+            "owner": "wikiepeidia", "rank": "B", "score": 50.0,
+            "seen": [10, 0, 0, 0, 0, 0], "checked": checked,
+            "decay": 0, "active_day": day10, "answered": [],
+        }
+        gql_response = {
+            "contributionsCollection": {
+                "contributionCalendar": {"weeks": [{"contributionDays": [
+                    {"date": cal10, "contributionCount": 2},
+                    {"date": cal11, "contributionCount": 0},
+                ]}]},
+                "pullRequestReviewContributions": {
+                    "pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [],
+                },
+            }
+        }
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with patch.object(pet.subprocess, "run") as run, \
+                     patch.object(pet.pa, "graphql_user", return_value=gql_response):
+                    run.return_value.returncode, run.return_value.stdout = 0, json.dumps(seed).encode()
+                    pet.main(stats=lambda login, full=True: ("B", 50.0, [11, 0, 0, 0, 0, 0], "full"), now=run_now)
+                    saved = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        self.assertGreater(saved["xp"], seed["xp"])
+        self.assertEqual(saved["decay"], 0)
+        self.assertEqual(saved["active_day"], day10)
+
 
 if __name__ == "__main__":
     unittest.main()

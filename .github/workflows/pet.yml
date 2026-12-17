@@ -65,7 +65,7 @@ jobs:
           if git ls-remote --exit-code --heads origin pet-output >/dev/null; then
             git fetch --depth=1 origin +refs/heads/pet-output:refs/remotes/origin/pet-output
           fi
-          gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title,author > pet-issues.json
+          gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title,author,createdAt > pet-issues.json
 
       - name: Update pet
         if: steps.gate.outputs.should_run == 'true'
