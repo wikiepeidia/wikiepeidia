@@ -70,7 +70,9 @@ CONFUSED = ("🤔 The pet tilts its head.", "🙃 The pet sniffs your issue, sne
             "😹 The pet laughed so hard it forgot what it was doing.", "🦗 *cricket noises*")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
 DAY = 86400
-DECAY_MAX = 100  # 1% off the XP multiplier per idle UTC day (×1.00 down to ×0.00), +1% per active UTC day
+DECAY_MAX = 100  # 1% off the XP multiplier per idle UTC day (×1.00 down to ×0.00), +1% per active UTC day (×1.01+ boost)
+DECAY_MIN = -10**9  # effectively uncapped boost while keeping corrupt inputs bounded
+BOOST_MILESTONES = ((100, "boost-4"), (50, "boost-3"), (25, "boost-2"), (1, "boost-1"))  # +100%, +50%, +25%, +1%
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "decay": 0, "active_day": None}
 # The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
 BAR_FX = {"gradient": 3, "gloss": 10, "shimmer": 100, "glow": 10**4, "pulse": 10**7, "rainbow": 10**12}
@@ -101,6 +103,10 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .decay-ok { fill: #1a7f37 }
 .decay-warn { fill: #8a5700 }
 .decay-bad { fill: #cf222e }
+.boost-1 { fill: #0550ae }
+.boost-2 { fill: #6639ba }
+.boost-3 { fill: #a40e68 }
+.boost-4 { fill: #9a3412 }
 .decay-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
 .key { fill: #59636e; font-size: 11px }
 .value { font-weight: 600; font-size: 16px }
@@ -124,6 +130,10 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .decay-ok { fill: #3fb950 }
   .decay-warn { fill: #e3b341 }
   .decay-bad { fill: #ff7b72 }
+  .boost-1 { fill: #58a6ff }
+  .boost-2 { fill: #bc8cff }
+  .boost-3 { fill: #ff7eb6 }
+  .boost-4 { fill: #fbbf24 }
   .key { fill: #9198a1 }
 }
 """
@@ -227,7 +237,7 @@ def utc_day(now):
 
 def _clean_decay(value):
     try:
-        return min(DECAY_MAX, max(0, int(value or 0)))
+        return min(DECAY_MAX, max(DECAY_MIN, int(value or 0)))
     except (TypeError, ValueError, OverflowError):
         return 0
 
@@ -242,8 +252,8 @@ def _clean_day(value):
 
 
 def current_decay(state, now=None):
-    """Idle decay in percentage points (0..100): 0 is full XP (×1.00), 100 is dormant (×0.00).
-    Every completed UTC day after `active_day` with no activity adds 1%."""
+    """Activity offset in percentage points: 100 is dormant (×0.00), 0 is full XP (×1.00), negative is Pet Boost (×1.01+).
+    Every completed UTC day after `active_day` with no activity adds 1% decay."""
     base = _clean_decay(state.get("decay"))
     last = _clean_day(state.get("active_day"))
     if last is None or now is None:
@@ -256,13 +266,17 @@ def current_decay(state, now=None):
 
 
 def decay_text(decay_pct):
-    """Exact decay multiplier text from ×1.00 down to ×0.00."""
-    whole, frac = divmod(DECAY_MAX - _clean_decay(decay_pct), DECAY_MAX)
-    return f"×{whole}.{frac:02d}"
+    """Exact activity multiplier text: ×0.00..×1.00 (decay) and ×1.01+ (boost)."""
+    factor = DECAY_MAX - _clean_decay(decay_pct)
+    whole, frac = divmod(factor, DECAY_MAX)
+    if whole >= 1_000_000:
+        return f"×{number(whole)}"
+    return f"×{whole:,}.{frac:02d}"
 
 
 def record_activity(state, now):
-    """Settle completed idle days up to `now`, then recover 1% (at most once per UTC day).
+    """Settle completed idle days up to `now`, then step +1% (recovering decay and continuing into Pet Boost ×1.01+,
+    at most once per UTC day). A brand-new pet's first active day establishes the ×1.00 baseline.
     Returns (decay_before, decay_after)."""
     before = current_decay(state, now)
     if now is None:
@@ -274,7 +288,7 @@ def record_activity(state, now):
     last = _clean_day(state.get("active_day"))
     if last is not None and today <= last:
         return before, before
-    after = max(0, before - 1)
+    after = 0 if last is None and before == 0 else max(DECAY_MIN, before - 1)
     state["decay"] = after
     state["active_day"] = today
     return before, after
@@ -320,6 +334,7 @@ def fetch_stats(login, full=True):
 REVIEWS = 3  # index of reviews in the counts: GitHub only reports the past year's, a rolling window
 SINCE_QUERY = """query($login:String!, $from:DateTime!, $to:DateTime!, $after:String) { user(login:$login) {
   contributionsCollection(from: $from, to: $to) {
+    contributionCalendar { weeks { contributionDays { date contributionCount } } }
     pullRequestReviewContributions(first: 100, after: $after) {
       pageInfo { hasNextPage endCursor }
       nodes { occurredAt }
@@ -338,21 +353,40 @@ def stamp_time(iso):
         return -math.inf
 
 
-def reviews_since(login, iso, until, *, by_day=None):
+def _calendar_days(calendar_data, start_day, end_day):
+    out = set()
+    for week in (calendar_data or {}).get("weeks") or ():
+        for entry in week.get("contributionDays") or ():
+            if (entry.get("contributionCount") or 0) > 0:
+                try:
+                    day = calendar.timegm(time.strptime(entry["date"], "%Y-%m-%d")) // DAY
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if start_day <= day <= end_day:
+                    out.add(day)
+    return out
+
+
+def reviews_since(login, iso, until, *, by_day=None, active_days=None):
     """Reviews strictly inside the half-open (iso, until] window, or None if GitHub won't say.
     GitHub's contributionsCollection ignores time-of-day and expands both endpoints to whole UTC days,
     so filtering each node's exact occurredAt prevents frequent runs from double-counting the same day's
-    reviews or leaking yesterday's reviews across midnight into Pet Decay."""
+    reviews or leaking yesterday's reviews across midnight into Pet Decay. When `active_days` is given,
+    also records UTC days in [iso, until] that had calendar contributions so pre-midnight commits are
+    credited to their real UTC day."""
     start, end = stamp_time(iso), stamp_time(until)
     if start == -math.inf or end == -math.inf:
         return None
     if end <= start:
         return 0
     try:
-        days, cursors, after = {}, set(), None
+        days, cal_days, cursors, after = {}, set(), set(), None
         while True:
             variables = [f"from={iso}", f"to={until}"] + ([f"after={after}"] if after else [])
-            conn = pa.graphql_user(login, SINCE_QUERY, *variables)["contributionsCollection"]["pullRequestReviewContributions"]
+            coll = pa.graphql_user(login, SINCE_QUERY, *variables)["contributionsCollection"]
+            if after is None and active_days is not None:
+                cal_days = _calendar_days(coll.get("contributionCalendar"), utc_day(start), utc_day(end))
+            conn = coll["pullRequestReviewContributions"]
             for node in conn["nodes"]:
                 stamp = stamp_time(node.get("occurredAt")) if node else -math.inf
                 if start < stamp <= end:
@@ -362,6 +396,8 @@ def reviews_since(login, iso, until, *, by_day=None):
             if page_info["hasNextPage"] is False:
                 if by_day is not None:
                     by_day.update(days)  # only publish a complete window
+                if active_days is not None:
+                    active_days.update(cal_days)
                 return sum(days.values())
             after = page_info.get("endCursor")
             if not after or after in cursors:
@@ -474,6 +510,12 @@ def apply(state, user, action, now, stats=None):
         reply += f" ⏳ Activity decay scaled this to {decay_text(decay_before)}, and your visit restored +1% to {decay_text(decay_after)}."
     elif decay_before > 0:
         reply += f" ⏳ Activity decay scaled this to {decay_text(decay_before)} (already recovered +1% today)."
+    elif decay_before == 0 and decay_after < 0:
+        reply += f" ⚡ Daily streak boost activated! Next active day starts at {decay_text(decay_after)} (+1% per active day)."
+    elif decay_before < 0 and decay_after < decay_before:
+        reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)}, and your visit raised it +1% to {decay_text(decay_after)}!"
+    elif decay_before < 0:
+        reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)} (already boosted +1% today)."
     reply += f" The pet is now level {number(lv)} {emoji} {name}."
     if lv > before:
         reply += " ⬆️ LEVEL UP!"
@@ -585,23 +627,32 @@ VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the rows 
 
 
 def decay_meter(decay_pct):
-    """Horizontal pet-decay bar showing the current activity multiplier (×1.00 down to ×0.00)."""
+    """Horizontal activity bar showing Pet decay (×0.00..×1.00) and Pet boost (×1.01+ with milestone colours)."""
     dec = _clean_decay(decay_pct)
-    tone = "decay-ok" if dec == 0 else "decay-warn" if dec <= 30 else "decay-bad"
     left = TILES_X + 10
     track = DECAY_WIDTH - 20
-    bar_w = round(track * (DECAY_MAX - dec) / DECAY_MAX)
-    if dec == 0:
-        status = "×1.00 · Full XP"
-    elif dec == DECAY_MAX:
-        status = "×0.00 · Dormant (feed to reopen)"
-    elif dec == 1:
-        status = f"{decay_text(dec)} · 1 day to ×1.00"
+    if dec < 0:
+        boost = -dec
+        heading = "Pet boost"
+        tone = next(cls for milestone, cls in BOOST_MILESTONES if boost >= milestone)
+        goal = 25 if boost < 25 else 50 if boost < 50 else 100
+        bar_w = track if boost >= 100 else round(track * boost / goal)
+        status = f"{decay_text(dec)} · +{number(boost)}% boost"
     else:
-        status = f"{decay_text(dec)} · {dec} days to ×1.00"
+        heading = "Pet decay"
+        tone = "decay-ok" if dec == 0 else "decay-warn" if dec <= 30 else "decay-bad"
+        bar_w = round(track * (DECAY_MAX - dec) / DECAY_MAX)
+        if dec == 0:
+            status = "×1.00 · Full XP"
+        elif dec == DECAY_MAX:
+            status = "×0.00 · Dormant (feed to reopen)"
+        elif dec == 1:
+            status = f"{decay_text(dec)} · 1 day to ×1.00"
+        else:
+            status = f"{decay_text(dec)} · {dec} days to ×1.00"
     return [
         f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
-        line(left, DECAY_Y + 19, "Pet decay", "head", px=14),
+        line(left, DECAY_Y + 19, heading, "head", px=14),
         f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end">{escape(status)}</text>',
         f'<rect class="track" x="{left}" y="{DECAY_Y + 28}" width="{track}" height="8" rx="4"/>',
         f'<rect class="decay-fill {tone}" x="{left}" y="{DECAY_Y + 28}" width="{bar_w}" height="8" rx="4"/>',
@@ -685,13 +736,14 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None):
     mine = stats(owner)
     grown = 0
     today = utc_day(now)
-    reviews = {}
+    reviews, owner_days = {}, set()
+    owner_day = today
     if mine:
         checked = state.get("checked")
         stamp = time.strftime(STAMP, time.gmtime(now))
         new_reviews = None
         if checked and state.get("seen"):
-            new_reviews = since(owner, checked, stamp) if since else reviews_since(owner, checked, stamp, by_day=reviews)
+            new_reviews = since(owner, checked, stamp) if since else reviews_since(owner, checked, stamp, by_day=reviews, active_days=owner_days)
         # The lookup failed but could work next time: pay no reviews now and retry from the same checkpoint.
         # Past a year GitHub can't answer for that window any more, so fall back to the totals and move on.
         if checked and state.get("seen") and new_reviews is None and now - stamp_time(checked) < 360 * 86400:
@@ -699,11 +751,26 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None):
         elif checked and stamp_time(checked) > now:
             stamp = checked  # minor clock skew must never rewind the review checkpoint
         state.update(owner=owner, rank=mine[0], score=mine[1], checked=stamp)
-        # Only aggregate counts are available for the other stats. Credit those on the observation day.
-        reviews[today] = reviews.get(today, 0) if reviews else new_reviews
+        # Use contributionCalendar UTC dates for commit/PR/issue growth so a pre-midnight commit
+        # stays on its own UTC day instead of collapsing into or falsely boosting the next UTC day.
+        seen = state.get("seen") or [0] * len(ACTIVITY_XP)
+        cal_grew = any(mine[2][i] > seen[i] for i in (0, 1, 2))
+        social_grew = any(mine[2][i] > seen[i] for i in (4, 5))
+        last_active = _clean_day(state.get("active_day"))
+        cal_days = sorted(d for d in owner_days if d <= today)
+        new_cal_days = [d for d in cal_days if last_active is None or d > last_active]
+        if cal_grew and new_cal_days:
+            owner_day = new_cal_days[0]
+            for extra_day in new_cal_days[1:]:
+                reviews.setdefault(extra_day, 0)
+        elif cal_grew and not social_grew and cal_days:
+            owner_day = cal_days[-1]
+        if social_grew and owner_day != today:
+            reviews.setdefault(today, 0)
+        reviews[owner_day] = reviews.get(owner_day, 0) if reviews else new_reviews
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
     replies, visitors, answered = [], {}, state.get("answered", [])
-    # Merge delayed visits and review days before advancing decay to the current run.
+    # Merge delayed visits and owner/review days in chronological UTC day order.
     events = [(day, 0, None) for day in reviews]
     for issue in issues:
         created = stamp_time(issue.get("createdAt"))
@@ -711,8 +778,11 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None):
         events.append((utc_day(visited), issue["number"], (issue, visited)))
     for day, _, visit in sorted(events):
         if visit is None:
-            counts = mine[2] if day == today else state["seen"]
-            grown += grow(state, counts, mine[1], reviews[day], now=day * DAY)
+            counts = mine[2] if day == owner_day else state.get("seen") or mine[2]
+            if day == owner_day or reviews[day]:
+                grown += grow(state, counts, mine[1], reviews[day], now=day * DAY)
+            else:
+                record_activity(state, day * DAY)
             continue
         issue, visited = visit
         command = COMMAND.match(issue["title"])

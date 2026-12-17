@@ -375,7 +375,7 @@ class TestPetDecayStress(unittest.TestCase):
             now = max(0, now + jump)
             before_xp, before_lv = state["xp"], pet.level(state["xp"])
             dec_before = pet.current_decay(state, now)
-            self.assertTrue(0 <= dec_before <= 100)
+            self.assertTrue(pet.DECAY_MIN <= dec_before <= 100)
             already_active_today = state.get("active_day") is not None and (now // self.DAY) <= state["active_day"]
             kind = rng.choice(["commit", "idle", "feed", "play", "junk"])
             if kind == "commit":
@@ -386,7 +386,7 @@ class TestPetDecayStress(unittest.TestCase):
                     self.assertEqual(pet.current_decay(state, now), 99)
                 else:
                     self.assertGreaterEqual(gained, 1)
-                    expected_dec = dec_before if already_active_today else max(0, dec_before - 1)
+                    expected_dec = dec_before if already_active_today else max(pet.DECAY_MIN, dec_before - 1)
                     self.assertEqual(pet.current_decay(state, now), expected_dec)
             elif kind == "idle":
                 self.assertEqual(pet.grow(state, counts, 50.0, now=now), 0)
@@ -401,7 +401,7 @@ class TestPetDecayStress(unittest.TestCase):
                     self.assertIn("reopened", reply.lower())
                 else:
                     self.assertGreaterEqual(gained, 1)
-                    expected_dec = dec_before if already_active_today else max(0, dec_before - 1)
+                    expected_dec = dec_before if already_active_today else max(pet.DECAY_MIN, dec_before - 1)
                     self.assertEqual(pet.current_decay(state, now), expected_dec)
             else:
                 pet.apply(state, "troll", "dance", now, None)
@@ -412,13 +412,13 @@ class TestPetDecayStress(unittest.TestCase):
         ET.fromstring(pet.render(state, now))
 
     def test_stress_corrupt_decay_and_day_fields_never_crash(self):
-        odd_values = [None, -500, -1, 0, 1, 50, 100, 999, "bad", "42", 12.7, float("inf"), float("-inf"), float("nan"), 10**18]
+        odd_values = [None, -10**12, -500, -1, 0, 1, 50, 100, 999, "bad", "42", 12.7, float("inf"), float("-inf"), float("nan"), 10**18]
         for decay in odd_values:
             for active_day in (None, -10**9, 0, 20_000, 10**12, "bad", float("inf"), float("nan")):
                 state = dict(new_pet(), xp=10**40, decay=decay, active_day=active_day)
                 dec = pet.current_decay(state, 20_050 * self.DAY)
-                self.assertTrue(0 <= dec <= 100, (decay, active_day, dec))
-                self.assertRegex(pet.decay_text(dec), r"^×[01]\.\d\d$")
+                self.assertTrue(pet.DECAY_MIN <= dec <= 100, (decay, active_day, dec))
+                self.assertTrue(pet.decay_text(dec).startswith("×"))
                 ET.fromstring(pet.render(state, 20_050 * self.DAY))
 
     def test_stress_three_hour_runs_never_duplicate_reviews_or_cheat_decay(self):
