@@ -21,8 +21,8 @@ def build(target):
     for path in (*(ROOT / ".github" / "scripts" / f"{name}.py" for name in MODULES), ROOT / "site" / "preview.py"):
         shutil.copy(path, target / "py" / path.name)
     license = json.loads((ROOT / ".github" / "scripts" / "devicons.json").read_text(encoding="utf8"))["license"]
-    icons = {"license": license, **{name: pet.icon(name) for name in pet.ICONS}}
-    (target / "py" / "pet-icons.json").write_text(json.dumps(icons), encoding="utf8")
+    stages = [stage | {"icon": pet.icon(stage["name"]) or stage["icon"]} if "icon" in stage else stage for stage in pet._STAGES]
+    (target / "py" / "pet-stages.json").write_text(json.dumps({"license": license, "stages": stages}), encoding="utf8")
 
 
 if __name__ == "__main__":

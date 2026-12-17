@@ -165,15 +165,16 @@ class TestBuild(unittest.TestCase):
     def test_page_loads_the_modules_the_build_ships(self):
         with tempfile.TemporaryDirectory() as folder:
             build_site.build(folder)
-            shipped = {path.stem for path in Path(folder, "py").glob("*.py")}
-            icons = json.loads(Path(folder, "py", "pet-icons.json").read_text(encoding="utf8"))
+            shipped = {path.name for path in Path(folder, "py").iterdir()}
+            packed = json.loads(Path(folder, "py", "pet-stages.json").read_text(encoding="utf8"))
             script = Path(folder, "app.js").read_text(encoding="utf8")
             kept = set(json.loads(re.search(r"const FILES = (\[.*?\])", Path(folder, "sw.js").read_text(encoding="utf8"))[1]))
             files = {path.name for path in Path(folder).iterdir() if path.is_file()}
         self.assertEqual(set(json.loads(re.search(r"const MODULES = (\[.*?\])", script)[1])), shipped)
-        self.assertEqual(icons.pop("license").count("MIT License"), 1)
-        self.assertEqual(icons, {name: pet.icon(name) for name in pet.ICONS})
-        self.assertTrue(all(icons.values()))
+        self.assertIn("MIT License", packed["license"])
+        self.assertEqual([stage["name"] for stage in packed["stages"]], [name for _, _, name in pet.STAGES])
+        for stage in packed["stages"]:  # the page has no images/, so every picture must travel inside
+            self.assertTrue(stage.get("icon", "data:").startswith(("data:", "rank:")), stage["name"])
         self.assertEqual(kept - {"./"}, files - {"index.html", "sw.js"})  # everything is there offline
 
 

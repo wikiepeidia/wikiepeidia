@@ -51,7 +51,7 @@ class TestPet(unittest.TestCase):
         reply = pet.apply(state, "alice", "feed", 1000)
         self.assertEqual((state["xp"], state["feeds"], state["last_fed"]), (10, 1, 1000))
         self.assertIn("LEVEL UP", reply)
-        self.assertIn("evolved into a Bug", reply)
+        self.assertIn("New evolution: Bug!", reply)
 
     def test_play_gives_less_xp_and_does_not_feed(self):
         state = new_pet()
@@ -68,10 +68,10 @@ class TestPet(unittest.TestCase):
         self.assertEqual([pet.level(xp) for xp in (0, 9, 10, 39, 40, 90, 1000)], [0, 0, 1, 1, 2, 3, 10])
         self.assertEqual(pet.stage(0)[1], "Unhatched Ticket")
         self.assertEqual(pet.stage(6)[1], "Feature")
-        self.assertEqual(pet.stage(14)[1], "Legacy System")
+        self.assertEqual(pet.stage(11)[1], "Legacy System")
         self.assertEqual(pet.stage(24)[1], "Rubber Duck")
-        self.assertEqual(pet.stage(34)[1], "Monolith")
-        self.assertEqual(pet.stage(74)[1], "Slow Query")
+        self.assertEqual(pet.stage(29)[1], "Monolith")
+        self.assertEqual(pet.stage(59)[1], "Slow Query")
         self.assertEqual(pet.stage(472)[1], "Claude Code")
         self.assertEqual(pet.stage(10**303)[1], "The Infinite Loop")
         self.assertEqual(pet.stage(10**9999)[1], "Heat Death of the Universe")
@@ -290,7 +290,7 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("+100 Quadrillion XP", reply)
         self.assertIn("Your GitHub rank S (top 1.00%) and your contributions give a ×10 Quadrillion multiplier: "
                       "×10 Quadrillion for the rank, ×1.0 for the contributions.", reply)
-        self.assertIn("evolved into a Satellite Constellation", reply)
+        self.assertIn("New evolution: Satellite Constellation!", reply)
         state = new_pet()
         reply = pet.apply(state, "newbie", "play", 0, stats("C", 99.9))
         self.assertEqual(state["xp"], 5)
@@ -798,7 +798,7 @@ class TestRankXP(unittest.TestCase):
 
     def test_real_accounts_spread_across_the_realistic_stages(self):
         found = {login: pet.stage(self.owner_level(c))[1] for login, c in self.TOP_ACCOUNTS.items()}
-        expect = {"chuchoagaran": "Copy-Paste Parrot", "wikiepeidia": "Claude Code", "ruanyf": "Open Source Shark",
+        expect = {"chuchoagaran": "Copy-Paste Parrot", "wikiepeidia": "GitHub Rank B+", "ruanyf": "Open Source Shark",
                   "karpathy": "Linux Mint", "torvalds": "Rogue AGI", "yyx990803": "Dyson Sphere Datacenter",
                   "antfu": "AI Chatbot", "sindresorhus": "Omniscient Linter",
                   "kentcdodds": "AI Chatbot"}
@@ -818,8 +818,9 @@ class TestRankXP(unittest.TestCase):
             with self.subTest(name=name):
                 svg = pet.render(dict(new_pet(), xp=10 * lv * lv), 0)
                 pictures = re.findall(r'<image class="pet"[^>]* href="data:image/(svg\+xml|png);base64,([^"]+)"/>', svg)
-                self.assertEqual(len(pictures), name in pet.ICONS)
-                self.assertEqual(f">{emoji}</text>" in svg, name not in pet.ICONS)
+                source = pet.ICONS.get(name, "")
+                self.assertEqual(len(pictures), bool(source) and not source.startswith("rank:"))
+                self.assertEqual(f">{emoji}</text>" in svg, not source)
                 for kind, data in pictures:
                     data = base64.b64decode(data, validate=True)
                     self.assertLess(len(data), 20_000)
@@ -838,16 +839,27 @@ class TestRankXP(unittest.TestCase):
                 self.assertNotIn("<image", svg)
                 self.assertIn(f">{emoji}</text>", svg)
 
-    def test_icon_stages_evolve_without_an_article(self):
-        state = dict(new_pet(), xp=10 * 450 ** 2 - 1)
-        self.assertIn("It evolved into Claude Code!", pet.apply(state, "eve", "feed", 1000))
+    def test_every_readme_rank_is_a_pet(self):
+        grades = {name: source[5:] for name, source in pet.ICONS.items() if source.startswith("rank:")}
+        self.assertEqual(list(grades.values()), [*pa.RANK_THEMES, "S★"])  # in order, worst to best
+        for i, (name, grade) in enumerate(grades.items()):
+            lv = next(lv for lv, _, stage in pet.STAGES if stage == name)
+            with self.subTest(grade=grade):
+                svg = pet.render(dict(new_pet(), xp=10 * lv * lv), 0)
+                ET.fromstring(svg)
+                letter = grade.rstrip("★")
+                self.assertIn(f'<text class="pet-grade {pet.grade_class(letter)}" x="68"', svg)
+                self.assertIn(f'text-anchor="middle">{letter}</text>', svg)
+                self.assertEqual(svg.count(' opacity=".2"/>'), max(0, 8 - i))  # the grades still above it
+                self.assertEqual("★</text>" in svg, grade == "S★")
+                self.assertNotIn('class="pet"', svg)
 
     def test_no_big_gaps_between_stages_people_can_reach(self):
         # Up to 10^21 every next stage is at most 1,000x away (usually 10x), so a real pet keeps evolving
         reachable = [lv for lv, _, _ in pet.STAGES if lv <= 10**21]
         for low, high in zip(reachable[1:], reachable[2:]):
             self.assertLessEqual(high / low, 1000, (low, high))
-        self.assertEqual((len(reachable), len(pet.STAGES)), (61, 66))
+        self.assertEqual((len(reachable), len(pet.STAGES)), (85, 92))
 
     def test_stages_are_ordered_and_distinct(self):
         levels = [lv for lv, _, _ in pet.STAGES]
