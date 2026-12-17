@@ -39,6 +39,7 @@ except ImportError:
 
 COUNTS = [2560, 40, 20, 65, 12, 30]
 TODAY = date(2026, 12, 15)
+PET_NOW = pet.stamp_time(f"{TODAY}T12:00:00Z")
 DAYS = [[str(TODAY - timedelta(n)), n % 7] for n in range(400)]
 
 
@@ -152,8 +153,9 @@ class TestPreview(unittest.TestCase):
         ET.fromstring(result["card"])
         self.assertEqual(result["rank"], "C")
 
-    def test_preview_shows_pet_decay_and_reopens_dormant_pet(self):
-        today_day = pet.utc_day(time.time())
+    @patch("preview.time.time", return_value=PET_NOW)
+    def test_preview_shows_pet_decay_and_reopens_dormant_pet(self, _clock):
+        today_day = pet.utc_day(PET_NOW)
         healthy = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day}
         decayed = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 11}
         dormant = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 101}
@@ -424,7 +426,8 @@ class TestPage(unittest.TestCase):
         cls.addClassCleanup(folder.cleanup)
         build_site.build(folder.name)
         script = Path(folder.name, "app.js")  # nobody needs to sit through the page's patience for a slow GitHub
-        for real, quick in (("HISTORY_WAIT = 60_000", "HISTORY_WAIT = 6_000"), ("pauses = [500, 2500]", "pauses = [100, 500]")):
+        # Shorten retry sleeps, keeping the full deadline for browsers on busy CI workers.
+        for real, quick in (("await rest(2000)", "await rest(200)"), ("pauses = [500, 2500]", "pauses = [100, 500]")):
             source = script.read_text(encoding="utf8")
             assert real in source, real
             script.write_text(source.replace(real, quick), encoding="utf8")
@@ -1145,6 +1148,16 @@ class TestPage(unittest.TestCase):
               const root = new DOMParser().parseFromString(translateCard(card), "image/svg+xml").documentElement;
               const probe = document.body.appendChild(document.createElement("div"));
               probe.attachShadow({mode: "open"}).append(root);
+              const status = root.querySelector(".decay-status");
+              if (status) {
+                const label = status.previousElementSibling.getBoundingClientRect();
+                const value = status.getBoundingClientRect();
+                const track = status.nextElementSibling.getBoundingClientRect();
+                if (label.right + 8 > value.left || Math.max(label.bottom, value.bottom) > track.top ||
+                    Math.abs(value.right - track.right) > 1 || Math.abs(label.left - track.left) > 1) {
+                  tight.push(["Decay meter overlap or misalignment", status.textContent]);
+                }
+              }
               for (const text of root.querySelectorAll("text[textLength]")) {
                 const room = Number(text.getAttribute("textLength"));
                 text.removeAttribute("textLength");
@@ -1456,7 +1469,8 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait [5-9]:\d\d"))  # minutes, also on a slow machine: the other answer would ask for one at most
 
     def test_website_board_shows_pet_decay_and_dormant_state(self):
-        today_day = pet.utc_day(time.time())
+        today_day = pet.utc_day(PET_NOW)
+        self.page.clock.set_fixed_time(PET_NOW)
         self.github.pet_extra = {"decay": 0, "active_day": today_day - 11}
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
@@ -1464,7 +1478,9 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#notes")).to_contain_text("activity decay")
 
         self.github.pet_extra = {"decay": 0, "active_day": today_day - 101}
-        page = self.open("?user=octocat", self.new_context("vi-VN"))
+        context = self.new_context("vi-VN")
+        context.clock.set_fixed_time(PET_NOW)
+        page = self.open("?user=octocat", context)
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
         expect(page.locator("#decay")).to_have_text("×0,00")
         expect(page.locator("#feed")).to_have_text("+0 đến +0 XP")
