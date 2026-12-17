@@ -281,8 +281,9 @@ function startPython() {
   };
   alive();
   python = Promise.race([stuck, (async () => {
-    const [, , ...sources] = await Promise.all([
+    const [, , icons, ...sources] = await Promise.all([
       ...["pyodide.mjs", "pyodide.asm.mjs"].map((name) => preload(name).then(alive)),
+      fetch("py/pet-icons.json").then((response) => response.ok ? response.text() : "{}").catch(() => "{}"),  // emoji will do
       ...MODULES.map(async (name) => {
         const response = await fetch(`py/${name}.py`);
         if (!response.ok) throw new Error(`${name}.py: ${response.status}`);
@@ -296,6 +297,7 @@ function startPython() {
       : download(String(url), arrived).catch((error) => { giveUp(error); throw error; });  // Pyodide itself may stay silent about it
     const pyodide = await loadPyodide({ indexURL: PYODIDE, stdout: () => {} });
     MODULES.forEach((name, i) => pyodide.FS.writeFile(`${name}.py`, sources[i]));
+    pyodide.FS.writeFile("pet-icons.json", icons);
     return pyodide.pyimport("preview");
   })()]);
   python.catch((error) => { console.error(error); python = undefined; })  // let the next try start over

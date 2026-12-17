@@ -11,7 +11,8 @@ on:
     branches: [main]
     # pet.py imports the rank card (and through it the WakaTime archive) and the number names
     paths: [.github/workflows/pet.yml, .github/scripts/pet.py, .github/scripts/profile_activity.py,
-            .github/scripts/wakatime_archive.py, .github/scripts/infinite_number.py]
+            .github/scripts/wakatime_archive.py, .github/scripts/infinite_number.py,
+            .github/scripts/devicons.json]
 
 # Runs for ordinary issues get a group of their own, so they never bump a queued pet run
 concurrency:

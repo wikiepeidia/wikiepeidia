@@ -1,3 +1,4 @@
+import base64
 import importlib.util
 import json
 import os
@@ -67,10 +68,11 @@ class TestPet(unittest.TestCase):
         self.assertEqual([pet.level(xp) for xp in (0, 9, 10, 39, 40, 90, 1000)], [0, 0, 1, 1, 2, 3, 10])
         self.assertEqual(pet.stage(0)[1], "Unhatched Ticket")
         self.assertEqual(pet.stage(6)[1], "Feature")
-        self.assertEqual(pet.stage(24)[1], "Legacy System")
-        self.assertEqual(pet.stage(49)[1], "Monolith")
-        self.assertEqual(pet.stage(99)[1], "Slow Query")
-        self.assertEqual(pet.stage(360)[1], "Rewrite in Rust")
+        self.assertEqual(pet.stage(14)[1], "Legacy System")
+        self.assertEqual(pet.stage(24)[1], "Rubber Duck")
+        self.assertEqual(pet.stage(34)[1], "Monolith")
+        self.assertEqual(pet.stage(74)[1], "Slow Query")
+        self.assertEqual(pet.stage(472)[1], "Claude Code")
         self.assertEqual(pet.stage(10**303)[1], "The Infinite Loop")
         self.assertEqual(pet.stage(10**9999)[1], "Heat Death of the Universe")
 
@@ -796,10 +798,10 @@ class TestRankXP(unittest.TestCase):
 
     def test_real_accounts_spread_across_the_realistic_stages(self):
         found = {login: pet.stage(self.owner_level(c))[1] for login, c in self.TOP_ACCOUNTS.items()}
-        expect = {"chuchoagaran": "Known Issue", "wikiepeidia": "Rewrite in Rust", "ruanyf": "Open Source Shark",
-                  "karpathy": "Open Source Shark", "torvalds": "Rogue AGI", "yyx990803": "Dyson Sphere Datacenter",
-                  "antfu": "Multiverse Monorepo", "sindresorhus": "Omniscient Linter",
-                  "kentcdodds": "Multiverse Monorepo"}
+        expect = {"chuchoagaran": "Copy-Paste Parrot", "wikiepeidia": "Claude Code", "ruanyf": "Open Source Shark",
+                  "karpathy": "Linux Mint", "torvalds": "Rogue AGI", "yyx990803": "Dyson Sphere Datacenter",
+                  "antfu": "AI Chatbot", "sindresorhus": "Omniscient Linter",
+                  "kentcdodds": "AI Chatbot"}
         self.assertEqual(found, expect)
         # The busiest real account lands on the last realistic stage; even feeding itself 100 times on top,
         # cosmology (Black Hole of Tech Debt and up) stays out of reach
@@ -810,12 +812,42 @@ class TestRankXP(unittest.TestCase):
         self.assertLess(pet.level(xp), 10**33)
         self.assertNotIn(pet.stage(pet.level(xp))[1], {"Black Hole of Tech Debt", "Googol-Deep Recursion"})
 
+    def test_icon_stages_show_their_icon(self):
+        self.assertLessEqual(set(pet.ICONS), {name for _, _, name in pet.STAGES})
+        for lv, emoji, name in pet.STAGES:
+            with self.subTest(name=name):
+                svg = pet.render(dict(new_pet(), xp=10 * lv * lv), 0)
+                pictures = re.findall(r'<image class="pet"[^>]* href="data:image/(svg\+xml|png);base64,([^"]+)"/>', svg)
+                self.assertEqual(len(pictures), name in pet.ICONS)
+                self.assertEqual(f">{emoji}</text>" in svg, name not in pet.ICONS)
+                for kind, data in pictures:
+                    data = base64.b64decode(data, validate=True)
+                    self.assertLess(len(data), 20_000)
+                    if kind == "png":
+                        self.assertTrue(data.startswith(b"\x89PNG"))
+                        continue
+                    root = ET.fromstring(data)  # and it loads nothing, which an <img> on GitHub would block
+                    self.assertTrue(root.tag.endswith("svg") and root.get("viewBox"))
+                    links = [value for e in root.iter() for key, value in e.attrib.items() if key.endswith("href")]
+                    self.assertTrue(all(link.startswith("#") for link in links), links)
+
+    def test_missing_icon_falls_back_to_the_emoji(self):
+        with patch.dict(pet.ICONS, {"Claude Code": "deleted.svg", "Git": "devicon:gone"}):
+            for lv, emoji in ((450, "👾"), (150, "🌿")):
+                svg = pet.render(dict(new_pet(), xp=10 * lv * lv), 0)
+                self.assertNotIn("<image", svg)
+                self.assertIn(f">{emoji}</text>", svg)
+
+    def test_icon_stages_evolve_without_an_article(self):
+        state = dict(new_pet(), xp=10 * 450 ** 2 - 1)
+        self.assertIn("It evolved into Claude Code!", pet.apply(state, "eve", "feed", 1000))
+
     def test_no_big_gaps_between_stages_people_can_reach(self):
         # Up to 10^21 every next stage is at most 1,000x away (usually 10x), so a real pet keeps evolving
         reachable = [lv for lv, _, _ in pet.STAGES if lv <= 10**21]
         for low, high in zip(reachable[1:], reachable[2:]):
             self.assertLessEqual(high / low, 1000, (low, high))
-        self.assertEqual((len(reachable), len(pet.STAGES)), (23, 27))
+        self.assertEqual((len(reachable), len(pet.STAGES)), (61, 66))
 
     def test_stages_are_ordered_and_distinct(self):
         levels = [lv for lv, _, _ in pet.STAGES]
@@ -1068,9 +1100,10 @@ class TestLevelBonus(unittest.TestCase):
                 svg = pet.render(dict(new_pet(), xp=xp, feeds=count, plays=count, owner="wikiepeidia", score=1e-9,
                                       seen=[count] * 6, recent=[list(r) for r in recent]), 0)
                 ET.fromstring(svg)
-                emoji = re.search(r'<text class="pet" ([^>]*)>', svg)[1]
                 # Centred on the 26..110 left column and the title-to-progress block (y 24..110)
-                self.assertIn(f'x="{(26 + 110) // 2}" y="{(24 + 110) // 2}" text-anchor="middle" dominant-baseline="central"', emoji)
+                x, y = (26 + 110) // 2, (24 + 110) // 2
+                self.assertTrue(f'<text class="pet" x="{x}" y="{y}" text-anchor="middle" dominant-baseline="central">' in svg or
+                                f'<image class="pet" x="{x - 34}" y="{y - 34}" width="68" height="68" ' in svg)
                 tiles = [26 + 10 + i * (pet.TILE_W + pet.TILE_GAP) for i in range(5)]
                 for attrs, inner in re.findall(r'<text class="(?!pet|move)([^>]*)>(.*?)</text>', svg):
                     x, y = (int(re.search(rf'{a}="(\d+)"', attrs)[1]) for a in "xy")
@@ -1087,7 +1120,7 @@ class TestLevelBonus(unittest.TestCase):
                             self.assertLessEqual(int(fit[1]), room)
                         else:
                             self.assertIsNone(pa._fit_width(text, size, room))
-                self.assertLess(len(svg), 20_000)
+                self.assertLess(len(re.sub('href="[^"]+"', '', svg)), 20_000)  # without the stage's icon
 
     def test_stats_multiplier_survives_counts_past_decimal_range(self):
         # Decimal overflows at 10^1,000,000; past ~10^900 the log comes from the bit length instead
