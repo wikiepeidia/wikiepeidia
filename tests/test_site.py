@@ -165,11 +165,16 @@ class TestBuild(unittest.TestCase):
     def test_page_loads_the_modules_the_build_ships(self):
         with tempfile.TemporaryDirectory() as folder:
             build_site.build(folder)
-            shipped = {path.stem for path in Path(folder, "py").iterdir()}
+            shipped = {path.name for path in Path(folder, "py").iterdir()}
+            packed = json.loads(Path(folder, "py", "pet-stages.json").read_text(encoding="utf8"))
             script = Path(folder, "app.js").read_text(encoding="utf8")
             kept = set(json.loads(re.search(r"const FILES = (\[.*?\])", Path(folder, "sw.js").read_text(encoding="utf8"))[1]))
             files = {path.name for path in Path(folder).iterdir() if path.is_file()}
         self.assertEqual(set(json.loads(re.search(r"const MODULES = (\[.*?\])", script)[1])), shipped)
+        self.assertIn("MIT License", packed["license"])
+        self.assertEqual([stage["name"] for stage in packed["stages"]], [name for _, _, name in pet.STAGES])
+        for stage in packed["stages"]:  # the page has no images/, so every picture must travel inside
+            self.assertTrue(stage.get("icon", "data:").startswith(("data:", "rank:")), stage["name"])
         self.assertEqual(kept - {"./"}, files - {"index.html", "sw.js"})  # everything is there offline
 
 
@@ -1119,7 +1124,8 @@ class TestPage(unittest.TestCase):
             return [texts.filter((text) => tr(text) === text), tight];
         }"""
         # The same in that language on purpose: "+12 commits", "999 Millillion", "Top 5.0%", "Bronze", "Bug"…
-        same = re.compile(r"[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests")
+        same = re.compile(r"[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
+                          + "|".join(rf"{re.escape(name)}( · level .+)?" for name in pet.ICONS))
         for locale in ("vi-VN", "fr-FR", "zh-CN", "pt-PT"):
             with self.subTest(locale=locale):
                 page = self.open(context=self.new_context(locale))
@@ -1128,6 +1134,13 @@ class TestPage(unittest.TestCase):
                 # A bare number, or one with an idle-game name, is squeezed just as hard in English
                 own = re.compile(r"[A-Z][a-z]+illion|^[+×]?[\d.,\s]+\D{0,12}$")
                 self.assertEqual([entry for entry in tight if not own.search(entry[0])], [])
+
+    def test_pet_shows_its_icon(self):
+        self.github.xp = 10 * 450 ** 2
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        svg = self.page.evaluate("fetch(document.querySelector('#pet').src).then((response) => response.text())")
+        self.assertIn('<image class="pet"', svg)
 
     def test_pet_xp_past_javascripts_numbers(self):
         self.github.xp = 10 ** 400  # JavaScript reads this as Infinity
