@@ -35,9 +35,12 @@ def main(words):
     names = [name for name in names if not words or any(word.lower() in name.lower() for word in words)]
     if not names:
         sys.exit("No test has that in its name")
+    # The page tests take most of the time, so they go first, a few at a time; the rest fill the cores as they come free
+    page, quick = ([name for name in names if ("TestPage" in name) == wanted] for wanted in (True, False))
     cores = min(os.cpu_count() or 1, len(names))
-    with ProcessPoolExecutor(cores) as pool:  # every core gets a share of each file, so the slow browser tests are spread out
-        done = list(pool.map(run, [names[i::cores] for i in range(cores)]))
+    batches = [page[i::len(page) // 3 + 1] for i in range(len(page) // 3 + 1)] + [quick[i::cores] for i in range(cores)]
+    with ProcessPoolExecutor(cores) as pool:
+        done = list(pool.map(run, filter(None, batches)))
     slowest = sorted((spent, name) for _, _, times, _ in done for name, spent in times)[:-6:-1]
     failed = [said for *_, said in done if said]
     print("\n".join(failed), file=sys.stderr)

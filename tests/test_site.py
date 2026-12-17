@@ -401,6 +401,11 @@ class TestPage(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         build_site.build(folder.name)
+        script = Path(folder.name, "app.js")  # nobody needs to sit through the page's patience for a slow GitHub
+        for real, quick in (("HISTORY_WAIT = 60_000", "HISTORY_WAIT = 6_000"), ("pauses = [500, 2500]", "pauses = [100, 500]")):
+            source = script.read_text(encoding="utf8")
+            assert real in source, real
+            script.write_text(source.replace(real, quick), encoding="utf8")
         cls.site = folder.name
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=folder.name))
         threading.Thread(target=server.serve_forever, daemon=True).start()

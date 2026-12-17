@@ -1,4 +1,4 @@
-# Reviews run only on "@coderabbitai review" (see CLAUDE.md): it is slow and rate-limited
+# Reviews run only on "@coderabbitai review" (see AGENTS.md): it is slow and rate-limited
 reviews:
   auto_review:
     enabled: false
