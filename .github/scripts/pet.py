@@ -97,12 +97,11 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .pet-grade { font-size: 28px }
 .pet-star { font-size: 18px; fill: #f59e0b }
 .track { fill: #d1d9e0 }
-.tile { fill: #f6f8fa; stroke: #d1d9e0 }
-.decay-strip { fill: #f6f8fa; stroke: #d1d9e0 }
+.decay-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
 .decay-ok { fill: #1a7f37 }
 .decay-warn { fill: #8a5700 }
 .decay-bad { fill: #cf222e }
-.decay-status { font-weight: 600; font-size: 12px }
+.decay-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
 .key { fill: #59636e; font-size: 11px }
 .value { font-weight: 600; font-size: 16px }
 .spark { font-size: 12px }
@@ -121,8 +120,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .muted { fill: #9198a1 }
   .owner { fill: #4493f8 }
   .track { fill: #30363d }
-  .tile { fill: #161b22; stroke: #30363d }
-  .decay-strip { fill: #161b22; stroke: #30363d }
+  .decay-strip, .tile { fill: #161b22; stroke: #30363d }
   .decay-ok { fill: #3fb950 }
   .decay-warn { fill: #e3b341 }
   .decay-bad { fill: #ff7b72 }
@@ -327,7 +325,6 @@ SINCE_QUERY = """query($login:String!, $from:DateTime!, $to:DateTime!, $after:St
       nodes { occurredAt }
     }
   } } }"""
-REVIEW_PAGES = 20  # up to 2,000 PR reviews in a single check window
 
 
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
@@ -341,7 +338,7 @@ def stamp_time(iso):
         return -math.inf
 
 
-def reviews_since(login, iso, until):
+def reviews_since(login, iso, until, *, by_day=None):
     """Reviews strictly inside the half-open (iso, until] window, or None if GitHub won't say.
     GitHub's contributionsCollection ignores time-of-day and expands both endpoints to whole UTC days,
     so filtering each node's exact occurredAt prevents frequent runs from double-counting the same day's
@@ -352,18 +349,24 @@ def reviews_since(login, iso, until):
     if end <= start:
         return 0
     try:
-        total, after = 0, None
-        for _ in range(REVIEW_PAGES):
+        days, cursors, after = {}, set(), None
+        while True:
             variables = [f"from={iso}", f"to={until}"] + ([f"after={after}"] if after else [])
             conn = pa.graphql_user(login, SINCE_QUERY, *variables)["contributionsCollection"]["pullRequestReviewContributions"]
             for node in conn["nodes"]:
-                if node and start < stamp_time(node.get("occurredAt")) <= end:
-                    total += 1
-            page_info = conn.get("pageInfo") or {}
-            if not page_info.get("hasNextPage") or not page_info.get("endCursor"):
-                break
-            after = page_info["endCursor"]
-        return total
+                stamp = stamp_time(node.get("occurredAt")) if node else -math.inf
+                if start < stamp <= end:
+                    day = utc_day(stamp)
+                    days[day] = days.get(day, 0) + 1
+            page_info = conn["pageInfo"]
+            if page_info["hasNextPage"] is False:
+                if by_day is not None:
+                    by_day.update(days)  # only publish a complete window
+                return sum(days.values())
+            after = page_info.get("endCursor")
+            if not after or after in cursors:
+                return None
+            cursors.add(after)
     except Exception as error:
         print(f"::warning::Couldn't count @{login}'s new reviews ({type(error).__name__}).")
         return None
@@ -575,16 +578,19 @@ def meter(lv, done, glow):
 
 PET_X, PET_Y = 68, 67  # centre of the pet
 TILES_X, TILES_Y, TILE_W, TILE_GAP = 26, 126, 111, 8  # five stat tiles across the card, under the pet
-DECAY_Y = 179  # pet decay meter strip right below the five stat tiles
-GROWS_Y = 228  # baseline of the owner multiplier explainer line
-VISITORS_Y = 264  # baseline of the "Last N visitors" header; the rows follow 20px below
+DECAY_Y = TILES_Y + 46 + TILE_GAP
+DECAY_WIDTH = 5 * TILE_W + 4 * TILE_GAP
+GROWS_Y = DECAY_Y + 66  # 20px below the meter
+VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the rows follow 20px below
 
 
 def decay_meter(decay_pct):
     """Horizontal pet-decay bar showing the current activity multiplier (×1.00 down to ×0.00)."""
     dec = _clean_decay(decay_pct)
     tone = "decay-ok" if dec == 0 else "decay-warn" if dec <= 30 else "decay-bad"
-    bar_w = round(200 * (DECAY_MAX - dec) / DECAY_MAX)
+    left = TILES_X + 10
+    track = DECAY_WIDTH - 20
+    bar_w = round(track * (DECAY_MAX - dec) / DECAY_MAX)
     if dec == 0:
         status = "×1.00 · Full XP"
     elif dec == DECAY_MAX:
@@ -594,11 +600,11 @@ def decay_meter(decay_pct):
     else:
         status = f"{decay_text(dec)} · {dec} days to ×1.00"
     return [
-        f'<rect class="decay-strip" x="26.5" y="{DECAY_Y + .5}" width="587" height="28" rx="6"/>',
-        line(36, DECAY_Y + 18, "Pet decay", "key", width=106, px=11),
-        f'<rect class="track" x="150" y="{DECAY_Y + 10}" width="200" height="8" rx="4"/>',
-        f'<rect class="decay-fill {tone}" x="150" y="{DECAY_Y + 10}" width="{bar_w}" height="8" rx="4"/>',
-        line(362, DECAY_Y + 18, status, f"decay-status {tone}", width=242, px=12),
+        f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
+        line(left, DECAY_Y + 19, "Pet decay", "head", px=14),
+        f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end">{escape(status)}</text>',
+        f'<rect class="track" x="{left}" y="{DECAY_Y + 28}" width="{track}" height="8" rx="4"/>',
+        f'<rect class="decay-fill {tone}" x="{left}" y="{DECAY_Y + 28}" width="{bar_w}" height="8" rx="4"/>',
     ]
 
 
@@ -665,22 +671,27 @@ def render(state, now):
     ]) + "\n"
 
 
-def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since, now=None):
+def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None):
     now, started = int(time.time()) if now is None else int(now), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
     state = json.loads(json.dumps(NEW_PET))
     if blob.returncode == 0:
         state.update(json.loads(blob.stdout))
     # Smooth migration for a live pet saved before decay tracking existed: start healthy today.
-    if _clean_day(state.get("active_day")) is None and not _clean_decay(state.get("decay")) and (any(state.get("seen") or ()) or state.get("last_fed") is not None):
+    has_activity = any(state.get("seen") or ()) or state["last_fed"] is not None or state["plays"] or state["feeds"]
+    if has_activity and _clean_day(state.get("active_day")) is None and not _clean_decay(state.get("decay")):
         state["active_day"] = utc_day(now)
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
     mine = stats(owner)
     grown = 0
+    today = utc_day(now)
+    reviews = {}
     if mine:
         checked = state.get("checked")
         stamp = time.strftime(STAMP, time.gmtime(now))
-        new_reviews = since(owner, checked, stamp) if checked and state.get("seen") else None
+        new_reviews = None
+        if checked and state.get("seen"):
+            new_reviews = since(owner, checked, stamp) if since else reviews_since(owner, checked, stamp, by_day=reviews)
         # The lookup failed but could work next time: pay no reviews now and retry from the same checkpoint.
         # Past a year GitHub can't answer for that window any more, so fall back to the totals and move on.
         if checked and state.get("seen") and new_reviews is None and now - stamp_time(checked) < 360 * 86400:
@@ -688,10 +699,22 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since, now=None)
         elif checked and stamp_time(checked) > now:
             stamp = checked  # minor clock skew must never rewind the review checkpoint
         state.update(owner=owner, rank=mine[0], score=mine[1], checked=stamp)
-        grown = grow(state, mine[2], mine[1], new_reviews, now=now)
+        # Only aggregate counts are available for the other stats. Credit those on the observation day.
+        reviews[today] = reviews.get(today, 0) if reviews else new_reviews
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
     replies, visitors, answered = [], {}, state.get("answered", [])
-    for issue in sorted(issues, key=lambda issue: issue["number"]):
+    # Merge delayed visits and review days before advancing decay to the current run.
+    events = [(day, 0, None) for day in reviews]
+    for issue in issues:
+        created = stamp_time(issue.get("createdAt"))
+        visited = min(created, now) if math.isfinite(created) else now
+        events.append((utc_day(visited), issue["number"], (issue, visited)))
+    for day, _, visit in sorted(events):
+        if visit is None:
+            counts = mine[2] if day == today else state["seen"]
+            grown += grow(state, counts, mine[1], reviews[day], now=day * DAY)
+            continue
+        issue, visited = visit
         command = COMMAND.match(issue["title"])
         if command and issue["number"] in answered:  # paid on a run whose close step failed: reply, don't pay again
             replies.append([issue["number"], "This visit was already counted. Thanks for stopping by!"])
@@ -709,7 +732,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since, now=None)
                 else:
                     print(f"::warning::Out of lookup time ({spent:.0f}s); @{login} gets base XP.")
                     visitors[login] = None
-            reply = apply(state, login, action or word, now, visitors.get(login))
+            reply = apply(state, login, action or word, visited, visitors.get(login))
             # A close typo still counts: say how it was read, so nobody wonders why "fed" fed the pet
             replies.append([issue["number"], f"🤭 Reading `pet: {word}` as `pet: {action}`. {reply}" if action and word else reply])
             if action:  # only a paid visit must never be paid twice; a no is simply said again

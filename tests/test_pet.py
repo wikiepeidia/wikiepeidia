@@ -236,6 +236,17 @@ class TestRankXP(unittest.TestCase):
             self.assertIn("after=c1", q.call_args_list[1].args)
         with patch.object(pa, "graphql_user", side_effect=[pages[0], RuntimeError("502")]):
             self.assertIsNone(pet.reviews_since("me", "2026-12-14T00:00:00Z", "2026-12-14T06:00:00Z"))
+        # A retry can cover more than 2,000 reviews. A broken cursor must leave the whole window unpaid.
+        stamp = "2026-12-14T04:00:00Z"
+        many = [review_page([stamp] * 100, True, f"page{i}") for i in range(20)] + [review_page([stamp])]
+        with patch.object(pa, "graphql_user", side_effect=many):
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T00:00:00Z", stamp), 2001)
+        for cursor in (None, "c1"):
+            days = {}
+            with patch.object(pa, "graphql_user", side_effect=[pages[0], review_page([stamp], True, cursor)]) as query:
+                self.assertIsNone(pet.reviews_since("me", "2026-12-14T00:00:00Z", stamp, by_day=days))
+                self.assertEqual(query.call_count, 2)
+                self.assertEqual(days, {})
         # Backward or zero-width window returns 0 without touching the API
         with patch.object(pa, "graphql_user", side_effect=AssertionError("must not query")):
             self.assertEqual(pet.reviews_since("me", "2026-12-14T06:00:00Z", "2026-12-14T06:00:00Z"), 0)
@@ -272,7 +283,7 @@ class TestRankXP(unittest.TestCase):
         self.assertEqual(asked, [("wikiepeidia", first["checked"])])
         self.assertEqual(second["xp"] - first["xp"], int(7 * 3 * pet.stats_multiplier(owner)))
 
-    def run_owner(self, saved, stats, since):
+    def run_owner(self, saved, stats, since=None, *, now=None, issues=()):
         cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
             os.chdir(tmp)
@@ -280,10 +291,30 @@ class TestRankXP(unittest.TestCase):
                 with patch.object(pet.subprocess, "run") as run:
                     run.return_value.returncode = 0 if saved else 1
                     run.return_value.stdout = json.dumps(saved or {}).encode()
-                    pet.main(stats=stats, since=since)
+                    Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+                    pet.main(stats=stats, since=since, now=now)
                 return json.loads(Path("images/pet.json").read_text(encoding="utf8"))
             finally:
                 os.chdir(cwd)
+
+    def test_delayed_reviews_and_visits_recover_once_per_event_day(self):
+        checked = "2026-12-13T23:00:00Z"
+        now = pet.stamp_time("2026-12-17T00:15:00Z")
+        counts = [0, 0, 0, 3, 0, 0]
+        saved = dict(new_pet(), seen=counts, checked=checked, decay=10, active_day=pet.utc_day(pet.stamp_time(checked)))
+        stamps = ["2026-12-16T23:58:00Z", "2026-12-16T12:00:00Z", "2026-12-14T23:59:00Z"]
+        page = {"pageInfo": {"hasNextPage": False}, "nodes": [{"occurredAt": stamp} for stamp in stamps]}
+        issues = [{"number": 1, "author": {"login": "cat"}, "title": "pet: play", "createdAt": "2026-12-15T00:01:00Z"}]
+        with patch.object(pa, "graphql_user", return_value={"contributionsCollection": {"pullRequestReviewContributions": page}}):
+            result = self.run_owner(saved, lambda login, **kw: stats("C", 100, counts), now=now, issues=issues)
+        self.assertEqual(result["decay"], 7)
+        self.assertEqual(result["active_day"], pet.utc_day(now) - 1)
+        self.assertEqual(result["recent"][0][2], pet.stamp_time(issues[0]["createdAt"]))
+
+    def test_legacy_play_starts_decay_but_a_new_pet_waits(self):
+        for plays, day in ((1, 20000), (0, None)):
+            result = self.run_owner(dict(new_pet(), plays=plays), lambda login: None, now=20000 * pet.DAY)
+            self.assertEqual(result["active_day"], day)
 
     def test_failed_review_lookup_keeps_the_checkpoint_for_a_retry(self):
         owner = (500, 10, 10, 30, 5, 1)
@@ -663,7 +694,7 @@ class TestRankXP(unittest.TestCase):
         svg = pet.render(state, 0)
         self.assertIn('<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; '
                       "visitors bring their own rank<", svg)
-        for y in (86, 106, pet.TILES_Y + 17, pet.TILES_Y + 37, pet.DECAY_Y + 18, pet.GROWS_Y):
+        for y in (86, 106, pet.TILES_Y + 17, pet.TILES_Y + 37, pet.DECAY_Y + 19, pet.GROWS_Y):
             self.assertNotRegex(svg, rf'y="{y}" textLength')  # fits at full size, nothing crushed
         self.assertNotIn("per commit, PR, star", svg)
         self.assertNotIn("rank B =", svg)  # the multiplier moves with every stat; the grade alone misleads
@@ -1143,7 +1174,7 @@ class TestLevelBonus(unittest.TestCase):
         crowd = [[f"a-very-long-visitor-name-{i}", ("feed", "play")[i % 2], 0, 1 + i % 5] for i in range(10)]
         cases = [(0, 0, ()), (69, 1, crowd[:1]), (1_846_901, 1, crowd[:2]), (10**20, 10**9, crowd),
                  (10**99384, 10**30, crowd), (10**10**6, 10**10**6, crowd)]
-        px = {38: 18, 62: 15, 106: 12, pet.TILES_Y + 17: 11, pet.TILES_Y + 37: 16, pet.DECAY_Y + 18: 12}
+        px = {38: 18, 62: 15, 106: 12, pet.TILES_Y + 17: 11, pet.TILES_Y + 37: 16, pet.DECAY_Y + 19: 14}
         for xp, count, recent in cases:
             with self.subTest(xp=f"10^{len(str(xp)) - 1}"):
                 svg = pet.render(dict(new_pet(), xp=xp, feeds=count, plays=count, owner="wikiepeidia", score=1e-9,
@@ -1161,7 +1192,10 @@ class TestLevelBonus(unittest.TestCase):
                         room = min(x - 20 + 120, 614) - x
                     else:
                         text, size = re.sub("<[^>]+>", "", inner), px.get(y, 13)
-                        room = (x + pet.TILE_W - 20 if x in tiles else 614 if x in (26, 440) else 618) - x
+                        if y == pet.DECAY_Y + 19:
+                            room = (pet.DECAY_WIDTH - 28) // 2  # label and status can each use half
+                        else:
+                            room = (x + pet.TILE_W - 20 if x in tiles else 614 if x in (26, 440) else 618) - x
                     text = text.replace("&#x27;", "'").replace("&amp;", "&")
                     fit = re.search(r'textLength="(\d+)"', attrs)
                     with self.subTest(text=text[:40]):
@@ -1350,16 +1384,32 @@ class TestPetDecay(unittest.TestCase):
         self.assertEqual(idle2["board"]["decay"], "×0.90")
         self.assertIn("×0.90 · 10 days to ×1.00", svg1)
 
+    def test_decay_meter_spans_the_tiles_at_every_percentage(self):
+        for decay in range(101):
+            strip, label, status, track, fill = map(ET.fromstring, pet.decay_meter(decay))
+            left, width = int(track.get("x")), int(track.get("width"))
+            self.assertEqual(left, pet.TILES_X + 10)
+            self.assertEqual(left + width, pet.TILES_X + 5 * pet.TILE_W + 4 * pet.TILE_GAP - 10)
+            self.assertEqual(label.get("x"), track.get("x"))
+            self.assertEqual(status.get("text-anchor"), "end")
+            self.assertEqual(int(status.get("x")), left + width)
+            self.assertEqual(label.get("y"), status.get("y"))
+            self.assertGreaterEqual(int(track.get("y")) - int(label.get("y")), 8)
+            self.assertLess(int(track.get("y")) + int(track.get("height")), float(strip.get("y")) + int(strip.get("height")))
+            for attr in ("x", "y", "height"):
+                self.assertEqual(fill.get(attr), track.get(attr))
+            self.assertAlmostEqual(int(fill.get("width")), width * (100 - decay) / 100, delta=0.5)
+
     def test_decay_meter_renders_all_states_and_passes_wcag_contrast(self):
         day0 = 20_000 * self.DAY
         cases = [
-            (0, 200, "decay-ok", "×1.00 · Full XP"),
-            (1, 198, "decay-warn", "×0.99 · 1 day to ×1.00"),
-            (10, 180, "decay-warn", "×0.90 · 10 days to ×1.00"),
-            (50, 100, "decay-bad", "×0.50 · 50 days to ×1.00"),
-            (100, 0, "decay-bad", "×0.00 · Dormant (feed to reopen)"),
+            (0, "decay-ok", "×1.00 · Full XP"),
+            (1, "decay-warn", "×0.99 · 1 day to ×1.00"),
+            (10, "decay-warn", "×0.90 · 10 days to ×1.00"),
+            (50, "decay-bad", "×0.50 · 50 days to ×1.00"),
+            (100, "decay-bad", "×0.00 · Dormant (feed to reopen)"),
         ]
-        for idle_days, bar_w, tone, text in cases:
+        for idle_days, tone, text in cases:
             with self.subTest(idle_days=idle_days):
                 state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
                              seen=[2635, 64, 29, 60, 21, 2], decay=0, active_day=day0 // self.DAY)
@@ -1367,7 +1417,7 @@ class TestPetDecay(unittest.TestCase):
                 svg = pet.render(state, now)
                 ET.fromstring(svg)
                 self.assertIn("Pet decay", svg)
-                self.assertIn(f'class="decay-fill {tone}" x="150" y="{pet.DECAY_Y + 10}" width="{bar_w}"', svg)
+                self.assertIn(f'class="decay-fill {tone}"', svg)
                 self.assertIn(text, svg)
 
         def contrast(a, b):
