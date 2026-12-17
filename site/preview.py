@@ -95,7 +95,7 @@ def preview(raw):
         board = {part: f"at least {least[part]}" for part in ("rank_part", "stats_part", "multiplier", "feed", "play")}
         board["decay"] = least["decay"]
         board["counts"] = [None if count is None else f"{count:,}" for count in counts]
-    result = board | {"login": login, "card": card, "pet": pet.render(state, now), "notes": notes}
+    result = board | {"login": login, "card": card, "pet": pet.render(state, now, payout_decay=decay_pct), "notes": notes}
     result["ladders"] = ladders(json.dumps(result))
     result["giants"] = giants() if pa.conquered(rank, counts) else []
     return json.dumps(result, ensure_ascii=False)

@@ -331,7 +331,8 @@ function show(result, isExample = false) {
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));
   $("result").hidden = false;
   const { ladders, giants } = result;
-  ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "multiplier", "decay", "feed", "play"].map($), ladders });
+  // Keep the activity rate in sync with the fixed label on the pet card during the count-up.
+  ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "multiplier", "feed", "play"].map($), ladders });
   ignite($("pet"), petCard, { ladders, delay: 600 });  // once its card has faded in
 }
 

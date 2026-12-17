@@ -672,14 +672,15 @@ def decay_meter(decay_pct):
     ]
 
 
-def render(state, now):
+def render(state, now, *, payout_decay=None):
     lv = level(state["xp"])
     emoji, name = stage(lv)
     low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
     done = (state["xp"] - low) / (high - low)
     feeling = mood(state, now)
     tier = hunger(state, now)
-    dec = current_decay(state, now)
+    # The rank preview shows the rate that paid for this feed, alongside the resulting XP.
+    dec = current_decay(state, now) if payout_decay is None else payout_decay
     glow = (1, .85, .6, .4)[tier] if tier is not None else .6
     owner = state.get("owner")
     # The multiplier moves with every stat, not just the grade, so the card shows the number, not the rank
