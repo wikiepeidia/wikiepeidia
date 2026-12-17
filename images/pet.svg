@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="270" viewBox="0 0 640 270" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="322" viewBox="0 0 640 322" role="img">
 <title>README pet: GitHub Rank B+, level 485. Starving. The needle points at the fridge</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
@@ -12,7 +12,17 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .pet-grade { font-size: 28px }
 .pet-star { font-size: 18px; fill: #f59e0b }
 .track { fill: #d1d9e0 }
-.tile { fill: #f6f8fa; stroke: #d1d9e0 }
+.decay-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
+.decay-ok { fill: #1a7f37 }
+.decay-warn { fill: #8a5700 }
+.decay-bad { fill: #cf222e }
+.boost-1 { fill: #0550ae }
+.boost-2 { fill: #6639ba }
+.boost-3 { fill: #a40e68 }
+.boost-4 { fill: #9a3412 }
+.boost-5 { fill: #0f766e }
+.boost-6 { fill: #4338ca }
+.decay-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
 .key { fill: #59636e; font-size: 11px }
 .value { font-weight: 600; font-size: 16px }
 .spark { font-size: 12px }
@@ -31,11 +41,20 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .muted { fill: #9198a1 }
   .owner { fill: #4493f8 }
   .track { fill: #30363d }
-  .tile { fill: #161b22; stroke: #30363d }
+  .decay-strip, .tile { fill: #161b22; stroke: #30363d }
+  .decay-ok { fill: #3fb950 }
+  .decay-warn { fill: #e3b341 }
+  .decay-bad { fill: #ff7b72 }
+  .boost-1 { fill: #58a6ff }
+  .boost-2 { fill: #bc8cff }
+  .boost-3 { fill: #ff7eb6 }
+  .boost-4 { fill: #fbbf24 }
+  .boost-5 { fill: #2dd4bf }
+  .boost-6 { fill: #67e8f9 }
   .key { fill: #9198a1 }
 }
 .rank-C { fill: #9a3412; font-weight: 600 } .rank-Cp { fill: #854d0e; font-weight: 600 } .rank-Bm { fill: #3f6212; font-weight: 600 } .rank-B { fill: #166534; font-weight: 600 } .rank-Bp { fill: #155e75; font-weight: 600 } .rank-Am { fill: #1e40af; font-weight: 600 } .rank-A { fill: #5b21b6; font-weight: 600 } .rank-Ap { fill: #86198f; font-weight: 600 } .rank-S { fill: #9d174d; font-weight: 600 } @media (prefers-color-scheme: dark) { .rank-C { fill: #fdba74 } .rank-Cp { fill: #fde047 } .rank-Bm { fill: #bef264 } .rank-B { fill: #86efac } .rank-Bp { fill: #67e8f9 } .rank-Am { fill: #93c5fd } .rank-A { fill: #c4b5fd } .rank-Ap { fill: #f0abfc } .rank-S { fill: #f9a8d4 } }</style>
-<rect class="surface" x="0.5" y="0.5" width="639" height="269" rx="10"/>
+<rect class="surface" x="0.5" y="0.5" width="639" height="321" rx="10"/>
 <path d="M70.6 33.1 A34 34 0 0 1 87.8 39.4" fill="none" stroke="#a0522d" stroke-width="6"/>
 <path d="M91.8 42.7 A34 34 0 0 1 100.9 58.6" fill="none" stroke="#ca8a04" stroke-width="6"/>
 <path d="M101.8 63.6 A34 34 0 0 1 98.6 81.7" fill="none" stroke="#84cc16" stroke-width="6"/>
@@ -79,9 +98,14 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <rect class="tile" x="502.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="512" y="143">Level bonus</text>
 <text class="value" x="512" y="163">×1.485</text>
-<text class="muted" x="26" y="194"><tspan class="owner rank-Bp">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; visitors bring their own rank</text>
-<rect class="track" x="26" y="210" width="588" height="1"/>
-<text class="head" x="26" y="230">Last 2 visitors (🍖 fed · 🎾 played)</text>
-<text class="muted who" x="26" y="250">🎾<tspan x="46" class="rank-C">@chuchoagaran</tspan></text>
-<text class="muted who" x="146" y="250">🍖<tspan x="166" class="rank-Bp">@wikiepeidia</tspan></text>
+<rect class="decay-strip" x="26.5" y="180.5" width="586" height="45" rx="6"/>
+<text class="head" x="36" y="199">Pet decay</text>
+<text class="decay-status decay-ok" x="603" y="199" text-anchor="end">×1.0 · Full XP</text>
+<rect class="track" x="36" y="208" width="567" height="8" rx="4"/>
+<rect class="decay-fill decay-ok" x="36" y="208" width="567" height="8" rx="4"/>
+<text class="muted" x="26" y="246"><tspan class="owner rank-Bp">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; visitors bring their own rank</text>
+<rect class="track" x="26" y="262" width="588" height="1"/>
+<text class="head" x="26" y="282">Last 2 visitors (🍖 fed · 🎾 played)</text>
+<text class="muted who" x="26" y="302">🎾<tspan x="46" class="rank-C">@chuchoagaran</tspan></text>
+<text class="muted who" x="146" y="302">🍖<tspan x="166" class="rank-Bp">@wikiepeidia</tspan></text>
 </svg>
