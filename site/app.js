@@ -320,7 +320,7 @@ function show(result, isExample = false) {
   const texts = {
     who: example ? `For example, ${who} right now` : who, grade: result.rank ? `Rank ${result.rank}, ${result.tier}` : example ? null : NO_RANK,
     "pet-title": example || result.rank ? "The pet, if you interact with it" : "Estimate from the known stats",
-    "rank-part": result.rank_part, "stats-part": result.stats_part, multiplier: result.multiplier, feed: result.feed, play: result.play,
+    "rank-part": result.rank_part, "stats-part": result.stats_part, multiplier: result.multiplier, decay: result.decay, feed: result.feed, play: result.play,
   };
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { texts[`n-${id}`] = result.counts?.[i]; });
   for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text ?? "–");
@@ -329,7 +329,7 @@ function show(result, isExample = false) {
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));
   $("result").hidden = false;
   const { ladders, giants } = result;
-  ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "multiplier", "feed", "play"].map($), ladders });
+  ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "multiplier", "decay", "feed", "play"].map($), ladders });
   ignite($("pet"), petCard, { ladders, delay: 600 });  // once its card has faded in
 }
 

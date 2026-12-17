@@ -359,5 +359,68 @@ class TestCard(unittest.TestCase):
             self.assertTrue(cut == "@" + user or cut.endswith("…"))
 
 
+class TestPetDecayStress(unittest.TestCase):
+    DAY = 86400
+
+    def test_stress_random_multi_year_activity_and_afk_invariants(self):
+        rng = random.Random(20261217)
+        random.seed(20261217)
+        state = new_pet()
+        counts = [100, 10, 5, 10, 5, 1]
+        now = 20_000 * self.DAY
+        pet.grow(state, counts, 50.0, now=now)
+        for step in range(1500):
+            # Mix same-day bursts, next-day streaks, multi-day AFK, 100+ day hibernation, and backward clock skews
+            jump = rng.choice([0, 0, 60, 3600, self.DAY, self.DAY, 2 * self.DAY, 11 * self.DAY, 120 * self.DAY, -7200])
+            now = max(0, now + jump)
+            before_xp, before_lv = state["xp"], pet.level(state["xp"])
+            dec_before = pet.current_decay(state, now)
+            self.assertTrue(0 <= dec_before <= 100)
+            already_active_today = state.get("active_day") is not None and (now // self.DAY) <= state["active_day"]
+            kind = rng.choice(["commit", "idle", "feed", "play", "junk"])
+            if kind == "commit":
+                counts[rng.randrange(6)] += rng.choice([1, 5, 25])
+                gained = pet.grow(state, counts, rng.choice([100.0, 50.0, 12.5, 1.0]), now=now)
+                if dec_before == 100:
+                    self.assertEqual(gained, 0)
+                    self.assertEqual(pet.current_decay(state, now), 99)
+                else:
+                    self.assertGreaterEqual(gained, 1)
+                    expected_dec = dec_before if already_active_today else max(0, dec_before - 1)
+                    self.assertEqual(pet.current_decay(state, now), expected_dec)
+            elif kind == "idle":
+                self.assertEqual(pet.grow(state, counts, 50.0, now=now), 0)
+                self.assertEqual(pet.current_decay(state, now), dec_before)
+            elif kind in ("feed", "play"):
+                who = rng.choice([None, ("B+", 47.0, tuple(counts), "full"), ("S", 1.0, tuple(counts), "full")])
+                reply = pet.apply(state, nasty_login(rng), kind, now, who)
+                gained = state["xp"] - before_xp
+                if dec_before == 100:
+                    self.assertEqual(gained, 0)
+                    self.assertEqual(pet.current_decay(state, now), 99)
+                    self.assertIn("reopened", reply.lower())
+                else:
+                    self.assertGreaterEqual(gained, 1)
+                    expected_dec = dec_before if already_active_today else max(0, dec_before - 1)
+                    self.assertEqual(pet.current_decay(state, now), expected_dec)
+            else:
+                pet.apply(state, "troll", "dance", now, None)
+                self.assertEqual(state["xp"], before_xp)
+                self.assertEqual(pet.current_decay(state, now), dec_before)
+            self.assertGreaterEqual(state["xp"], before_xp)
+            self.assertGreaterEqual(pet.level(state["xp"]), before_lv)
+        ET.fromstring(pet.render(state, now))
+
+    def test_stress_corrupt_decay_and_day_fields_never_crash(self):
+        odd_values = [None, -500, -1, 0, 1, 50, 100, 999, "bad", "42", 12.7, float("inf"), float("-inf"), float("nan"), 10**18]
+        for decay in odd_values:
+            for active_day in (None, -10**9, 0, 20_000, 10**12, "bad", float("inf"), float("nan")):
+                state = dict(new_pet(), xp=10**40, decay=decay, active_day=active_day)
+                dec = pet.current_decay(state, 20_050 * self.DAY)
+                self.assertTrue(0 <= dec <= 100, (decay, active_day, dec))
+                self.assertRegex(pet.decay_text(dec), r"^×[01]\.\d\d$")
+                ET.fromstring(pet.render(state, 20_050 * self.DAY))
+
+
 if __name__ == "__main__":
     unittest.main()
