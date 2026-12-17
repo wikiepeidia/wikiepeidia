@@ -13,7 +13,7 @@ const DRAWER = {
   "pyodide-lock.json": "XcL8EZEIvBSMdFfchudnW1yH4cr9QgucNMHq73s2wBA=",
 };
 const UNPACKED = 12262519;  // bytes of the last three, for the progress bar
-const MODULES = ["infinite_number", "wakatime_archive", "profile_activity", "pet", "preview"];
+const MODULES = ["infinite_number.py", "wakatime_archive.py", "profile_activity.py", "pet.py", "pet-stages.json", "preview.py"];
 const API = "https://api.github.com";
 const DAYS_API = "https://github-contributions-api.jogruber.de/v4/";  // GitHub itself only gives daily counts to logged-in apps
 const PUBLISHED = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia";  // what the README itself shows
@@ -284,8 +284,8 @@ function startPython() {
     const [, , ...sources] = await Promise.all([
       ...["pyodide.mjs", "pyodide.asm.mjs"].map((name) => preload(name).then(alive)),
       ...MODULES.map(async (name) => {
-        const response = await fetch(`py/${name}.py`);
-        if (!response.ok) throw new Error(`${name}.py: ${response.status}`);
+        const response = await fetch(`py/${name}`);
+        if (!response.ok) throw new Error(`${name}: ${response.status}`);
         return response.text();
       }),
     ]);
@@ -295,7 +295,7 @@ function startPython() {
     window.fetch = (url, options) => !String(url).startsWith(PYODIDE) ? plainFetch(url, options)
       : download(String(url), arrived).catch((error) => { giveUp(error); throw error; });  // Pyodide itself may stay silent about it
     const pyodide = await loadPyodide({ indexURL: PYODIDE, stdout: () => {} });
-    MODULES.forEach((name, i) => pyodide.FS.writeFile(`${name}.py`, sources[i]));
+    MODULES.forEach((name, i) => pyodide.FS.writeFile(name, sources[i]));
     return pyodide.pyimport("preview");
   })()]);
   python.catch((error) => { console.error(error); python = undefined; })  // let the next try start over

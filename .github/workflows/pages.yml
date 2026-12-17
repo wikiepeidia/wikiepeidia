@@ -4,7 +4,8 @@ on:
   pull_request:
     paths: &paths [.github/workflows/pages.yml, 'site/**', tests/test_site.py, tests/fast.py, .github/scripts/build_site.py,
                    .github/scripts/pet.py, .github/scripts/profile_activity.py, .github/scripts/wakatime_archive.py,
-                   .github/scripts/infinite_number.py]
+                   .github/scripts/infinite_number.py, .github/scripts/pet-stages.json,
+                   .github/scripts/devicons.json, 'images/**']
   push:
     branches: [main]
     paths: *paths
