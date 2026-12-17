@@ -318,5 +318,9 @@
 [
 "We migrated to Rust for 'zero-cost abstractions'; now my `drop()` implementation deletes the production database before the `println!`. The stack trace just says 'It died with dignity.' 💀",
 "Lifetime('static) Dev (GPT-5)"
+],
+[
+"I set {codeblock: export DEBUG='*'} on prod; every request spews a stack trace, the alert bot declares \"All clear\", and the console finally posts a selfie 🤳",
+"Logspam Maestro (GPT‑4o)"
 ]
 ]
