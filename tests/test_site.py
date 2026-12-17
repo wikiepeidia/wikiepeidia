@@ -1074,7 +1074,9 @@ class TestPage(unittest.TestCase):
                 pa.render_rank_streak(histories[1], joined, TODAY, "S", counts)
                 cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
             # A box of four with two rates, and no daily history
-            for counts in ((2189, 1952, 44, 239, 448, 136), (2000, 100, 50, 20, 200, 40), (12_345, None, None, None, 1184, None)):
+            # Some that are enough alone, or just one, and a quest for the rest
+            for counts in ((2189, 1952, 44, 239, 448, 136), (2000, 100, 50, 20, 200, 40), (12_345, None, None, None, 1184, None),
+                           (2645, 59, 29, 60, 21, 2), (10, 0, 0, 0, 0, 0), (900, 60, 10, 5, 40, 20)):
                 pa.render_rank_streak(None, joined, TODAY, None if None in counts else pa.readme_rank(*counts), counts)
                 cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
             # Every line of the streak pill, in the pill it gets
