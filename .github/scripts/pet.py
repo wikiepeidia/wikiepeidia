@@ -69,7 +69,17 @@ WORD = r"[^\W_\u02bc\u115f\u1160\u3164\uffa0]+"  # letters and digits, minus ʼ 
 CONFUSED = ("🤔 The pet tilts its head.", "🙃 The pet sniffs your issue, sneezes, and waits.",
             "😹 The pet laughed so hard it forgot what it was doing.", "🦗 *cricket noises*")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
-NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": []}
+DAY = 86400
+DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0), +0.1 per active UTC day (×1.1+ boost, uncapped)
+BOOST_MILESTONES = (
+    (10**7 - DECAY_MAX, "boost-6"),  # ×1 Million+ (Quadrillion, Centillion, Millillion, ∞)
+    (990, "boost-5"),                # ×100.0 – ×999,999.9
+    (90, "boost-4"),                 # ×10.0 – ×99.9
+    (40, "boost-3"),                 # ×5.0 – ×9.9
+    (10, "boost-2"),                 # ×2.0 – ×4.9
+    (1, "boost-1"),                  # ×1.1 – ×1.9
+)
+NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "decay": 0, "active_day": None}
 # The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
 BAR_FX = {"gradient": 3, "gloss": 10, "shimmer": 100, "glow": 10**4, "pulse": 10**7, "rainbow": 10**12}
 RAINBOW = ("#ef4444", "#f59e0b", "#eab308", "#22c55e", "#06b6d4", "#6366f1", "#d946ef", "#ef4444")
@@ -95,7 +105,17 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .pet-grade { font-size: 28px }
 .pet-star { font-size: 18px; fill: #f59e0b }
 .track { fill: #d1d9e0 }
-.tile { fill: #f6f8fa; stroke: #d1d9e0 }
+.decay-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
+.decay-ok { fill: #1a7f37 }
+.decay-warn { fill: #8a5700 }
+.decay-bad { fill: #cf222e }
+.boost-1 { fill: #0550ae }
+.boost-2 { fill: #6639ba }
+.boost-3 { fill: #a40e68 }
+.boost-4 { fill: #9a3412 }
+.boost-5 { fill: #0f766e }
+.boost-6 { fill: #4338ca }
+.decay-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
 .key { fill: #59636e; font-size: 11px }
 .value { font-weight: 600; font-size: 16px }
 .spark { font-size: 12px }
@@ -114,7 +134,16 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .muted { fill: #9198a1 }
   .owner { fill: #4493f8 }
   .track { fill: #30363d }
-  .tile { fill: #161b22; stroke: #30363d }
+  .decay-strip, .tile { fill: #161b22; stroke: #30363d }
+  .decay-ok { fill: #3fb950 }
+  .decay-warn { fill: #e3b341 }
+  .decay-bad { fill: #ff7b72 }
+  .boost-1 { fill: #58a6ff }
+  .boost-2 { fill: #bc8cff }
+  .boost-3 { fill: #ff7eb6 }
+  .boost-4 { fill: #fbbf24 }
+  .boost-5 { fill: #2dd4bf }
+  .boost-6 { fill: #67e8f9 }
   .key { fill: #9198a1 }
 }
 """
@@ -211,6 +240,72 @@ def mood(state, now):
     return "Waiting for its first snack" if tier is None else LOOKS[stage(level(state["xp"]))[1]][1][tier]
 
 
+def utc_day(now):
+    """UTC day index (epoch days) for a timestamp; handles negative and float timestamps safely."""
+    return int(math.floor(now)) // DAY
+
+
+def _clean_decay(value):
+    if isinstance(value, bool):
+        return 0
+    try:
+        return min(DECAY_MAX, int(value or 0))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def _clean_day(value):
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def current_decay(state, now=None):
+    """Activity offset in tenths of a multiplier: 10 is dormant (×0.0), 0 is full XP (×1.0), negative is Pet Boost (×1.1+).
+    Every completed UTC day after `active_day` with no activity adds 1 step (-0.1)."""
+    base = _clean_decay(state.get("decay"))
+    last = _clean_day(state.get("active_day"))
+    if last is None or now is None:
+        return base
+    try:
+        today = utc_day(now)
+    except (TypeError, ValueError, OverflowError):
+        return base
+    return min(DECAY_MAX, base + max(0, today - last - 1))
+
+
+def decay_text(decay_pct):
+    """Exact activity multiplier text: ×0.0..×1.0 (decay) and ×1.1+ (boost), stepping by 0.1 per UTC day."""
+    factor = DECAY_MAX - _clean_decay(decay_pct)
+    whole, frac = divmod(factor, DECAY_MAX)
+    if whole >= 1_000_000:
+        return f"×{number(whole)}"
+    return f"×{whole:,}.{frac}"
+
+
+def record_activity(state, now):
+    """Settle completed idle days up to `now`, then step +0.1 (recovering decay and continuing into Pet Boost ×1.1+,
+    at most once per UTC day). A brand-new pet's first active day establishes the ×1.0 baseline.
+    Returns (decay_before, decay_after)."""
+    before = current_decay(state, now)
+    if now is None:
+        return before, before
+    try:
+        today = utc_day(now)
+    except (TypeError, ValueError, OverflowError):
+        return before, before
+    last = _clean_day(state.get("active_day"))
+    if last is not None and today <= last:
+        return before, before
+    after = 0 if last is None and before == 0 else before - 1
+    state["decay"] = after
+    state["active_day"] = today
+    return before, after
+
+
 # One GraphQL call: commits and reviews from the last year only, stars from the top 100 repos. An estimate.
 QUICK_QUERY = """query($login:String!) { user(login:$login) {
   followers { totalCount } pullRequests { totalCount } issues { totalCount }
@@ -249,8 +344,14 @@ def fetch_stats(login, full=True):
 
 
 REVIEWS = 3  # index of reviews in the counts: GitHub only reports the past year's, a rolling window
-SINCE_QUERY = """query($login:String!, $from:DateTime!, $to:DateTime!) { user(login:$login) {
-  contributionsCollection(from: $from, to: $to) { totalPullRequestReviewContributions } } }"""
+SINCE_QUERY = """query($login:String!, $from:DateTime!, $to:DateTime!, $after:String) { user(login:$login) {
+  contributionsCollection(from: $from, to: $to) {
+    contributionCalendar { weeks { contributionDays { date contributionCount } } }
+    pullRequestReviewContributions(first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { occurredAt }
+    }
+  } } }"""
 
 
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
@@ -264,29 +365,76 @@ def stamp_time(iso):
         return -math.inf
 
 
-def reviews_since(login, iso, until):
-    """Reviews made between two ISO times, or None if GitHub won't say. Without an explicit `to` GitHub
-    quietly counts a year from `from`, so a stale `from` would read 0 instead of failing."""
+def _calendar_days(calendar_data, start_day, end_day):
+    out = set()
+    for week in (calendar_data or {}).get("weeks") or ():
+        for entry in week.get("contributionDays") or ():
+            if (entry.get("contributionCount") or 0) > 0:
+                try:
+                    day = calendar.timegm(time.strptime(entry["date"], "%Y-%m-%d")) // DAY
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if start_day <= day <= end_day:
+                    out.add(day)
+    return out
+
+
+def reviews_since(login, iso, until, *, by_day=None, active_days=None):
+    """Reviews strictly inside the half-open (iso, until] window, or None if GitHub won't say.
+    GitHub's contributionsCollection ignores time-of-day and expands both endpoints to whole UTC days,
+    so filtering each node's exact occurredAt prevents frequent runs from double-counting the same day's
+    reviews or leaking yesterday's reviews across midnight into Pet Decay. When `active_days` is given,
+    also records UTC days in [iso, until] that had calendar contributions so pre-midnight commits are
+    credited to their real UTC day."""
+    start, end = stamp_time(iso), stamp_time(until)
+    if start == -math.inf or end == -math.inf:
+        return None
+    if end <= start:
+        return 0
     try:
-        return int(pa.graphql_user(login, SINCE_QUERY, f"from={iso}", f"to={until}")["contributionsCollection"]
-                   ["totalPullRequestReviewContributions"])
+        days, cal_days, cursors, after = {}, set(), set(), None
+        while True:
+            variables = [f"from={iso}", f"to={until}"] + ([f"after={after}"] if after else [])
+            coll = pa.graphql_user(login, SINCE_QUERY, *variables)["contributionsCollection"]
+            if after is None and active_days is not None:
+                cal_days = _calendar_days(coll.get("contributionCalendar"), utc_day(start), utc_day(end))
+            conn = coll["pullRequestReviewContributions"]
+            for node in conn["nodes"]:
+                stamp = stamp_time(node.get("occurredAt")) if node else -math.inf
+                if start < stamp <= end:
+                    day = utc_day(stamp)
+                    days[day] = days.get(day, 0) + 1
+            page_info = conn["pageInfo"]
+            if page_info["hasNextPage"] is False:
+                if by_day is not None:
+                    by_day.update(days)  # only publish a complete window
+                if active_days is not None:
+                    active_days.update(cal_days)
+                return sum(days.values())
+            after = page_info.get("endCursor")
+            if not after or after in cursors:
+                return None
+            cursors.add(after)
     except Exception as error:
         print(f"::warning::Couldn't count @{login}'s new reviews ({type(error).__name__}).")
         return None
 
 
-def grow(state, counts, score, new_reviews=None):
+def grow(state, counts, score, new_reviews=None, now=None):
     """XP for the owner's activity since the last check. Only counts above their best so far pay, so
     unstarring and restarring a repo farms nothing. The first check pays for all past activity.
     Reviews are a rolling year, so new ones can replace old ones without the total moving: when the caller
     knows how many were made since the last check (new_reviews), those pay instead."""
     seen = state.get("seen") or [0] * len(ACTIVITY_XP)
-    deltas = [max(0, now - best) for now, best in zip(counts, seen)]
+    deltas = [max(0, current - best) for current, best in zip(counts, seen)]
     if new_reviews is not None and state.get("seen"):
         deltas[REVIEWS] = max(0, new_reviews)
     units = sum(roll(lo, hi, delta) for delta, (lo, hi) in zip(deltas, ACTIVITY_ROLL))
-    state["seen"] = [max(now, best) for now, best in zip(counts, seen)]
-    gained = int(units * multiplier(score, state["seen"])) * level_bonus(level(state["xp"])) // BONUS_ONE
+    state["seen"] = [max(current, best) for current, best in zip(counts, seen)]
+    if units == 0:
+        return 0
+    decay_before, _ = record_activity(state, now)
+    gained = gain(units, multiplier(score, state["seen"]), level(state["xp"]), decay_before)
     state["xp"] += gained
     return gained
 
@@ -320,18 +468,23 @@ def read_command(text):
     return None, quoted
 
 
-def gain(base, mult, lv):
-    """XP one visit pays: the roll, times the visitor's multiplier, times the pet's level bonus."""
-    return int(base * mult) * level_bonus(lv) // BONUS_ONE
+def gain(base, mult, lv, decay_pct=0):
+    """XP one visit pays: the roll, times the visitor's multiplier, times the pet's level bonus, times decay."""
+    factor = DECAY_MAX - _clean_decay(decay_pct)
+    if factor == 0 or base <= 0:
+        return 0
+    return max(1, int(base * mult) * level_bonus(lv) * factor // (BONUS_ONE * DECAY_MAX))
 
 
-def board(rank, score, counts, xp):
+def board(rank, score, counts, xp, decay_pct=0):
     """What the rank page lists next to the cards, as text: for anyone it looks up, and for the owner from pet.json,
     so the page opens filled in without spending one of the visitor's lookups."""
-    mult, lv = multiplier(score, counts), level(xp)
-    pays = {action: " to ".join(f"+{number(gain(base, mult, lv))}" for base in rolls) + " XP" for action, rolls in VISIT_ROLL.items()}
+    mult, lv, decay_pct = multiplier(score, counts), level(xp), _clean_decay(decay_pct)
+    pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct))}" for base in rolls) + " XP"
+            for action, rolls in VISIT_ROLL.items()}
     return {"rank": rank, "tier": pa.tier(rank, counts), "multiplier": times(mult), "rank_part": times(rank_multiplier(score)),
-            "stats_part": times(stats_multiplier(counts)), "counts": [f"{count:,}" for count in counts], **pays}
+            "stats_part": times(stats_multiplier(counts)), "decay": decay_text(decay_pct),
+            "counts": [f"{count:,}" for count in counts], **pays}
 
 
 def apply(state, user, action, now, stats=None):
@@ -344,7 +497,8 @@ def apply(state, user, action, now, stats=None):
     lo, hi = VISIT_ROLL[action]
     base = roll(lo, hi)
     before = level(state["xp"])
-    gained = gain(base, mult, before)
+    decay_before, decay_after = record_activity(state, now)
+    gained = gain(base, mult, before, decay_before)
     state["xp"] += gained
     state[action + "s"] += 1
     if action == "feed":
@@ -361,6 +515,19 @@ def apply(state, user, action, now, stats=None):
               f"for the contributions{', estimated from a quick lookup' if stats[3:] == ('estimate',) else ''}."
               if stats else "I couldn't read your GitHub stats, so you gave just the roll (×1.0).")
     reply += f" The pet's level {number(before)} bonus adds {bonus_text(before)} on top."
+    if decay_before == DECAY_MAX:
+        reply += (f" 💤 The pet was dormant after {DECAY_MAX} idle days ({decay_text(decay_before)} decay), "
+                  f"so this visit paid 0 XP — but you reopened it at {decay_text(decay_after)} (+0.1 per active day back to ×1.0)!")
+    elif decay_before > 0 and decay_after < decay_before:
+        reply += f" ⏳ Activity decay scaled this to {decay_text(decay_before)}, and your visit restored +0.1 to {decay_text(decay_after)}."
+    elif decay_before > 0:
+        reply += f" ⏳ Activity decay scaled this to {decay_text(decay_before)} (already recovered +0.1 today)."
+    elif decay_before == 0 and decay_after < 0:
+        reply += f" ⚡ Daily streak boost activated! Next active day starts at {decay_text(decay_after)} (+0.1 per active day)."
+    elif decay_before < 0 and decay_after < decay_before:
+        reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)}, and your visit raised it +0.1 to {decay_text(decay_after)}!"
+    elif decay_before < 0:
+        reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)} (already boosted +0.1 today)."
     reply += f" The pet is now level {number(lv)} {emoji} {name}."
     if lv > before:
         reply += " ⬆️ LEVEL UP!"
@@ -465,16 +632,55 @@ def meter(lv, done, glow):
 
 PET_X, PET_Y = 68, 67  # centre of the pet
 TILES_X, TILES_Y, TILE_W, TILE_GAP = 26, 126, 111, 8  # five stat tiles across the card, under the pet
-VISITORS_Y = 230  # baseline of the "Last N visitors" header; the rows follow 20px below
+DECAY_Y = TILES_Y + 46 + TILE_GAP
+DECAY_WIDTH = 5 * TILE_W + 4 * TILE_GAP
+GROWS_Y = DECAY_Y + 66  # 20px below the meter
+VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the rows follow 20px below
 
 
-def render(state, now):
+def decay_meter(decay_pct):
+    """Horizontal activity bar showing Pet decay (×0.0..×1.0) and Pet boost (×1.1+ full bar with milestone colours)."""
+    dec = _clean_decay(decay_pct)
+    left = TILES_X + 10
+    track = DECAY_WIDTH - 20
+    if dec < 0:
+        boost = -dec
+        heading = "Pet boost"
+        tone = next(cls for milestone, cls in BOOST_MILESTONES if boost >= milestone)
+        bar_w = track
+        status = f"{decay_text(dec)} · Boost"
+    else:
+        heading = "Pet decay"
+        tone = "decay-ok" if dec == 0 else "decay-warn" if dec <= 3 else "decay-bad"
+        bar_w = round(track * (DECAY_MAX - dec) / DECAY_MAX)
+        if dec == 0:
+            status = "×1.0 · Full XP"
+        elif dec == DECAY_MAX:
+            status = "×0.0 · Dormant (feed to reopen)"
+        elif dec == 1:
+            status = f"{decay_text(dec)} · 1 day to ×1.0"
+        else:
+            status = f"{decay_text(dec)} · {dec} days to ×1.0"
+    fit = pa._fit_width(status, 14, track - 150)
+    fit_attr = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
+    return [
+        f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
+        line(left, DECAY_Y + 19, heading, "head", px=14),
+        f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end"{fit_attr}>{escape(status)}</text>',
+        f'<rect class="track" x="{left}" y="{DECAY_Y + 28}" width="{track}" height="8" rx="4"/>',
+        f'<rect class="decay-fill {tone}" x="{left}" y="{DECAY_Y + 28}" width="{bar_w}" height="8" rx="4"/>',
+    ]
+
+
+def render(state, now, *, payout_decay=None):
     lv = level(state["xp"])
     emoji, name = stage(lv)
     low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
     done = (state["xp"] - low) / (high - low)
     feeling = mood(state, now)
     tier = hunger(state, now)
+    # The rank preview shows the rate that paid for this feed, alongside the resulting XP.
+    dec = current_decay(state, now) if payout_decay is None else payout_decay
     glow = (1, .85, .6, .4)[tier] if tier is not None else .6
     owner = state.get("owner")
     # The multiplier moves with every stat, not just the grade, so the card shows the number, not the rank
@@ -506,9 +712,10 @@ def render(state, now):
                   line(x + 10, TILES_Y + 37, value, "value", width=TILE_W - 20, px=16)]
     # The card ends just under its last line: no visitor row, one row or two, never a blank strip
     height = (VISITORS_Y + 20 + 22 * ((len(visitors) - 1) // 5) if visitors else VISITORS_Y) + 20
+    decay_note = f" Activity multiplier {decay_text(dec)}." if dec else ""
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
-        f"<title>README pet: {name}, level {escape(number(lv))}. {escape(feeling)}</title>",
+        f"<title>README pet: {name}, level {escape(number(lv))}. {escape(feeling)}{decay_note}</title>",
         f"<style>{STYLE}{RANK_CSS}</style>",
         f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
         # Centred on the title-to-progress block (y 24-110) and the 26-110 left column, whatever the glyph's width
@@ -519,7 +726,8 @@ def render(state, now):
         line(440, 86, f"{exact(high - state['xp'])} XP to {target}", "muted", width=174),
         line(128, 106, f"Level {number(lv)} progress: {exact(state['xp'] - low)} / {exact(high - low)} XP", "muted", px=12),
         *tiles,
-        line(26, TILES_Y + 68, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
+        *decay_meter(dec),
+        line(26, GROWS_Y, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
         f'<rect class="track" x="26" y="{VISITORS_Y - 20}" width="588" height="1"/>',
         line(26, VISITORS_Y, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
              else "Nobody has visited yet. Open an issue titled pet: feed", "head", width=588, px=14),
@@ -528,28 +736,69 @@ def render(state, now):
     ]) + "\n"
 
 
-def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
-    now, started = int(time.time()), clock()
+def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None):
+    now, started = int(time.time()) if now is None else int(now), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
     state = json.loads(json.dumps(NEW_PET))
     if blob.returncode == 0:
         state.update(json.loads(blob.stdout))
+    # Smooth migration for a live pet saved before decay tracking existed: start healthy today.
+    has_activity = any(state.get("seen") or ()) or state["last_fed"] is not None or state["plays"] or state["feeds"]
+    if has_activity and _clean_day(state.get("active_day")) is None and not _clean_decay(state.get("decay")):
+        state["active_day"] = utc_day(now)
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
     mine = stats(owner)
     grown = 0
+    today = utc_day(now)
+    reviews, owner_days = {}, set()
+    owner_day = today
     if mine:
         checked = state.get("checked")
         stamp = time.strftime(STAMP, time.gmtime(now))
-        new_reviews = since(owner, checked, stamp) if checked and state.get("seen") else None
+        new_reviews = None
+        if checked and state.get("seen"):
+            new_reviews = since(owner, checked, stamp) if since else reviews_since(owner, checked, stamp, by_day=reviews, active_days=owner_days)
         # The lookup failed but could work next time: pay no reviews now and retry from the same checkpoint.
         # Past a year GitHub can't answer for that window any more, so fall back to the totals and move on.
         if checked and state.get("seen") and new_reviews is None and now - stamp_time(checked) < 360 * 86400:
             new_reviews, stamp = 0, checked
+        elif checked and stamp_time(checked) > now:
+            stamp = checked  # minor clock skew must never rewind the review checkpoint
         state.update(owner=owner, rank=mine[0], score=mine[1], checked=stamp)
-        grown = grow(state, mine[2], mine[1], new_reviews)
+        # Use contributionCalendar UTC dates for commit/PR/issue growth so a pre-midnight commit
+        # stays on its own UTC day instead of collapsing into or falsely boosting the next UTC day.
+        seen = state.get("seen") or [0] * len(ACTIVITY_XP)
+        cal_grew = any(mine[2][i] > seen[i] for i in (0, 1, 2))
+        social_grew = any(mine[2][i] > seen[i] for i in (4, 5))
+        last_active = _clean_day(state.get("active_day"))
+        cal_days = sorted(d for d in owner_days if d <= today)
+        new_cal_days = [d for d in cal_days if last_active is None or d > last_active]
+        if cal_grew and new_cal_days:
+            owner_day = new_cal_days[0]
+            for extra_day in new_cal_days[1:]:
+                reviews.setdefault(extra_day, 0)
+        elif cal_grew and not social_grew and cal_days:
+            owner_day = cal_days[-1]
+        if social_grew and owner_day != today:
+            reviews.setdefault(today, 0)
+        reviews[owner_day] = reviews.get(owner_day, 0) if reviews else new_reviews
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
     replies, visitors, answered = [], {}, state.get("answered", [])
-    for issue in sorted(issues, key=lambda issue: issue["number"]):
+    # Merge delayed visits and owner/review days in chronological UTC day order.
+    events = [(day, 0, None) for day in reviews]
+    for issue in issues:
+        created = stamp_time(issue.get("createdAt"))
+        visited = min(created, now) if math.isfinite(created) else now
+        events.append((utc_day(visited), issue["number"], (issue, visited)))
+    for day, _, visit in sorted(events):
+        if visit is None:
+            counts = mine[2] if day == owner_day else state.get("seen") or mine[2]
+            if day == owner_day or reviews[day]:
+                grown += grow(state, counts, mine[1], reviews[day], now=day * DAY)
+            else:
+                record_activity(state, day * DAY)
+            continue
+        issue, visited = visit
         command = COMMAND.match(issue["title"])
         if command and issue["number"] in answered:  # paid on a run whose close step failed: reply, don't pay again
             replies.append([issue["number"], "This visit was already counted. Thanks for stopping by!"])
@@ -567,7 +816,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
                 else:
                     print(f"::warning::Out of lookup time ({spent:.0f}s); @{login} gets base XP.")
                     visitors[login] = None
-            reply = apply(state, login, action or word, now, visitors.get(login))
+            reply = apply(state, login, action or word, visited, visitors.get(login))
             # A close typo still counts: say how it was read, so nobody wonders why "fed" fed the pet
             replies.append([issue["number"], f"🤭 Reading `pet: {word}` as `pet: {action}`. {reply}" if action and word else reply])
             if action:  # only a paid visit must never be paid twice; a no is simply said again
@@ -577,13 +826,13 @@ def main(stats=fetch_stats, clock=time.monotonic, since=reviews_since):
     still_open = {issue["number"] for issue in issues} if len(issues) < ISSUE_LIMIT else set(answered)
     state["answered"] = [n for n in answered[:-200] if n in still_open] + answered[-200:]
     if state.get("seen"):
-        state["board"] = board(state["rank"], state["score"], state["seen"], state["xp"])
+        state["board"] = board(state["rank"], state["score"], state["seen"], state["xp"], current_decay(state, now))
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
     SVG_PATH.write_text(render(state, now), encoding="utf8")
     REPLIES_PATH.write_text(json.dumps(replies, ensure_ascii=False) + "\n", encoding="utf8")
     print(f"::notice::Pet: +{number(grown)} XP from activity, {len(replies)} visit(s), "
-          f"level {number(level(state['xp']))}, {mood(state, now)}.")
+          f"level {number(level(state['xp']))}, {mood(state, now)}, decay {decay_text(current_decay(state, now))}.")
 
 
 if __name__ == "__main__":

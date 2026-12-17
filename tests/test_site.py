@@ -39,6 +39,7 @@ except ImportError:
 
 COUNTS = [2560, 40, 20, 65, 12, 30]
 TODAY = date(2026, 12, 15)
+PET_NOW = pet.stamp_time(f"{TODAY}T12:00:00Z")
 DAYS = [[str(TODAY - timedelta(n)), n % 7] for n in range(400)]
 
 
@@ -122,7 +123,7 @@ class TestPreview(unittest.TestCase):
             with self.subTest(gone=gone):
                 result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
                 self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts",
-                                                        "rank_part", "stats_part", "multiplier", "feed", "play"})  # no rank, no tier
+                                                        "rank_part", "stats_part", "multiplier", "decay", "feed", "play"})  # no rank, no tier
                 real = self.preview()
                 for part in ("rank_part", "stats_part", "multiplier"):  # an estimate that's never too high
                     estimate = re.fullmatch(r"at least ×([\d.,]+)", result[part])[1]
@@ -151,6 +152,45 @@ class TestPreview(unittest.TestCase):
         result = self.preview(created_at=f"{TODAY}T00:00:00Z", counts=[0] * 6, days=[[str(TODAY), 0]])
         ET.fromstring(result["card"])
         self.assertEqual(result["rank"], "C")
+
+    @patch("preview.time.time", return_value=PET_NOW)
+    def test_preview_shows_pet_decay_and_reopens_dormant_pet(self, _clock):
+        today_day = pet.utc_day(PET_NOW)
+        healthy = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day}
+        boosted = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": -10, "active_day": today_day - 1}
+        decayed = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 4}
+        dormant = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 11}
+        res_ok = self.preview(pet=json.dumps(healthy))
+        res_boost = self.preview(pet=json.dumps(boosted))
+        res_dec = self.preview(pet=json.dumps(decayed))
+        res_dorm = self.preview(pet=json.dumps(dormant))
+        self.assertEqual(res_ok["decay"], "×1.0")
+        self.assertEqual(res_boost["decay"], "×2.0")
+        self.assertEqual(res_dec["decay"], "×0.7")
+        self.assertEqual(res_dorm["decay"], "×0.0")
+        self.assertEqual((res_dorm["feed"], res_dorm["play"]), ("+0 to +0 XP", "+0 to +0 XP"))
+        self.assertTrue(any("streak boost" in note for note in res_boost["notes"]))
+        self.assertTrue(any("activity decay" in note for note in res_dec["notes"]))
+        self.assertTrue(any("idle for 10 days" in note for note in res_dorm["notes"]))
+        # The card previews the resulting XP, but its activity rate must explain the quoted payout.
+        self.assertIn("×2.0 · Boost", res_boost["pet"])
+        self.assertIn("×0.7 · 3 days to ×1.0", res_dec["pet"])
+        self.assertIn("×0.0 · Dormant (feed to reopen)", res_dorm["pet"])
+        # Unknown rank still shows the exact pet decay rate (not "at least")
+        res_unknown = self.preview(counts=[None, *COUNTS[1:]], pet=json.dumps(decayed))
+        self.assertEqual(res_unknown["decay"], "×0.7")
+
+    @patch("preview.time.time", return_value=PET_NOW)
+    def test_preview_meter_matches_board_across_daily_steps(self, _clock):
+        for decay in (*range(10, -12, -1), -39, -89, -989, -9_999_989, -10**16, -999 * 10**3004):
+            with self.subTest(decay=decay):
+                state = dict(pet.NEW_PET, xp=5000, decay=decay, active_day=pet.utc_day(PET_NOW) - 1)
+                result = self.preview(pet=json.dumps(state))
+                card = ET.fromstring(result["pet"])
+                status = next(el for el in card if el.get("class", "").startswith("decay-status "))
+                self.assertEqual(status.text.split(" · ")[0], result["decay"])
+                self.assertEqual(result["decay"], pet.decay_text(decay))
+                self.assertIn("@octocat", result["pet"])
 
 
 class TestPetFonts(unittest.TestCase):
@@ -258,6 +298,7 @@ class FakeGitHub:
         self.user = {"login": "octocat", "type": "User", "created_at": "2024-01-25T18:44:36Z", "public_repos": 2, "followers": 30}
         self.left = {"core": 58, "commits": 9, "issues": 7}
         self.xp = 5000
+        self.pet_extra = {}
         self.search, self.stars = None, [5, 7]
         self.calendar, self.pet, self.commits = True, True, {"total_count": COUNTS[0], "incomplete_results": False}
         self.uses, self.published = None, False  # no counter yet, and none of the README's own cards
@@ -330,8 +371,9 @@ class FakeGitHub:
             days = [day for day in days if asked in ("all", day["date"][:4])]
             return self.reply(route, {"contributions": days}) if self.calendar else route.abort()
         if "pet.json" in url:
-            board = {"board": pet.board("B", 50.0, COUNTS, self.xp)} if self.published == "all" else {}
-            return self.reply(route, pet.NEW_PET | {"xp": self.xp} | board) if self.pet else route.abort()
+            state = pet.NEW_PET | {"xp": self.xp} | self.pet_extra
+            board = {"board": pet.board("B", 50.0, COUNTS, self.xp, pet.current_decay(state, time.time()))} if self.published == "all" else {}
+            return self.reply(route, state | board) if self.pet else route.abort()
         if "/search/commits" in url and self.refuse_commits:
             return route.fulfill(status=403, headers={"access-control-allow-origin": "*;"}, json={"message": "Access to this site has been restricted."})
         if "/search/commits" in url:
@@ -401,7 +443,8 @@ class TestPage(unittest.TestCase):
         cls.addClassCleanup(folder.cleanup)
         build_site.build(folder.name)
         script = Path(folder.name, "app.js")  # nobody needs to sit through the page's patience for a slow GitHub
-        for real, quick in (("HISTORY_WAIT = 60_000", "HISTORY_WAIT = 6_000"), ("pauses = [500, 2500]", "pauses = [100, 500]")):
+        # Shorten retry sleeps, keeping the full deadline for browsers on busy CI workers.
+        for real, quick in (("await rest(2000)", "await rest(200)"), ("pauses = [500, 2500]", "pauses = [100, 500]")):
             source = script.read_text(encoding="utf8")
             assert real in source, real
             script.write_text(source.replace(real, quick), encoding="utf8")
@@ -835,7 +878,7 @@ class TestPage(unittest.TestCase):
                 expect(page.locator("#who")).to_have_text("For example, @wikiepeidia right now")
                 expect(page.locator("#grade")).to_have_text("Rank B, Emerald")
                 board = pet.board("B", 50.0, COUNTS, self.github.xp)
-                for cell, text in {"multiplier": board["multiplier"], "feed": board["feed"], "play": board["play"],
+                for cell, text in {"multiplier": board["multiplier"], "decay": board["decay"], "feed": board["feed"], "play": board["play"],
                                    "n-commits": board["counts"][0], "n-followers": board["counts"][5]}.items():
                     expect(page.locator(f"#{cell}")).to_have_text(text)
                 for picture in ("img#card", "img#pet"):
@@ -851,7 +894,7 @@ class TestPage(unittest.TestCase):
         self.github.published = True  # the pet's bot hasn't saved a board yet
         page = self.open()
         expect(page.locator("img#card")).to_be_visible()
-        self.assertEqual([page.locator(cell).text_content() for cell in ("#grade", "#multiplier", "#feed", "#n-stars")], ["–"] * 4)
+        self.assertEqual([page.locator(cell).text_content() for cell in ("#grade", "#multiplier", "#decay", "#feed", "#n-stars")], ["–"] * 5)
         self.assertEqual(page.errors, [])
 
     def test_failed_lookup_goes_back_to_the_owners_board(self):
@@ -1099,6 +1142,15 @@ class TestPage(unittest.TestCase):
             pet.apply(state, "octocat", "feed", now, ("B", 50.0, COUNTS, "full"))
             cards += [pet.render(state, now + hours * 3600) for hours in (0, 10, 30, 100)]  # full to starving
         cards.append(pet.render(json.loads(json.dumps(pet.NEW_PET)), now))  # nobody has fed it yet
+        # Every decay & boost meter label must translate and fit too
+        for idle_days in (0, 1, 3, 5, 10):
+            dec_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
+                                                               "last_fed": now, "decay": 0, "active_day": pet.utc_day(now) - (idle_days + 1 if idle_days else 0)}
+            cards.append(pet.render(dec_state, now))
+        for boost in (1, 10, 40, 90, 990, 10**15, 10**16, 999 * 10**3004):
+            boost_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
+                                                                 "last_fed": now, "decay": -boost, "active_day": pet.utc_day(now)}
+            cards.append(pet.render(boost_state, now))
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
                   "@octocat: Rank unknown · README rank", "@octocat's README rank card: rank unknown", "The README pet right now",
@@ -1117,6 +1169,16 @@ class TestPage(unittest.TestCase):
               const root = new DOMParser().parseFromString(translateCard(card), "image/svg+xml").documentElement;
               const probe = document.body.appendChild(document.createElement("div"));
               probe.attachShadow({mode: "open"}).append(root);
+              const status = root.querySelector(".decay-status");
+              if (status) {
+                const label = status.previousElementSibling.getBoundingClientRect();
+                const value = status.getBoundingClientRect();
+                const track = status.nextElementSibling.getBoundingClientRect();
+                if (label.right + 8 > value.left || Math.max(label.bottom, value.bottom) > track.top ||
+                    Math.abs(value.right - track.right) > 1 || Math.abs(label.left - track.left) > 1) {
+                  tight.push(["Decay meter overlap or misalignment", status.textContent]);
+                }
+              }
               for (const text of root.querySelectorAll("text[textLength]")) {
                 const room = Number(text.getAttribute("textLength"));
                 text.removeAttribute("textLength");
@@ -1426,6 +1488,41 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#n-issues")).to_have_text("–", timeout=90_000)
         self.page.wait_for_timeout(1500)
         expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait [5-9]:\d\d"))  # minutes, also on a slow machine: the other answer would ask for one at most
+
+    def test_website_board_shows_pet_decay_and_dormant_state(self):
+        today_day = pet.utc_day(PET_NOW)
+        self.page.clock.set_fixed_time(PET_NOW)
+        self.github.pet_extra = {"decay": 0, "active_day": today_day - 4}
+        self.look_up("octocat")
+        expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(self.page.locator("#decay")).to_have_text("×0.7")
+        expect(self.page.locator("#notes")).to_contain_text("activity decay")
+
+        self.github.pet_extra = {"decay": -10, "active_day": today_day - 1}
+        boost_ctx = self.new_context("en-US")
+        boost_ctx.clock.set_fixed_time(PET_NOW)
+        boost_page = self.open("?user=octocat", boost_ctx)
+        expect(boost_page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(boost_page.locator("#decay-label")).to_have_text("Pet boost")
+        expect(boost_page.locator("#decay")).to_have_text("×2.0")
+        status = boost_page.locator("#pet").evaluate("""async image => {
+            const svg = await (await fetch(image.src)).text();
+            return new DOMParser().parseFromString(svg, "image/svg+xml").querySelector(".decay-status").textContent;
+        }""")
+        self.assertEqual(status, "×2.0 · Boost")
+        expect(boost_page.locator("#notes")).to_contain_text("streak boost")
+
+        self.github.pet_extra = {"decay": 0, "active_day": today_day - 11}
+        context = self.new_context("vi-VN")
+        context.clock.set_fixed_time(PET_NOW)
+        page = self.open("?user=octocat", context)
+        expect(page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(page.locator("#decay-label")).to_have_text("Suy giảm thú cưng")
+        expect(page.locator("#decay")).to_have_text("×0,0")
+        expect(page.locator("#feed")).to_have_text("+0 đến +0 XP")
+        expect(page.locator("#play")).to_have_text("+0 đến +0 XP")
+        expect(page.locator("#notes")).to_contain_text("10 ngày")
+        self.assertEqual(page.errors + boost_page.errors, [])
 
 
 if __name__ == "__main__":

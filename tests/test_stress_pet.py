@@ -359,5 +359,125 @@ class TestCard(unittest.TestCase):
             self.assertTrue(cut == "@" + user or cut.endswith("…"))
 
 
+class TestPetDecayStress(unittest.TestCase):
+    DAY = 86400
+
+    def test_stress_random_multi_year_activity_and_afk_invariants(self):
+        rng = random.Random(20261217)
+        random.seed(20261217)
+        state = new_pet()
+        counts = [100, 10, 5, 10, 5, 1]
+        now = 20_000 * self.DAY
+        pet.grow(state, counts, 50.0, now=now)
+        for step in range(1500):
+            # Mix same-day bursts, next-day streaks, multi-day AFK, 100+ day hibernation, and backward clock skews
+            jump = rng.choice([0, 0, 60, 3600, self.DAY, self.DAY, 2 * self.DAY, 11 * self.DAY, 120 * self.DAY, -7200])
+            now = max(0, now + jump)
+            before_xp, before_lv = state["xp"], pet.level(state["xp"])
+            dec_before = pet.current_decay(state, now)
+            self.assertLessEqual(dec_before, pet.DECAY_MAX)
+            already_active_today = state.get("active_day") is not None and (now // self.DAY) <= state["active_day"]
+            kind = rng.choice(["commit", "idle", "feed", "play", "junk"])
+            if kind == "commit":
+                counts[rng.randrange(6)] += rng.choice([1, 5, 25])
+                gained = pet.grow(state, counts, rng.choice([100.0, 50.0, 12.5, 1.0]), now=now)
+                if dec_before == pet.DECAY_MAX:
+                    self.assertEqual(gained, 0)
+                    self.assertEqual(pet.current_decay(state, now), pet.DECAY_MAX - 1)
+                else:
+                    self.assertGreaterEqual(gained, 1)
+                    expected_dec = dec_before if already_active_today else dec_before - 1
+                    self.assertEqual(pet.current_decay(state, now), expected_dec)
+            elif kind == "idle":
+                self.assertEqual(pet.grow(state, counts, 50.0, now=now), 0)
+                self.assertEqual(pet.current_decay(state, now), dec_before)
+            elif kind in ("feed", "play"):
+                who = rng.choice([None, ("B+", 47.0, tuple(counts), "full"), ("S", 1.0, tuple(counts), "full")])
+                reply = pet.apply(state, nasty_login(rng), kind, now, who)
+                gained = state["xp"] - before_xp
+                if dec_before == pet.DECAY_MAX:
+                    self.assertEqual(gained, 0)
+                    self.assertEqual(pet.current_decay(state, now), pet.DECAY_MAX - 1)
+                    self.assertIn("reopened", reply.lower())
+                else:
+                    self.assertGreaterEqual(gained, 1)
+                    expected_dec = dec_before if already_active_today else dec_before - 1
+                    self.assertEqual(pet.current_decay(state, now), expected_dec)
+            else:
+                pet.apply(state, "troll", "dance", now, None)
+                self.assertEqual(state["xp"], before_xp)
+                self.assertEqual(pet.current_decay(state, now), dec_before)
+            self.assertGreaterEqual(state["xp"], before_xp)
+            self.assertGreaterEqual(pet.level(state["xp"]), before_lv)
+        ET.fromstring(pet.render(state, now))
+
+    def test_stress_corrupt_decay_and_day_fields_never_crash(self):
+        odd_values = [None, True, False, -999 * 10**3004, -10**16, -10**15, -500, -1, 0, 1, 5, 10, 999,
+                      "bad", "42", "-1000000000000000", 12.7, float("inf"), float("-inf"), float("nan"), 10**18]
+        for decay in odd_values:
+            for active_day in (None, -10**9, 0, 20_000, 10**12, "bad", float("inf"), float("nan")):
+                state = dict(new_pet(), xp=10**40, decay=decay, active_day=active_day)
+                dec = pet.current_decay(state, 20_050 * self.DAY)
+                self.assertLessEqual(dec, pet.DECAY_MAX, (decay, active_day, dec))
+                self.assertTrue(pet.decay_text(dec).startswith("×"))
+                ET.fromstring(pet.render(state, 20_050 * self.DAY))
+
+    def test_stress_three_hour_runs_never_duplicate_reviews_or_cheat_decay(self):
+        # Simulates GitHub's real contributionsCollection(from, to), which expands both endpoints to whole UTC days.
+        # Over 20 days of 3-hour runs (including idle days right after active review days), every review must be
+        # counted once and only once, and yesterday's reviews must never leak into today to prevent Pet Decay.
+        import time as _time
+        rng = random.Random(303)
+        start = 20_000 * self.DAY  # exact UTC midnight
+        # Schedule reviews only on days 0, 1, 5, 12 (days 2..4, 6..11, 13..19 are 100% idle!)
+        review_times = sorted(
+            start + d * self.DAY + rng.randrange(1, self.DAY)
+            for d, n in ((0, 5), (1, 3), (5, 7), (12, 4))
+            for _ in range(n)
+        )
+        # Also include an exact boundary review sitting right on a 3-hour check timestamp!
+        review_times = sorted(review_times + [start + 3 * 3600])
+        total_reviews = len(review_times)
+
+        def fake_graphql(login, query, *variables):
+            args = dict(v.split("=", 1) for v in variables)
+            from_day = pet.stamp_time(args["from"]) // self.DAY
+            to_day = pet.stamp_time(args["to"]) // self.DAY
+            # Real GitHub behavior: ALL reviews whose UTC day falls in [from_day, to_day] (newest first), paged by 4
+            matching = [
+                _time.strftime(pet.STAMP, _time.gmtime(ts))
+                for ts in reversed(review_times)
+                if from_day <= ts // self.DAY <= to_day
+            ]
+            offset = int(args["after"]) if "after" in args else 0
+            chunk = matching[offset:offset + 4]
+            more = offset + 4 < len(matching)
+            return {
+                "contributionsCollection": {
+                    "pullRequestReviewContributions": {
+                        "pageInfo": {"hasNextPage": more, "endCursor": str(offset + 4) if more else None},
+                        "nodes": [{"occurredAt": s} for s in chunk],
+                    }
+                }
+            }
+
+        counted = 0
+        checked = _time.strftime(pet.STAMP, _time.gmtime(start))
+        active_review_days = set()
+        with patch.object(pa, "graphql_user", side_effect=fake_graphql):
+            for step in range(1, 20 * 8 + 1):  # 3-hour runs for 20 full days
+                now = start + step * 3 * 3600
+                until = _time.strftime(pet.STAMP, _time.gmtime(now))
+                got = pet.reviews_since("wikiepeidia", checked, until)
+                self.assertIsNotNone(got)
+                counted += got
+                if got:
+                    active_review_days.add(((now - 1) - start) // self.DAY)
+                checked = until
+        self.assertEqual(counted, total_reviews)
+        # Reviews only happened on days 0, 1, 5, 12 — idle days (like day 2 right after day 1) must stay 0!
+        self.assertEqual(active_review_days, {0, 1, 5, 12})
+
+
 if __name__ == "__main__":
     unittest.main()
