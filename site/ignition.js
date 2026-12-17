@@ -78,8 +78,8 @@ export function ignite(image, svg, { cells = [], ladders, giants = [], delay = 0
     stage.attachShadow({ mode: "open" }).append(card);  // keeps the card's styles off the page
     image.after(stage);
     image.style.opacity = "0";
-    for (const text of card.querySelectorAll(".score, .comparison, .capped, .name:not(.date), .number, .value")) {
-      rolls.push([text.firstChild, text.matches(".capped") ? NUMBERS : NUMBER, 0]);  // "1 issue beats 96.1 Billion PRs" has two
+    for (const text of card.querySelectorAll(".score, .comparison, .name:not(.date), .number, .value")) {
+      rolls.push([text.firstChild, NUMBER, 0]);
     }
     for (const text of card.querySelectorAll(".muted:not(.who)")) {  // the pet's XP lines
       if (!text.firstElementChild) rolls.push([text.firstChild, NUMBERS, 0]);  // not the one that starts with a login

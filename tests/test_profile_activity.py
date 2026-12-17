@@ -13,7 +13,6 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
-from decimal import Decimal, localcontext
 from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
@@ -23,7 +22,6 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1] / ".github" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-import infinite_number
 import profile_activity as pa
 
 
@@ -182,7 +180,7 @@ class TestFormattingAndRank(unittest.TestCase):
             pa.render_rank_streak({today: 3}, date(2018, 9, 9), today, "B-", counts)
         # Each refresh writes all six levers (sorted low -> high, capped last) to the Actions run summary
         self.assertIn("::notice::README rank B-: 90% of the way to B (top 63.70%); "
-                      "needs +3 stars or +3 followers or +5 PRs or +11 issues or +601 commits or +999 Vigintillion reviews",
+                      "needs +3 stars or +3 followers or +5 PRs or +11 issues or +601 commits",
                       log.getvalue())
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
         root = _parse_svg(Path("images/metrics-activity.svg"))
@@ -201,9 +199,8 @@ class TestFormattingAndRank(unittest.TestCase):
             ("comparison progress", "+5 PRs"),
             ("comparison progress", "+11 issues"),
             ("comparison progress", "+601 commits"),
-            ("capped", "+999 Vigintillion reviews"),
         ])
-        self.assertEqual([b - a for (a, _, _), (b, _, _) in zip(lines, lines[1:])], [19, 19, 19, 19, 40])  # what's enough is said right below those that are
+        self.assertEqual([b - a for (a, _, _), (b, _, _) in zip(lines, lines[1:])], [19] * 4)
         self.assertIn("Any one of these reaches B", svg_text)
         self.assertIn("Top 63.7%  ·  B at 62.5%", svg_text)
         self.assertIn("90% of the way to B", root.findtext("{http://www.w3.org/2000/svg}title"))
@@ -216,7 +213,7 @@ class TestFormattingAndRank(unittest.TestCase):
         x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer aim-line"', svg_text).groups())
         along = (1 - math.atan2(308 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 2 + (75 - pa.rank_score(*counts)) / 12.5, places=1)
-        self.assertEqual(root.attrib["height"], "631")  # streak section, 30-day heatmap and footer strip below the panel
+        self.assertEqual(root.attrib["height"], "612")  # streak section, 30-day heatmap and footer strip below the panel
         # S: the goal is "Top 0.00%", which one stat rarely reaches, so the bold ones are what it takes together
         s_counts = (52058, 865, 181, 926, 84019, 14993)  # @anuraghazra in December 2026
         with contextlib.redirect_stdout(io.StringIO()) as log:
@@ -225,10 +222,7 @@ class TestFormattingAndRank(unittest.TestCase):
         svg_text = Path("images/metrics-activity.svg").read_text(encoding="utf8")
         for text in (">Progress to top 0.00%<", ">92%<", ">Top 0.08%<", ">Quest: do all 3 to reach top 0.00%<"):
             self.assertIn(text, svg_text)
-        self.assertEqual(re.findall(r'<text x="(?:18|30)" y="\d+" class="(comparison progress|capped beyond)"[^>]*>([^<]+)<', svg_text), [
-            ("comparison progress", "+128 issues"), ("comparison progress", "+36,596 followers"),
-            ("comparison progress", "+929,200 stars"), ("capped beyond", "1 issue beats 701 PRs"),
-            ("capped beyond", "1 issue beats 611.7 Trillion commits"), ("capped beyond", "1 issue beats 12.4 Quattuorquadragintillion reviews")])
+        self.assertEqual(re.findall(r'<text x="(?:18|30)" y="\d+" class="(?:comparison|capped)[^"]*"[^>]*>([^<]+)<', svg_text), ["+128 issues", "+36,596 followers", "+929,200 stars"])
         x2, y2 = map(float, re.search(r'x2="([\d.]+)" y2="([\d.]+)" class="pointer aim-line"', svg_text).groups())
         along = (1 - math.atan2(308 - y2, x2 - 376) / math.pi) * 9
         self.assertAlmostEqual(along, 8 + (1 - pa.rank_score(*s_counts)), places=1)  # inside the S slice
@@ -266,10 +260,14 @@ class TestFormattingAndRank(unittest.TestCase):
                 goals = re.findall(r'class="comparison[^"]*"[^>]*>\+([\d.,]+( Million)?) \w+<', text)
                 self.assertTrue(goals)
                 self.assertTrue(all(not million or float(goal.split()[0]) < 2 for goal, million in goals), goals)
-                self.assertIn("Quest: do all" if "beats" in text else " reaches ", text)
+                self.assertRegex(text, "Quest: do all| reaches ")
+                if login == "gaearon":  # only stars can do it, so the card says only that
+                    self.assertEqual(re.findall(r'class="(?:comparison|capped)[^"]*"[^>]*>([^<]+)<', text), ["+358,826 stars"])
+                    self.assertIn(">This alone reaches top 0.00%<", text)
+                    self.assertNotIn("uest: do all", text)
 
     def test_every_single_one_counts_on_a_quest_box(self):
-        """One more of anything moves the card: the stats asked for by exactly one, the others through their rate."""
+        """One more of a stat it asks for takes exactly one off that line."""
         words = ("commits", "PRs", "issues", "reviews", "stars", "followers")
         def lines(counts):
             body = []
@@ -280,43 +278,16 @@ class TestFormattingAndRank(unittest.TestCase):
         counts = HEAVYWEIGHTS["flaviomartil"]
         text, asked = lines(counts)
         self.assertEqual(asked, {"issues": "83", "followers": "188", "commits": "3,870", "stars": "6,060"})
-        self.assertIn(">1 issue beats 109.7 Billion PRs<", text)
-        self.assertIn(">1 issue beats 21.8 Decillion reviews<", text)
-        self.assertNotIn("+999", text)
         self.assertEqual(text.count('class="bar-fill progress"'), 4)
         for i, word in enumerate(words):
-            now, then = lines([count + (i == j) for j, count in enumerate(counts)])
-            self.assertNotEqual(now, text, word)
             if word in asked:
+                _, then = lines([count + (i == j) for j, count in enumerate(counts)])
                 self.assertEqual(then, asked | {word: f"{int(asked[word].replace(',', '')) - 1:,}"})
 
-    def test_what_beats_what_is_true(self):
-        """With exact fractions: one more of the first really brings more points than that many of the second."""
-        weights, medians = (2, 3, 1, 1, 4, 1), (1000, 50, 25, 2, 50, 10)
-        with localcontext() as ctx:
-            ctx.prec = 400
-            def left(i, count):  # points still missing to this stat's maximum
-                return weights[i] * (Decimal(2) ** (-Decimal(count) / medians[i]) if i < 4 else Decimal(medians[i]) / (count + medians[i]))
-            rng = random.Random(28)
-            near_ties = [([3290, 358, 265, 14, 253, 1653], [3, 2]), ([2502, 604, 165, 12, 2031, 1914], [2, 5]), ([29051, 789, 819, 46, 48839, 3950], [1, 4])]
-            for counts, asked in near_ties + [([int(median * 10 ** rng.uniform(-2, 2)) for median in medians], rng.sample(range(6), rng.randint(2, 5))) for _ in range(400)]:
-                for index in set(range(6)) - set(asked):
-                    _, text = pa.rank_rate(counts, index, asked)
-                    _, one, _, amount, many = re.fullmatch(r"(1) (\w+) (beats) (.+) (\w+)", text).groups()
-                    stat = {name: i for singular, plural, i in pa.RANK_LEVERS for name in (singular, plural)}
-                    a, b = stat[one], stat[many]
-                    self.assertNotEqual(a, b)
-                    number, _, name = amount.partition(" ")
-                    value = Decimal(number.replace(",", ""))
-                    if name:
-                        value *= next(10 ** e for e in range(6, 400, 3) if infinite_number.get_full_name_from_exponent(e) == name)
-                    gain = left(a, counts[a]) - left(a, counts[a] + 1)
-                    self.assertGreater(gain * Decimal("1.000000001"), left(b, counts[b]) - left(b, counts[b] + value), (text, counts))
-
     def test_smaller_numbers_are_always_above_bigger_ones(self):
-        """By what they're worth, units included: 999 Thousand, 6.3 Million, 5.8 Sextillion, +999 of a name nothing reaches."""
+        """By what they're worth, units included: 999 Thousand, 6.3 Million, 79 Quadrillion."""
         sizes = {pa.infinite_number.get_full_name_from_exponent(e): e for e in (*range(6, 13_000, 3), 300_003, *(3 * 1000 ** tier + 3 for tier in range(2, 6)))}
-        rng, medians, names, mixed = random.Random(31), (1000, 50, 25, 2, 50, 10), set(), 0
+        rng, medians, names = random.Random(31), (1000, 50, 25, 2, 50, 10), set()
         most = (40_000_000, 300_000, 40_000, 40_000, 1_200_000, 400_000)
         profiles = [*HEAVYWEIGHTS.values(), *([round(m * 10 ** rng.uniform(-2, 4)) for m in medians] for _ in range(1500)),
                     *([rng.choice((0, round(10 ** rng.uniform(0, math.log10(top))), top)) for top in most] for _ in range(1500))]
@@ -329,32 +300,19 @@ class TestFormattingAndRank(unittest.TestCase):
             lines = [(int(y), kind, text) for y, kind, text in
                      re.findall(r'<text x="(?:18|30)" y="(\d+)" class="(comparison|capped)[^"]*"[^>]*>([^<]+)<', "".join(body))]
             self.assertEqual([y for y, *_ in lines], sorted({y for y, *_ in lines}))  # in the order they are read
-            card = "".join(body)
-            if "uest: do all " in card:  # a card with a quest never shows +999 anything
-                self.assertNotIn(f">+999 {pa.NEVER[rank]} ", card, counts)
-            elif any(kind == "comparison" for _, kind, _ in lines):  # one at most next to real numbers
-                self.assertLessEqual(card.count(f">+999 {pa.NEVER[rank]} "), 1, counts)
-            else:
-                self.assertEqual(len(lines), 6, counts)
+            self.assertTrue(lines, counts)  # always something to do, and only that
+            self.assertFalse([text for _, kind, text in lines if kind == "capped" or text.startswith("+999 ") and "illion" in text], counts)
             quest = next((int(y) for y in re.findall(r'y="(\d+)" class="meta"[^>]*>Or a quest', "".join(body))), None)
             groups = {}
             for y, kind, text in lines:
                 kind = "quest" if kind == "comparison" and quest and y > quest else kind
-                number, name = re.fullmatch(r"(?:\+|1 \w+ beats )([\d.,]+)(?: ([A-Z][a-z]+llion))? \w+", text).groups()
+                number, name = re.fullmatch(r"\+([\d.,]+)(?: ([A-Z][a-z]+llion))? \w+", text).groups()
                 value = float(number.replace(",", ""))
                 groups.setdefault(kind, []).append((math.log10(value) if value else -1) + (sizes[name] if name else 0))
                 names.add(name)
             for kind, values in groups.items():
                 self.assertEqual(values, sorted(values), (counts, [text for _, _, text in lines]))
-            mixed += "capped" in groups and len(set(groups["capped"])) > 1
-        self.assertGreater(mixed, 150)
-        self.assertLess({None, "Million", "Billion", "Trillion", "Quadrillion", "Quintillion", "Sextillion", "Decillion", "Centillion"}, names)
-
-    def test_a_million_is_above_a_sextillion(self):
-        body, counts = [], HEAVYWEIGHTS["bradtraversy"]
-        with contextlib.redirect_stdout(io.StringIO()):
-            pa.rank_panel(body, 196, pa.readme_rank(*counts), counts)
-        self.assertEqual(re.findall(r"beats ([^<]+)<", "".join(body)), ["6.3 Million stars", "21.5 Million followers", "5.8 Sextillion commits"])
+        self.assertLess({None, "Million"}, names)
 
     def test_no_rank_is_made_up_when_a_count_is_missing(self):
         whole = HEAVYWEIGHTS["donnemartin"]
@@ -392,22 +350,16 @@ class TestFormattingAndRank(unittest.TestCase):
             sides += side
             x, y, width, height = map(int, re.search(r'<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)" rx="10"', text).groups())
             rows = [int(at) for at in re.findall(r'<text x="30" y="(\d+)"', text)]
-            rates = re.findall(r'<text x="18" y="(\d+)" class="capped[^"]*" text-anchor="start"( textLength="\d+")?[^>]*>([^<]+)<', text)
             alone = [int(at) for at in re.findall(r'<text x="18" y="(\d+)" class="comparison', text)]
             sizes.add(len(rows) - 1)
             self.assertIn(f"uest: do all {len(rows) - 1}", text)
             self.assertEqual(bool(alone), side)
-            self.assertNotIn(f">+999 {pa.NEVER[rank]} ", text)
+            self.assertNotIn("capped", text)
             self.assertGreaterEqual(end, 196 + 146)  # the next section starts below the dial's caption
             if side:  # the ones that are enough alone, then what that means, then the box
                 note = int(re.search(r'y="(\d+)" class="meta"[^>]*>(?:Any one of these|This alone) reaches', text)[1])
                 self.assertEqual((note - alone[-1], y - note), (21, 13))
-                self.assertNotIn(" beats ", text)
             self.assertTrue(all(y + 14 < at < y + height - 6 for at in rows), rows)
-            self.assertTrue(all(y + height + 14 < int(at) < end + 2 for at, _, _ in rates), (y, height, rates, end))
-            for at, _, rate in rates:  # squeezed to no less than two thirds
-                room = 264 if int(at) < 196 + 152 else 444
-                self.assertLess(sum(13 if c in "MWmw" else 10.2 if c.isupper() else 4.8 if c in "fijlrtI.,' 1" else 8.4 for c in rate) * 14 / 16, room * 1.5, rate)
         self.assertGreater(boxes - sides, 100)
         self.assertGreater(sides, 400)
         self.assertLessEqual({2, 3, 4, 5}, sizes)
@@ -475,7 +427,7 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertIn("needs +56 stars or +201 PRs or (+5 followers and +11 issues and +28 stars and +429 commits)\n", log.getvalue())
         self.assertEqual(re.findall(r'class="(?:meta|comparison progress|capped)" text-anchor="start"[^>]*>([^<]+)<', "".join(body)), [
             "Progress to A-", "+56 stars", "+201 PRs", "Any one of these reaches A-", "Or a quest: do all 4",
-            "+5 followers", "+11 issues", "+28 stars", "+429 commits"])  # and no +999 of the reviews, which can't help
+            "+5 followers", "+11 issues", "+28 stars", "+429 commits"])  # and nothing about the reviews, which can't help
         for done in ((2645, 59, 29, 60, 77, 2), (2645, 260, 29, 60, 21, 2), (3074, 59, 40, 60, 49, 7)):
             self.assertEqual(pa.readme_rank(*done), "A-")
         self.assertEqual(pa.readme_rank(*counts[:3], 10**9, *counts[4:]), "B+")
@@ -542,7 +494,7 @@ class TestFormattingAndRank(unittest.TestCase):
         log, body = io.StringIO(), []
         with contextlib.redirect_stdout(log):
             pa.rank_panel(body, 196, "B", counts)
-        # Dynamic sort: +47 stars sits above +71 PRs, followed by the four capped stats
+        # Dynamic sort: +47 stars sits above +71 PRs, then the quest
         self.assertIn("README rank B: 3% of the way to B+ (top 62.17%); needs +47 stars or +71 PRs", log.getvalue())
         self.assertIn("needs +47 stars or +71 PRs or (+5 followers and +12 issues and +24 stars and +440 commits)\n", log.getvalue())
         # A- by one stat: only stars. A by one stat: nothing; maxing both PRs and stars does it
@@ -579,7 +531,7 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertIn(">Quest: do all 2 to reach S<", text)
         self.assertEqual(pa.readme_rank(counts[0] + 1000, *counts[1:4], counts[4] + 3777, counts[5]), "S")
 
-        # Dynamic sort: PRs < stars puts PRs on top, and calculable 79 Quadrillion / 39 Trillion stay above capped 999 Centillion
+        # Dynamic sort: PRs < stars puts PRs on top, and calculable 79 Quadrillion / 39 Trillion come last; reviews and followers can't help
         # RANK_LEVERS order: (stars, PRs, commits, issues, reviews, followers)
         with patch.object(pa, "rank_needs", side_effect=[49, 12, 39 * 10**12, 79 * 10**15, None, None]), \
              patch.object(pa, "side_quest", return_value={}), contextlib.redirect_stdout(io.StringIO()):
@@ -592,7 +544,6 @@ class TestFormattingAndRank(unittest.TestCase):
             "+49 stars",
             "+39 Trillion commits",
             "+79 Quadrillion issues",
-            "+999 Centillion reviews",  # and not the followers too: one joke is enough
         ])
 
     def test_commits_jump_from_infinity_to_a_real_number_as_prs_close_the_gap(self):
@@ -637,7 +588,7 @@ class TestFormattingAndRank(unittest.TestCase):
         _, p_100m, w_100m, l_100m = panel_state((live[0] + 100_000_000, *live[1:]))
         _, p_999mi, w_999mi, l_999mi = panel_state((live[0] + 999 * 10**3003, *live[1:]))
         self.assertEqual((p_now, l_now[:2]), (5, ["+45 stars", "+70 PRs"]))
-        self.assertEqual((p_100m, l_100m), (30, ["+28 stars", "+44 PRs"]))
+        self.assertEqual((p_100m, l_100m), (30, ["+28 stars", "+44 PRs"]))  # and no commits, which are no use any more
         self.assertEqual((p_999mi, w_999mi, l_999mi), (p_100m, w_100m, l_100m))
         self.assertGreater(w_100m, w_now)
         # 999 Millillion of every stat reaches Grade S cleanly with zero OverflowError
@@ -729,30 +680,23 @@ class TestFormattingAndRank(unittest.TestCase):
             with self.subTest(limit=limit), patch.object(pa, "rank_score", return_value=limit):
                 self.assertEqual(pa.readme_rank(), grade)
 
-    def test_the_never_numbers_grow_with_the_rank_and_beat_every_real_one(self):
-        names = {}
-        for exponent in (*range(3, 3006, 3), 300_003, *(3 * 1000 ** tier + 3 for tier in range(2, 6))):
-            names[pa.infinite_number.get_full_name_from_exponent(exponent)] = exponent
-        ladder = [names[pa.NEVER[grade]] for grade in (*reversed([grade for _, grade in pa.RANK_LEVELS]), pa.CONQUEROR)]
-        self.assertEqual(ladder, sorted(set(ladder)))
-        self.assertEqual(len(ladder), 10)
+    def test_real_amounts_are_sorted_and_stay_below_a_quintillion(self):
+        names = {pa.infinite_number.get_full_name_from_exponent(exponent): exponent for exponent in range(3, 3006, 3)}
 
         def shown(counts):
-            """Every line on the card as (coloured, exponent of its size), top to bottom."""
+            """Every line on the card as the exponent of its size, top to bottom."""
             body, rank = [], pa.readme_rank(*counts)
             with contextlib.redirect_stdout(io.StringIO()):
                 pa.rank_panel(body, 196, rank, counts)
-            lines = re.findall(r'class="(comparison|capped)[^"]*" text-anchor="start"[^>]*>\+([\d.,]+)(?: ([A-Z]\w+llion))? ', "".join(body))
-            self.assertTrue(lines or " beats " in "".join(body), counts)
+            lines = re.findall(r'class="comparison[^"]*" text-anchor="start"[^>]*>\+([\d.,]+)(?: ([A-Z]\w+llion))? ', "".join(body))
+            self.assertTrue(lines, counts)
             quest = re.search(r">Or a quest: do all (\d)<", "".join(body))
             if quest:  # sorted on its own, so it's checked on its own
-                first = sum(kind == "comparison" for kind, _, _ in lines) - int(quest[1])
-                amounts = [int(n.replace(",", "")) for _, n, _ in lines[first:first + int(quest[1])]]
+                first = len(lines) - int(quest[1])
+                amounts = [int(n.replace(",", "")) for n, _ in lines[first:first + int(quest[1])]]
                 self.assertEqual(amounts, sorted(amounts), counts)
                 del lines[first:first + int(quest[1])]
-            never = f"999 {pa.NEVER[rank]}"
-            self.assertEqual({f"{n} {name}" for kind, n, name in lines if kind == "capped"} - {never}, set())
-            return [(kind == "comparison", names[name] + len(n.split(".")[0]) if name else len(n)) for kind, n, name in lines]
+            return [names[name] + len(n.split(".")[0]) if name else len(n) for n, name in lines]
 
         # Stars and followers close in on a limit without ever reaching it, so the biggest real numbers come from
         # profiles where that limit is exactly the next grade. These are tuned to it, then nudged one step at a time.
@@ -776,31 +720,11 @@ class TestFormattingAndRank(unittest.TestCase):
         for counts in profiles:
             if pa.conquered(pa.readme_rank(*counts), counts):
                 continue
-            lines = shown(counts)
-            real = [size for coloured, size in lines if coloured]
-            self.assertEqual(lines, sorted(lines, key=lambda line: not line[0]), counts)  # real ones first
+            real = shown(counts)
             self.assertEqual(real, sorted(real), counts)
             biggest = max([biggest, *real])
         self.assertGreater(biggest, 12)  # the tuning really gets to absurd amounts...
-        self.assertLessEqual(biggest, 18)  # ...and they stay under 10^18, a thousand times less than 999 Quintillion
-
-    def test_never_numbers_beat_every_real_rate_of_their_rank(self):
-        """Even with the most anybody on GitHub has of something (40 million commits, 300,000 PRs...) and nothing else."""
-        sizes = {pa.infinite_number.get_full_name_from_exponent(e): e for e in (*range(3, 13_000, 3), 300_003, *(3 * 1000 ** tier + 3 for tier in range(2, 6)))}
-        rng, most, biggest = random.Random(30), (40_000_000, 300_000, 40_000, 40_000, 1_200_000, 400_000), {}
-        specialists = [(40_000_000, 284_921, 0, 0, 109, 0), (40_000_000, 14_095, 0, 0, 1_200_000, 4), (660, 71, 0, 1173, 11_559, 0)]
-        for counts in specialists + [[rng.choice((0, round(10 ** rng.uniform(0, math.log10(top))), top)) for top in most] for _ in range(4000)]:
-            body, rank = [], pa.readme_rank(*counts)
-            if pa.conquered(rank, counts):
-                continue
-            with contextlib.redirect_stdout(io.StringIO()):
-                pa.rank_panel(body, 196, rank, counts)
-            for name in re.findall(r">1 \w+ beats [\d.,]+(?: (\w+illion))? \w+<", "".join(body)):
-                biggest[rank] = max(biggest.get(rank, 0), sizes[name] if name else 0)
-        self.assertLessEqual({"A-", "A", "A+", "S"}, set(biggest))
-        for rank, size in biggest.items():
-            self.assertGreater(sizes[pa.NEVER[rank]], size, rank)
-        self.assertGreater(biggest["A-"], 12_000)
+        self.assertLessEqual(biggest, 18)  # ...and they stay under 10^18
 
     def test_rank_mix_is_just_enough_to_read_top_zero(self):
         rng = random.Random(7)
@@ -818,8 +742,8 @@ class TestFormattingAndRank(unittest.TestCase):
         body = []
         with contextlib.redirect_stdout(io.StringIO()) as log:
             pa.rank_panel(body, 196, "S", (1154238, 3716, 1814, 3414, 47467, 92748))
-        self.assertIn("needs +358,829 stars or +999 Picillion PRs\n", log.getvalue())
-        self.assertRegex("".join(body), r">\+358,829 stars</text><text [^>]*>This alone reaches top 0.00%<")  # not below the +999s
+        self.assertIn("needs +358,829 stars\n", log.getvalue())
+        self.assertRegex("".join(body), r">\+358,829 stars</text><text [^>]*>This alone reaches top 0.00%<")
 
     def test_every_stat_conquered_unlocks_the_hidden_card(self):
         today = date(2026, 12, 16)
@@ -835,7 +759,7 @@ class TestFormattingAndRank(unittest.TestCase):
             self.assertIn(f">{text}<", svg_text)
         self.assertEqual(re.findall(r'class="comparison t\d"[^>]*>([^<]+)<', svg_text),
                          [f"999 Femtillion {stat}" for stat in ("stars", "PRs", "commits", "issues", "reviews", "followers")])
-        self.assertEqual(pa.infinite_number.format_readable_sci(999, 3 * 10**15 + 3), f"999 {pa.NEVER[pa.CONQUEROR]}")  # a real name
+        self.assertEqual(pa.infinite_number.format_readable_sci(999, 3 * 10**15 + 3), "999 Femtillion")  # a real name
         self.assertIn("top 0.00% reached", root.findtext("{http://www.w3.org/2000/svg}title"))
         self.assertIn(">Grade S<tspan class=\"crown\"> ★</tspan><", svg_text)
         self.assertIn("(Conqueror)", svg_text)
@@ -971,8 +895,6 @@ class TestRankStreakRendering(unittest.TestCase):
         self.assertGreaterEqual(contrast("#b2becb", "#1d242e"), 4.5)
         self.assertGreaterEqual(contrast("#59636e", "#f6f8fa"), 4.5)  # .capped light
         self.assertGreaterEqual(contrast("#b2becb", "#161b22"), 4.5)  # .capped dark
-        for colour, card in zip(pa.BEYOND, ("#f6f8fa", "#161b22")):
-            self.assertGreaterEqual(contrast(colour, card), 4.5)
         # The hidden card in both themes, also where its pink, blue and violet glows are at their brightest
         for look, text, muted in ((pa.SUMMIT["light"], "#1f2328", "#59636e"), (pa.SUMMIT["dark"], "#f0f6fc", "#b2becb")):
             for glow in (None, "#ff2bd6", "#00d9ff", "#7b2cff"):
@@ -1091,18 +1013,6 @@ class TestRankStreakRendering(unittest.TestCase):
         svg_text = card(record)
         self.assertIn(">264 days. The repo misses you<", svg_text)
         self.assertRegex(svg_text, r'<path transform="[^"]+" fill="#8995a6"')
-
-    def test_unreachable_stats_share_one_font_size(self):
-        median = (1000, 50, 25, 2, 50, 10)
-        ranks = {pa.readme_rank(*counts): counts for counts in ([int(m * 1.3 ** step / 20) for m in median] for step in range(60))}
-        self.assertEqual(set(ranks), set(pa.TIERS))
-        for rank, counts in ranks.items():
-            with self.subTest(rank=rank), contextlib.redirect_stdout(io.StringIO()):
-                body = []
-                pa.rank_panel(body, 196, rank, counts)
-                found = re.findall(r'class="(capped[^"]*)" text-anchor="start"([^>]*)>\+999', "".join(body))
-                self.assertLessEqual(len(set(found)), 1, found)
-                self.assertTrue(all("tight" not in style and not squeezed for style, squeezed in found))
 
     def test_streak_pill_has_a_line_for_every_run_chase_and_silence(self):
         say = pa.streak_status
