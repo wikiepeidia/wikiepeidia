@@ -2,9 +2,12 @@
 
     python .github/scripts/build_site.py _site && python -m http.server -d _site"""
 
+import json
 import shutil
 import sys
 from pathlib import Path
+
+import pet
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULES = ("infinite_number", "wakatime_archive", "profile_activity", "pet")  # app.js loads the same list
@@ -17,6 +20,9 @@ def build(target):
         shutil.copy(ROOT / "site" / name, target / name)
     for path in (*(ROOT / ".github" / "scripts" / f"{name}.py" for name in MODULES), ROOT / "site" / "preview.py"):
         shutil.copy(path, target / "py" / path.name)
+    license = json.loads((ROOT / ".github" / "scripts" / "devicons.json").read_text(encoding="utf8"))["license"]
+    icons = {"license": license, **{name: pet.icon(name) for name in pet.ICONS}}
+    (target / "py" / "pet-icons.json").write_text(json.dumps(icons), encoding="utf8")
 
 
 if __name__ == "__main__":

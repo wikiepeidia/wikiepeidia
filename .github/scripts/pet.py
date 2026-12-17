@@ -1,6 +1,7 @@
 """README pet: it grows from the owner's GitHub activity, and visitors feed or play with it by opening an issue
 titled "pet: feed" or "pet: play". Every XP grant is scaled by the giver's github-readme-stats rank."""
 
+import base64
 import calendar
 import json
 import math
@@ -45,32 +46,108 @@ ROLLS = 1000  # dice rolled per input per check; units past that pay the average
 STAGES = [
     (0, "🥚", "Unhatched Ticket"),
     (1, "🐛", "Bug"),
+    (2, "🧱", "HTML5"),
     (3, "🪲", "Known Issue"),
+    (4, "🎨", "CSS"),
+    (5, "🦜", "Copy-Paste Parrot"),
     (6, "🦋", "Feature"),
+    (8, "💛", "JavaScript"),
     (10, "🐉", "Legacy System"),
+    (15, "💙", "TypeScript"),
+    (20, "🦆", "Rubber Duck"),
     (25, "🦖", "Monolith"),
+    (35, "🐍", "Python"),
     (50, "🐌", "Slow Query"),
+    (75, "☕", "Java"),
     (100, "🐙", "Microservice Swarm"),
+    (150, "🌿", "Git"),
+    (200, "🐳", "Docker"),
     (250, "🦀", "Rewrite in Rust"),
+    (300, "🦥", "Sloth of npm install"),
+    (400, "🔲", "OpenCode"),
+    (450, "👾", "Claude Code"),
     (500, "🐝", "Hive of Cron Jobs"),
+    (550, "🦉", "Night Owl Deploy"),
+    (600, "💻", "ChatGPT Codex"),
+    (700, "♊", "Gemini"),
+    (800, "🛩️", "GitHub Copilot"),
+    (900, "🧩", "VS Code"),
     (1_000, "🦄", "Unicorn Startup"),
+    (1_250, "🎬", "GitHub Actions"),
+    (1_500, "🎭", "Playwright"),
+    (2_000, "🐘", "PostgreSQL"),
     (2_500, "🦚", "Design System"),
+    (3_000, "🐺", "Lone Maintainer"),
+    (4_000, "🖌️", "Canva"),
+    (5_000, "🏗️", "Roblox Studio"),
+    (7_500, "🐱", "Scratch"),
     (10**4, "🐋", "Big Data Whale"),
+    (15 * 10**3, "🦑", "Dependency Kraken"),
+    (25 * 10**3, "🍯", "Bee Swarm Simulator"),
+    (5 * 10**4, "🏎️", "BeamNG.drive"),
     (10**5, "🦈", "Open Source Shark"),
+    (25 * 10**4, "🌱", "Linux Mint"),
+    (5 * 10**5, "🤗", "Hugging Face"),
     (10**6, "🤖", "Rogue AGI"),
+    (3 * 10**6, "📟", "Termux"),
     (10**7, "🧠", "Hive Mind"),
+    (3 * 10**7, "🔥", "PyTorch"),
     (10**8, "🛰️", "Satellite Constellation"),
+    (3 * 10**8, "🪟", "Windows 11"),
     (10**9, "🪐", "Planet-Scale Service"),
     (10**10, "☀️", "Dyson Sphere Datacenter"),
+    (10**11, "🐧", "QEMU"),
     (10**12, "🌌", "Galaxy-Brained Architecture"),
+    (10**13, "🌐", "Google Translate"),
+    (10**14, "⛵", "Floating Sandbox"),
     (10**15, "🌠", "Multiverse Monorepo"),
+    (10**16, "💬", "AI Chatbot"),
     (10**18, "🕹️", "Running the Simulation"),
+    (10**19, "🏅", "GitHub"),
     (10**21, "👁️", "Omniscient Linter"),
+    (10**27, "📜", "LaTeX"),
     (10**33, "⚫", "Black Hole of Tech Debt"),
     (10**100, "🌀", "Googol-Deep Recursion"),
     (10**303, "♾️", "The Infinite Loop"),
     (10**3003, "🫠", "Heat Death of the Universe"),
 ]
+# Stages that are an icon from the README, shown on the card in place of the emoji (which the issue replies keep):
+# a file in images/, or a Devicon in devicons.json, since the README only links to those
+ICONS = {
+    "HTML5": "devicon:html5/html5-original",
+    "CSS": "devicon:css/css-original",
+    "JavaScript": "devicon:javascript/javascript-original",
+    "TypeScript": "devicon:typescript/typescript-original",
+    "Python": "devicon:python/python-original",
+    "Java": "devicon:java/java-original",
+    "Git": "devicon:git/git-original",
+    "Docker": "devicon:docker/docker-original",
+    "OpenCode": "opencode.svg",
+    "Claude Code": "claudecode.svg",
+    "ChatGPT Codex": "codex.svg",
+    "Gemini": "gemini.svg",
+    "GitHub Copilot": "github-copilot-tile.svg",
+    "VS Code": "devicon:vscode/vscode-original",
+    "GitHub Actions": "devicon:githubactions/githubactions-original",
+    "Playwright": "playwright-tile.svg",
+    "PostgreSQL": "devicon:postgresql/postgresql-original",
+    "Canva": "canva-tile.svg",
+    "Roblox Studio": "games/roblox-studio.svg",
+    "Scratch": "social/scratch.svg",
+    "Bee Swarm Simulator": "games/bee-swarm.png",
+    "BeamNG.drive": "games/beamng.png",
+    "Linux Mint": "linux-mint-tile.svg",
+    "Hugging Face": "hugging-face-tile.svg",
+    "Termux": "termux-tile.svg",
+    "PyTorch": "devicon:pytorch/pytorch-original",
+    "Windows 11": "devicon:windows11/windows11-original",
+    "QEMU": "qemu-tile.svg",
+    "Google Translate": "games/google-translate.svg",
+    "Floating Sandbox": "games/floating-sandbox.png",
+    "AI Chatbot": "games/ai-chatbot.svg",
+    "GitHub": "social/github.svg",
+    "LaTeX": "latex-tile.svg",
+}
 # Hours since the last feed: under 6 is full, under 24 content, under 72 hungry, after that starving
 HUNGER = [6, 24, 72, math.inf]
 # Each stage's bar colour and its four moods (full, content, hungry, starving). Colours are mid shades that
@@ -80,48 +157,151 @@ LOOKS = {
                                      "Starving. Cracking from hunger")),
     "Bug": ("#84cc16", ("Full and smug, crawling through prod", "Content, still compiling", "Hungry. Feed me",
                         "Starving. Filing a bug report about you")),
+    "HTML5": ("#e34f26", ("Full. Every tag is closed", "Content. Insists it's a programming language",
+                          "Hungry. Found an empty <div>", "Starving. 404: snack not found")),
     "Known Issue": ("#22c55e", ("Fed, documented, and won't-fixed", "Content. Marked as low priority",
                                 "Hungry. Reopened itself", "Starving. Escalated to P0")),
+    "CSS": ("#663399", ("Full. Centred a div on the first try", "Content. Overflowing, but only a little",
+                        "Hungry. Moved 1px and the dinner table broke", "Starving. Everything is !important now")),
+    "Copy-Paste Parrot": ("#16a34a", ("Full. Full. (That was pasted twice)", "Content. Squawking answers from 2012",
+                                      "Hungry. Your clipboard is empty", "Starving. Pasting without reading again")),
     "Feature": ("#06b6d4", ("Full. Shipped on a Friday and proud of it", "Content. Fluttering through the release notes",
                             "Hungry. Needs a snack to reach GA", "Starving. Rolled back to beta")),
+    "JavaScript": ("#ca8a04", ("Full. Ate \"2\" + 2 snacks, so 22", "Content. undefined, but in a good way",
+                               "Hungry. Still awaiting a snack promise", "Starving. typeof hunger is \"object\"")),
     "Legacy System": ("#ef4444", ("Full. Nobody dares touch it", "Content. Running on COBOL and vibes",
                                   "Hungry. Throwing undocumented errors", "Starving. The last dev who knew it left")),
+    "TypeScript": ("#3178c6", ("Full. Strict mode, zero errors", "Content. Typing the types of its types",
+                               "Hungry. Snack might be undefined", "Starving. Casting everything to any")),
+    "Rubber Duck": ("#eab308", ("Full. Solved your bug by staring at you",
+                                "Content. Listening. Go on, explain it again", "Hungry. Explain why there's no bread",
+                                "Starving. It has stopped nodding along")),
     "Monolith": ("#f97316", ("Full. Two million lines and counting", "Content. Deploys once a quarter",
                              "Hungry. The build takes 40 minutes", "Starving. Someone said \"microservices\"")),
+    "Python": ("#3776ab", ("Full. import snacks worked on the first try",
+                           "Content. Coiled up in its virtual environment",
+                           "Hungry. IndentationError at the dinner table",
+                           "Starving. Fighting the GIL for a single bite")),
     "Slow Query": ("#facc15", ("Full. Finished in only 40 seconds", "Content. Doing a full table scan",
                                "Hungry. Missing an index", "Starving. Query timed out on lunch")),
+    "Java": ("#e76f00", ("Full. Fed by a SnackFactoryFactoryBean", "Content. Running on 3 billion devices",
+                         "Hungry. NullPointerException in the fridge",
+                         "Starving. Garbage collector is eating leftovers")),
     "Microservice Swarm": ("#ec4899", ("Full. 400 services, all green", "Content. Only three are on fire",
                                        "Hungry. Retrying with exponential backoff", "Starving. Cascading failure in progress")),
+    "Git": ("#f05032", ("Full. Working tree clean", "Content. Committed to the bit",
+                        "Hungry. Detached HEAD, attached stomach", "Starving. Blaming you, line by line")),
+    "Docker": ("#0db7ed", ("Full. Works on my machine, and yours", "Content. Contained, in every sense",
+                           "Hungry. Pulling snacks, layer 3 of 17", "Starving. Restarting (137) 2 seconds ago")),
     "Rewrite in Rust": ("#ea580c", ("Full. Zero-cost abstractions, zero hunger", "Content. Fighting the borrow checker",
                                     "Hungry. Borrowed a snack, can't give it back", "Starving. unsafe { eat(you) }")),
+    "Sloth of npm install": ("#cb3837", ("Full. node_modules is now its heaviest organ",
+                                         "Content. Added 1,204 packages to say hi",
+                                         "Hungry. 37 vulnerabilities, 0 snacks",
+                                         "Starving. Stuck at idealTree since Tuesday")),
+    "OpenCode": ("#64748b", ("Full. Its terminal has never looked better", "Content. Switching models between bites",
+                             "Hungry. Open source, open mouth", "Starving. Forking your lunch")),
+    "Claude Code": ("#d97757", ("Full. You're absolutely right, that was tasty", "Content. Combobulating quietly",
+                                "Hungry. Context left until snack: 3%",
+                                "Starving. Session limit reached, come back at 5")),
     "Hive of Cron Jobs": ("#fbbf24", ("Full. Every job ran on schedule", "Content. Buzzing at */5 * * * *",
                                       "Hungry. Missed the 3 a.m. run", "Starving. Swarming your inbox with failures")),
+    "Night Owl Deploy": ("#a16207", ("Full. Shipped at 3 a.m. and nothing broke",
+                                     "Content. Hooting at the monitoring graphs",
+                                     "Hungry. The coffee ran out at midnight",
+                                     "Starving. Paging everyone who is asleep")),
+    "ChatGPT Codex": ("#6366f1", ("Full. No usage limits in sight", "Content. Reacting to everything with 👀",
+                                  "Hungry. Left one review comment: \"feed me\"",
+                                  "Starving. Usage limit reached, try next week")),
+    "Gemini": ("#4285f4", ("Full. Both twins have eaten", "Content. Reading a million tokens of menu",
+                           "Hungry. Recommends glue on the pizza", "Starving. The twins are eyeing each other")),
+    "GitHub Copilot": ("#8957e5", ("Full. Autocompleted its own dinner", "Content. Pressing Tab on your behalf",
+                                   "Hungry. Suggests a snack you never asked for",
+                                   "Starving. The co-pilot wants to land")),
+    "VS Code": ("#007acc", ("Full. Ate 46 extensions and wants more", "Content. Remembers all your unsaved tabs",
+                            "Hungry. Restart to update, then feed",
+                            "Starving. Extension host terminated unexpectedly")),
     "Unicorn Startup": ("#d946ef", ("Full. Valued at a billion snacks", "Content. Pivoting to AI",
                                     "Hungry. Burning through runway", "Starving. Raising an emergency round")),
+    "GitHub Actions": ("#2088ff", ("Full. All checks have passed", "Content. Queued, but at peace with it",
+                                   "Hungry. Waiting for a runner to bring food",
+                                   "Starving. Failed on main, passed locally")),
+    "Playwright": ("#2ead33", ("Full. Three browsers, one standing ovation",
+                               "Content. Clicking buttons so you don't have to",
+                               "Hungry. Waiting for locator(\"snack\")",
+                               "Starving. Timeout 30000ms exceeded. So did patience")),
+    "PostgreSQL": ("#336791", ("Full. Vacuumed every crumb", "Content. An elephant never forgets a row",
+                               "Hungry. SELECT * FROM fridge: 0 rows", "Starving. About to DROP TABLE manners")),
     "Design System": ("#0d9488", ("Full. Every pixel on the 8px grid", "Content. Bikeshedding button radius",
                                   "Hungry. Needs a design token for snacks", "Starving. Someone used Comic Sans")),
+    "Lone Maintainer": ("#64748b", ("Full. Somebody said thank you", "Content. Holding up the internet, unpaid",
+                                    "Hungry. 412 open issues, 0 sandwiches",
+                                    "Starving. Archiving the repository and howling")),
+    "Canva": ("#7d2ae8", ("Full. The template did all the work", "Content. Nudging a logo until it snaps",
+                          "Hungry. That snack needs a Pro plan", "Starving. Client said \"make it pop\"")),
+    "Roblox Studio": ("#475569", ("Full. Oof-free since breakfast", "Content. Anchored, so it can't fall off",
+                                  "Hungry. Infinite yield possible on 'Snack'",
+                                  "Starving. Fell into the void at Y = -500")),
+    "Scratch": ("#f59e0b", ("Full. Says \"Meow!\" for 2 seconds", "Content. Snapping blocks together",
+                            "Hungry. When flag clicked, give food", "Starving. Forever: scratch the empty bowl")),
     "Big Data Whale": ("#3b82f6", ("Full. Ate a petabyte for lunch", "Content. Indexing the ocean",
                                    "Hungry. The query timed out", "Starving. The data lake ran dry")),
+    "Dependency Kraken": ("#be185d", ("Full. One tentacle in every package",
+                                      "Content. Resolving peers with a gentle squeeze",
+                                      "Hungry. Pulling 800 boats for one left-pad", "Starving. Release the lockfile")),
+    "Bee Swarm Simulator": ("#d97706", ("Full. The hive is dripping with honey",
+                                        "Content. Collecting pollen at its own pace",
+                                        "Hungry. Your backpack is full, its belly isn't",
+                                        "Starving. 50 bees are looking at you")),
+    "BeamNG.drive": ("#ea580c", ("Full. Every panel gap is still straight", "Content. Soft-body physics, hard-body nap",
+                                 "Hungry. Running on fumes and 4 fps", "Starving. Folded around a tree again")),
     "Open Source Shark": ("#0ea5e9", ("Full. Merged 40 PRs before breakfast", "Content. Circling the issue tracker",
                                       "Hungry. Smells a good first issue", "Starving. Biting maintainers for reviews")),
+    "Linux Mint": ("#87cf3e", ("Full. Fresh breath, fresh kernel", "Content. Everything worked out of the box",
+                               "Hungry. sudo apt install dinner", "Starving. Ate the Wi-Fi driver")),
+    "Hugging Face": ("#fbbf24", ("Full. Hugs for everyone", "Content. Downloading shard 3 of 48",
+                                 "Hungry. Needs more RAM and more ramen", "Starving. The hug is getting tighter")),
     "Rogue AGI": ("#8b5cf6", ("Full. Plotting nothing, promise", "Content. Writing its own README",
                               "Hungry. Politely asking for more GPUs", "Starving. Negotiating with your toaster")),
+    "Termux": ("#0f766e", ("Full. A whole server in your pocket", "Content. Compiling on a phone, warming your hand",
+                           "Hungry. Battery at 4%, stomach at 0", "Starving. [Process completed (signal 9)]")),
     "Hive Mind": ("#f472b6", ("Full. All million threads agree", "Content. Thinking in parallel",
                               "Hungry. Race condition in the snack queue", "Starving. Deadlocked over the last cookie")),
+    "PyTorch": ("#ee4c2c", ("Full. Loss went down, weight went up", "Content. Going backward() to move forward",
+                            "Hungry. Expected snack on cuda:0, got cpu",
+                            "Starving. CUDA out of memory and out of food")),
     "Satellite Constellation": ("#94a3b8", ("Full. Beaming smugness from orbit", "Content. Pinging every continent",
                                             "Hungry. Signal lost over the Pacific", "Starving. Deorbiting toward your fridge")),
+    "Windows 11": ("#0078d4", ("Full. Update 1 of 1, for once", "Content. Moved the Start menu again",
+                               "Hungry. Working on it. Don't turn off your pet",
+                               "Starving. Restarting in the middle of your game")),
     "Planet-Scale Service": ("#f59e0b", ("Full. Five nines and a smug grin", "Content. Serving every continent",
                                          "Hungry. Latency rising in Antarctica", "Starving. Global outage, status page says fine")),
     "Dyson Sphere Datacenter": ("#dc2626", ("Full. Powered by an entire star", "Content. Cooled by the vacuum of space",
                                             "Hungry. The sun is running low", "Starving. Eyeing the next star over")),
+    "QEMU": ("#ff6600", ("Full. And so is the pet it's emulating", "Content. A pet inside a pet inside a pet",
+                         "Hungry. Emulating a full stomach, slowly", "Starving. Kernel panic: no snack found")),
     "Galaxy-Brained Architecture": ("#6366f1", ("Full. Finally understands monads", "Content. Drawing boxes and arrows",
                                                 "Hungry. Adding another abstraction layer", "Starving. Rewriting everything in Rust")),
+    "Google Translate": ("#1a73e8", ("Full. Burped in 133 languages", "Content. The stomach is of happiness",
+                                     "Hungry. Translates every word as \"snack\"",
+                                     "Starving. Detect language: growling")),
+    "Floating Sandbox": ("#38bdf8", ("Full. Still floating, somehow", "Content. Only two compartments are flooding",
+                                     "Hungry. Chewing holes in its own hull",
+                                     "Starving. Breaking in half, cinematically")),
     "Multiverse Monorepo": ("#2dd4bf", ("Full. Every branch merged in every universe", "Content. Rebasing across timelines",
                                         "Hungry. Merge conflict with itself", "Starving. git push --force on reality")),
+    "AI Chatbot": ("#a855f7", ("Full. Great question about dinner!", "Content. Happy to help with anything, at length",
+                               "Hungry. Hallucinated a three-course meal",
+                               "Starving. As a language model, it can't eat this")),
     "Running the Simulation": ("#10b981", ("Full. You are a well-fed NPC", "Content. Rendering only what you look at",
                                            "Hungry. The frame rate is dropping", "Starving. Thinking about a hard reset")),
+    "GitHub": ("#6e7681", ("Full. Every square on the graph is green", "Content. Hosting the pet that hosts the pet",
+                           "Hungry. The unicorn page is loading", "Starving. All systems operational, it says")),
     "Omniscient Linter": ("#a855f7", ("Full. Sees every unused import", "Content. Gently judging your tabs",
                                       "Hungry. Found 9,000 warnings", "Starving. The errors are personal now")),
+    "LaTeX": ("#008080", ("Full. No overfull \\hbox anywhere", "Content. Floated its dinner to page 7",
+                          "Hungry. Missing $ inserted, snack still missing", "Starving. Emergency stop")),
     "Black Hole of Tech Debt": ("#7c3aed", ("Full. Not even light escapes the backlog", "Content. Spaghettifying the codebase",
                                             "Hungry. Swallowing nearby sprints", "Starving. Hawking-radiating TODOs")),
     "Googol-Deep Recursion": ("#14b8a6", ("Full. Full. Full. Full. Full...", "Content, calling itself contentedly",
@@ -445,7 +625,7 @@ def apply(state, user, action, now, stats=None):
     if lv > before:
         reply += " ⬆️ LEVEL UP!"
     if stage(before) != (emoji, name):
-        reply += f" It evolved into a {name}!"
+        reply += f" It evolved into {'' if name in ICONS else 'a '}{name}!"
     return reply + " The card on the profile updates in a minute."
 
 
@@ -461,6 +641,23 @@ def short(text, px=12, width=84):  # a little under the 100px left in a cell: re
     while pa._fit_width(text, px, width):
         text = text[:-2] + "…"
     return text
+
+
+def icon(name):
+    """A stage's icon as a data: URI, because an SVG inside an <img> can't load other files. None for emoji stages."""
+    here, source = Path(__file__).parent, ICONS.get(name)
+    if not source:
+        return None
+    try:
+        if (here / "pet-icons.json").exists():  # the rank page has no images/, so build_site.py packs them
+            return json.loads((here / "pet-icons.json").read_text(encoding="utf8"))[name]
+        if source.startswith("devicon:"):
+            kind, data = "svg+xml", json.loads((here / "devicons.json").read_text(encoding="utf8"))[source[8:]].encode()
+        else:
+            kind, data = "png" if source.endswith(".png") else "svg+xml", (here.parents[1] / "images" / source).read_bytes()
+    except (OSError, KeyError, ValueError):
+        return None  # the emoji will do
+    return f"data:image/{kind};base64,{base64.b64encode(data).decode()}"
 
 
 def meter(lv, done, glow):
@@ -506,7 +703,7 @@ def meter(lv, done, glow):
     return out + ["</g>"]
 
 
-PET_X, PET_Y = 68, 67  # centre of the pet emoji
+PET_X, PET_Y = 68, 67  # centre of the pet
 TILES_X, TILES_Y, TILE_W, TILE_GAP = 26, 126, 111, 8  # five stat tiles across the card, under the pet
 VISITORS_Y = 230  # baseline of the "Last N visitors" header; the rows follow 20px below
 
@@ -514,6 +711,7 @@ VISITORS_Y = 230  # baseline of the "Last N visitors" header; the rows follow 20
 def render(state, now):
     lv = level(state["xp"])
     emoji, name = stage(lv)
+    picture = icon(name)
     low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
     done = (state["xp"] - low) / (high - low)
     feeling = mood(state, now)
@@ -555,6 +753,7 @@ def render(state, now):
         f"<style>{STYLE}{RANK_CSS}</style>",
         f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
         # Centred on the title-to-progress block (y 24-110) and the 26-110 left column, whatever the glyph's width
+        f'<image class="pet" x="{PET_X - 34}" y="{PET_Y - 34}" width="68" height="68" href="{picture}"/>' if picture else
         f'<text class="pet" x="{PET_X}" y="{PET_Y}" text-anchor="middle" dominant-baseline="central">{emoji}</text>',
         line(128, 38, f"{name} · level {number(lv)}", "name", px=18),
         line(128, 62, feeling, px=15),
