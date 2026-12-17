@@ -70,9 +70,9 @@ CONFUSED = ("🤔 The pet tilts its head.", "🙃 The pet sniffs your issue, sne
             "😹 The pet laughed so hard it forgot what it was doing.", "🦗 *cricket noises*")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
 DAY = 86400
-DECAY_MAX = 100  # 1% off the XP multiplier per idle UTC day (×1.00 down to ×0.00), +1% per active UTC day (×1.01+ boost)
+DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0), +0.1 per active UTC day (×1.1+ boost)
 DECAY_MIN = -10**9  # effectively uncapped boost while keeping corrupt inputs bounded
-BOOST_MILESTONES = ((100, "boost-4"), (50, "boost-3"), (25, "boost-2"), (1, "boost-1"))  # +100%, +50%, +25%, +1%
+BOOST_MILESTONES = ((90, "boost-4"), (40, "boost-3"), (10, "boost-2"), (1, "boost-1"))  # ×10.0+, ×5.0+, ×2.0+, ×1.1+
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "decay": 0, "active_day": None}
 # The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
 BAR_FX = {"gradient": 3, "gloss": 10, "shimmer": 100, "glow": 10**4, "pulse": 10**7, "rainbow": 10**12}
@@ -252,8 +252,8 @@ def _clean_day(value):
 
 
 def current_decay(state, now=None):
-    """Activity offset in percentage points: 100 is dormant (×0.00), 0 is full XP (×1.00), negative is Pet Boost (×1.01+).
-    Every completed UTC day after `active_day` with no activity adds 1% decay."""
+    """Activity offset in tenths of a multiplier: 10 is dormant (×0.0), 0 is full XP (×1.0), negative is Pet Boost (×1.1+).
+    Every completed UTC day after `active_day` with no activity adds 1 step (-0.1)."""
     base = _clean_decay(state.get("decay"))
     last = _clean_day(state.get("active_day"))
     if last is None or now is None:
@@ -266,17 +266,17 @@ def current_decay(state, now=None):
 
 
 def decay_text(decay_pct):
-    """Exact activity multiplier text: ×0.00..×1.00 (decay) and ×1.01+ (boost)."""
+    """Exact activity multiplier text: ×0.0..×1.0 (decay) and ×1.1+ (boost), stepping by 0.1 per UTC day."""
     factor = DECAY_MAX - _clean_decay(decay_pct)
     whole, frac = divmod(factor, DECAY_MAX)
     if whole >= 1_000_000:
         return f"×{number(whole)}"
-    return f"×{whole:,}.{frac:02d}"
+    return f"×{whole:,}.{frac}"
 
 
 def record_activity(state, now):
-    """Settle completed idle days up to `now`, then step +1% (recovering decay and continuing into Pet Boost ×1.01+,
-    at most once per UTC day). A brand-new pet's first active day establishes the ×1.00 baseline.
+    """Settle completed idle days up to `now`, then step +0.1 (recovering decay and continuing into Pet Boost ×1.1+,
+    at most once per UTC day). A brand-new pet's first active day establishes the ×1.0 baseline.
     Returns (decay_before, decay_after)."""
     before = current_decay(state, now)
     if now is None:
@@ -505,17 +505,17 @@ def apply(state, user, action, now, stats=None):
     reply += f" The pet's level {number(before)} bonus adds {bonus_text(before)} on top."
     if decay_before == DECAY_MAX:
         reply += (f" 💤 The pet was dormant after {DECAY_MAX} idle days ({decay_text(decay_before)} decay), "
-                  f"so this visit paid 0 XP — but you reopened it at {decay_text(decay_after)} (+1% per active day back to ×1.00)!")
+                  f"so this visit paid 0 XP — but you reopened it at {decay_text(decay_after)} (+0.1 per active day back to ×1.0)!")
     elif decay_before > 0 and decay_after < decay_before:
-        reply += f" ⏳ Activity decay scaled this to {decay_text(decay_before)}, and your visit restored +1% to {decay_text(decay_after)}."
+        reply += f" ⏳ Activity decay scaled this to {decay_text(decay_before)}, and your visit restored +0.1 to {decay_text(decay_after)}."
     elif decay_before > 0:
-        reply += f" ⏳ Activity decay scaled this to {decay_text(decay_before)} (already recovered +1% today)."
+        reply += f" ⏳ Activity decay scaled this to {decay_text(decay_before)} (already recovered +0.1 today)."
     elif decay_before == 0 and decay_after < 0:
-        reply += f" ⚡ Daily streak boost activated! Next active day starts at {decay_text(decay_after)} (+1% per active day)."
+        reply += f" ⚡ Daily streak boost activated! Next active day starts at {decay_text(decay_after)} (+0.1 per active day)."
     elif decay_before < 0 and decay_after < decay_before:
-        reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)}, and your visit raised it +1% to {decay_text(decay_after)}!"
+        reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)}, and your visit raised it +0.1 to {decay_text(decay_after)}!"
     elif decay_before < 0:
-        reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)} (already boosted +1% today)."
+        reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)} (already boosted +0.1 today)."
     reply += f" The pet is now level {number(lv)} {emoji} {name}."
     if lv > before:
         reply += " ⬆️ LEVEL UP!"
@@ -627,7 +627,7 @@ VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the rows 
 
 
 def decay_meter(decay_pct):
-    """Horizontal activity bar showing Pet decay (×0.00..×1.00) and Pet boost (×1.01+ with milestone colours)."""
+    """Horizontal activity bar showing Pet decay (×0.0..×1.0) and Pet boost (×1.1+ with milestone colours)."""
     dec = _clean_decay(decay_pct)
     left = TILES_X + 10
     track = DECAY_WIDTH - 20
@@ -635,21 +635,21 @@ def decay_meter(decay_pct):
         boost = -dec
         heading = "Pet boost"
         tone = next(cls for milestone, cls in BOOST_MILESTONES if boost >= milestone)
-        goal = 25 if boost < 25 else 50 if boost < 50 else 100
-        bar_w = track if boost >= 100 else round(track * boost / goal)
-        status = f"{decay_text(dec)} · +{number(boost)}% boost"
+        goal = 10 if boost < 10 else 40 if boost < 40 else 90
+        bar_w = track if boost >= 90 else round(track * boost / goal)
+        status = f"{decay_text(dec)} · Boost"
     else:
         heading = "Pet decay"
-        tone = "decay-ok" if dec == 0 else "decay-warn" if dec <= 30 else "decay-bad"
+        tone = "decay-ok" if dec == 0 else "decay-warn" if dec <= 3 else "decay-bad"
         bar_w = round(track * (DECAY_MAX - dec) / DECAY_MAX)
         if dec == 0:
-            status = "×1.00 · Full XP"
+            status = "×1.0 · Full XP"
         elif dec == DECAY_MAX:
-            status = "×0.00 · Dormant (feed to reopen)"
+            status = "×0.0 · Dormant (feed to reopen)"
         elif dec == 1:
-            status = f"{decay_text(dec)} · 1 day to ×1.00"
+            status = f"{decay_text(dec)} · 1 day to ×1.0"
         else:
-            status = f"{decay_text(dec)} · {dec} days to ×1.00"
+            status = f"{decay_text(dec)} · {dec} days to ×1.0"
     return [
         f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
         line(left, DECAY_Y + 19, heading, "head", px=14),
