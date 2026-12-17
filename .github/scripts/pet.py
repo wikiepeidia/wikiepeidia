@@ -70,9 +70,15 @@ CONFUSED = ("🤔 The pet tilts its head.", "🙃 The pet sniffs your issue, sne
             "😹 The pet laughed so hard it forgot what it was doing.", "🦗 *cricket noises*")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
 DAY = 86400
-DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0), +0.1 per active UTC day (×1.1+ boost)
-DECAY_MIN = -10**9  # effectively uncapped boost while keeping corrupt inputs bounded
-BOOST_MILESTONES = ((90, "boost-4"), (40, "boost-3"), (10, "boost-2"), (1, "boost-1"))  # ×10.0+, ×5.0+, ×2.0+, ×1.1+
+DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0), +0.1 per active UTC day (×1.1+ boost, uncapped)
+BOOST_MILESTONES = (
+    (10**7 - DECAY_MAX, "boost-6"),  # ×1 Million+ (Quadrillion, Centillion, Millillion, ∞)
+    (990, "boost-5"),                # ×100.0 – ×999,999.9
+    (90, "boost-4"),                 # ×10.0 – ×99.9
+    (40, "boost-3"),                 # ×5.0 – ×9.9
+    (10, "boost-2"),                 # ×2.0 – ×4.9
+    (1, "boost-1"),                  # ×1.1 – ×1.9
+)
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "decay": 0, "active_day": None}
 # The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
 BAR_FX = {"gradient": 3, "gloss": 10, "shimmer": 100, "glow": 10**4, "pulse": 10**7, "rainbow": 10**12}
@@ -107,6 +113,8 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .boost-2 { fill: #6639ba }
 .boost-3 { fill: #a40e68 }
 .boost-4 { fill: #9a3412 }
+.boost-5 { fill: #0f766e }
+.boost-6 { fill: #4338ca }
 .decay-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
 .key { fill: #59636e; font-size: 11px }
 .value { font-weight: 600; font-size: 16px }
@@ -134,6 +142,8 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .boost-2 { fill: #bc8cff }
   .boost-3 { fill: #ff7eb6 }
   .boost-4 { fill: #fbbf24 }
+  .boost-5 { fill: #2dd4bf }
+  .boost-6 { fill: #67e8f9 }
   .key { fill: #9198a1 }
 }
 """
@@ -236,8 +246,10 @@ def utc_day(now):
 
 
 def _clean_decay(value):
+    if isinstance(value, bool):
+        return 0
     try:
-        return min(DECAY_MAX, max(DECAY_MIN, int(value or 0)))
+        return min(DECAY_MAX, int(value or 0))
     except (TypeError, ValueError, OverflowError):
         return 0
 
@@ -288,7 +300,7 @@ def record_activity(state, now):
     last = _clean_day(state.get("active_day"))
     if last is not None and today <= last:
         return before, before
-    after = 0 if last is None and before == 0 else max(DECAY_MIN, before - 1)
+    after = 0 if last is None and before == 0 else before - 1
     state["decay"] = after
     state["active_day"] = today
     return before, after
@@ -627,7 +639,7 @@ VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the rows 
 
 
 def decay_meter(decay_pct):
-    """Horizontal activity bar showing Pet decay (×0.0..×1.0) and Pet boost (×1.1+ with milestone colours)."""
+    """Horizontal activity bar showing Pet decay (×0.0..×1.0) and Pet boost (×1.1+ full bar with milestone colours)."""
     dec = _clean_decay(decay_pct)
     left = TILES_X + 10
     track = DECAY_WIDTH - 20
@@ -635,8 +647,7 @@ def decay_meter(decay_pct):
         boost = -dec
         heading = "Pet boost"
         tone = next(cls for milestone, cls in BOOST_MILESTONES if boost >= milestone)
-        goal = 10 if boost < 10 else 40 if boost < 40 else 90
-        bar_w = track if boost >= 90 else round(track * boost / goal)
+        bar_w = track
         status = f"{decay_text(dec)} · Boost"
     else:
         heading = "Pet decay"
@@ -650,10 +661,12 @@ def decay_meter(decay_pct):
             status = f"{decay_text(dec)} · 1 day to ×1.0"
         else:
             status = f"{decay_text(dec)} · {dec} days to ×1.0"
+    fit = pa._fit_width(status, 14, track - 150)
+    fit_attr = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
     return [
         f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
         line(left, DECAY_Y + 19, heading, "head", px=14),
-        f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end">{escape(status)}</text>',
+        f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end"{fit_attr}>{escape(status)}</text>',
         f'<rect class="track" x="{left}" y="{DECAY_Y + 28}" width="{track}" height="8" rx="4"/>',
         f'<rect class="decay-fill {tone}" x="{left}" y="{DECAY_Y + 28}" width="{bar_w}" height="8" rx="4"/>',
     ]
