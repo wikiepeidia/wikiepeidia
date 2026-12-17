@@ -242,6 +242,44 @@ def rank_mix(counts, target):
     return [amount or None for amount in more]
 
 
+def side_quest(counts, target, alone):
+    """A second way to the target, from the stats that can't reach it alone (or only with millions): how much of each to do
+    together, as {index: amount}. Empty if every stat can do it alone, or if the ones that can't wouldn't help either."""
+    score = lambda more: rank_score(*(count + more.get(i, 0) for i, count in enumerate(counts)))
+    missing = score({}) - target
+    room = [score({}) - score({i: 10**30}) for i in range(6)]  # the most that each could still bring
+    easy = [i for i, amount in enumerate(alone) if amount is not None and amount <= MOST_OF_ANYTHING]
+    stuck = [i for i in range(6) if i not in easy and room[i] >= .05 * missing]  # less than that is only busywork
+    if not stuck or missing <= 0:
+        return {}
+    best = {}
+    # One of the others always helps, and more do while it would take over 3/4 of everyone's room. The best helper has a lot
+    # of room and small steps. If one step of it is already enough, nothing is left for the stuck ones, so then try another.
+    for order in (lambda i: (alone[i] < 10, -room[i]), lambda i: -alone[i]):
+        team, helpers = list(stuck), sorted((i for i in easy if alone[i] > 1), key=order)
+        while helpers and (team == stuck or missing > .75 * sum(room[i] for i in team)):
+            team.append(helpers.pop(0))
+        share = missing / sum(room[i] for i in team)
+        # Everyone covers the same share of their room: halving it takes one median (as in rank_score) of commits, PRs, issues
+        # or reviews, or doubles stars or followers. In whole steps the stuck ones can drop out, so then those do more.
+        for push in (0, 1, 2):
+            if best.keys() >= set(stuck) or share >= .99:
+                break
+            more = {}
+            for i in team:
+                halvings = max(-math.log2(1 - share), push if i in stuck else 0)
+                more[i] = max(1, round(halvings * (1000, 50, 25, 2)[i] if i < 4 else (counts[i] + (50, 10)[i - 4]) * (2 ** halvings - 1)))
+            # Now exactly enough, and nothing that the others make unnecessary: helpers first, then from big steps to small ones
+            for i in sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i], True))):
+                needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
+                more[i] = more[i] if needed is None else needed
+            quest = {i: amount for i, amount in more.items() if amount}
+            # A helper that does nearly all of it wouldn't make this another way
+            if len(quest) > 1 and max(quest.values()) <= MOST_OF_ANYTHING and all(quest.get(i, 0) <= .95 * alone[i] for i in easy):
+                best = max(best, quest, key=lambda option: len(option.keys() & set(stuck)))  # the first one, if they're equal
+    return best
+
+
 def rank_worth(index, count, whole=False):
     """log10 of the points one more brings: at the current rate, or (whole) what the next one really adds, a bit less."""
     if index < 4:
@@ -538,15 +576,22 @@ def rank_panel(body, y, rank, counts):
     mixed = min(filter(None, amounts.values()), default=math.inf) > MOST_OF_ANYTHING
     if mixed:
         amounts = dict(enumerate(rank_mix(counts, target)))
-    levers = [(singular, plural, amounts[i]) for singular, plural, i in RANK_LEVERS]
-    levers.sort(key=lambda item: (item[2] is None, item[2] if item[2] is not None else 0))
-    needs = [(f"+{f'999 {NEVER[rank]}' if amount is None else compact_number(amount, threshold=1_000_000)} "
-              f"{singular if amount == 1 else plural}",
-              amount is None)
-             for singular, plural, amount in levers]
+        quest = {i: amount for i, amount in amounts.items() if amount}
+        mixed = len(quest) > 1
+        quest = quest if mixed else {}
+    else:  # The stats that can't do it alone make a quest of their own, next to the ones that can
+        quest = side_quest(counts, target, [amounts[i] for i in range(6)])
+    wanted = lambda i, amount: (f"+{f'999 {NEVER[rank]}' if amount is None else compact_number(amount, threshold=1_000_000)} "
+                                f"{next(names[amount != 1] for *names, index in RANK_LEVERS if index == i)}")
+    by_size = lambda group: [(i, wanted(i, amount)) for i, amount in sorted(group.items(), key=lambda item: item[1] or 0)]
+    # Each stat is in at least one: enough alone, part of the quest, or no use at all (+999 of a name)
+    singles = [] if mixed else by_size({i: amount for i, amount in amounts.items() if amount is not None and
+                                        (amount <= MOST_OF_ANYTHING or i not in quest)})
+    cooked = by_size({i: None for i, amount in amounts.items() if amount is None and i not in quest})
+    tasks = " and ".join(text for _, text in by_size(quest))
     # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
     print(f"::notice::README rank {rank}: {progress}% of the way to {goal} (top {score:.2f}%); "
-          f"needs {' and '.join(text for text, capped in needs if not capped) if mixed else ' or '.join(text for text, _ in needs)}")
+          f"needs {tasks if mixed else ' or '.join([*(text for _, text in singles), *([f'({tasks})'] if quest else []), *(text for _, text in cooked)])}")
     # The progress text and bar shift from this grade's WCAG-safe colour to the next grade's as it closes in.
     next_grade = upcoming or rank
     start_light, end_light = RANK_THEMES[rank][2], RANK_THEMES[next_grade][2]
@@ -564,7 +609,6 @@ def rank_panel(body, y, rank, counts):
         f'@media (prefers-color-scheme: dark) {{ .pb0 {{ stop-color: {start_dark} }} .pb1 {{ stop-color: {end_dark} }} }}</style>'
     )
     dial_cy = y + 112
-    boxed = mixed and not needs[1][1]
     if not upcoming:  # a mythic card has no grey: what can't help is violet
         tint += themed("beyond", *BEYOND)
     body.extend([tint, bar_defs, label(18, y+4, f"Progress to {goal}", "meta"),
@@ -575,40 +619,49 @@ def rank_panel(body, y, rank, counts):
                  *grade_dial(376, dial_cy, rank, within),
                  label(376, dial_cy + 22, f"Top {score:.2f}%" if not upcoming else
                        f"Top {shown_top(score, target):.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
-    if boxed:
-        return quest_box(body, y, rank, counts, {i: n for i, n in amounts.items() if n}, goal), f", {progress}% of the way to {goal}"
-    # One lever per line, sorted low -> high; actionable levers stay coloured, capped levers step back.
-    for i, (need, capped) in enumerate(needs):
-        base = "comparison progress" if not capped else "capped" if upcoming else "capped beyond"
-        # The grey lines always fit, and differ only in their last word, so a smaller one would stand out
-        size = "" if capped else " xtight" if len(need) > 36 else " tight" if len(need) > 28 else ""
-        font_px = 11.5 if size == " xtight" else (13.5 if size == " tight" else (14.0 if capped else 15.0))
-        body.append(label(18, y+64 + 19*i, need, base + size, max_width=_fit_width(need, font_px, 264)))
-    body.append(label(18, y+66 + 19*len(needs), f"Any one of these reaches {goal}", "meta"))
-    return y + 192, f", {progress}% of the way to {goal}"
+    # One per line, sorted low -> high; what helps stays coloured, what can't steps back.
+    line = y + 45
+    def add(text, style, font_px):
+        nonlocal line
+        line += 19
+        # The grey lines always fit beside the dial, and have more room below it
+        body.append(label(18, line, text, style, max_width=_fit_width(text, font_px, 264 if line < y + 152 else 444)))
+    grey = "capped" if upcoming else "capped beyond"
+    reached = f"This alone reaches {goal}" if len(singles) == 1 else f"Any one of these reaches {goal}"
+    for _, text in singles:
+        size, font_px = (" xtight", 11.5) if len(text) > 36 else (" tight", 13.5) if len(text) > 28 else ("", 15.0)
+        add(text, "comparison progress" + size, font_px)
+    if singles:
+        line += 21
+        body.append(label(18, line, reached, "meta"))
+    if quest:
+        line = quest_box(body, line + 13 if singles else y + 51, counts, quest, by_size(quest),
+                         f"Or a quest: do all {len(quest)}" if singles else f"Quest: do all {len(quest)} to reach {goal}")
+    for text in quest_rates(rank, counts, quest) if mixed else [text for _, text in cooked]:
+        add(text, grey, 14.0)
+    return line + 13, f", {progress}% of the way to {goal}"
 
 
-def quest_box(body, y, rank, counts, asked, goal):
-    """The stats it takes together, boxed and each with its own progress; under it, how little the others still count."""
-    names = {i: (singular, plural) for singular, plural, i in RANK_LEVERS}
-    last = y + 71 + 19 * len(asked)
-    body += [f'<rect x="18" y="{y + 51}" width="264" height="{last - y - 41}" rx="10" fill="none" class="progress-line" stroke-width="1.5"/>',
-             label(30, y + 70, f"Together these reach {goal}", "meta")]
-    for i, (index, amount) in enumerate(sorted(asked.items(), key=lambda item: item[1])):
-        line, text = y + 90 + 19 * i, f"+{compact_number(amount, threshold=1_000_000)} {names[index][amount != 1]}"
+def quest_box(body, top, counts, quest, tasks, title):
+    """What it takes together, boxed, each with how much of it is done already. Returns where the box ends."""
+    height = 30 + 19 * len(quest)
+    body += [f'<rect x="18" y="{top}" width="264" height="{height}" rx="10" fill="none" class="progress-line" stroke-width="1.5"/>',
+             label(30, top + 19, title, "meta", max_width=_fit_width(title, 13, 240))]
+    for i, (index, text) in enumerate(tasks):
+        line = top + 39 + 19 * i
         body += [label(30, line, text, "comparison progress", max_width=_fit_width(text, 15, 158)),
                  f'<rect class="bar-track" x="198" y="{line - 9}" width="72" height="8" rx="4"/>',
-                 f'<rect class="bar-fill progress" x="198" y="{line - 9}" width="{max(3, 72 * counts[index] / (counts[index] + amount)):.1f}" height="8" rx="4"/>']
+                 f'<rect class="bar-fill progress" x="198" y="{line - 9}" width="{max(3, 72 * counts[index] / (counts[index] + quest[index])):.1f}" height="8" rx="4"/>']
+    return top + height
+
+
+def quest_rates(rank, counts, quest):
+    """For the stats that a quest doesn't need because they're close to their limit: how little they still count."""
     # Smallest number first, by its real size: a Sextillion belongs below a Million, however short its line is
-    rates = sorted(rank_rate(counts, i, asked) for i in range(6) if i not in asked)
+    rates = sorted(rank_rate(counts, i, quest) for i in range(6) if i not in quest)
     unreadable = lambda text: len(text) > 80 or re.search(r"\de\d", text)  # even the number's name is too long, or it has none
-    lines = [text for _, text in rates if not unreadable(text)]
-    lines += [f"+999 {NEVER[rank]} {text.split()[-1]}" for _, text in rates if unreadable(text)]
-    for i, text in enumerate(lines):
-        line = last + 29 + 19 * i
-        body.append(label(18, line, text, "capped" if rank != "S" else "capped beyond",
-                          max_width=_fit_width(text, 14, 264 if line < y + 152 else 444)))
-    return y + 208
+    return ([text for _, text in rates if not unreadable(text)] +
+            [f"+999 {NEVER[rank]} {text.split()[-1]}" for _, text in rates if unreadable(text)])
 
 
 def unknown_panel(body, y, counts):
