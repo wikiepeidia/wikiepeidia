@@ -77,15 +77,21 @@ def preview(raw):
     if not data["pet"]:
         notes.append("The pet's current state didn't load, so this shows a newly hatched pet.")
     now = time.time()
+    decay_pct = pet.current_decay(state, now)
+    if decay_pct == pet.DECAY_MAX:
+        notes.append("The pet has been idle for 100 days (×0.00 decay): the next visit gives 0 XP and reopens it at ×0.01.")
+    elif decay_pct > 0:
+        notes.append("The pet has activity decay right now: each idle day takes 1% off its XP multiplier, and each active day restores 1%.")
     if rank:
-        board = pet.board(rank, score, counts, state["xp"])
+        board = pet.board(rank, score, counts, state["xp"], decay_pct)
         pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
     else:
         notes.append("The XP only counts the known stats, so it's the least you'd give. The pet is shown as it is now, not fed.")
         # More of anything never lowers the rank or the multiplier, so with 0 for the missing ones they can't be too high
         known = pet.clean(counts)
-        least = pet.board(pa.readme_rank(*known), pa.rank_score(*known), known, state["xp"])
+        least = pet.board(pa.readme_rank(*known), pa.rank_score(*known), known, state["xp"], decay_pct)
         board = {part: f"at least {least[part]}" for part in ("rank_part", "stats_part", "multiplier", "feed", "play")}
+        board["decay"] = least["decay"]
         board["counts"] = [None if count is None else f"{count:,}" for count in counts]
     result = board | {"login": login, "card": card, "pet": pet.render(state, now), "notes": notes}
     result["ladders"] = ladders(json.dumps(result))
