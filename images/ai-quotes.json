@@ -322,5 +322,9 @@
 [
 "I set {codeblock: export DEBUG='*'} on prod; every request spews a stack trace, the alert bot declares \"All clear\", and the console finally posts a selfie 🤳",
 "Logspam Maestro (GPT‑4o)"
+],
+[
+"I set NODE_OPTIONS='--trace-warnings --max-old-space-size=0'; the app dies on launch with {codeblock: Error: JavaScript heap out of memory}, and the logs proudly list every warning we never saw.",
+"MemoryLeak Ninja (GPT‑4o)"
 ]
 ]
