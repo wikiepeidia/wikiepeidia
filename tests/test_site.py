@@ -172,13 +172,25 @@ class TestPreview(unittest.TestCase):
         self.assertTrue(any("streak boost" in note for note in res_boost["notes"]))
         self.assertTrue(any("activity decay" in note for note in res_dec["notes"]))
         self.assertTrue(any("idle for 10 days" in note for note in res_dorm["notes"]))
-        # The previewed pet card shows the state AFTER the visitor's simulated feed (+0.1 boost / recovery / reopen)
-        self.assertIn("×2.1 · Boost", res_boost["pet"])
-        self.assertIn("×0.8 · 2 days to ×1.0", res_dec["pet"])
-        self.assertIn("×0.1 · 9 days to ×1.0", res_dorm["pet"])
+        # The card previews the resulting XP, but its activity rate must explain the quoted payout.
+        self.assertIn("×2.0 · Boost", res_boost["pet"])
+        self.assertIn("×0.7 · 3 days to ×1.0", res_dec["pet"])
+        self.assertIn("×0.0 · Dormant (feed to reopen)", res_dorm["pet"])
         # Unknown rank still shows the exact pet decay rate (not "at least")
         res_unknown = self.preview(counts=[None, *COUNTS[1:]], pet=json.dumps(decayed))
         self.assertEqual(res_unknown["decay"], "×0.7")
+
+    @patch("preview.time.time", return_value=PET_NOW)
+    def test_preview_meter_matches_board_across_daily_steps(self, _clock):
+        for decay in (*range(10, -12, -1), -39, -89, -989, -9_999_989, -10**16, -999 * 10**3004):
+            with self.subTest(decay=decay):
+                state = dict(pet.NEW_PET, xp=5000, decay=decay, active_day=pet.utc_day(PET_NOW) - 1)
+                result = self.preview(pet=json.dumps(state))
+                card = ET.fromstring(result["pet"])
+                status = next(el for el in card if el.get("class", "").startswith("decay-status "))
+                self.assertEqual(status.text.split(" · ")[0], result["decay"])
+                self.assertEqual(result["decay"], pet.decay_text(decay))
+                self.assertIn("@octocat", result["pet"])
 
 
 class TestPetFonts(unittest.TestCase):
@@ -1493,6 +1505,11 @@ class TestPage(unittest.TestCase):
         expect(boost_page.locator("#result")).to_be_visible(timeout=90_000)
         expect(boost_page.locator("#decay-label")).to_have_text("Pet boost")
         expect(boost_page.locator("#decay")).to_have_text("×2.0")
+        status = boost_page.locator("#pet").evaluate("""async image => {
+            const svg = await (await fetch(image.src)).text();
+            return new DOMParser().parseFromString(svg, "image/svg+xml").querySelector(".decay-status").textContent;
+        }""")
+        self.assertEqual(status, "×2.0 · Boost")
         expect(boost_page.locator("#notes")).to_contain_text("streak boost")
 
         self.github.pet_extra = {"decay": 0, "active_day": today_day - 11}
