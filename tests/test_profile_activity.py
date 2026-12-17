@@ -329,7 +329,13 @@ class TestFormattingAndRank(unittest.TestCase):
             lines = [(int(y), kind, text) for y, kind, text in
                      re.findall(r'<text x="(?:18|30)" y="(\d+)" class="(comparison|capped)[^"]*"[^>]*>([^<]+)<', "".join(body))]
             self.assertEqual([y for y, *_ in lines], sorted({y for y, *_ in lines}))  # in the order they are read
-            self.assertGreaterEqual(len(lines), 6)
+            card = "".join(body)
+            if "uest: do all " in card:  # a card with a quest never shows +999 anything
+                self.assertNotIn(f">+999 {pa.NEVER[rank]} ", card, counts)
+            elif any(kind == "comparison" for _, kind, _ in lines):  # one at most next to real numbers
+                self.assertLessEqual(card.count(f">+999 {pa.NEVER[rank]} "), 1, counts)
+            else:
+                self.assertEqual(len(lines), 6, counts)
             quest = next((int(y) for y in re.findall(r'y="(\d+)" class="meta"[^>]*>Or a quest', "".join(body))), None)
             groups = {}
             for y, kind, text in lines:
@@ -391,7 +397,8 @@ class TestFormattingAndRank(unittest.TestCase):
             sizes.add(len(rows) - 1)
             self.assertIn(f"uest: do all {len(rows) - 1}", text)
             self.assertEqual(bool(alone), side)
-            (self.assertGreaterEqual if side else self.assertEqual)(len(alone) + len(rows) - 1 + len(rates), 6)
+            self.assertNotIn(f">+999 {pa.NEVER[rank]} ", text)
+            self.assertGreaterEqual(end, 196 + 146)  # the next section starts below the dial's caption
             if side:  # the ones that are enough alone, then what that means, then the box
                 note = int(re.search(r'y="(\d+)" class="meta"[^>]*>(?:Any one of these|This alone) reaches', text)[1])
                 self.assertEqual((note - alone[-1], y - note), (21, 13))
@@ -406,7 +413,7 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertLessEqual({2, 3, 4, 5}, sizes)
 
     def test_a_side_quest_is_enough_and_asks_for_nothing_extra(self):
-        """And only a stat that's really no use is left with +999."""
+        """And only a stat that's really no use is left out."""
         rng, medians, quests, left_out = random.Random(33), (1000, 50, 25, 2, 50, 10), 0, 0
         profiles = [tuple(int(m * 10 ** rng.uniform(-2, 3)) for m in medians) for _ in range(2500)]
         profiles += [tuple(rng.choice((0, 1, 5, 40, 700, 10**5, 10**9, 10**400)) for _ in range(6)) for _ in range(1000)]
@@ -465,15 +472,14 @@ class TestFormattingAndRank(unittest.TestCase):
         counts, body = (2645, 59, 29, 60, 21, 2), []  # 17 December 2026
         with contextlib.redirect_stdout(io.StringIO()) as log:
             end, _ = pa.rank_panel(body, 196, "B+", counts)
-        self.assertIn("needs +56 stars or +201 PRs or (+5 followers and +11 issues and +28 stars and +429 commits) "
-                      "or +999 Quingentillion reviews\n", log.getvalue())
+        self.assertIn("needs +56 stars or +201 PRs or (+5 followers and +11 issues and +28 stars and +429 commits)\n", log.getvalue())
         self.assertEqual(re.findall(r'class="(?:meta|comparison progress|capped)" text-anchor="start"[^>]*>([^<]+)<', "".join(body)), [
             "Progress to A-", "+56 stars", "+201 PRs", "Any one of these reaches A-", "Or a quest: do all 4",
-            "+5 followers", "+11 issues", "+28 stars", "+429 commits", "+999 Quingentillion reviews"])
+            "+5 followers", "+11 issues", "+28 stars", "+429 commits"])  # and no +999 of the reviews, which can't help
         for done in ((2645, 59, 29, 60, 77, 2), (2645, 260, 29, 60, 21, 2), (3074, 59, 40, 60, 49, 7)):
             self.assertEqual(pa.readme_rank(*done), "A-")
         self.assertEqual(pa.readme_rank(*counts[:3], 10**9, *counts[4:]), "B+")
-        self.assertEqual(end, 196 + 64 + 19 + 21 + 13 + 30 + 4 * 19 + 19 + 13)
+        self.assertEqual(end, 196 + 64 + 19 + 21 + 13 + 30 + 4 * 19 + 13)
 
     def test_a_rounded_goal_is_still_enough(self):
         for counts in ((12428, 530, 1339, 1281, 2491, 30768), (45059, 3712, 260, 31, 7741, 5094)):
@@ -538,8 +544,7 @@ class TestFormattingAndRank(unittest.TestCase):
             pa.rank_panel(body, 196, "B", counts)
         # Dynamic sort: +47 stars sits above +71 PRs, followed by the four capped stats
         self.assertIn("README rank B: 3% of the way to B+ (top 62.17%); needs +47 stars or +71 PRs", log.getvalue())
-        self.assertIn("needs +47 stars or +71 PRs or (+5 followers and +12 issues and +24 stars and +440 commits) "
-                      "or +999 Centillion reviews\n", log.getvalue())
+        self.assertIn("needs +47 stars or +71 PRs or (+5 followers and +12 issues and +24 stars and +440 commits)\n", log.getvalue())
         # A- by one stat: only stars. A by one stat: nothing; maxing both PRs and stars does it
         self.assertEqual([pa.rank_needs(counts, i, 37.5) is not None for i in range(6)],
                          [False, False, False, False, True, False])
@@ -551,8 +556,7 @@ class TestFormattingAndRank(unittest.TestCase):
         self.assertIn('<rect class="bar-track" x="84" y="217" width="192" height="12" rx="6"/>', joined)
         self.assertLess(joined.index(">+47 stars<"), joined.index(">+71 PRs<"))
         self.assertLess(joined.index(">+71 PRs<"), joined.index(">Or a quest: do all 4<"))
-        self.assertLess(joined.index(">+440 commits<"), joined.index(">+999 Centillion reviews<"))
-        self.assertEqual(joined.count("+999"), 1)  # only the reviews are no use
+        self.assertNotIn("+999", joined)  # the reviews are no use, but there's a quest to show instead
         self.assertNotIn("+∞", joined)
         self.assertIn(">Any one of these reaches B+<", joined)
 
@@ -588,8 +592,7 @@ class TestFormattingAndRank(unittest.TestCase):
             "+49 stars",
             "+39 Trillion commits",
             "+79 Quadrillion issues",
-            "+999 Centillion reviews",
-            "+999 Centillion followers",
+            "+999 Centillion reviews",  # and not the followers too: one joke is enough
         ])
 
     def test_commits_jump_from_infinity_to_a_real_number_as_prs_close_the_gap(self):
@@ -634,7 +637,7 @@ class TestFormattingAndRank(unittest.TestCase):
         _, p_100m, w_100m, l_100m = panel_state((live[0] + 100_000_000, *live[1:]))
         _, p_999mi, w_999mi, l_999mi = panel_state((live[0] + 999 * 10**3003, *live[1:]))
         self.assertEqual((p_now, l_now[:2]), (5, ["+45 stars", "+70 PRs"]))
-        self.assertEqual((p_100m, l_100m[:3]), (30, ["+28 stars", "+44 PRs", "+999 Centillion commits"]))
+        self.assertEqual((p_100m, l_100m), (30, ["+28 stars", "+44 PRs"]))
         self.assertEqual((p_999mi, w_999mi, l_999mi), (p_100m, w_100m, l_100m))
         self.assertGreater(w_100m, w_now)
         # 999 Millillion of every stat reaches Grade S cleanly with zero OverflowError
@@ -740,7 +743,7 @@ class TestFormattingAndRank(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 pa.rank_panel(body, 196, rank, counts)
             lines = re.findall(r'class="(comparison|capped)[^"]*" text-anchor="start"[^>]*>\+([\d.,]+)(?: ([A-Z]\w+llion))? ', "".join(body))
-            self.assertGreaterEqual(len(lines) + "".join(body).count(" beats "), 6, counts)
+            self.assertTrue(lines or " beats " in "".join(body), counts)
             quest = re.search(r">Or a quest: do all (\d)<", "".join(body))
             if quest:  # sorted on its own, so it's checked on its own
                 first = sum(kind == "comparison" for kind, _, _ in lines) - int(quest[1])
@@ -815,7 +818,7 @@ class TestFormattingAndRank(unittest.TestCase):
         body = []
         with contextlib.redirect_stdout(io.StringIO()) as log:
             pa.rank_panel(body, 196, "S", (1154238, 3716, 1814, 3414, 47467, 92748))
-        self.assertIn("needs +358,829 stars or +999 Picillion PRs or", log.getvalue())
+        self.assertIn("needs +358,829 stars or +999 Picillion PRs\n", log.getvalue())
         self.assertRegex("".join(body), r">\+358,829 stars</text><text [^>]*>This alone reaches top 0.00%<")  # not below the +999s
 
     def test_every_stat_conquered_unlocks_the_hidden_card(self):

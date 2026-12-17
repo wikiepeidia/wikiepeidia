@@ -584,10 +584,10 @@ def rank_panel(body, y, rank, counts):
     wanted = lambda i, amount: (f"+{f'999 {NEVER[rank]}' if amount is None else compact_number(amount, threshold=1_000_000)} "
                                 f"{next(names[amount != 1] for *names, index in RANK_LEVERS if index == i)}")
     by_size = lambda group: [(i, wanted(i, amount)) for i, amount in sorted(group.items(), key=lambda item: item[1] or 0)]
-    # Each stat is in at least one: enough alone, part of the quest, or no use at all (+999 of a name)
     singles = [] if mixed else by_size({i: amount for i, amount in amounts.items() if amount is not None and
                                         (amount <= MOST_OF_ANYTHING or i not in quest)})
-    cooked = by_size({i: None for i, amount in amounts.items() if amount is None and i not in quest})
+    # "+999 Centillion reviews" is a joke, so once is enough, and never next to a quest. All of them only if nothing else helps
+    cooked = [] if quest else by_size({i: None for i, amount in amounts.items() if amount is None})[:1 if singles else 6]
     tasks = " and ".join(text for _, text in by_size(quest))
     # Shows in the Actions run summary, so each 6-hourly refresh can be checked.
     print(f"::notice::README rank {rank}: {progress}% of the way to {goal} (top {score:.2f}%); "
@@ -637,9 +637,9 @@ def rank_panel(body, y, rank, counts):
     if quest:
         line = quest_box(body, line + 13 if singles else y + 51, counts, quest, by_size(quest),
                          f"Or a quest: do all {len(quest)}" if singles else f"Quest: do all {len(quest)} to reach {goal}")
-    for text in quest_rates(rank, counts, quest) if mixed else [text for _, text in cooked]:
+    for text in quest_rates(counts, quest) if mixed else [text for _, text in cooked]:
         add(text, grey, 14.0)
-    return line + 13, f", {progress}% of the way to {goal}"
+    return max(line + 13, y + 146), f", {progress}% of the way to {goal}"  # a short list still ends below the dial
 
 
 def quest_box(body, top, counts, quest, tasks, title):
@@ -655,13 +655,12 @@ def quest_box(body, top, counts, quest, tasks, title):
     return top + height
 
 
-def quest_rates(rank, counts, quest):
+def quest_rates(counts, quest):
     """For the stats that a quest doesn't need because they're close to their limit: how little they still count."""
     # Smallest number first, by its real size: a Sextillion belongs below a Million, however short its line is
     rates = sorted(rank_rate(counts, i, quest) for i in range(6) if i not in quest)
     unreadable = lambda text: len(text) > 80 or re.search(r"\de\d", text)  # even the number's name is too long, or it has none
-    return ([text for _, text in rates if not unreadable(text)] +
-            [f"+999 {NEVER[rank]} {text.split()[-1]}" for _, text in rates if unreadable(text)])
+    return [text for _, text in rates if not unreadable(text)]
 
 
 def unknown_panel(body, y, counts):
