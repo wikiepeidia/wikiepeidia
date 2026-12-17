@@ -105,7 +105,7 @@ function fit(text, was, shapes) {
     else if (box.right <= was.left) left = Math.max(left, box.right + GAP);
     else if (shape.tagName === "rect" && box.left <= was.left && box.right >= was.right) {  // the box it sits in
       left = Math.max(left, box.left + GAP);
-      right = Math.min(right, box.right - (text.matches(".capped") && shape.matches(".surface") ? 18 : GAP));  // the rank card's margin
+      right = Math.min(right, box.right - GAP);
     }
   }
   const middle = (was.left + was.right) / 2;
