@@ -120,13 +120,18 @@ class TestPet(unittest.TestCase):
     def test_stress_thousands_of_visits(self):
         import random
         rng = random.Random(7)
-        state, last_level = new_pet(), 0
+        state, last_level, expected_xp = new_pet(), 0, 0
         for i in range(5000):
             action = rng.choice(["feed", "play", "pat", "FEED"[:rng.randint(0, 4)]])
+            before_lv = pet.level(state["xp"])
+            dec_before = pet.current_decay(state, i * 60)
             pet.apply(state, f"user{rng.randrange(50)}", action, i * 60)
+            if action in pet.VISIT_XP:
+                expected_xp += pet.gain(pet.VISIT_XP[action], 1, before_lv, dec_before)
             self.assertGreaterEqual(pet.level(state["xp"]), last_level)
             last_level = pet.level(state["xp"])
-        self.assertEqual(state["xp"], 10 * state["feeds"] + 5 * state["plays"])
+        self.assertEqual(state["xp"], expected_xp)
+        self.assertEqual(state["decay"], -3)  # 5000 * 60s spans 4 UTC days -> ×1.3 boost
         self.assertEqual(len(state["recent"]), 10)
         for xp in (0, 9, 10, state["xp"], 10**12, 10**100, 10**700, 10**7000):
             state["xp"] = xp
@@ -1213,82 +1218,83 @@ class TestLevelBonus(unittest.TestCase):
 
 
 class TestPetDecay(unittest.TestCase):
-    """Pet decay: -1% XP multiplier per idle UTC day (×1.00 down to ×0.00), +1% per active UTC day."""
+    """Pet decay & boost: -0.1 XP multiplier per idle UTC day (×1.0 down to ×0.0), +0.1 per active UTC day (×1.1+ boost)."""
 
     DAY = 86400
 
-    def test_idle_days_reduce_multiplier_by_one_percent_per_day_down_to_zero(self):
+    def test_idle_days_reduce_multiplier_by_one_tenth_per_day_down_to_zero(self):
         day0 = 20_000 * self.DAY + 12 * 3600
         state = new_pet()
         pet.apply(state, "alice", "feed", day0)
         self.assertEqual(pet.current_decay(state, day0), 0)
-        self.assertEqual(pet.decay_text(0), "×1.00")
+        self.assertEqual(pet.decay_text(0), "×1.0")
         # Next UTC day (day 1) is still in progress: no completed idle day yet
         self.assertEqual(pet.current_decay(state, day0 + self.DAY), 0)
-        # AFK 1 full day (day 1 missed) -> on day 2 multiplier is ×0.99
+        # AFK 1 full day (day 1 missed) -> on day 2 multiplier is ×0.9
         self.assertEqual(pet.current_decay(state, day0 + 2 * self.DAY), 1)
-        self.assertEqual(pet.decay_text(1), "×0.99")
-        # AFK 10 full days -> on day 11 multiplier is ×0.90
+        self.assertEqual(pet.decay_text(1), "×0.9")
+        # AFK 3 full days -> on day 4 multiplier is ×0.7
+        self.assertEqual(pet.current_decay(state, day0 + 4 * self.DAY), 3)
+        self.assertEqual(pet.decay_text(3), "×0.7")
+        # AFK 10+ full days -> capped at ×0.0 (dormant), never negative
         self.assertEqual(pet.current_decay(state, day0 + 11 * self.DAY), 10)
-        self.assertEqual(pet.decay_text(10), "×0.90")
-        # AFK 100+ full days -> capped at ×0.00 (dormant), never negative
-        self.assertEqual(pet.current_decay(state, day0 + 101 * self.DAY), 100)
-        self.assertEqual(pet.current_decay(state, day0 + 500 * self.DAY), 100)
-        self.assertEqual(pet.decay_text(100), "×0.00")
+        self.assertEqual(pet.current_decay(state, day0 + 500 * self.DAY), 10)
+        self.assertEqual(pet.decay_text(10), "×0.0")
 
-    def test_regular_daily_activity_builds_pet_boost_by_one_percent_per_day(self):
+    def test_regular_daily_activity_builds_pet_boost_by_one_tenth_per_day(self):
         start = 20_000 * self.DAY + 3600
         state = new_pet()
         counts = [100, 5, 5, 5, 5, 1]
         pet.grow(state, counts, 50, now=start)
-        self.assertEqual(pet.current_decay(state, start), 0)  # day 0 establishes ×1.00 baseline
-        for day in range(1, 30):
+        self.assertEqual(pet.current_decay(state, start), 0)  # day 0 establishes ×1.0 baseline
+        for day in range(1, 15):
             counts[0] += 1
             now = start + day * self.DAY
             self.assertEqual(pet.current_decay(state, now), -(day - 1))
             gained = pet.grow(state, counts, 50, now=now)
             self.assertGreater(gained, 0)
             self.assertEqual(pet.current_decay(state, now), -day)
-        # 29 consecutive active days after baseline -> ×1.29 boost!
-        self.assertEqual(pet.decay_text(pet.current_decay(state, start + 29 * self.DAY)), "×1.29")
-        # Going AFK reduces boost by 1% per completed idle day, crossing smoothly through ×1.00 into decay
-        self.assertEqual(pet.current_decay(state, start + 39 * self.DAY), -20)  # 9 idle days -> ×1.20
-        self.assertEqual(pet.current_decay(state, start + 59 * self.DAY), 0)    # 29 idle days -> ×1.00
-        self.assertEqual(pet.current_decay(state, start + 60 * self.DAY), 1)    # 30 idle days -> ×0.99
+        # 14 consecutive active days after baseline -> ×2.4 boost!
+        self.assertEqual(pet.decay_text(pet.current_decay(state, start + 14 * self.DAY)), "×2.4")
+        # Going AFK reduces boost by 0.1 per completed idle day, crossing smoothly through ×1.0 into decay
+        self.assertEqual(pet.current_decay(state, start + 19 * self.DAY), -10)  # 4 idle days -> ×2.0
+        self.assertEqual(pet.current_decay(state, start + 29 * self.DAY), 0)    # 14 idle days -> ×1.0
+        self.assertEqual(pet.current_decay(state, start + 30 * self.DAY), 1)    # 15 idle days -> ×0.9
 
     def test_boost_milestone_colours_replies_and_wcag_contrast(self):
         day0 = 20_000 * self.DAY
         who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
         state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
                      seen=[2635, 64, 29, 60, 21, 2], decay=0, active_day=day0 // self.DAY)
-        # Active on day 1 activates boost: pays ×1.00 today, moves to ×1.01
+        # Active on day 1 activates boost: pays ×1.0 today, moves to ×1.1
         r1 = pet.apply(state, "alice", "feed", day0 + self.DAY, who)
-        self.assertIn("×1.01", r1)
+        self.assertIn("×1.1", r1)
         self.assertEqual(state["decay"], -1)
-        # Second visit on day 1 pays ×1.01 and notes already boosted today
+        # Second visit on day 1 pays ×1.1 and notes already boosted today
         before_xp = state["xp"]
         r2 = pet.apply(state, "bob", "feed", day0 + self.DAY + 3600, who)
         self.assertEqual(state["xp"] - before_xp, pet.gain(10, pet.multiplier(who[1], who[2]), pet.level(before_xp), -1))
-        self.assertIn("already boosted +1% today", r2)
+        self.assertIn("already boosted +0.1 today", r2)
         self.assertEqual(state["decay"], -1)
-        # Active on day 2 pays ×1.01 and boosts to ×1.02
+        # Active on day 2 pays ×1.1 and boosts to ×1.2
         r3 = pet.apply(state, "carol", "feed", day0 + 2 * self.DAY, who)
-        self.assertIn("×1.01", r3)
-        self.assertIn("×1.02", r3)
+        self.assertIn("×1.1", r3)
+        self.assertIn("×1.2", r3)
         self.assertEqual(state["decay"], -2)
 
         for boost, tone, status in (
-            (1, "boost-1", "×1.01 · +1% boost"),
-            (10, "boost-1", "×1.10 · +10% boost"),
-            (25, "boost-2", "×1.25 · +25% boost"),
-            (50, "boost-3", "×1.50 · +50% boost"),
-            (100, "boost-4", "×2.00 · +100% boost"),
-            (250, "boost-4", "×3.50 · +250% boost"),
+            (1, "boost-1", "×1.1 · Boost"),
+            (5, "boost-1", "×1.5 · Boost"),
+            (10, "boost-2", "×2.0 · Boost"),
+            (40, "boost-3", "×5.0 · Boost"),
+            (90, "boost-4", "×10.0 · Boost"),
+            (250, "boost-4", "×26.0 · Boost"),
         ):
             with self.subTest(boost=boost):
                 svg = pet.render(dict(state, decay=-boost, active_day=day0 // self.DAY), day0)
                 ET.fromstring(svg)
                 self.assertIn("Pet boost", svg)
+                self.assertNotIn("% boost", svg)
                 self.assertIn(f'class="decay-fill {tone}"', svg)
                 self.assertIn(status, svg)
 
@@ -1322,72 +1328,72 @@ class TestPetDecay(unittest.TestCase):
         self.assertEqual(out["decay"], 3)
         self.assertEqual(out["active_day"], day0 // self.DAY + 2)
 
-    def test_ten_idle_days_scale_xp_to_90_percent_and_take_ten_active_days_to_recover(self):
+    def test_three_idle_days_scale_xp_to_70_percent_and_take_three_active_days_to_recover(self):
         day0 = 20_000 * self.DAY
         state = new_pet()
         who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
         mult = pet.multiplier(who[1], who[2])
         pet.apply(state, "owner", "feed", day0, who)
-        # AFK 10 full days (days 1..10 missed): on day 11 decay is 10% (×0.90)
-        day11 = day0 + 11 * self.DAY
+        # AFK 3 full days (days 1..3 missed): on day 4 decay is 3 steps (×0.7)
+        day4 = day0 + 4 * self.DAY
         before_xp = state["xp"]
-        reply = pet.apply(state, "helper", "feed", day11, who)
-        self.assertEqual(state["xp"] - before_xp, pet.gain(10, mult, pet.level(before_xp), 10))
-        self.assertIn("×0.90", reply)
-        self.assertIn("×0.91", reply)
-        self.assertEqual(pet.current_decay(state, day11), 9)
-        # Spamming more visits on the same UTC day pays ×0.91 but does NOT recover a second +1%
+        reply = pet.apply(state, "helper", "feed", day4, who)
+        self.assertEqual(state["xp"] - before_xp, pet.gain(10, mult, pet.level(before_xp), 3))
+        self.assertIn("×0.7", reply)
+        self.assertIn("×0.8", reply)
+        self.assertEqual(pet.current_decay(state, day4), 2)
+        # Spamming more visits on the same UTC day pays ×0.8 but does NOT recover a second +0.1
         before_xp2 = state["xp"]
-        reply2 = pet.apply(state, "helper2", "play", day11 + 3600, who)
-        self.assertEqual(state["xp"] - before_xp2, pet.gain(5, mult, pet.level(before_xp2), 9))
-        self.assertEqual(pet.current_decay(state, day11 + 3600), 9)
-        self.assertIn("already recovered +1% today", reply2)
-        # Recovering the remaining 9% requires 9 more distinct active UTC days (10 active days total)
-        for step in range(1, 10):
-            now = day11 + step * self.DAY
-            expected_before = 9 - (step - 1)
+        reply2 = pet.apply(state, "helper2", "play", day4 + 3600, who)
+        self.assertEqual(state["xp"] - before_xp2, pet.gain(5, mult, pet.level(before_xp2), 2))
+        self.assertEqual(pet.current_decay(state, day4 + 3600), 2)
+        self.assertIn("already recovered +0.1 today", reply2)
+        # Recovering the remaining 0.2 requires 2 more distinct active UTC days (3 active days total)
+        for step in range(1, 3):
+            now = day4 + step * self.DAY
+            expected_before = 2 - (step - 1)
             self.assertEqual(pet.current_decay(state, now), expected_before)
             pet.apply(state, f"friend{step}", "feed", now, who)
             self.assertEqual(pet.current_decay(state, now), expected_before - 1)
-        self.assertEqual(pet.current_decay(state, day11 + 9 * self.DAY), 0)
+        self.assertEqual(pet.current_decay(state, day4 + 2 * self.DAY), 0)
 
     def test_partial_recovery_then_afk_again_accumulates_accurately(self):
         day0 = 20_000 * self.DAY
         state = new_pet()
         pet.apply(state, "a", "feed", day0)
-        # AFK 10 days -> ×0.90; active 2 days -> ×0.92 (decay=8)
-        pet.apply(state, "a", "feed", day0 + 11 * self.DAY)
-        pet.apply(state, "a", "feed", day0 + 12 * self.DAY)
-        self.assertEqual(pet.current_decay(state, day0 + 12 * self.DAY), 8)
-        # AFK 3 full days (days 13, 14, 15 missed) -> on day 16 decay is 8 + 3 = 11 (×0.89)
-        self.assertEqual(pet.current_decay(state, day0 + 16 * self.DAY), 11)
+        # AFK 5 days -> ×0.5; active 2 days -> ×0.7 (decay=3)
+        pet.apply(state, "a", "feed", day0 + 6 * self.DAY)
+        pet.apply(state, "a", "feed", day0 + 7 * self.DAY)
+        self.assertEqual(pet.current_decay(state, day0 + 7 * self.DAY), 3)
+        # AFK 3 full days (days 8, 9, 10 missed) -> on day 11 decay is 3 + 3 = 6 (×0.4)
+        self.assertEqual(pet.current_decay(state, day0 + 11 * self.DAY), 6)
 
-    def test_hundred_idle_days_pays_zero_xp_and_reopens_the_pet(self):
+    def test_ten_idle_days_pays_zero_xp_and_reopens_the_pet(self):
         day0 = 20_000 * self.DAY
         state = new_pet()
         who = stats("S", 1.0, (5000, 100, 50, 100, 500, 100))
         pet.apply(state, "legend", "feed", day0, who)
         xp_before = state["xp"]
         lv_before = pet.level(xp_before)
-        day101 = day0 + 101 * self.DAY
-        self.assertEqual(pet.current_decay(state, day101), 100)
+        day11 = day0 + 11 * self.DAY
+        self.assertEqual(pet.current_decay(state, day11), 10)
         # Invalid command must NOT reopen the dormant pet
-        pet.apply(state, "troll", "dance", day101, who)
-        self.assertEqual(pet.current_decay(state, day101), 100)
-        # First real visit pays strictly 0 XP (never loses XP/levels) and reopens at ×0.01
-        reply = pet.apply(state, "rescuer", "feed", day101, who)
+        pet.apply(state, "troll", "dance", day11, who)
+        self.assertEqual(pet.current_decay(state, day11), 10)
+        # First real visit pays strictly 0 XP (never loses XP/levels) and reopens at ×0.1
+        reply = pet.apply(state, "rescuer", "feed", day11, who)
         self.assertEqual(state["xp"], xp_before)
         self.assertEqual(pet.level(state["xp"]), lv_before)
         self.assertEqual(state["feeds"], 2)
-        self.assertEqual(pet.current_decay(state, day101), 99)
+        self.assertEqual(pet.current_decay(state, day11), 9)
         self.assertIn("+0 XP", reply)
         self.assertIn("reopened", reply.lower())
-        self.assertIn("×0.01", reply)
-        # A second visit later that same day gets ×0.01 XP (reopened!) and doesn't double-recover
-        reply2 = pet.apply(state, "visitor2", "feed", day101 + 7200, who)
+        self.assertIn("×0.1", reply)
+        # A second visit later that same day gets ×0.1 XP (reopened!) and doesn't double-recover
+        reply2 = pet.apply(state, "visitor2", "feed", day11 + 7200, who)
         self.assertGreater(state["xp"], xp_before)
-        self.assertEqual(pet.current_decay(state, day101 + 7200), 99)
-        self.assertIn("×0.01", reply2)
+        self.assertEqual(pet.current_decay(state, day11 + 7200), 9)
+        self.assertIn("×0.1", reply2)
 
     def test_owner_commit_also_reopens_dormant_pet_with_zero_xp(self):
         day0 = 20_000 * self.DAY
@@ -1395,29 +1401,29 @@ class TestPetDecay(unittest.TestCase):
         counts = [100, 5, 5, 5, 5, 1]
         pet.grow(state, counts, 50, now=day0)
         xp_before = state["xp"]
-        day105 = day0 + 105 * self.DAY
+        day15 = day0 + 15 * self.DAY
         # No new owner activity -> stays dormant
-        self.assertEqual(pet.grow(state, counts, 50, now=day105), 0)
-        self.assertEqual(pet.current_decay(state, day105), 100)
-        # One new commit -> pays 0 XP at ×0.00, reopens pet to ×0.01
+        self.assertEqual(pet.grow(state, counts, 50, now=day15), 0)
+        self.assertEqual(pet.current_decay(state, day15), 10)
+        # One new commit -> pays 0 XP at ×0.0, reopens pet to ×0.1
         counts[0] += 1
-        self.assertEqual(pet.grow(state, counts, 50, now=day105), 0)
+        self.assertEqual(pet.grow(state, counts, 50, now=day15), 0)
         self.assertEqual(state["xp"], xp_before)
-        self.assertEqual(pet.current_decay(state, day105), 99)
-        # Next day commit -> earns ×0.01 XP and recovers to ×0.02
+        self.assertEqual(pet.current_decay(state, day15), 9)
+        # Next day commit -> earns ×0.1 XP and recovers to ×0.2
         counts[0] += 1
-        gained = pet.grow(state, counts, 50, now=day105 + self.DAY)
+        gained = pet.grow(state, counts, 50, now=day15 + self.DAY)
         self.assertGreater(gained, 0)
-        self.assertEqual(pet.current_decay(state, day105 + self.DAY), 98)
+        self.assertEqual(pet.current_decay(state, day15 + self.DAY), 8)
 
     def test_board_includes_decay_and_scales_xp_ranges(self):
         counts = (2635, 64, 29, 60, 21, 2)
         full = pet.board("B+", 47.12, counts, 2_331_802, decay_pct=0)
-        decayed = pet.board("B+", 47.12, counts, 2_331_802, decay_pct=10)
-        dormant = pet.board("B+", 47.12, counts, 2_331_802, decay_pct=100)
-        self.assertEqual(full["decay"], "×1.00")
-        self.assertEqual(decayed["decay"], "×0.90")
-        self.assertEqual(dormant["decay"], "×0.00")
+        decayed = pet.board("B+", 47.12, counts, 2_331_802, decay_pct=3)
+        dormant = pet.board("B+", 47.12, counts, 2_331_802, decay_pct=10)
+        self.assertEqual(full["decay"], "×1.0")
+        self.assertEqual(decayed["decay"], "×0.7")
+        self.assertEqual(dormant["decay"], "×0.0")
         self.assertEqual(dormant["feed"], "+0 to +0 XP")
         self.assertEqual(dormant["play"], "+0 to +0 XP")
         self.assertEqual(full["multiplier"], decayed["multiplier"])
@@ -1442,23 +1448,23 @@ class TestPetDecay(unittest.TestCase):
                     migrated = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
                     self.assertEqual(migrated["decay"], 0)
                     self.assertEqual(migrated["active_day"], day0 // self.DAY)
-                    self.assertEqual(migrated["board"]["decay"], "×1.00")
-                    # Jump 11 days ahead with no activity, run main() twice -> both show ×0.90, never double-decay
+                    self.assertEqual(migrated["board"]["decay"], "×1.0")
+                    # Jump 4 days ahead (3 completed idle days) with no activity, run twice -> both show ×0.7, never double-decay
                     run.return_value.stdout = json.dumps(migrated).encode()
-                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0 + 11 * self.DAY)
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0 + 4 * self.DAY)
                     idle1 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
                     svg1 = Path("images/pet.svg").read_text(encoding="utf8")
                     run.return_value.stdout = json.dumps(idle1).encode()
-                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0 + 11 * self.DAY + 6 * 3600)
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0 + 4 * self.DAY + 6 * 3600)
                     idle2 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
             finally:
                 os.chdir(cwd)
-        self.assertEqual(idle1["board"]["decay"], "×0.90")
-        self.assertEqual(idle2["board"]["decay"], "×0.90")
-        self.assertIn("×0.90 · 10 days to ×1.00", svg1)
+        self.assertEqual(idle1["board"]["decay"], "×0.7")
+        self.assertEqual(idle2["board"]["decay"], "×0.7")
+        self.assertIn("×0.7 · 3 days to ×1.0", svg1)
 
-    def test_decay_meter_spans_the_tiles_at_every_percentage(self):
-        for decay in range(101):
+    def test_decay_meter_spans_the_tiles_at_every_step(self):
+        for decay in range(pet.DECAY_MAX + 1):
             strip, label, status, track, fill = map(ET.fromstring, pet.decay_meter(decay))
             left, width = int(track.get("x")), int(track.get("width"))
             self.assertEqual(left, pet.TILES_X + 10)
@@ -1471,16 +1477,16 @@ class TestPetDecay(unittest.TestCase):
             self.assertLess(int(track.get("y")) + int(track.get("height")), float(strip.get("y")) + int(strip.get("height")))
             for attr in ("x", "y", "height"):
                 self.assertEqual(fill.get(attr), track.get(attr))
-            self.assertAlmostEqual(int(fill.get("width")), width * (100 - decay) / 100, delta=0.5)
+            self.assertAlmostEqual(int(fill.get("width")), width * (pet.DECAY_MAX - decay) / pet.DECAY_MAX, delta=0.5)
 
     def test_decay_meter_renders_all_states_and_passes_wcag_contrast(self):
         day0 = 20_000 * self.DAY
         cases = [
-            (0, "decay-ok", "×1.00 · Full XP"),
-            (1, "decay-warn", "×0.99 · 1 day to ×1.00"),
-            (10, "decay-warn", "×0.90 · 10 days to ×1.00"),
-            (50, "decay-bad", "×0.50 · 50 days to ×1.00"),
-            (100, "decay-bad", "×0.00 · Dormant (feed to reopen)"),
+            (0, "decay-ok", "×1.0 · Full XP"),
+            (1, "decay-warn", "×0.9 · 1 day to ×1.0"),
+            (3, "decay-warn", "×0.7 · 3 days to ×1.0"),
+            (5, "decay-bad", "×0.5 · 5 days to ×1.0"),
+            (10, "decay-bad", "×0.0 · Dormant (feed to reopen)"),
         ]
         for idle_days, tone, text in cases:
             with self.subTest(idle_days=idle_days):

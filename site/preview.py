@@ -79,11 +79,11 @@ def preview(raw):
     now = time.time()
     decay_pct = pet.current_decay(state, now)
     if decay_pct == pet.DECAY_MAX:
-        notes.append("The pet has been idle for 100 days (×0.00 decay): the next visit gives 0 XP and reopens it at ×0.01.")
+        notes.append("The pet has been idle for 10 days (×0.0 decay): the next visit gives 0 XP and reopens it at ×0.1.")
     elif decay_pct > 0:
-        notes.append("The pet has activity decay right now: each idle day takes 1% off its XP multiplier, and each active day restores 1%.")
+        notes.append("The pet has activity decay right now: each idle day takes 0.1 off its XP multiplier, and each active day restores 0.1.")
     elif decay_pct < 0:
-        notes.append("The pet has an active streak boost right now: each active day adds +1% to its XP multiplier, and idle days reduce it by 1%.")
+        notes.append("The pet has an active streak boost right now: each active day adds +0.1 to its XP multiplier, and idle days reduce it by 0.1.")
     if rank:
         board = pet.board(rank, score, counts, state["xp"], decay_pct)
         pet.apply(state, login, "feed", now, (rank, score, counts, "full"))

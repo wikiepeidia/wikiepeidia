@@ -375,15 +375,15 @@ class TestPetDecayStress(unittest.TestCase):
             now = max(0, now + jump)
             before_xp, before_lv = state["xp"], pet.level(state["xp"])
             dec_before = pet.current_decay(state, now)
-            self.assertTrue(pet.DECAY_MIN <= dec_before <= 100)
+            self.assertTrue(pet.DECAY_MIN <= dec_before <= pet.DECAY_MAX)
             already_active_today = state.get("active_day") is not None and (now // self.DAY) <= state["active_day"]
             kind = rng.choice(["commit", "idle", "feed", "play", "junk"])
             if kind == "commit":
                 counts[rng.randrange(6)] += rng.choice([1, 5, 25])
                 gained = pet.grow(state, counts, rng.choice([100.0, 50.0, 12.5, 1.0]), now=now)
-                if dec_before == 100:
+                if dec_before == pet.DECAY_MAX:
                     self.assertEqual(gained, 0)
-                    self.assertEqual(pet.current_decay(state, now), 99)
+                    self.assertEqual(pet.current_decay(state, now), pet.DECAY_MAX - 1)
                 else:
                     self.assertGreaterEqual(gained, 1)
                     expected_dec = dec_before if already_active_today else max(pet.DECAY_MIN, dec_before - 1)
@@ -395,9 +395,9 @@ class TestPetDecayStress(unittest.TestCase):
                 who = rng.choice([None, ("B+", 47.0, tuple(counts), "full"), ("S", 1.0, tuple(counts), "full")])
                 reply = pet.apply(state, nasty_login(rng), kind, now, who)
                 gained = state["xp"] - before_xp
-                if dec_before == 100:
+                if dec_before == pet.DECAY_MAX:
                     self.assertEqual(gained, 0)
-                    self.assertEqual(pet.current_decay(state, now), 99)
+                    self.assertEqual(pet.current_decay(state, now), pet.DECAY_MAX - 1)
                     self.assertIn("reopened", reply.lower())
                 else:
                     self.assertGreaterEqual(gained, 1)
@@ -417,7 +417,7 @@ class TestPetDecayStress(unittest.TestCase):
             for active_day in (None, -10**9, 0, 20_000, 10**12, "bad", float("inf"), float("nan")):
                 state = dict(new_pet(), xp=10**40, decay=decay, active_day=active_day)
                 dec = pet.current_decay(state, 20_050 * self.DAY)
-                self.assertTrue(pet.DECAY_MIN <= dec <= 100, (decay, active_day, dec))
+                self.assertTrue(pet.DECAY_MIN <= dec <= pet.DECAY_MAX, (decay, active_day, dec))
                 self.assertTrue(pet.decay_text(dec).startswith("×"))
                 ET.fromstring(pet.render(state, 20_050 * self.DAY))
 

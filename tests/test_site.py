@@ -157,28 +157,28 @@ class TestPreview(unittest.TestCase):
     def test_preview_shows_pet_decay_and_reopens_dormant_pet(self, _clock):
         today_day = pet.utc_day(PET_NOW)
         healthy = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day}
-        boosted = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": -25, "active_day": today_day - 1}
-        decayed = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 11}
-        dormant = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 101}
+        boosted = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": -10, "active_day": today_day - 1}
+        decayed = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 4}
+        dormant = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 11}
         res_ok = self.preview(pet=json.dumps(healthy))
         res_boost = self.preview(pet=json.dumps(boosted))
         res_dec = self.preview(pet=json.dumps(decayed))
         res_dorm = self.preview(pet=json.dumps(dormant))
-        self.assertEqual(res_ok["decay"], "×1.00")
-        self.assertEqual(res_boost["decay"], "×1.25")
-        self.assertEqual(res_dec["decay"], "×0.90")
-        self.assertEqual(res_dorm["decay"], "×0.00")
+        self.assertEqual(res_ok["decay"], "×1.0")
+        self.assertEqual(res_boost["decay"], "×2.0")
+        self.assertEqual(res_dec["decay"], "×0.7")
+        self.assertEqual(res_dorm["decay"], "×0.0")
         self.assertEqual((res_dorm["feed"], res_dorm["play"]), ("+0 to +0 XP", "+0 to +0 XP"))
         self.assertTrue(any("streak boost" in note for note in res_boost["notes"]))
         self.assertTrue(any("activity decay" in note for note in res_dec["notes"]))
-        self.assertTrue(any("idle for 100 days" in note for note in res_dorm["notes"]))
-        # The previewed pet card shows the state AFTER the visitor's simulated feed (+1% boost / recovery / reopen)
-        self.assertIn("×1.26 · +26% boost", res_boost["pet"])
-        self.assertIn("×0.91 · 9 days to ×1.00", res_dec["pet"])
-        self.assertIn("×0.01 · 99 days to ×1.00", res_dorm["pet"])
+        self.assertTrue(any("idle for 10 days" in note for note in res_dorm["notes"]))
+        # The previewed pet card shows the state AFTER the visitor's simulated feed (+0.1 boost / recovery / reopen)
+        self.assertIn("×2.1 · Boost", res_boost["pet"])
+        self.assertIn("×0.8 · 2 days to ×1.0", res_dec["pet"])
+        self.assertIn("×0.1 · 9 days to ×1.0", res_dorm["pet"])
         # Unknown rank still shows the exact pet decay rate (not "at least")
         res_unknown = self.preview(counts=[None, *COUNTS[1:]], pet=json.dumps(decayed))
-        self.assertEqual(res_unknown["decay"], "×0.90")
+        self.assertEqual(res_unknown["decay"], "×0.7")
 
 
 class TestPetFonts(unittest.TestCase):
@@ -1131,11 +1131,11 @@ class TestPage(unittest.TestCase):
             cards += [pet.render(state, now + hours * 3600) for hours in (0, 10, 30, 100)]  # full to starving
         cards.append(pet.render(json.loads(json.dumps(pet.NEW_PET)), now))  # nobody has fed it yet
         # Every decay & boost meter label must translate and fit too
-        for idle_days in (0, 1, 10, 50, 100):
+        for idle_days in (0, 1, 3, 5, 10):
             dec_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                "last_fed": now, "decay": 0, "active_day": pet.utc_day(now) - (idle_days + 1 if idle_days else 0)}
             cards.append(pet.render(dec_state, now))
-        for boost in (1, 25, 50, 100):
+        for boost in (1, 10, 40, 90):
             boost_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                  "last_fed": now, "decay": -boost, "active_day": pet.utc_day(now)}
             cards.append(pet.render(boost_state, now))
@@ -1480,31 +1480,31 @@ class TestPage(unittest.TestCase):
     def test_website_board_shows_pet_decay_and_dormant_state(self):
         today_day = pet.utc_day(PET_NOW)
         self.page.clock.set_fixed_time(PET_NOW)
-        self.github.pet_extra = {"decay": 0, "active_day": today_day - 11}
+        self.github.pet_extra = {"decay": 0, "active_day": today_day - 4}
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
-        expect(self.page.locator("#decay")).to_have_text("×0.90")
+        expect(self.page.locator("#decay")).to_have_text("×0.7")
         expect(self.page.locator("#notes")).to_contain_text("activity decay")
 
-        self.github.pet_extra = {"decay": -25, "active_day": today_day - 1}
+        self.github.pet_extra = {"decay": -10, "active_day": today_day - 1}
         boost_ctx = self.new_context("en-US")
         boost_ctx.clock.set_fixed_time(PET_NOW)
         boost_page = self.open("?user=octocat", boost_ctx)
         expect(boost_page.locator("#result")).to_be_visible(timeout=90_000)
         expect(boost_page.locator("#decay-label")).to_have_text("Pet boost")
-        expect(boost_page.locator("#decay")).to_have_text("×1.25")
+        expect(boost_page.locator("#decay")).to_have_text("×2.0")
         expect(boost_page.locator("#notes")).to_contain_text("streak boost")
 
-        self.github.pet_extra = {"decay": 0, "active_day": today_day - 101}
+        self.github.pet_extra = {"decay": 0, "active_day": today_day - 11}
         context = self.new_context("vi-VN")
         context.clock.set_fixed_time(PET_NOW)
         page = self.open("?user=octocat", context)
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
         expect(page.locator("#decay-label")).to_have_text("Suy giảm thú cưng")
-        expect(page.locator("#decay")).to_have_text("×0,00")
+        expect(page.locator("#decay")).to_have_text("×0,0")
         expect(page.locator("#feed")).to_have_text("+0 đến +0 XP")
         expect(page.locator("#play")).to_have_text("+0 đến +0 XP")
-        expect(page.locator("#notes")).to_contain_text("100 ngày")
+        expect(page.locator("#notes")).to_contain_text("10 ngày")
         self.assertEqual(page.errors + boost_page.errors, [])
 
 
