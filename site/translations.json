@@ -115,7 +115,6 @@
   "This alone reaches {grade}": ["Chỉ cần vậy là lên {grade}", "Ça seul suffit pour atteindre {grade}", "只需达成这一项即可升到 {grade}", "Só isto chega para {grade}"],
   "Or a quest: do all {n}": ["Hoặc nhiệm vụ: làm cả {n}", "Ou une quête : fais les {n}", "或者任务：完成全部 {n} 项", "Ou uma missão: faz as {n}"],
   "Quest: do all {n} to reach {grade}": ["Nhiệm vụ: làm cả {n} để lên {grade}", "Quête : fais les {n} pour atteindre {grade}", "任务：完成全部 {n} 项即可升到 {grade}", "Missão: faz as {n} para chegar a {grade}"],
-  "1 {one} beats {n} {what}": ["1 {one} ăn đứt {n} {what}", "1 {one} vaut plus que {n} {what}", "1 {one} 胜过 {n} {what}", "1 {one} vale mais que {n} {what}"],
   "On GitHub since {date}": ["Có mặt trên GitHub từ {date}", "Sur GitHub depuis le {date}", "{date} 加入 GitHub", "No GitHub desde {date}"],
   "Didn't load. Try again": ["Chưa tải được. Thử lại", "Pas chargé. Réessaie", "未能加载，请重试", "Não carregou. Tenta de novo"],
   "Contribution streak": ["Chuỗi đóng góp", "Série de contributions", "连续贡献", "Sequência"],
