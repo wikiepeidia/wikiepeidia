@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="270" viewBox="0 0 640 270" role="img">
-<title>README pet: Rewrite in Rust, level 472. Hungry. Borrowed a snack, can&#x27;t give it back</title>
+<title>README pet: Claude Code, level 474. Hungry. Context left until snack: 3%</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -9,6 +9,8 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .owner { fill: #0969da; font-weight: 600 }
 .who { font-size: 12px }
 .pet { font-size: 64px }
+.pet-grade { font-size: 28px }
+.pet-star { font-size: 18px; fill: #f59e0b }
 .track { fill: #d1d9e0 }
 .tile { fill: #f6f8fa; stroke: #d1d9e0 }
 .key { fill: #59636e; font-size: 11px }
@@ -34,28 +36,28 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 }
 .rank-C { fill: #9a3412; font-weight: 600 } .rank-Cp { fill: #854d0e; font-weight: 600 } .rank-Bm { fill: #3f6212; font-weight: 600 } .rank-B { fill: #166534; font-weight: 600 } .rank-Bp { fill: #155e75; font-weight: 600 } .rank-Am { fill: #1e40af; font-weight: 600 } .rank-A { fill: #5b21b6; font-weight: 600 } .rank-Ap { fill: #86198f; font-weight: 600 } .rank-S { fill: #9d174d; font-weight: 600 } @media (prefers-color-scheme: dark) { .rank-C { fill: #fdba74 } .rank-Cp { fill: #fde047 } .rank-Bm { fill: #bef264 } .rank-B { fill: #86efac } .rank-Bp { fill: #67e8f9 } .rank-Am { fill: #93c5fd } .rank-A { fill: #c4b5fd } .rank-Ap { fill: #f0abfc } .rank-S { fill: #f9a8d4 } }</style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="269" rx="10"/>
-<text class="pet" x="68" y="67" text-anchor="middle" dominant-baseline="central">🦀</text>
-<text class="name" x="128" y="38">Rewrite in Rust · level 472</text>
-<text class="" x="128" y="62">Hungry. Borrowed a snack, can&#x27;t give it back</text>
+<image class="pet" x="34" y="33" width="68" height="68" href="data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkNsYXVkZSBDb2RlPC90aXRsZT48cGF0aCBjbGlwLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yMC45OTggMTAuOTQ5SDI0djMuMTAyaC0zdjMuMDI4aC0xLjQ4N1YyMEgxOHYtMi45MjFoLTEuNDg3VjIwSDE1di0yLjkyMUg5VjIwSDcuNDg4di0yLjkyMUg2VjIwSDQuNDg3di0yLjkyMUgzVjE0LjA1SDBWMTAuOTVoM1Y1aDE3Ljk5OHY1Ljk0OXpNNiAxMC45NDloMS40ODhWOC4xMDJINnYyLjg0N3ptMTAuNTEgMEgxOFY4LjEwMmgtMS40OXYyLjg0N3oiIGZpbGw9IiNEOTc3NTciIGZpbGwtcnVsZT0iZXZlbm9kZCI+PC9wYXRoPjwvc3ZnPg=="/>
+<text class="name" x="128" y="38">Claude Code · level 474</text>
+<text class="" x="128" y="62">Hungry. Context left until snack: 3%</text>
 <defs>
-<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="#ea580c"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
+<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="#d97757"/><stop offset="1" stop-color="#06b6d4"/></linearGradient>
 <linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<clipPath id="fill"><rect x="128" y="76" width="75" height="10" rx="5"/></clipPath>
+<clipPath id="fill"><rect x="128" y="76" width="87" height="10" rx="5"/></clipPath>
 <filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>
 </defs>
 <rect class="track" x="128" y="76" width="300" height="10" rx="5"/>
 <g class="meter" opacity="0.6">
-<rect class="bar" x="128" y="76" width="75" height="10" rx="5" fill="url(#grow)"/>
+<rect class="bar" x="128" y="76" width="87" height="10" rx="5" fill="url(#grow)"/>
 <g clip-path="url(#fill)">
-<rect class="gloss" x="128" y="77" width="75" height="3" fill="#fff" fill-opacity=".35"/>
+<rect class="gloss" x="128" y="77" width="87" height="3" fill="#fff" fill-opacity=".35"/>
 <rect class="move shine" x="68" y="76" width="60" height="10" fill="url(#shine)"/>
 </g>
 </g>
-<text class="muted" x="440" y="86">7,088 XP to level 473</text>
-<text class="muted" x="128" y="106">Level 472 progress: 2,362 / 9,450 XP</text>
+<text class="muted" x="440" y="86">6,725 XP to level 475</text>
+<text class="muted" x="128" y="106">Level 474 progress: 2,765 / 9,490 XP</text>
 <rect class="tile" x="26.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="36" y="143">Total XP farmed</text>
-<text class="value" x="36" y="163">2,230,202</text>
+<text class="value" x="36" y="163">2,249,525</text>
 <rect class="tile" x="145.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="155" y="143">🍖 Fed</text>
 <text class="value" x="155" y="163">1</text>
@@ -64,10 +66,10 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <text class="value" x="274" y="163">1</text>
 <rect class="tile" x="383.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="393" y="143">XP multiplier</text>
-<text class="value" x="393" y="163">×1,279</text>
+<text class="value" x="393" y="163">×1,313</text>
 <rect class="tile" x="502.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="512" y="143">Level bonus</text>
-<text class="value" x="512" y="163">×1.472</text>
+<text class="value" x="512" y="163">×1.474</text>
 <text class="muted" x="26" y="194"><tspan class="owner rank-Bp">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; visitors bring their own rank</text>
 <rect class="track" x="26" y="210" width="588" height="1"/>
 <text class="head" x="26" y="230">Last 2 visitors (🍖 fed · 🎾 played)</text>
