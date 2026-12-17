@@ -1135,7 +1135,7 @@ class TestPage(unittest.TestCase):
             dec_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                "last_fed": now, "decay": 0, "active_day": pet.utc_day(now) - (idle_days + 1 if idle_days else 0)}
             cards.append(pet.render(dec_state, now))
-        for boost in (1, 10, 40, 90):
+        for boost in (1, 10, 40, 90, 990, 10**15, 10**16, 999 * 10**3004):
             boost_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                  "last_fed": now, "decay": -boost, "active_day": pet.utc_day(now)}
             cards.append(pet.render(boost_state, now))

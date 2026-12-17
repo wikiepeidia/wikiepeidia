@@ -1288,7 +1288,11 @@ class TestPetDecay(unittest.TestCase):
             (10, "boost-2", "×2.0 · Boost"),
             (40, "boost-3", "×5.0 · Boost"),
             (90, "boost-4", "×10.0 · Boost"),
-            (250, "boost-4", "×26.0 · Boost"),
+            (990, "boost-5", "×100.0 · Boost"),
+            (10**15, "boost-6", "×100 Trillion · Boost"),
+            (10**16, "boost-6", "×1 Quadrillion · Boost"),
+            (999 * 10**304, "boost-6", "×999 Centillion · Boost"),
+            (999 * 10**3004, "boost-6", "×999 Millillion · Boost"),
         ):
             with self.subTest(boost=boost):
                 svg = pet.render(dict(state, decay=-boost, active_day=day0 // self.DAY), day0)
@@ -1297,6 +1301,35 @@ class TestPetDecay(unittest.TestCase):
                 self.assertNotIn("% boost", svg)
                 self.assertIn(f'class="decay-fill {tone}"', svg)
                 self.assertIn(status, svg)
+                # Every boost stage past ×1.0 renders a full-width bar
+                strip, _, _, track, fill = map(ET.fromstring, pet.decay_meter(-boost))
+                self.assertEqual(fill.get("width"), track.get("width"))
+                self.assertEqual(fill.get("class"), f"decay-fill {tone}")
+
+    def test_infinite_quadrillion_day_boost_scales_xp_and_serializes(self):
+        day0 = 20_000 * self.DAY
+        who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
+        for boost_days, expected_label in (
+            (10**15, "×100 Trillion"),
+            (10**16, "×1 Quadrillion"),
+            (999 * 10**304, "×999 Centillion"),
+            (999 * 10**3004, "×999 Millillion"),
+        ):
+            with self.subTest(boost_days=boost_days):
+                state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
+                             seen=[2635, 64, 29, 60, 21, 2], decay=-boost_days, active_day=day0 // self.DAY)
+                self.assertEqual(pet.decay_text(pet.current_decay(state, day0)), expected_label)
+                board = pet.board("B+", 47.12, state["seen"], state["xp"], decay_pct=-boost_days)
+                self.assertEqual(board["decay"], expected_label)
+                xp_before = state["xp"]
+                reply = pet.apply(state, "alice", "feed", day0 + self.DAY, who)
+                self.assertGreater(state["xp"], xp_before + boost_days)
+                self.assertEqual(state["decay"], -(boost_days + 1))
+                self.assertIn(expected_label, reply)
+                # Round-trip JSON + SVG stays valid even for Millillion-day boosts
+                reloaded = json.loads(json.dumps(state))
+                self.assertEqual(reloaded["decay"], -(boost_days + 1))
+                ET.fromstring(pet.render(reloaded, day0 + self.DAY))
 
     def test_pre_midnight_commit_and_post_midnight_visit_credit_both_days(self):
         # CodeRabbit finding: owner commits at 23:55 UTC (day 1), visitor feeds at 00:05 UTC (day 2),
@@ -1508,7 +1541,7 @@ class TestPetDecay(unittest.TestCase):
             return (hi + 0.05) / (lo + 0.05)
 
         light_css, dark_css = pet.STYLE.split("@media (prefers-color-scheme: dark)")
-        for cls in ("decay-ok", "decay-warn", "decay-bad", "boost-1", "boost-2", "boost-3", "boost-4"):
+        for cls in ("decay-ok", "decay-warn", "decay-bad", "boost-1", "boost-2", "boost-3", "boost-4", "boost-5", "boost-6"):
             light_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", light_css)[1]
             dark_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", dark_css)[1]
             self.assertGreaterEqual(contrast(light_fg, "#f6f8fa"), 4.5, cls)
