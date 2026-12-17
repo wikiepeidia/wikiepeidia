@@ -199,10 +199,47 @@ class TestRankXP(unittest.TestCase):
         fresh = new_pet()
         self.assertEqual(pet.grow(fresh, counts, 100, new_reviews=50), before)
         self.assertEqual(pet.grow(new_pet(), counts, 100, new_reviews=-3), before)  # junk can't subtract XP
-        with patch.object(pa, "graphql_user", return_value={"contributionsCollection": {"totalPullRequestReviewContributions": 9}}) as q:
-            self.assertEqual(pet.reviews_since("me", "2026-12-14T00:00:00Z", "2026-12-14T06:00:00Z"), 9)
+        review_page = lambda stamps, more=False, cursor=None: {  # noqa: E731
+            "contributionsCollection": {
+                "pullRequestReviewContributions": {
+                    "pageInfo": {"hasNextPage": more, "endCursor": cursor},
+                    "nodes": [{"occurredAt": t} for t in stamps],
+                }
+            }
+        }
+        # GitHub's contributionsCollection returns whole UTC days regardless of from/to hours; reviews_since
+        # must count only reviews strictly inside the half-open (from, to] window so 2h/3h runs never double-count.
+        all_day = [
+            "2026-12-14T00:00:00Z",  # exact `from` boundary: already counted in the previous window
+            "2026-12-14T02:55:40Z",
+            "2026-12-14T03:09:04Z",
+            "2026-12-14T06:00:00Z",  # exact `to` boundary: belongs to this window
+            "2026-12-14T09:30:00Z",  # later the same day: belongs to a later window
+        ]
+        with patch.object(pa, "graphql_user", return_value=review_page(all_day)) as q:
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T00:00:00Z", "2026-12-14T06:00:00Z"), 3)
             self.assertIn("from=2026-12-14T00:00:00Z", q.call_args.args)
             self.assertIn("to=2026-12-14T06:00:00Z", q.call_args.args)
+        # Subsequent windows on the same day and crossing midnight into the next day never re-count those reviews
+        with patch.object(pa, "graphql_user", return_value=review_page(all_day)):
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T06:00:00Z", "2026-12-14T12:00:00Z"), 1)
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T12:00:00Z", "2026-12-14T18:00:00Z"), 0)
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T21:00:00Z", "2026-12-15T00:15:00Z"), 0)
+        # Pagination across >100 reviews collects every page; an outage on page 2 returns None (no partial count)
+        pages = [
+            review_page(["2026-12-14T04:00:00Z", "2026-12-14T03:00:00Z"], more=True, cursor="c1"),
+            review_page(["2026-12-14T02:00:00Z", "2026-12-13T23:59:59Z"], more=False, cursor=None),
+        ]
+        with patch.object(pa, "graphql_user", side_effect=pages) as q:
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T00:00:00Z", "2026-12-14T06:00:00Z"), 3)
+            self.assertEqual(q.call_count, 2)
+            self.assertIn("after=c1", q.call_args_list[1].args)
+        with patch.object(pa, "graphql_user", side_effect=[pages[0], RuntimeError("502")]):
+            self.assertIsNone(pet.reviews_since("me", "2026-12-14T00:00:00Z", "2026-12-14T06:00:00Z"))
+        # Backward or zero-width window returns 0 without touching the API
+        with patch.object(pa, "graphql_user", side_effect=AssertionError("must not query")):
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T06:00:00Z", "2026-12-14T06:00:00Z"), 0)
+            self.assertEqual(pet.reviews_since("me", "2026-12-14T07:00:00Z", "2026-12-14T06:00:00Z"), 0)
         # A gap over a year, an outage, a missing user: None, so grow falls back to the totals
         for failure in (RuntimeError("from and to must be within a year"), TypeError("NoneType")):
             with patch.object(pa, "graphql_user", side_effect=failure):
