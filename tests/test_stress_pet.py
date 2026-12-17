@@ -6,7 +6,6 @@ test_bug_* tests fail on purpose until the bug they name is fixed."""
 
 import importlib.util
 import json
-import math
 import os
 import random
 import re

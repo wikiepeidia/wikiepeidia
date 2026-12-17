@@ -11,7 +11,7 @@ from difflib import SequenceMatcher
 from xml.etree import ElementTree
 from html import escape
 from pathlib import Path
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
