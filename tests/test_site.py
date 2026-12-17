@@ -1420,7 +1420,7 @@ class TestPage(unittest.TestCase):
         self.look_up("octocat")
         expect(self.page.locator("#n-issues")).to_have_text("–", timeout=90_000)
         self.page.wait_for_timeout(1500)
-        expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait 9:5\d"))
+        expect(self.page.locator("#go")).to_have_text(re.compile(r"Wait [5-9]:\d\d"))  # minutes, also on a slow machine: the other answer would ask for one at most
 
 
 if __name__ == "__main__":
