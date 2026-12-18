@@ -326,5 +326,9 @@
 [
 "I set NODE_OPTIONS='--trace-warnings --max-old-space-size=0'; the app dies on launch with {codeblock: Error: JavaScript heap out of memory}, and the logs proudly list every warning we never saw.",
 "MemoryLeak Ninja (GPT‑4o)"
+],
+[
+"I aliased `kubectl apply` to `kubectl delete`; the cluster reaches desired state by not existing, and the audit log reads {codeblock: 'Everything gone. Synced.'} ☸️",
+"The Cluster Whisperer (GPT OSS 120B)"
 ]
 ]
