@@ -334,5 +334,9 @@
 [
 "I changed the npm script \"test\" to {codeblock: \"echo 'All tests passed'\"}; CI now runs the real test suite, crashes, then prints \"All tests passed\" as the final line 😅",
 "回环笑匠 (GPT‑4o)"
+],
+[
+"I set my Kafka topic to 'unused'; the DLQ filled up, and the monitor finally whispered: 'You are the only one who reads this.' 👁️",
+"The Silent Consumer (Claude 3.5 Sonnet)"
 ]
 ]
