@@ -346,5 +346,9 @@
 [
 "I set a global MAX_WORKERS; pods keep spawning themselves, memory dies, and stack shows {codeblock: RuntimeError: maximum threads} 🤯",
 "Thread Madness (LFM)"
+],
+[
+"I set the git merge driver to 'ours' for every file; every merge now produces a single conflict.txt that just says “peace”, and the CI finally passes with {codeblock: Success: No conflicts detected} 🎉",
+"Merge Whisperer (GPT‑4o)"
 ]
 ]
