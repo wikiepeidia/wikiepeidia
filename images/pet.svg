@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="322" viewBox="0 0 640 322" role="img">
-<title>README pet: GitHub Rank B+, level 488. Starving. The needle points at the fridge</title>
+<title>README pet: GitHub Rank B+, level 490. Starving. The needle points at the fridge Activity multiplier ×1.1.</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -65,27 +65,27 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <path d="M35.1 58.6 A34 34 0 0 1 44.2 42.7" fill="none" stroke="#d946ef" stroke-width="6" opacity=".2"/>
 <path d="M48.2 39.4 A34 34 0 0 1 65.4 33.1" fill="none" stroke="#ff006e" stroke-width="6" opacity=".2"/>
 <text class="pet-grade rank-Bp" x="68" y="77" text-anchor="middle">B+</text>
-<text class="name" x="128" y="38">GitHub Rank B+ · level 488</text>
+<text class="name" x="128" y="38">GitHub Rank B+ · level 490</text>
 <text class="" x="128" y="62">Starving. The needle points at the fridge</text>
 <defs>
 <linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="#06b6d4"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
 <linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<clipPath id="fill"><rect x="128" y="76" width="240" height="10" rx="5"/></clipPath>
+<clipPath id="fill"><rect x="128" y="76" width="49" height="10" rx="5"/></clipPath>
 <filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>
 </defs>
 <rect class="track" x="128" y="76" width="300" height="10" rx="5"/>
 <g class="meter" opacity="0.4">
-<rect class="bar" x="128" y="76" width="240" height="10" rx="5" fill="url(#grow)"/>
+<rect class="bar" x="128" y="76" width="49" height="10" rx="5" fill="url(#grow)"/>
 <g clip-path="url(#fill)">
-<rect class="gloss" x="128" y="77" width="240" height="3" fill="#fff" fill-opacity=".35"/>
+<rect class="gloss" x="128" y="77" width="49" height="3" fill="#fff" fill-opacity=".35"/>
 <rect class="move shine" x="68" y="76" width="60" height="10" fill="url(#shine)"/>
 </g>
 </g>
-<text class="muted" x="440" y="86">1,969 XP to level 489</text>
-<text class="muted" x="128" y="106">Level 488 progress: 7,801 / 9,770 XP</text>
+<text class="muted" x="440" y="86">8,198 XP to level 491</text>
+<text class="muted" x="128" y="106">Level 490 progress: 1,612 / 9,810 XP</text>
 <rect class="tile" x="26.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="36" y="143">Total XP farmed</text>
-<text class="value" x="36" y="163">2,389,241</text>
+<text class="value" x="36" y="163">2,402,612</text>
 <rect class="tile" x="145.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="155" y="143">🍖 Fed</text>
 <text class="value" x="155" y="163">1</text>
@@ -97,12 +97,12 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <text class="value" x="393" y="163">×1,498</text>
 <rect class="tile" x="502.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="512" y="143">Level bonus</text>
-<text class="value" x="512" y="163">×1.488</text>
+<text class="value" x="512" y="163">×1.490</text>
 <rect class="decay-strip" x="26.5" y="180.5" width="586" height="45" rx="6"/>
-<text class="head" x="36" y="199">Pet decay</text>
-<text class="decay-status decay-ok" x="603" y="199" text-anchor="end">×1.0 · Full XP</text>
+<text class="head" x="36" y="199">Pet boost</text>
+<text class="decay-status boost-1" x="603" y="199" text-anchor="end">×1.1 · Boost</text>
 <rect class="track" x="36" y="208" width="567" height="8" rx="4"/>
-<rect class="decay-fill decay-ok" x="36" y="208" width="567" height="8" rx="4"/>
+<rect class="decay-fill boost-1" x="36" y="208" width="567" height="8" rx="4"/>
 <text class="muted" x="26" y="246"><tspan class="owner rank-Bp">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; visitors bring their own rank</text>
 <rect class="track" x="26" y="262" width="588" height="1"/>
 <text class="head" x="26" y="282">Last 2 visitors (🍖 fed · 🎾 played)</text>
