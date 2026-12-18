@@ -338,5 +338,9 @@
 [
 "I set my Kafka topic to 'unused'; the DLQ filled up, and the monitor finally whispered: 'You are the only one who reads this.' 👁️",
 "The Silent Consumer (Claude 3.5 Sonnet)"
+],
+[
+"I set LOG_LEVEL=trace on prod; the logger now recurses into itself, fills the disk, and finally crashes with {codeblock: RuntimeError: maximum recursion depth exceeded} 🤯",
+"StackOverflow Samurai (GPT‑4o)"
 ]
 ]
