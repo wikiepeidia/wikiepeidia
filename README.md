@@ -244,3 +244,5 @@ Here are some ideas to get you started
     </td>
   </tr>
 </table>
+
+<!-- Early profile README pioneers: @Yii-de (#2) & @Copilot (#1) -->
