@@ -375,7 +375,7 @@ VIEWER_REPOS_QUERY = """query($cursor:String) { viewer {
   repositories(first:100, after:$cursor, affiliations:[OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) {
     pageInfo { hasNextPage endCursor }
     nodes {
-      nameWithOwner viewerPermission
+      nameWithOwner viewerPermission stargazerCount
       refs(refPrefix:"refs/heads/", first:100) {
         pageInfo { hasNextPage endCursor }
         nodes { name target { ... on Commit { oid } } }
@@ -390,7 +390,7 @@ VIEWER_ORGS_QUERY = """query($cursor:String) { viewer {
     nodes {
       repositories(first:50) {
         nodes {
-          nameWithOwner viewerPermission
+          nameWithOwner viewerPermission stargazerCount
           refs(refPrefix:"refs/heads/", first:100) {
             pageInfo { hasNextPage endCursor }
             nodes { name target { ... on Commit { oid } } }
@@ -572,11 +572,13 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                     removed += c_del
             known_tips.update(completed_tips)
 
+    total_stars = sum(max(0, int(r.get("stargazerCount") or 0)) for r in repos)
     updated = {
         "version": 1,
         "owner": login.lower(),
         "added": added,
         "removed": removed,
+        "stars": total_stars,
         "tips": known_tips,
         "oids": sorted(seen_hashes),
     }
@@ -1106,6 +1108,16 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         elif prev_cache is not None:
             lines_cache = prev_cache  # never wipe the cache on pet-output after a transient API hiccup
     mine = stats(owner)
+    if mine and isinstance(lines_cache, dict):
+        # The Pet counts every push-accessible repo (public, private, collaborator, org) and every branch,
+        # while profile_activity.py stays strictly synced with upstream github-stats-extended for the README card.
+        owner_counts = list(mine[2])
+        all_commits = len(lines_cache.get("oids") or ())
+        all_stars = _clean_lines([lines_cache.get("stars", 0), 0])[0]
+        if all_commits > owner_counts[0] or all_stars > owner_counts[4]:
+            owner_counts[0] = max(owner_counts[0], all_commits)
+            owner_counts[4] = max(owner_counts[4], all_stars)
+            mine = (pa.readme_rank(*owner_counts), pa.rank_score(*owner_counts), owner_counts, *mine[3:])
     grown = 0
     today = utc_day(now)
     reviews, owner_days = {}, set()
