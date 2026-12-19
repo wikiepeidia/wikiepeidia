@@ -1706,10 +1706,10 @@ class TestPetCodeLines(unittest.TestCase):
                 return {"viewer": {
                     "login": "wikiepeidia", "id": "VID_1",
                     "repositories": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [
-                        {"nameWithOwner": "wikiepeidia/pub", "viewerPermission": "ADMIN",
+                        {"nameWithOwner": "wikiepeidia/pub", "viewerPermission": "ADMIN", "stargazerCount": 5,
                          "refs": {"pageInfo": {"hasNextPage": True, "endCursor": "ref-p2"},
                                   "nodes": [{"name": "main", "target": {"oid": pub_tip}}]}},
-                        {"nameWithOwner": "wikiepeidia/secret-private", "viewerPermission": "ADMIN",
+                        {"nameWithOwner": "wikiepeidia/secret-private", "viewerPermission": "ADMIN", "stargazerCount": 2,
                          "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
                                   "nodes": [{"name": "secret-branch", "target": {"oid": "tip-priv-main"}}]}},
                     ]},
@@ -1717,10 +1717,10 @@ class TestPetCodeLines(unittest.TestCase):
             if "organizations(first:20" in query:
                 return {"viewer": {
                     "organizations": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [{"repositories": {"nodes": [
-                        {"nameWithOwner": "my-org/org-push", "viewerPermission": "WRITE",
+                        {"nameWithOwner": "my-org/org-push", "viewerPermission": "WRITE", "stargazerCount": 4,
                          "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
                                   "nodes": [{"name": "main", "target": {"oid": "tip-org-main"}}]}},
-                        {"nameWithOwner": "my-org/org-readonly", "viewerPermission": "READ",
+                        {"nameWithOwner": "my-org/org-readonly", "viewerPermission": "READ", "stargazerCount": 99,
                          "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
                                   "nodes": [{"name": "main", "target": {"oid": "tip-ro"}}]}},
                     ]}}]},
@@ -1738,6 +1738,9 @@ class TestPetCodeLines(unittest.TestCase):
         lines1, cache1 = pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql)
         # Unique commits: c0(50,10) + c1(100,20) + c2(40,5) + p1(300,70) + o1(200,30) = (690, 135)
         self.assertEqual(lines1, [690, 135])
+        # Stars across push-accessible repos only (5 pub + 2 private + 4 org-push = 11; 99 READ-only ignored)
+        self.assertEqual(cache1["stars"], 11)
+        self.assertEqual(len(cache1["oids"]), 5)
         # Privacy: no private repo name, branch name, or raw commit SHA may appear in the published cache
         dumped = json.dumps(cache1)
         for secret in ("secret-private", "secret-branch", "tip-priv-main", "p1", "my-org/org-push"):
@@ -1838,6 +1841,17 @@ class TestPetCodeLines(unittest.TestCase):
                     self.assertEqual(st4["board"]["lines_bonus"], "×16.00")
                     self.assertEqual(st4["board"]["decay"], "×0.7")  # still decayed 3 idle days, backfill didn't cheat
                     self.assertEqual(st4["active_day"], day0 // self.DAY - 4)
+
+                # 4) All-branch commits (len(oids)) and all-push-repo stars (cache["stars"]) feed the Pet's XP & seen
+                rich_cache = dict(saved_cache, stars=27, oids=[f"h{i}" for i in range(3214)])
+                with patch.object(pet.subprocess, "run", side_effect=fake_git):
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0,
+                             lines=lambda owner, cache: ([6_551_230, 2_203_624], rich_cache))
+                    st5 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual(st5["seen"][0], 3214)
+                    self.assertEqual(st5["seen"][4], 27)
+                    self.assertGreater(st5["xp"], saved_state["xp"])
+                    self.assertAlmostEqual(st5["score"], pa.rank_score(3214, 70, 30, 64, 27, 2))
             finally:
                 os.chdir(cwd)
 
