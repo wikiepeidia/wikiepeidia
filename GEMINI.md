@@ -22,3 +22,13 @@ Leave a blank line before the trailers, place `chuchoagaran` above all AI co-aut
 ## Branch & Pull Request Workflow
 
 When adding features or non-trivial fixes in this repository (and the user asks to commit/ship), prefer creating a topic branch and opening a Pull Request into `main` (via `gh pr create`) rather than pushing directly to `main`, unless the user explicitly asks for a direct push to `main`. Run `python tests/fast.py` (the whole suite on every core) before opening the PR; while working, run only what you touch, like `python tests/fast.py gauge pet`.
+
+## Architecture & File Map
+
+See `AGENTS.md` for the full table; quick pointers for common edits:
+- **Streak messages & heatmap palettes:** `.github/scripts/streak-copy.json` (+ `site/translations.json`)
+- **Pet stages, icons & moods:** `.github/scripts/pet-stages.json` (+ `site/translations.json`)
+- **Rank math / shared SVG helpers:** `.github/scripts/profile_activity.py`; **Rank & Streak SVG:** `.github/scripts/rank_card.py`; **WakaTime SVG (CI-only):** `.github/scripts/wakatime_card.py`
+- **Pet rules & CLI:** `.github/scripts/pet.py`; **Pet SVG:** `.github/scripts/pet_card.py`; **All-repo code-lines scanner (CI-only):** `.github/scripts/pet_lines.py`
+- **Browser preview bundle:** `.github/scripts/build_site.py` + `site/app.js` (ships only browser-safe modules — never `wakatime_*` or `pet_lines.py`)
+

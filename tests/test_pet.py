@@ -410,12 +410,13 @@ class TestRankXP(unittest.TestCase):
         self.assertEqual(state["board"]["counts"], ["2,453", "35", "21", "60", "17", "2"])
         self.assertIn("rank A+", replies[1])
         self.assertIn("couldn't read", replies[4])
-        mult = pet.times(pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2)))
+        mult = pa._SVG_NUM.sub(lambda m: m.group(1).translate(pa._SWAP_SEP),
+                               pet.times(pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2))))
         self.assertIn('<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier', svg)
         x = pet.TILES_X + 10 + 3 * (pet.TILE_W + pet.TILE_GAP)
         self.assertIn(f'class="value" x="{x}" y="{pet.TILES_Y + 37}">{mult}<', svg)  # the XP multiplier tile
         self.assertIn("Last 4 visitors", svg)
-        self.assertRegex(svg, r">[\d,]+ XP to level [\d,]+<")
+        self.assertRegex(svg, r">[\d.]+ XP to level [\d.]+<")
 
     def test_same_rank_different_stats_get_different_multipliers(self):
         # chuchoagaran's example: two rank-A users, one with 10 thousand commits and one with 100 thousand

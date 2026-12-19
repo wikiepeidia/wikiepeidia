@@ -141,7 +141,9 @@ class TestPetMatchesRankCard(unittest.TestCase):
             tile = re.search(r'>XP multiplier</text>\s*<text class="value"[^>]*>([^<]+)<', svg)[1]
             with self.subTest(trial=trial, counts=counts):
                 self.assertEqual(len(set(used)), 1, "grow and render must use one multiplier")
-                self.assertEqual(tile, pet.times(used[0]).replace("&", "&amp;"))
+                expected_tile = pa._SVG_NUM.sub(lambda m: m.group(1).translate(pa._SWAP_SEP),
+                                                pet.times(used[0])).replace("&", "&amp;")
+                self.assertEqual(tile, expected_tile)
 
     # The card's "Top X%" must not round onto the next grade's threshold while the grade hasn't flipped
     # (the progress label already refuses to claim 100% early); the pet's reply shows 12.53% for the same stats.

@@ -13,7 +13,7 @@ const DRAWER = {
   "pyodide-lock.json": "XcL8EZEIvBSMdFfchudnW1yH4cr9QgucNMHq73s2wBA=",
 };
 const UNPACKED = 12262519;  // bytes of the last three, for the progress bar
-const MODULES = ["infinite_number.py", "wakatime_archive.py", "profile_activity.py", "pet.py", "pet-stages.json", "preview.py"];
+const MODULES = ["infinite_number.py", "profile_activity.py", "rank_card.py", "streak-copy.json", "pet.py", "pet_card.py", "pet-stages.json", "preview.py"];
 const API = "https://api.github.com";
 const DAYS_API = "https://github-contributions-api.jogruber.de/v4/";  // GitHub itself only gives daily counts to logged-in apps
 const PUBLISHED = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia";  // what the README itself shows

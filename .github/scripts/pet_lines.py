@@ -1,0 +1,275 @@
+"""CI-only all-repo, all-branch GitHub GraphQL code-lines scanner (not shipped to the browser preview)."""
+
+import concurrent.futures
+import hashlib
+import sys
+import time
+from contextvars import ContextVar
+from functools import wraps
+
+
+class _Proxy:
+    def __init__(self, mapping):
+        self._m = mapping
+
+    def __getattr__(self, name):
+        return self._m[name]
+
+
+_CURRENT = ContextVar("_pet_lines_pet", default=None)
+
+
+def _pet():
+    ns = _CURRENT.get()
+    if ns is not None:
+        return ns
+    mod = sys.modules.get("pet")
+    if mod is not None:
+        return mod
+    import pet
+    return pet
+
+
+def _bind_fn(fn, proxy):
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        token = _CURRENT.set(proxy)
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _CURRENT.reset(token)
+    return wrapped
+
+
+def bind_exports(namespace, names):
+    proxy = _Proxy(namespace)
+    g = globals()
+    for name in names:
+        val = g[name]
+        namespace[name] = _bind_fn(val, proxy) if callable(val) else val
+
+
+LINES_BUDGET = 90  # seconds of GraphQL all-repo/all-branch code-line scanning per run
+LINES_STOP_AFTER = 20  # consecutive known commits before stopping incremental branch history walk
+PUSH_PERMISSIONS = frozenset({"ADMIN", "MAINTAIN", "WRITE"})
+
+
+def _cache_hash(text):
+    """80-bit privacy-safe digest so private repo/branch names and commit SHAs never leak into pet-output."""
+    return hashlib.sha256(text.encode("utf8")).hexdigest()[:20]
+
+
+VIEWER_REPOS_QUERY = """query($cursor:String) { viewer {
+  login id
+  repositories(first:100, after:$cursor, affiliations:[OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      nameWithOwner viewerPermission stargazerCount
+      refs(refPrefix:"refs/heads/", first:100) {
+        pageInfo { hasNextPage endCursor }
+        nodes { name target { ... on Commit { oid } } }
+      }
+    }
+  }
+} }"""
+
+VIEWER_ORGS_QUERY = """query($cursor:String) { viewer {
+  organizations(first:20, after:$cursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      repositories(first:50) {
+        nodes {
+          nameWithOwner viewerPermission stargazerCount
+          refs(refPrefix:"refs/heads/", first:100) {
+            pageInfo { hasNextPage endCursor }
+            nodes { name target { ... on Commit { oid } } }
+          }
+        }
+      }
+    }
+  }
+} }"""
+
+REPO_REFS_QUERY = """query($owner:String!, $name:String!, $after:String) {
+  repository(owner:$owner, name:$name) {
+    refs(refPrefix:"refs/heads/", first:100, after:$after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { name target { ... on Commit { oid } } }
+    }
+  }
+}"""
+
+BRANCH_HISTORY_QUERY = """query($owner:String!, $name:String!, $oid:GitObjectID!, $author:ID!, $after:String) {
+  repository(owner:$owner, name:$name) {
+    object(oid:$oid) {
+      ... on Commit {
+        history(first:100, after:$after, author:{id:$author}) {
+          pageInfo { hasNextPage endCursor }
+          nodes { oid additions deletions }
+        }
+      }
+    }
+  }
+}"""
+
+
+def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, budget=LINES_BUDGET):
+    """Count total lines added & removed by `login` across every push-accessible repo (public, private, collaborator,
+    org) and every branch, deduplicating commits by OID and caching privacy-safe SHA-256 hashes incrementally.
+    Returns ([added, removed], updated_cache), or None if the token cannot read `login`'s viewer inventory."""
+    p = _pet()
+    started = clock()
+    run_gql = graphql or (lambda query, *variables: p.pa.gh(
+        "graphql", "-f", f"query={query}", *(arg for var in variables for arg in ("-f", var)), attempts=2
+    )["data"])
+    try:
+        repos_by_name = {}
+        vid, after, cursors = None, None, set()
+        while True:
+            data = run_gql(VIEWER_REPOS_QUERY, *([f"cursor={after}"] if after else []))
+            viewer = (data or {}).get("viewer") or {}
+            v_login = viewer.get("login") or ""
+            if v_login.lower() != login.lower() or not viewer.get("id"):
+                print(f"::warning::Skipping all-repo code-lines scan: token viewer '{v_login}' != '{login}'.")
+                return None
+            vid = viewer["id"]
+            conn = viewer.get("repositories") or {}
+            for repo in conn.get("nodes") or ():
+                if repo and repo.get("viewerPermission") in PUSH_PERMISSIONS:
+                    repos_by_name.setdefault(repo["nameWithOwner"], repo)
+            page_info = conn.get("pageInfo") or {}
+            if not page_info.get("hasNextPage"):
+                break
+            after = page_info.get("endCursor")
+            if not after or after in cursors or clock() - started >= budget:
+                break
+            cursors.add(after)
+        # Also sweep organization repositories separately to stay well below GitHub's 500k GraphQL node cap.
+        org_after, org_cursors = None, set()
+        while clock() - started < budget:
+            org_data = run_gql(VIEWER_ORGS_QUERY, *([f"cursor={org_after}"] if org_after else []))
+            org_conn = ((org_data or {}).get("viewer") or {}).get("organizations") or {}
+            for org in org_conn.get("nodes") or ():
+                for repo in ((org or {}).get("repositories") or {}).get("nodes") or ():
+                    if repo and repo.get("viewerPermission") in PUSH_PERMISSIONS:
+                        repos_by_name.setdefault(repo["nameWithOwner"], repo)
+            org_info = org_conn.get("pageInfo") or {}
+            if not org_info.get("hasNextPage"):
+                break
+            org_after = org_info.get("endCursor")
+            if not org_after or org_after in org_cursors:
+                break
+            org_cursors.add(org_after)
+    except Exception as error:
+        print(f"::warning::Couldn't list @{login}'s repositories for code lines ({type(error).__name__}).")
+        return None
+
+    fresh = isinstance(cache, dict) and cache.get("version") == 1 and (cache.get("owner") or "").lower() == login.lower()
+    added, removed = p._clean_lines([cache.get("added", 0), cache.get("removed", 0)]) if fresh else [0, 0]
+    known_tips = dict(cache.get("tips") or {}) if fresh else {}
+    seen_hashes = set(cache.get("oids") or ()) if fresh else set()
+
+    def scan_repo(repo):
+        if clock() - started >= budget:
+            return {}, {}
+        full_name = repo["nameWithOwner"]
+        r_owner, r_name = full_name.split("/", 1)
+        refs_conn = repo.get("refs") or {}
+        branches = list(refs_conn.get("nodes") or ())
+        ref_info = refs_conn.get("pageInfo") or {}
+        ref_after, ref_cursors = ref_info.get("endCursor") if ref_info.get("hasNextPage") else None, set()
+        while ref_after and ref_after not in ref_cursors and clock() - started < budget:
+            ref_cursors.add(ref_after)
+            try:
+                more = (run_gql(REPO_REFS_QUERY, f"owner={r_owner}", f"name={r_name}", f"after={ref_after}")
+                        .get("repository") or {}).get("refs") or {}
+            except Exception as error:
+                print(f"::warning::Couldn't list extra branches for a repository ({type(error).__name__}).")
+                break
+            branches.extend(more.get("nodes") or ())
+            more_info = more.get("pageInfo") or {}
+            ref_after = more_info.get("endCursor") if more_info.get("hasNextPage") else None
+
+        # Group changed branches by tip OID so identical tips are scanned once.
+        by_tip = {}
+        for ref in branches:
+            if not ref:
+                continue
+            tip_oid = (ref.get("target") or {}).get("oid")
+            if not tip_oid:
+                continue
+            branch_key = _cache_hash(f"{login.lower()}:{full_name}:{ref.get('name', '')}")
+            tip_hash = _cache_hash(tip_oid)
+            if known_tips.get(branch_key) == tip_hash:
+                continue
+            by_tip.setdefault(tip_oid, []).append((branch_key, tip_hash))
+
+        found_oids, completed_tips = {}, {}
+        for tip_oid, branch_entries in by_tip.items():
+            if clock() - started >= budget:
+                break
+            after_c, c_cursors, consecutive, finished = None, set(), 0, True
+            while True:
+                if clock() - started >= budget:
+                    finished = False
+                    break
+                vars_c = [f"owner={r_owner}", f"name={r_name}", f"oid={tip_oid}", f"author={vid}"]
+                if after_c:
+                    vars_c.append(f"after={after_c}")
+                try:
+                    obj = (run_gql(BRANCH_HISTORY_QUERY, *vars_c).get("repository") or {}).get("object") or {}
+                except Exception as error:
+                    print(f"::warning::Couldn't read commit history for a branch ({type(error).__name__}).")
+                    finished = False
+                    break
+                hist = obj.get("history")
+                if not hist:
+                    break
+                for commit in hist.get("nodes") or ():
+                    if not commit or not commit.get("oid"):
+                        continue
+                    oid_h = _cache_hash(commit["oid"])
+                    if oid_h in seen_hashes or oid_h in found_oids:
+                        consecutive += 1
+                        if consecutive >= LINES_STOP_AFTER:
+                            break
+                        continue
+                    consecutive = 0
+                    c_add, c_del = p._clean_lines([commit.get("additions", 0), commit.get("deletions", 0)])
+                    found_oids[oid_h] = (c_add, c_del)
+                if consecutive >= LINES_STOP_AFTER:
+                    break
+                p_info = hist.get("pageInfo") or {}
+                if not p_info.get("hasNextPage"):
+                    break
+                after_c = p_info.get("endCursor")
+                if not after_c or after_c in c_cursors:
+                    finished = False
+                    break
+                c_cursors.add(after_c)
+            if finished:
+                for branch_key, tip_hash in branch_entries:
+                    completed_tips[branch_key] = tip_hash
+        return found_oids, completed_tips
+
+    repos = list(repos_by_name.values())
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, max(1, len(repos)))) as pool:
+        for found_oids, completed_tips in pool.map(scan_repo, repos):
+            for oid_h, (c_add, c_del) in found_oids.items():
+                if oid_h not in seen_hashes:
+                    seen_hashes.add(oid_h)
+                    added += c_add
+                    removed += c_del
+            known_tips.update(completed_tips)
+
+    total_stars = sum(max(0, int(r.get("stargazerCount") or 0)) for r in repos)
+    updated = {
+        "version": 1,
+        "owner": login.lower(),
+        "added": added,
+        "removed": removed,
+        "stars": total_stars,
+        "tips": known_tips,
+        "oids": sorted(seen_hashes),
+    }
+    return [added, removed], updated

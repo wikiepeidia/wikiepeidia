@@ -10,7 +10,7 @@ from pathlib import Path
 import pet
 
 ROOT = Path(__file__).resolve().parents[2]
-MODULES = ("infinite_number", "wakatime_archive", "profile_activity", "pet")  # app.js loads the same list
+MODULES = ("infinite_number", "profile_activity", "rank_card", "pet", "pet_card")  # app.js loads the same list
 
 
 def build(target):
@@ -18,7 +18,8 @@ def build(target):
     (target / "py").mkdir(parents=True, exist_ok=True)
     for name in ("index.html", "details.html", "style.css", "app.js", "i18n.js", "counter.js", "ignition.js", "details.js", "sw.js", "translations.json"):
         shutil.copy(ROOT / "site" / name, target / name)
-    for path in (*(ROOT / ".github" / "scripts" / f"{name}.py" for name in MODULES), ROOT / "site" / "preview.py"):
+    for path in (*(ROOT / ".github" / "scripts" / f"{name}.py" for name in MODULES),
+                 ROOT / ".github" / "scripts" / "streak-copy.json", ROOT / "site" / "preview.py"):
         shutil.copy(path, target / "py" / path.name)
     license = json.loads((ROOT / ".github" / "scripts" / "devicons.json").read_text(encoding="utf8"))["license"]
     stages = [stage | {"icon": pet.icon(stage["name"]) or stage["icon"]} if "icon" in stage else stage for stage in pet._STAGES]

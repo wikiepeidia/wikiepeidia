@@ -93,3 +93,24 @@ Unless the user asks to keep a branch, every merged PR branch is deleted, locall
 - After a merge: `git switch main && git pull && git fetch --prune`, then `git branch -d <branch>`. If `git branch -a` still lists `origin/<branch>`, delete it with `git push origin --delete <branch>`.
 - A closed, unmerged PR's branch can go too; GitHub keeps a Restore button on the PR.
 - Never delete these. They are live outputs or tooling, not leftovers: `main`, `ai-quote-output`, `metrics-output`, `pet-output`, `output` (pacman graph), `pr-previews` (PR mock renders), or a branch with an open PR (including Dependabot's).
+
+## Architecture & File Map
+
+Open only the module or JSON file you need instead of scanning everything:
+
+| File | Responsibility | Bundled in `site/` (Pyodide)? |
+|---|---|---|
+| `.github/scripts/profile_activity.py` | Rank math (`rank_score`, `rank_needs`, `rank_mix`, `side_quest`), GitHub GraphQL/REST fetchers, shared SVG primitives, and `metrics.yml` entrypoint (re-exports `rank_card` & `wakatime_card`) | Yes |
+| `.github/scripts/rank_card.py` | README Rank & Contribution Streak SVG renderer, tier themes, dials, and summit card | Yes |
+| `.github/scripts/streak-copy.json` | Contribution streak pill messages (milestones, record runs, chase, quiet) and 30-day heatmap palettes — edit here + `site/translations.json` | Yes |
+| `.github/scripts/wakatime_card.py` | WakaTime API client and `metrics-wakatime.svg` renderer | No (CI only) |
+| `.github/scripts/wakatime_archive.py` | Neon Postgres archival for WakaTime history | No (CI only) |
+| `.github/scripts/pet.py` | Pet XP/multiplier/decay/boost/lines rules, command parser, visit replies, and `pet.yml` entrypoint (re-exports `pet_card` & `pet_lines`) | Yes |
+| `.github/scripts/pet_card.py` | Pet SVG card renderer (`pet.svg`), portrait/rank rings, XP/decay/code-lines meters | Yes |
+| `.github/scripts/pet_lines.py` | All-repo, all-branch GraphQL code-lines scanner and SHA-256 incremental cache | No (CI only) |
+| `.github/scripts/pet-stages.json` | Pet evolution levels, icons, colours, and hunger moods — edit here + `site/translations.json` | Yes (icons inlined by `build_site.py`) |
+| `.github/scripts/infinite_number.py` | Roblox / idle-game readable large-number naming engine (`chuchoagaran`) | Yes |
+| `.github/scripts/ai_quote.py` | Hourly AI quote generator & SVG card (`ai-quote.yml`) | No (CI only) |
+| `.github/scripts/build_site.py` | Assembles `_site/` for GitHub Pages (`site/` + browser-safe `py/` modules) | Build tool |
+| `site/` | Interactive rank & pet calculator (`app.js`, `preview.py`, `i18n.js`, `translations.json`) | Pages frontend |
+
