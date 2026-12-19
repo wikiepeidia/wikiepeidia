@@ -216,6 +216,8 @@
   "−{n} removed": ["−{n} xóa", "−{n} supprimées", "−{n} 删除", "−{n} removidas"],
   "{n} lines": ["{n} dòng", "{n} lignes", "{n} 行", "{n} linhas"],
   "1 line": ["1 dòng", "1 ligne", "1 行", "1 linha"],
+  "Total lines modified: {n} lines": ["Tổng dòng sửa: {n} dòng", "Total modifié : {n} lignes", "总修改行数：{n} 行", "Total modificado: {n} linhas"],
+  "Total lines modified: 1 line": ["Tổng dòng sửa: 1 dòng", "Total modifié : 1 ligne", "总修改行数：1 行", "Total modificado: 1 linha"],
   "No code lines counted yet": ["Chưa có dòng mã nào được tính", "Aucune ligne de code comptée", "尚未统计代码行数", "Nenhuma linha de código contada"],
   "'s GitHub activity sets the multiplier; visitors bring their own rank": [": hoạt động GitHub quyết định hệ số; khách mang theo hạng của mình", " : son activité GitHub fixe le multiplicateur ; chaque visiteur apporte son rang", " 的 GitHub 活动决定倍数；访客使用自己的等级", ": a sua atividade no GitHub define o multiplicador; cada visitante traz o seu rank"],
   "Grows when it's fed; visitors' rank and contributions multiply their XP": ["Lớn lên khi được cho ăn; hạng và đóng góp của khách nhân lượng XP", "Grandit quand on le nourrit ; le rang et les contributions multiplient les XP", "喂食就会长大；访客的等级和贡献会让经验翻倍", "Cresce quando o alimentam; o rank e as contribuições multiplicam o XP"],
