@@ -76,13 +76,21 @@ FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the 
 LINES_ONE = 1_000_000  # +1× XP multiplier per 1,000,000 lines changed (additions + deletions), uncapped
 DAY = 86400
 DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0), +0.1 per active UTC day (×1.1+ boost, uncapped)
+# Boost milestones aligned with contribution-streak milestones & idle-game tiers:
+# (min active boost days, CSS class, short badge label, bar effects)
 BOOST_MILESTONES = (
-    (10**7 - DECAY_MAX, "boost-6"),  # ×1 Million+ (Quadrillion, Centillion, Millillion, ∞)
-    (990, "boost-5"),                # ×100.0 – ×999,999.9
-    (90, "boost-4"),                 # ×10.0 – ×99.9
-    (40, "boost-3"),                 # ×5.0 – ×9.9
-    (10, "boost-2"),                 # ×2.0 – ×4.9
-    (1, "boost-1"),                  # ×1.1 – ×1.9
+    (10**7 - DECAY_MAX, "boost-12", "Cosmic",      ("rainbow", "gloss", "shimmer", "glow", "pulse")),  # ×1 Million+
+    (10_000,            "boost-11", "Legend",      ("rainbow", "gloss", "shimmer", "glow")),           # ×1,001 – ×999,999
+    (1_000,             "boost-10", "Touch grass", ("rainbow", "gloss")),                              # ×101.0 – ×1,000.9 (1,000d)
+    (365,               "boost-9",  "Orbit",       ("gradient", "gloss", "shimmer", "glow")),          # ×37.5 – ×100.9 (1 year)
+    (200,               "boost-8",  "Inferno",     ("gradient", "gloss", "shimmer")),                  # ×21.0 – ×37.4 (200d)
+    (100,               "boost-7",  "Century",     ("gradient", "gloss", "shimmer")),                  # ×11.0 – ×20.9 (100d)
+    (69,                "boost-6",  "Nice",        ("gradient", "gloss")),                             # ×7.9 – ×10.9 (69d)
+    (50,                "boost-5",  "Unstoppable", ("gradient",)),                                     # ×6.0 – ×7.8 (50d)
+    (30,                "boost-4",  "Habit",       ("gradient",)),                                     # ×4.0 – ×5.9 (30d)
+    (14,                "boost-3",  "2w Streak",   ()),                                                # ×2.4 – ×3.9 (14d)
+    (7,                 "boost-2",  "1w Streak",   ()),                                                # ×1.7 – ×2.3 (7d)
+    (1,                 "boost-1",  "Boost",       ()),                                                # ×1.1 – ×1.6 (1d)
 )
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "decay": 0, "active_day": None, "lines": [0, 0]}
 

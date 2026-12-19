@@ -82,15 +82,35 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .pet-star { font-size: 18px; fill: #f59e0b }
 .track { fill: #d1d9e0 }
 .decay-strip, .lines-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
-.decay-ok { fill: #1a7f37 }
-.decay-warn { fill: #8a5700 }
-.decay-bad { fill: #cf222e }
+.decay-0 { fill: #15803d }
+.decay-1 { fill: #367a14 }
+.decay-2 { fill: #556b08 }
+.decay-3 { fill: #745d00 }
+.decay-4 { fill: #8a5300 }
+.decay-5 { fill: #9e4600 }
+.decay-6 { fill: #b03800 }
+.decay-7 { fill: #bd2b0e }
+.decay-8 { fill: #c61f26 }
+.decay-9 { fill: #b3141e }
+.decay-10 { fill: #8e0e18 }
 .boost-1 { fill: #0550ae }
-.boost-2 { fill: #6639ba }
-.boost-3 { fill: #a40e68 }
-.boost-4 { fill: #9a3412 }
-.boost-5 { fill: #0f766e }
-.boost-6 { fill: #4338ca }
+.boost-2 { fill: #0e7490 }
+.boost-3 { fill: #047857 }
+.boost-4 { fill: #4338ca }
+.boost-5 { fill: #6d28d9 }
+.boost-6 { fill: #a21caf }
+.boost-7 { fill: #be123c }
+.boost-8 { fill: #c2410c }
+.boost-9 { fill: #854d0e }
+.boost-10 { fill: #0f766e }
+.boost-11 { fill: #7e22ce }
+.boost-12 { fill: #9d174d }
+.bg-4a { stop-color: #4338ca } .bg-4b { stop-color: #7c3aed }
+.bg-5a { stop-color: #6d28d9 } .bg-5b { stop-color: #c026d3 }
+.bg-6a { stop-color: #a21caf } .bg-6b { stop-color: #e11d48 }
+.bg-7a { stop-color: #be123c } .bg-7b { stop-color: #ea580c }
+.bg-8a { stop-color: #c2410c } .bg-8b { stop-color: #d97706 }
+.bg-9a { stop-color: #b45309 } .bg-9b { stop-color: #eab308 }
 .decay-status, .lines-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
 .lines-accent { fill: #0f766e }
 .lines-diff, .lines-total { font-size: 12px; font-variant-numeric: tabular-nums }
@@ -102,10 +122,12 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .move { animation: 3s linear infinite }
 .rain { animation-name: rain; animation-duration: 6s }
 .shine { animation-name: sweep; animation-timing-function: ease-in-out }
+.boost-shine { animation-name: boost-sweep; animation-duration: 3.2s; animation-timing-function: ease-in-out }
 .spark { animation-name: twinkle; animation-duration: 1.6s }
 .pulse { animation-name: twinkle; animation-duration: 2.4s; animation-timing-function: ease-in-out }
 @keyframes rain { to { transform: translateX(-300px) } }
 @keyframes sweep { 70%, 100% { transform: translateX(420px) } }
+@keyframes boost-sweep { 70%, 100% { transform: translateX(700px) } }
 @keyframes twinkle { 50% { opacity: .15 } }
 @media (prefers-reduced-motion: reduce) { .move { animation: none } }
 @media (prefers-color-scheme: dark) {
@@ -115,15 +137,35 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .owner { fill: #4493f8 }
   .track { fill: #30363d }
   .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
-  .decay-ok { fill: #3fb950 }
-  .decay-warn { fill: #e3b341 }
-  .decay-bad { fill: #ff7b72 }
+  .decay-0 { fill: #3fb950 }
+  .decay-1 { fill: #6bd443 }
+  .decay-2 { fill: #9be236 }
+  .decay-3 { fill: #d4dd2c }
+  .decay-4 { fill: #f0c419 }
+  .decay-5 { fill: #f7a524 }
+  .decay-6 { fill: #fb8528 }
+  .decay-7 { fill: #ff6838 }
+  .decay-8 { fill: #ff5e4d }
+  .decay-9 { fill: #ff4a3d }
+  .decay-10 { fill: #ff3b30 }
   .boost-1 { fill: #58a6ff }
-  .boost-2 { fill: #bc8cff }
-  .boost-3 { fill: #ff7eb6 }
-  .boost-4 { fill: #fbbf24 }
-  .boost-5 { fill: #2dd4bf }
-  .boost-6 { fill: #67e8f9 }
+  .boost-2 { fill: #22d3ee }
+  .boost-3 { fill: #34d399 }
+  .boost-4 { fill: #818cf8 }
+  .boost-5 { fill: #c084fc }
+  .boost-6 { fill: #e879f9 }
+  .boost-7 { fill: #fb7185 }
+  .boost-8 { fill: #fb923c }
+  .boost-9 { fill: #facc15 }
+  .boost-10 { fill: #2dd4bf }
+  .boost-11 { fill: #d8b4fe }
+  .boost-12 { fill: #67e8f9 }
+  .bg-4a { stop-color: #818cf8 } .bg-4b { stop-color: #c084fc }
+  .bg-5a { stop-color: #c084fc } .bg-5b { stop-color: #f472b6 }
+  .bg-6a { stop-color: #e879f9 } .bg-6b { stop-color: #fb7185 }
+  .bg-7a { stop-color: #fb7185 } .bg-7b { stop-color: #fb923c }
+  .bg-8a { stop-color: #fb923c } .bg-8b { stop-color: #facc15 }
+  .bg-9a { stop-color: #f59e0b } .bg-9b { stop-color: #fde047 }
   .lines-accent { fill: #2dd4bf }
   .diff-add { fill: #3fb950 }
   .diff-del { fill: #ff7b72 }
@@ -239,20 +281,23 @@ def meter(lv, done, glow):
 
 
 def decay_meter(decay_pct):
-    """Horizontal activity bar showing Pet decay (×0.0..×1.0) and Pet boost (×1.1+ full bar with milestone colours)."""
+    """Horizontal activity bar showing Pet decay (×1.0 green → ×0.0 blood red across 11 steps)
+    and Pet boost (×1.1+ full bar across 12 streak-inspired milestone tiers with progressive FX)."""
     p = _pet()
     dec = p._clean_decay(decay_pct)
     left = TILES_X + 10
     track = DECAY_WIDTH - 20
+    bar_y = DECAY_Y + 28
+    fx = ()
     if dec < 0:
         boost = -dec
         heading = "Pet boost"
-        tone = next(cls for milestone, cls in p.BOOST_MILESTONES if boost >= milestone)
+        _, tone, tag, fx = next(row for row in p.BOOST_MILESTONES if boost >= row[0])
         bar_w = track
-        status = f"{p.decay_text(dec)} · Boost"
+        status = f"{p.decay_text(dec)} · {tag}"
     else:
         heading = "Pet decay"
-        tone = "decay-ok" if dec == 0 else "decay-warn" if dec <= 3 else "decay-bad"
+        tone = f"decay-{dec}"
         bar_w = round(track * (p.DECAY_MAX - dec) / p.DECAY_MAX)
         if dec == 0:
             status = "×1.0 · Full XP"
@@ -264,13 +309,56 @@ def decay_meter(decay_pct):
             status = f"{p.decay_text(dec)} · {dec} days to ×1.0"
     fit = pa._fit_width(status, 14, track - 150)
     fit_attr = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
-    return [
+    if not fx:
+        return [
+            f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
+            line(left, DECAY_Y + 19, heading, "head", px=14),
+            f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end"{fit_attr}>{escape(status)}</text>',
+            f'<rect class="track" x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/>',
+            f'<rect class="decay-fill {tone}" x="{left}" y="{bar_y}" width="{bar_w}" height="8" rx="4"/>',
+        ]
+    defs = [f'<clipPath id="boost-clip"><rect x="{left}" y="{bar_y}" width="{bar_w}" height="8" rx="4"/></clipPath>']
+    fill_url = None
+    if "rainbow" in fx:
+        stops = "".join(f'<stop offset="{i / (len(p.RAINBOW) - 1):.3g}" stop-color="{c}"/>'
+                        for i, c in enumerate(p.RAINBOW))
+        defs.append(f'<linearGradient id="boost-rain" gradientUnits="userSpaceOnUse" x1="{left}" x2="{left + 300}" '
+                    f'y1="0" y2="0" spreadMethod="repeat">{stops}</linearGradient>')
+        fill_url = "url(#boost-rain)"
+    elif "gradient" in fx:
+        tier_num = tone.split("-")[1]
+        defs.append(f'<linearGradient id="boost-grad" x1="0" y1="0" x2="1" y2="0">'
+                    f'<stop offset="0" class="bg-{tier_num}a"/><stop offset="1" class="bg-{tier_num}b"/></linearGradient>')
+        fill_url = "url(#boost-grad)"
+    if "shimmer" in fx:
+        defs.append('<linearGradient id="boost-shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+                    '<stop offset=".5" stop-color="#fff" stop-opacity=".65"/>'
+                    '<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>')
+    if "glow" in fx:
+        defs.append('<filter id="boost-glow" x="-10%" y="-150%" width="120%" height="400%">'
+                    '<feGaussianBlur stdDeviation="2.5"/></filter>')
+    bar_fill_attr = f' fill="{fill_url}"' if fill_url else ""
+    parts = [
         f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
+        f'<defs>{"".join(defs)}</defs>',
         line(left, DECAY_Y + 19, heading, "head", px=14),
         f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end"{fit_attr}>{escape(status)}</text>',
-        f'<rect class="track" x="{left}" y="{DECAY_Y + 28}" width="{track}" height="8" rx="4"/>',
-        f'<rect class="decay-fill {tone}" x="{left}" y="{DECAY_Y + 28}" width="{bar_w}" height="8" rx="4"/>',
+        f'<rect class="track" x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/>',
     ]
+    if "glow" in fx:
+        pulse_cls = ' class="fx move pulse"' if "pulse" in fx else ' class="fx"'
+        parts.append(f'<rect{pulse_cls} x="{left}" y="{bar_y}" width="{bar_w}" height="8" rx="4"{bar_fill_attr} filter="url(#boost-glow)"/>')
+    parts.append(f'<rect class="decay-fill {tone}" x="{left}" y="{bar_y}" width="{bar_w}" height="8" rx="4"{bar_fill_attr}/>')
+    layers = []
+    if "rainbow" in fx:
+        layers.append(f'<rect class="move rain" x="{left}" y="{bar_y}" width="900" height="8" fill="url(#boost-rain)"/>')
+    if "gloss" in fx:
+        layers.append(f'<rect class="gloss" x="{left}" y="{bar_y + 1}" width="{bar_w}" height="2.5" fill="#fff" fill-opacity=".32"/>')
+    if "shimmer" in fx:
+        layers.append(f'<rect class="move boost-shine" x="{left - 80}" y="{bar_y}" width="80" height="8" fill="url(#boost-shine)"/>')
+    if layers:
+        parts.append(f'<g class="fx" clip-path="url(#boost-clip)">{"".join(layers)}</g>')
+    return parts
 
 
 def lines_meter(lines):

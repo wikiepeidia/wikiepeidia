@@ -173,7 +173,7 @@ class TestPreview(unittest.TestCase):
         self.assertTrue(any("activity decay" in note for note in res_dec["notes"]))
         self.assertTrue(any("idle for 10 days" in note for note in res_dorm["notes"]))
         # The card previews the resulting XP, but its activity rate must explain the quoted payout.
-        self.assertIn("×2.0 · Boost", res_boost["pet"])
+        self.assertIn("×2.0 · 1w Streak", res_boost["pet"])
         self.assertIn("×0.7 · 3 days to ×1.0", res_dec["pet"])
         self.assertIn("×0.0 · Dormant (feed to reopen)", res_dorm["pet"])
         # Unknown rank still shows the exact pet decay rate and code-lines bonus (not "at least")
@@ -269,6 +269,8 @@ class TestTranslations(unittest.TestCase):
             self.assertIn(name, self.table)
             for mood in pet.LOOKS[name][1]:
                 self.assertIn(mood, self.table)
+        for _, _, tag, _ in pet.BOOST_MILESTONES:
+            self.assertIn(f"×{{n1}} · {tag}", self.table)
 
     def test_every_streak_line_is_translated(self):
         for line in STREAK_LINES:
@@ -1553,7 +1555,7 @@ class TestPage(unittest.TestCase):
             const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
             return [doc.querySelector(".decay-status").textContent, doc.querySelector(".lines-status").textContent];
         }""")
-        self.assertEqual(status, ["×2.0 · Boost", "×9.70 · Code bonus"])
+        self.assertEqual(status, ["×2.0 · 1w Streak", "×9.70 · Code bonus"])
         expect(boost_page.locator("#notes")).to_contain_text("streak boost")
 
         self.github.pet_extra = {"decay": 0, "active_day": today_day - 11, "lines": [6_520_490, 2_179_800]}
