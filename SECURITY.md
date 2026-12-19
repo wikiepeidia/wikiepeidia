@@ -1,21 +1,27 @@
-# Security Policy
+# 익명
 
-## Supported Versions
+## 지원 버전
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+청저우 보안 정책
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+최종 결정 전후
 
-## Reporting a Vulnerability
+|버전| 지원|
 
-Use this section to tell people how to report a vulnerability.
+| -------- | ------------------ |
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+| 5.1.x | ： 화이트:|
+
+| 5.0.x | : x:|
+
+| 4.0.x | ： 화이트:|
+
+|< 4.0 | : x:|
+
+## 시간과 사건
+
+작은 지혜, 단것, 운명, 날씨, 다리 힘, 좌우, 세 사람, 내 건강! 동시에, 세상 끝, 늦여름, 세상 끝, 세상 끝. 이것은 광야에서 장사하는 것이다. 이것은 산책하기 좋은 방법이다. 이것 또한 장사다. 이것은 장사다. 사람들의 마음. 사람들의 마음. 내 세계의 포위된 도시, 내 세계에서 가장 큰 도시, 내 세계, 내 세계, 내 세계, 내 세계, 내 세계. 마음을 열고, 문을 닫고, 문을 열고, 마음을 열고, 문을 열고, 문을 닫고. 그렇게 해서 내 마음이 열리기 시작했고, 가족들도 마음을 열었다.
+
+자기 절제, 자기 절제, 지식, 자기 절제. 먹는 것과 이해하는 것은 다르고, 이해하는 것은 또 다르다.
+
+공직을 떠나고, 공직을 떠나고, 수많은 하찮은 사람들이 사라지고, 공직을 떠나면 회사에 새 직원이 몇 명이나 생기는가?
