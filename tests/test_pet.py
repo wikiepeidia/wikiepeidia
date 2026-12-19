@@ -1499,7 +1499,7 @@ class TestPetDecay(unittest.TestCase):
                 os.chdir(cwd)
         self.assertEqual(idle1["board"]["decay"], "×0.7")
         self.assertEqual(idle2["board"]["decay"], "×0.7")
-        self.assertIn("×0.7 · 3 days to ×1.0", svg1)
+        self.assertIn("×0,7 · 3 days to ×1,0", svg1)
 
     def test_decay_meter_spans_the_tiles_at_every_step(self):
         for decay in range(pet.DECAY_MAX + 1):
@@ -1599,12 +1599,13 @@ class TestPetCodeLines(unittest.TestCase):
 
     def test_lines_bonus_formula_formatting_and_xp_scaling(self):
         cases = [
-            ([0, 0], "×1.000"),
-            ([1_000, 0], "×1.001"),
-            ([500_000, 500_000], "×2.000"),
-            ([6_520_490, 2_179_800], "×9.700"),
-            ([8_999_499, 0], "×9.999"),
-            ([8_999_500, 0], "×10.00"),
+            ([0, 0], "×1.00"),
+            ([10_000, 0], "×1.01"),
+            ([500_000, 500_000], "×2.00"),
+            ([6_520_490, 2_179_800], "×9.70"),
+            ([6_541_174, 2_182_221], "×9.72"),
+            ([8_994_999, 0], "×9.99"),
+            ([8_995_000, 0], "×10.00"),
             ([8_000_000, 7_000_000], "×16.00"),
             ([10_000_000, 9_000_000], "×20.00"),
             ([1_000_000, 10_000_000], "×12.00"),
@@ -1634,13 +1635,13 @@ class TestPetCodeLines(unittest.TestCase):
         r0 = pet.apply(s0, "alice", "feed", day0, who)
         r1 = pet.apply(s1, "alice", "feed", day0, who)
         self.assertNotIn("Code lines", r0)
-        self.assertIn("Code lines (8.7 Million changed) add ×9.700 on top.", r1)
+        self.assertIn("Code lines (8.7 Million changed) add ×9.70 on top.", r1)
         self.assertAlmostEqual((s1["xp"] - 2_500_000) / (s0["xp"] - 2_500_000), 9.70029, delta=0.002)
         # board() exposes lines_bonus and scales feed/play ranges
         b0 = pet.board("B+", 46.18, counts, 2_500_000, decay_pct=-2, lines=[0, 0])
         b1 = pet.board("B+", 46.18, counts, 2_500_000, decay_pct=-2, lines=[6_520_490, 2_179_800])
-        self.assertEqual(b0["lines_bonus"], "×1.000")
-        self.assertEqual(b1["lines_bonus"], "×9.700")
+        self.assertEqual(b0["lines_bonus"], "×1.00")
+        self.assertEqual(b1["lines_bonus"], "×9.70")
         self.assertEqual(b0["multiplier"], b1["multiplier"])
         low0 = int(re.sub(r"\D", "", b0["feed"].split(" to ")[0]))
         low1 = int(re.sub(r"\D", "", b1["feed"].split(" to ")[0]))
@@ -1795,8 +1796,13 @@ class TestPetCodeLines(unittest.TestCase):
                              lines=lambda owner, cache: ([400_000, 200_000], dict(saved_cache, added=400_000, removed=200_000)))
                     st1 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
                     self.assertEqual(st1["lines"], [500_000, 200_000])
-                    self.assertEqual(st1["board"]["lines_bonus"], "×1.700")
+                    self.assertEqual(st1["board"]["lines_bonus"], "×1.70")
                     self.assertTrue(Path("images/pet-lines-cache.json").exists())
+                    svg1 = Path("images/pet.svg").read_text(encoding="utf8")
+                    self.assertIn('data-num-locale="vi"', svg1)
+                    self.assertIn("×1,70 · Code bonus", svg1)
+                    self.assertIn("+500.000 added", svg1)
+                    self.assertIn("−200.000 removed", svg1)
 
                 # 2) Transient API failure (lines returns None) preserves existing cache on disk
                 Path("images/pet-lines-cache.json").unlink()

@@ -116,9 +116,25 @@ function fit(text, was, shapes) {
   text.setAttribute("lengthAdjust", "spacingAndGlyphs");
 }
 
+const VI_NUM = /(?<![\w.])(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+,\d+)(?!,\d|\w)/g;
+function toCanonicalNumbers(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.parentElement.closest("style, script, noscript, code") || node.data.trimStart().startsWith("@")) continue;
+    node.data = node.data.replace(VI_NUM, (s) => s.replace(/[.,]/g, (c) => (c === "." ? "," : ".")));
+  }
+}
+
 export function translateCard(svg) {
-  if (!words) return svg;
+  const localized = svg.includes('data-num-locale="vi"');
+  if (!words && !localized) return svg;
   const card = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+  if (localized) {
+    card.removeAttribute("data-num-locale");
+    toCanonicalNumbers(card);
+  }
+  if (!words) return new XMLSerializer().serializeToString(card);
   card.setAttribute("lang", LOCALES[lang]);
   const host = document.createElement("div");  // text can only be measured inside the page
   host.style.cssText = "position: fixed; top: 0; left: 0; visibility: hidden";
