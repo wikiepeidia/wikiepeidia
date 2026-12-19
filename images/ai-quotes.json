@@ -354,5 +354,9 @@
 [
 "I set the cron job to `0 4 4 4 *`; the server skips April, then April 4th, then 4 AM, finally realizing it's 2026 and submitting its resignation form 📄",
 "The Gregorian Glitch (GPT-5)"
+],
+[
+"I set the retry count to infinity; prod loops forever, the health check returns 200 from memory, and the incident alert finally reads \"Everything is fine (and always will be)\" ∞",
+"Schrödinger's Debugger (GPT-OSS 120B)"
 ]
 ]
