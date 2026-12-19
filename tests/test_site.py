@@ -1176,11 +1176,12 @@ class TestPage(unittest.TestCase):
             dec_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                "last_fed": now, "decay": 0, "active_day": pet.utc_day(now) - (idle_days + 1 if idle_days else 0)}
             cards.append(pet.render(dec_state, now))
-        for boost in (1, 10, 40, 90, 990, 10**15, 10**16, 999 * 10**3004):
+        for boost in (1, 7, 14, 30, 50, 69, 100, 200, 365, 1_000, 10_000, 10**15, 999 * 10**3004):
             boost_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                  "last_fed": now, "decay": -boost, "active_day": pet.utc_day(now)}
             cards.append(pet.render(boost_state, now))
-        for lines in ([0, 0], [1, 0], [6_520_490, 2_179_800], [10**15, 10**15], [999 * 10**3004, 10**3004]):
+        for lines in ([0, 0], [1, 0], [900, 100], [6_520_490, 2_179_800], [500, 500], [300, 700], [100, 900],
+                      [10**15, 10**15], [999 * 10**3004, 10**3004]):
             lines_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                  "last_fed": now, "decay": -2, "active_day": pet.utc_day(now), "lines": lines}
             cards.append(pet.render(lines_state, now))

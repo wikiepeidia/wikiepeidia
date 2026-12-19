@@ -1204,7 +1204,7 @@ class TestLevelBonus(unittest.TestCase):
                         elif y == pet.LINES_Y + 19:
                             room = 160 if 'text-anchor="end"' not in attrs else pet.DECAY_WIDTH - 20 - 170
                         elif y == pet.LINES_Y + 35:
-                            room = 360 if 'text-anchor="end"' not in attrs else 195
+                            room = 285 if 'text-anchor="end"' not in attrs else 270
                         else:
                             room = (x + pet.TILE_W - 20 if x in tiles else 614 if x in (26, 440) else 618) - x
                     text = text.replace("&#x27;", "'").replace("&amp;", "&")
@@ -1673,26 +1673,35 @@ class TestPetCodeLines(unittest.TestCase):
 
     def test_lines_meter_geometry_diff_bar_and_wcag_contrast(self):
         track = pet.DECAY_WIDTH - 20
-        for lines, expected_add_w, expected_del_w in (
-            ([0, 0], None, None),
-            ([1, 0], track, 0),
-            ([0, 500], 0, track),
-            ([500, 500], round(track / 2), track - round(track / 2)),
-            ([10**12, 1], track - 2, 2),  # tiny minority still gets a visible 2px sliver
-            ([1, 10**12], 2, track - 2),
-            ([10**1000, 3 * 10**1000], round(track / 4), track - round(track / 4)),  # exact int ratio, no float overflow
+        for lines, expected_add_w, expected_del_w, expected_ratio, expected_total in (
+            ([0, 0], None, None, "lines-r0", "Total lines modified: 0 lines"),
+            ([1, 0], track, 0, "lines-r5", "Total lines modified: 1 line"),
+            ([900, 100], round(track * 0.9), track - round(track * 0.9), "lines-r5", "Total lines modified: 1,000 lines"),
+            ([6_541_297, 2_182_243], round(track * 6_541_297 / 8_723_540), track - round(track * 6_541_297 / 8_723_540),
+             "lines-r4", "Total lines modified: 8,723,540 lines"),
+            ([500, 500], round(track / 2), track - round(track / 2), "lines-r3", "Total lines modified: 1,000 lines"),
+            ([300, 700], round(track * 0.3), track - round(track * 0.3), "lines-r2", "Total lines modified: 1,000 lines"),
+            ([100, 900], round(track * 0.1), track - round(track * 0.1), "lines-r1", "Total lines modified: 1,000 lines"),
+            ([0, 500], 0, track, "lines-r1", "Total lines modified: 500 lines"),
+            ([10**12, 1], track - 2, 2, "lines-r5", "Total lines modified: 1 Trillion lines"),  # tiny minority still gets 2px sliver
+            ([1, 10**12], 2, track - 2, "lines-r1", "Total lines modified: 1 Trillion lines"),
+            ([10**1000, 3 * 10**1000], round(track / 4), track - round(track / 4), "lines-r2", None),  # exact int ratio
         ):
             with self.subTest(lines=lines):
                 svg = pet.render(dict(new_pet(), xp=2_500_000, owner="wikiepeidia", rank="B+", score=46.18, lines=lines), 0)
                 root = ET.fromstring(svg)
                 self.assertIn("Code lines", svg)
                 self.assertIn(f"{pet.lines_bonus_text(lines)} · Code bonus", svg)
-                bar_group = next((el for el in root.iter() if el.get("class") == "lines-bar"), None)
+                self.assertIn(f'class="lines-status lines-accent {expected_ratio}"', svg)
+                if expected_total is not None:
+                    self.assertIn(expected_total, svg)
+                bar_group = next((el for el in root.iter() if "lines-bar" in (el.get("class") or "").split()), None)
                 if expected_add_w is None:
                     self.assertIsNone(bar_group)
                     self.assertIn("No code lines counted yet", svg)
                 else:
                     self.assertIsNotNone(bar_group)
+                    self.assertIn(expected_ratio, bar_group.get("class").split())
                     rects = {r.get("class"): int(r.get("width")) for r in bar_group}
                     self.assertEqual(rects.get("diff-add", 0), expected_add_w)
                     self.assertEqual(rects.get("diff-del", 0), expected_del_w)
@@ -1707,11 +1716,17 @@ class TestPetCodeLines(unittest.TestCase):
             return (hi + 0.05) / (lo + 0.05)
 
         light_css, dark_css = pet.STYLE.split("@media (prefers-color-scheme: dark)")
-        for cls in ("lines-accent", "diff-add", "diff-del"):
+        for cls in ("lines-r0", "lines-r1", "lines-r2", "lines-r3", "lines-r4", "lines-r5"):
             light_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", light_css)[1]
             dark_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", dark_css)[1]
             self.assertGreaterEqual(contrast(light_fg, "#f6f8fa"), 4.5, cls)
             self.assertGreaterEqual(contrast(dark_fg, "#161b22"), 4.5, cls)
+        for cls in ("lines-r1", "lines-r2", "lines-r3", "lines-r4", "lines-r5"):
+            for seg in ("diff-add", "diff-del"):
+                light_fg = re.search(rf"\.{cls} \.{seg} \{{ fill: (#[0-9a-f]{{6}}) \}}", light_css)[1]
+                dark_fg = re.search(rf"\.{cls} \.{seg} \{{ fill: (#[0-9a-f]{{6}}) \}}", dark_css)[1]
+                self.assertGreaterEqual(contrast(light_fg, "#f6f8fa"), 4.5, f"{cls} {seg}")
+                self.assertGreaterEqual(contrast(dark_fg, "#161b22"), 4.5, f"{cls} {seg}")
 
     def test_fetch_code_lines_all_repos_branches_dedup_privacy_and_incremental_cache(self):
         # Includes public, private, collaborator, org repos (ignores READ-only), multi-branch pagination,

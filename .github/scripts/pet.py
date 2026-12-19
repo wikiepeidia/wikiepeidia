@@ -533,9 +533,9 @@ def apply(state, user, action, now, stats=None):
 # Bind sibling modules to this module instance's live dict so mocks, module_from_spec, and __main__ stay isolated.
 import pet_card as _pet_card  # noqa: E402
 _pet_card.bind_exports(globals(), (
-    "BAR_FX", "DECAY_WIDTH", "DECAY_Y", "GROWS_Y", "LINES_H", "LINES_Y", "PET_X", "PET_Y",
+    "BAR_FX", "DECAY_WIDTH", "DECAY_Y", "GROWS_Y", "LINES_H", "LINES_RATIOS", "LINES_Y", "PET_X", "PET_Y",
     "RAINBOW", "RANK_CSS", "STYLE", "TILE_GAP", "TILE_W", "TILES_X", "TILES_Y", "VISITORS_Y",
-    "decay_meter", "grade_class", "icon", "line", "lines_meter", "meter", "portrait",
+    "decay_meter", "grade_class", "icon", "line", "lines_meter", "lines_ratio_class", "meter", "portrait",
     "rank_ring", "render", "short",
 ))
 
