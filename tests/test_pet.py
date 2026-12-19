@@ -1603,8 +1603,14 @@ class TestPetCodeLines(unittest.TestCase):
             ([1_000, 0], "×1.001"),
             ([500_000, 500_000], "×2.000"),
             ([6_520_490, 2_179_800], "×9.700"),
+            ([8_999_499, 0], "×9.999"),
+            ([8_999_500, 0], "×10.00"),
+            ([8_000_000, 7_000_000], "×16.00"),
+            ([10_000_000, 9_000_000], "×20.00"),
             ([1_000_000, 10_000_000], "×12.00"),
+            ([998_995_000, 0], "×1,000"),
             ([999_000_000, 0], "×1,000"),
+            ([999_998_500_000, 0], "×1 Million"),
             ([10**9, 0], "×1,001"),
             ([10**15, 0], "×1 Billion"),
             ([10**21, 0], "×1 Quadrillion"),
@@ -1797,6 +1803,41 @@ class TestPetCodeLines(unittest.TestCase):
                     cache2 = json.loads(Path("images/pet-lines-cache.json").read_text(encoding="utf8"))
                     self.assertEqual(st2["lines"], [500_000, 100_000])
                     self.assertEqual(cache2, saved_cache)
+
+                # 3) Pushing new lines on a non-default branch (no public commit count delta) advances Pet Boost;
+                #    whereas an initial 0 -> 8.7M cold backfill after idle days does NOT falsely credit today.
+                prev_day_state = dict(saved_state, decay=0, active_day=day0 // self.DAY - 1, lines=[8_000_000, 7_000_000])
+                def fake_git_branch(cmd, **kw):
+                    out = pet.subprocess.CompletedProcess(cmd, 0, b"", b"")
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
+                        out.stdout = json.dumps(prev_day_state).encode()
+                    else:
+                        out.returncode = 1
+                    return out
+                with patch.object(pet.subprocess, "run", side_effect=fake_git_branch):
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0,
+                             lines=lambda owner, cache: ([10_000_000, 9_000_000], saved_cache))
+                    st3 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual(st3["lines"], [10_000_000, 9_000_000])
+                    self.assertEqual(st3["board"]["lines_bonus"], "×20.00")
+                    self.assertEqual(st3["decay"], -1)
+                    self.assertEqual(st3["active_day"], day0 // self.DAY)
+
+                idle_backfill_state = dict(saved_state, decay=0, active_day=day0 // self.DAY - 4, lines=[0, 0])
+                def fake_git_backfill(cmd, **kw):
+                    out = pet.subprocess.CompletedProcess(cmd, 0, b"", b"")
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
+                        out.stdout = json.dumps(idle_backfill_state).encode()
+                    else:
+                        out.returncode = 1
+                    return out
+                with patch.object(pet.subprocess, "run", side_effect=fake_git_backfill):
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0,
+                             lines=lambda owner, cache: ([8_000_000, 7_000_000], saved_cache))
+                    st4 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual(st4["board"]["lines_bonus"], "×16.00")
+                    self.assertEqual(st4["board"]["decay"], "×0.7")  # still decayed 3 idle days, backfill didn't cheat
+                    self.assertEqual(st4["active_day"], day0 // self.DAY - 4)
             finally:
                 os.chdir(cwd)
 

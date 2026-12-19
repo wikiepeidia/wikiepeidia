@@ -358,6 +358,8 @@ def lines_bonus_text(lines):
     whole, part = divmod((num * scale + LINES_ONE // 2) // LINES_ONE, scale)
     if whole >= 1_000_000:
         return f"×{number(whole)}"
+    if whole >= 10 and places == 3:
+        return f"×{whole:,}.00"
     if whole >= 1_000 and places == 2:
         return f"×{whole:,}"
     return f"×{whole:,}" + (f".{part:0{places}d}" if places else "")
@@ -1083,7 +1085,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     if has_activity and _clean_day(state.get("active_day")) is None and not _clean_decay(state.get("decay")):
         state["active_day"] = utc_day(now)
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
-    lines_cache = None
+    lines_cache, lines_grew = None, False
     lines_reader = lines if lines is not None else (fetch_code_lines if stats is fetch_stats else None)
     if lines_reader is not None:
         cache_blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{LINES_CACHE_PATH.as_posix()}"], capture_output=True)
@@ -1100,6 +1102,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             old_add, old_del = state["lines"]
             # Keep line totals monotonic even if a branch or repository is deleted later.
             state["lines"] = [max(old_add, new_add), max(old_del, new_del)]
+            lines_grew = (old_add + old_del > 0) and (state["lines"][0] > old_add or state["lines"][1] > old_del)
         elif prev_cache is not None:
             lines_cache = prev_cache  # never wipe the cache on pet-output after a transient API hiccup
     mine = stats(owner)
@@ -1176,6 +1179,9 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             replies.append([issue["number"], f"🤭 Reading `pet: {word}` as `pet: {action}`. {reply}" if action and word else reply])
             if action:  # only a paid visit must never be paid twice; a no is simply said again
                 answered.append(issue["number"])
+    if lines_grew:
+        # Pushing new lines to a private repo or non-default branch also keeps the activity streak alive.
+        record_activity(state, today * DAY)
     # Forget a paid visit only once its issue is closed: one left open (reply or close failed) is never paid twice.
     # A full list may leave older open issues out, so then forget nothing.
     still_open = {issue["number"] for issue in issues} if len(issues) < ISSUE_LIMIT else set(answered)
