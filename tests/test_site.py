@@ -215,11 +215,32 @@ class TestBuild(unittest.TestCase):
             kept = set(json.loads(re.search(r"const FILES = (\[.*?\])", Path(folder, "sw.js").read_text(encoding="utf8"))[1]))
             files = {path.name for path in Path(folder).iterdir() if path.is_file()}
         self.assertEqual(set(json.loads(re.search(r"const MODULES = (\[.*?\])", script)[1])), shipped)
+        self.assertTrue(shipped.isdisjoint({"wakatime_archive.py", "wakatime_card.py", "pet_lines.py"}))
+        self.assertIn("streak-copy.json", shipped)
         self.assertIn("MIT License", packed["license"])
         self.assertEqual([stage["name"] for stage in packed["stages"]], [name for _, _, name in pet.STAGES])
         for stage in packed["stages"]:  # the page has no images/, so every picture must travel inside
             self.assertTrue(stage.get("icon", "data:").startswith(("data:", "rank:")), stage["name"])
         self.assertEqual(kept - {"./"}, files - {"index.html", "sw.js"})  # everything is there offline
+
+    def test_browser_bundle_runs_without_ci_only_modules(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as workdir:
+            build_site.build(folder)
+            py_dir = str(Path(folder, "py"))
+            code = (
+                "import json, sys, xml.etree.ElementTree as ET; "
+                f"sys.path[:] = [{py_dir!r}] + [p for p in sys.path if '.github' not in p and p != '']; "
+                "import preview, profile_activity as pa, pet; "
+                "assert pa.wakatime_archive is None; "
+                "assert pet.fetch_code_lines is None; "
+                f"out = json.loads(preview.preview({json.dumps(asked())!r})); "
+                "ET.fromstring(out['card']); ET.fromstring(out['pet']); "
+                "assert out['rank'] and out['multiplier']"
+            )
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+            proc = subprocess.run([sys.executable, "-I", "-c", code], cwd=workdir, env=env, capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 
 
 def card_texts(svg):
