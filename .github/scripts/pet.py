@@ -3,6 +3,8 @@ titled "pet: feed" or "pet: play". Every XP grant is scaled by the giver's githu
 
 import base64
 import calendar
+import concurrent.futures
+import hashlib
 import json
 import math
 import os
@@ -26,6 +28,7 @@ if hasattr(sys, "set_int_max_str_digits"):
 
 OUTPUT_REF = "refs/remotes/origin/pet-output"
 STATE_PATH = Path("images/pet.json")
+LINES_CACHE_PATH = Path("images/pet-lines-cache.json")
 SVG_PATH = Path("images/pet.svg")
 ISSUES_PATH = Path("pet-issues.json")
 ISSUE_LIMIT = 100  # pet.yml lists at most this many open issues
@@ -69,6 +72,10 @@ WORD = r"[^\W_\u02bc\u115f\u1160\u3164\uffa0]+"  # letters and digits, minus ʼ 
 CONFUSED = ("🤔 The pet tilts its head.", "🙃 The pet sniffs your issue, sneezes, and waits.",
             "😹 The pet laughed so hard it forgot what it was doing.", "🦗 *cricket noises*")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
+LINES_BUDGET = 90  # seconds of GraphQL all-repo/all-branch code-line scanning per run
+LINES_STOP_AFTER = 20  # consecutive known commits before stopping incremental branch history walk
+PUSH_PERMISSIONS = frozenset({"ADMIN", "MAINTAIN", "WRITE"})
+LINES_ONE = 1_000_000  # +1× XP multiplier per 1,000,000 lines changed (additions + deletions), uncapped
 DAY = 86400
 DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0), +0.1 per active UTC day (×1.1+ boost, uncapped)
 BOOST_MILESTONES = (
@@ -79,7 +86,7 @@ BOOST_MILESTONES = (
     (10, "boost-2"),                 # ×2.0 – ×4.9
     (1, "boost-1"),                  # ×1.1 – ×1.9
 )
-NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "decay": 0, "active_day": None}
+NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "decay": 0, "active_day": None, "lines": [0, 0]}
 # The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
 BAR_FX = {"gradient": 3, "gloss": 10, "shimmer": 100, "glow": 10**4, "pulse": 10**7, "rainbow": 10**12}
 RAINBOW = ("#ef4444", "#f59e0b", "#eab308", "#22c55e", "#06b6d4", "#6366f1", "#d946ef", "#ef4444")
@@ -105,7 +112,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .pet-grade { font-size: 28px }
 .pet-star { font-size: 18px; fill: #f59e0b }
 .track { fill: #d1d9e0 }
-.decay-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
+.decay-strip, .lines-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
 .decay-ok { fill: #1a7f37 }
 .decay-warn { fill: #8a5700 }
 .decay-bad { fill: #cf222e }
@@ -115,7 +122,11 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .boost-4 { fill: #9a3412 }
 .boost-5 { fill: #0f766e }
 .boost-6 { fill: #4338ca }
-.decay-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
+.decay-status, .lines-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
+.lines-accent { fill: #0f766e }
+.lines-diff, .lines-total { font-size: 12px; font-variant-numeric: tabular-nums }
+.diff-add { fill: #1a7f37 }
+.diff-del { fill: #cf222e }
 .key { fill: #59636e; font-size: 11px }
 .value { font-weight: 600; font-size: 16px }
 .spark { font-size: 12px }
@@ -134,7 +145,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .muted { fill: #9198a1 }
   .owner { fill: #4493f8 }
   .track { fill: #30363d }
-  .decay-strip, .tile { fill: #161b22; stroke: #30363d }
+  .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
   .decay-ok { fill: #3fb950 }
   .decay-warn { fill: #e3b341 }
   .decay-bad { fill: #ff7b72 }
@@ -144,6 +155,9 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .boost-4 { fill: #fbbf24 }
   .boost-5 { fill: #2dd4bf }
   .boost-6 { fill: #67e8f9 }
+  .lines-accent { fill: #2dd4bf }
+  .diff-add { fill: #3fb950 }
+  .diff-del { fill: #ff7b72 }
   .key { fill: #9198a1 }
 }
 """
@@ -306,6 +320,271 @@ def record_activity(state, now):
     return before, after
 
 
+def _clean_lines(value):
+    """Sanitize [added, removed] line counts as non-negative arbitrary-precision ints."""
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        return [0, 0]
+    out = []
+    for part in value:
+        if isinstance(part, bool):
+            out.append(0)
+            continue
+        try:
+            out.append(max(0, int(part or 0)))
+        except (TypeError, ValueError, OverflowError):
+            out.append(0)
+    return out
+
+
+def lines_total(lines):
+    """Total lines changed (additions + deletions)."""
+    added, removed = _clean_lines(lines)
+    return added + removed
+
+
+def lines_bonus_num(lines):
+    """Code-lines multiplier numerator in 1/LINES_ONE units: 1 + (added + removed) / 1,000,000.
+    Exact integer arithmetic so quadrillion/Millillion line totals never overflow."""
+    return LINES_ONE + lines_total(lines)
+
+
+def lines_bonus_text(lines):
+    """Exact code-lines bonus text: ×1.000 at 0 lines, ×2.000 at 1M, ×9.700 at 8.7M, readable names past ×1M."""
+    num = lines_bonus_num(lines)
+    if num >= 1_000_000 * LINES_ONE:
+        return f"×{number(num // LINES_ONE)}"
+    places = 3 if num < 10 * LINES_ONE else 2 if num < 1_000 * LINES_ONE else 0
+    scale = 10 ** places
+    whole, part = divmod((num * scale + LINES_ONE // 2) // LINES_ONE, scale)
+    if whole >= 1_000_000:
+        return f"×{number(whole)}"
+    if whole >= 10 and places == 3:
+        return f"×{whole:,}.00"
+    if whole >= 1_000 and places == 2:
+        return f"×{whole:,}"
+    return f"×{whole:,}" + (f".{part:0{places}d}" if places else "")
+
+
+def _cache_hash(text):
+    """80-bit privacy-safe digest so private repo/branch names and commit SHAs never leak into pet-output."""
+    return hashlib.sha256(text.encode("utf8")).hexdigest()[:20]
+
+
+VIEWER_REPOS_QUERY = """query($cursor:String) { viewer {
+  login id
+  repositories(first:100, after:$cursor, affiliations:[OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      nameWithOwner viewerPermission stargazerCount
+      refs(refPrefix:"refs/heads/", first:100) {
+        pageInfo { hasNextPage endCursor }
+        nodes { name target { ... on Commit { oid } } }
+      }
+    }
+  }
+} }"""
+
+VIEWER_ORGS_QUERY = """query($cursor:String) { viewer {
+  organizations(first:20, after:$cursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      repositories(first:50) {
+        nodes {
+          nameWithOwner viewerPermission stargazerCount
+          refs(refPrefix:"refs/heads/", first:100) {
+            pageInfo { hasNextPage endCursor }
+            nodes { name target { ... on Commit { oid } } }
+          }
+        }
+      }
+    }
+  }
+} }"""
+
+REPO_REFS_QUERY = """query($owner:String!, $name:String!, $after:String) {
+  repository(owner:$owner, name:$name) {
+    refs(refPrefix:"refs/heads/", first:100, after:$after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { name target { ... on Commit { oid } } }
+    }
+  }
+}"""
+
+BRANCH_HISTORY_QUERY = """query($owner:String!, $name:String!, $oid:GitObjectID!, $author:ID!, $after:String) {
+  repository(owner:$owner, name:$name) {
+    object(oid:$oid) {
+      ... on Commit {
+        history(first:100, after:$after, author:{id:$author}) {
+          pageInfo { hasNextPage endCursor }
+          nodes { oid additions deletions }
+        }
+      }
+    }
+  }
+}"""
+
+
+def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, budget=LINES_BUDGET):
+    """Count total lines added & removed by `login` across every push-accessible repo (public, private, collaborator,
+    org) and every branch, deduplicating commits by OID and caching privacy-safe SHA-256 hashes incrementally.
+    Returns ([added, removed], updated_cache), or None if the token cannot read `login`'s viewer inventory."""
+    started = clock()
+    run_gql = graphql or (lambda query, *variables: pa.gh(
+        "graphql", "-f", f"query={query}", *(arg for var in variables for arg in ("-f", var)), attempts=2
+    )["data"])
+    try:
+        repos_by_name = {}
+        vid, after, cursors = None, None, set()
+        while True:
+            data = run_gql(VIEWER_REPOS_QUERY, *([f"cursor={after}"] if after else []))
+            viewer = (data or {}).get("viewer") or {}
+            v_login = viewer.get("login") or ""
+            if v_login.lower() != login.lower() or not viewer.get("id"):
+                print(f"::warning::Skipping all-repo code-lines scan: token viewer '{v_login}' != '{login}'.")
+                return None
+            vid = viewer["id"]
+            conn = viewer.get("repositories") or {}
+            for repo in conn.get("nodes") or ():
+                if repo and repo.get("viewerPermission") in PUSH_PERMISSIONS:
+                    repos_by_name.setdefault(repo["nameWithOwner"], repo)
+            page_info = conn.get("pageInfo") or {}
+            if not page_info.get("hasNextPage"):
+                break
+            after = page_info.get("endCursor")
+            if not after or after in cursors or clock() - started >= budget:
+                break
+            cursors.add(after)
+        # Also sweep organization repositories separately to stay well below GitHub's 500k GraphQL node cap.
+        org_after, org_cursors = None, set()
+        while clock() - started < budget:
+            org_data = run_gql(VIEWER_ORGS_QUERY, *([f"cursor={org_after}"] if org_after else []))
+            org_conn = ((org_data or {}).get("viewer") or {}).get("organizations") or {}
+            for org in org_conn.get("nodes") or ():
+                for repo in ((org or {}).get("repositories") or {}).get("nodes") or ():
+                    if repo and repo.get("viewerPermission") in PUSH_PERMISSIONS:
+                        repos_by_name.setdefault(repo["nameWithOwner"], repo)
+            org_info = org_conn.get("pageInfo") or {}
+            if not org_info.get("hasNextPage"):
+                break
+            org_after = org_info.get("endCursor")
+            if not org_after or org_after in org_cursors:
+                break
+            org_cursors.add(org_after)
+    except Exception as error:
+        print(f"::warning::Couldn't list @{login}'s repositories for code lines ({type(error).__name__}).")
+        return None
+
+    fresh = isinstance(cache, dict) and cache.get("version") == 1 and (cache.get("owner") or "").lower() == login.lower()
+    added, removed = _clean_lines([cache.get("added", 0), cache.get("removed", 0)]) if fresh else [0, 0]
+    known_tips = dict(cache.get("tips") or {}) if fresh else {}
+    seen_hashes = set(cache.get("oids") or ()) if fresh else set()
+
+    def scan_repo(repo):
+        if clock() - started >= budget:
+            return {}, {}
+        full_name = repo["nameWithOwner"]
+        r_owner, r_name = full_name.split("/", 1)
+        refs_conn = repo.get("refs") or {}
+        branches = list(refs_conn.get("nodes") or ())
+        ref_info = refs_conn.get("pageInfo") or {}
+        ref_after, ref_cursors = ref_info.get("endCursor") if ref_info.get("hasNextPage") else None, set()
+        while ref_after and ref_after not in ref_cursors and clock() - started < budget:
+            ref_cursors.add(ref_after)
+            try:
+                more = (run_gql(REPO_REFS_QUERY, f"owner={r_owner}", f"name={r_name}", f"after={ref_after}")
+                        .get("repository") or {}).get("refs") or {}
+            except Exception as error:
+                print(f"::warning::Couldn't list extra branches for a repository ({type(error).__name__}).")
+                break
+            branches.extend(more.get("nodes") or ())
+            more_info = more.get("pageInfo") or {}
+            ref_after = more_info.get("endCursor") if more_info.get("hasNextPage") else None
+
+        # Group changed branches by tip OID so identical tips are scanned once.
+        by_tip = {}
+        for ref in branches:
+            if not ref:
+                continue
+            tip_oid = (ref.get("target") or {}).get("oid")
+            if not tip_oid:
+                continue
+            branch_key = _cache_hash(f"{login.lower()}:{full_name}:{ref.get('name', '')}")
+            tip_hash = _cache_hash(tip_oid)
+            if known_tips.get(branch_key) == tip_hash:
+                continue
+            by_tip.setdefault(tip_oid, []).append((branch_key, tip_hash))
+
+        found_oids, completed_tips = {}, {}
+        for tip_oid, branch_entries in by_tip.items():
+            if clock() - started >= budget:
+                break
+            after_c, c_cursors, consecutive, finished = None, set(), 0, True
+            while True:
+                if clock() - started >= budget:
+                    finished = False
+                    break
+                vars_c = [f"owner={r_owner}", f"name={r_name}", f"oid={tip_oid}", f"author={vid}"]
+                if after_c:
+                    vars_c.append(f"after={after_c}")
+                try:
+                    obj = (run_gql(BRANCH_HISTORY_QUERY, *vars_c).get("repository") or {}).get("object") or {}
+                except Exception as error:
+                    print(f"::warning::Couldn't read commit history for a branch ({type(error).__name__}).")
+                    finished = False
+                    break
+                hist = obj.get("history")
+                if not hist:
+                    break
+                for commit in hist.get("nodes") or ():
+                    if not commit or not commit.get("oid"):
+                        continue
+                    oid_h = _cache_hash(commit["oid"])
+                    if oid_h in seen_hashes or oid_h in found_oids:
+                        consecutive += 1
+                        if consecutive >= LINES_STOP_AFTER:
+                            break
+                        continue
+                    consecutive = 0
+                    c_add, c_del = _clean_lines([commit.get("additions", 0), commit.get("deletions", 0)])
+                    found_oids[oid_h] = (c_add, c_del)
+                if consecutive >= LINES_STOP_AFTER:
+                    break
+                p_info = hist.get("pageInfo") or {}
+                if not p_info.get("hasNextPage"):
+                    break
+                after_c = p_info.get("endCursor")
+                if not after_c or after_c in c_cursors:
+                    finished = False
+                    break
+                c_cursors.add(after_c)
+            if finished:
+                for branch_key, tip_hash in branch_entries:
+                    completed_tips[branch_key] = tip_hash
+        return found_oids, completed_tips
+
+    repos = list(repos_by_name.values())
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, max(1, len(repos)))) as pool:
+        for found_oids, completed_tips in pool.map(scan_repo, repos):
+            for oid_h, (c_add, c_del) in found_oids.items():
+                if oid_h not in seen_hashes:
+                    seen_hashes.add(oid_h)
+                    added += c_add
+                    removed += c_del
+            known_tips.update(completed_tips)
+
+    total_stars = sum(max(0, int(r.get("stargazerCount") or 0)) for r in repos)
+    updated = {
+        "version": 1,
+        "owner": login.lower(),
+        "added": added,
+        "removed": removed,
+        "stars": total_stars,
+        "tips": known_tips,
+        "oids": sorted(seen_hashes),
+    }
+    return [added, removed], updated
+
+
 # One GraphQL call: commits and reviews from the last year only, stars from the top 100 repos. An estimate.
 QUICK_QUERY = """query($login:String!) { user(login:$login) {
   followers { totalCount } pullRequests { totalCount } issues { totalCount }
@@ -434,7 +713,7 @@ def grow(state, counts, score, new_reviews=None, now=None):
     if units == 0:
         return 0
     decay_before, _ = record_activity(state, now)
-    gained = gain(units, multiplier(score, state["seen"]), level(state["xp"]), decay_before)
+    gained = gain(units, multiplier(score, state["seen"]), level(state["xp"]), decay_before, state.get("lines"))
     state["xp"] += gained
     return gained
 
@@ -468,22 +747,24 @@ def read_command(text):
     return None, quoted
 
 
-def gain(base, mult, lv, decay_pct=0):
-    """XP one visit pays: the roll, times the visitor's multiplier, times the pet's level bonus, times decay."""
+def gain(base, mult, lv, decay_pct=0, lines=None):
+    """XP one visit pays: roll × visitor multiplier × pet level bonus × decay/boost × code-lines bonus."""
     factor = DECAY_MAX - _clean_decay(decay_pct)
     if factor == 0 or base <= 0:
         return 0
-    return max(1, int(base * mult) * level_bonus(lv) * factor // (BONUS_ONE * DECAY_MAX))
+    return max(1, int(base * mult) * level_bonus(lv) * factor * lines_bonus_num(lines)
+               // (BONUS_ONE * DECAY_MAX * LINES_ONE))
 
 
-def board(rank, score, counts, xp, decay_pct=0):
+def board(rank, score, counts, xp, decay_pct=0, lines=None):
     """What the rank page lists next to the cards, as text: for anyone it looks up, and for the owner from pet.json,
     so the page opens filled in without spending one of the visitor's lookups."""
-    mult, lv, decay_pct = multiplier(score, counts), level(xp), _clean_decay(decay_pct)
-    pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct))}" for base in rolls) + " XP"
+    mult, lv, decay_pct, clean_lines = multiplier(score, counts), level(xp), _clean_decay(decay_pct), _clean_lines(lines)
+    pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct, clean_lines))}" for base in rolls) + " XP"
             for action, rolls in VISIT_ROLL.items()}
     return {"rank": rank, "tier": pa.tier(rank, counts), "multiplier": times(mult), "rank_part": times(rank_multiplier(score)),
             "stats_part": times(stats_multiplier(counts)), "decay": decay_text(decay_pct),
+            "lines_bonus": lines_bonus_text(clean_lines),
             "counts": [f"{count:,}" for count in counts], **pays}
 
 
@@ -498,7 +779,7 @@ def apply(state, user, action, now, stats=None):
     base = roll(lo, hi)
     before = level(state["xp"])
     decay_before, decay_after = record_activity(state, now)
-    gained = gain(base, mult, before, decay_before)
+    gained = gain(base, mult, before, decay_before, state.get("lines"))
     state["xp"] += gained
     state[action + "s"] += 1
     if action == "feed":
@@ -528,6 +809,9 @@ def apply(state, user, action, now, stats=None):
         reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)}, and your visit raised it +0.1 to {decay_text(decay_after)}!"
     elif decay_before < 0:
         reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)} (already boosted +0.1 today)."
+    total_lines = lines_total(state.get("lines"))
+    if total_lines > 0:
+        reply += f" 📝 Code lines ({number(total_lines)} changed) add {lines_bonus_text(state.get('lines'))} on top."
     reply += f" The pet is now level {number(lv)} {emoji} {name}."
     if lv > before:
         reply += " ⬆️ LEVEL UP!"
@@ -634,7 +918,9 @@ PET_X, PET_Y = 68, 67  # centre of the pet
 TILES_X, TILES_Y, TILE_W, TILE_GAP = 26, 126, 111, 8  # five stat tiles across the card, under the pet
 DECAY_Y = TILES_Y + 46 + TILE_GAP
 DECAY_WIDTH = 5 * TILE_W + 4 * TILE_GAP
-GROWS_Y = DECAY_Y + 66  # 20px below the meter
+LINES_Y = DECAY_Y + 45 + TILE_GAP
+LINES_H = 58
+GROWS_Y = LINES_Y + LINES_H + 20  # 20px below the code-lines strip
 VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the rows follow 20px below
 
 
@@ -669,6 +955,58 @@ def decay_meter(decay_pct):
         f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end"{fit_attr}>{escape(status)}</text>',
         f'<rect class="track" x="{left}" y="{DECAY_Y + 28}" width="{track}" height="8" rx="4"/>',
         f'<rect class="decay-fill {tone}" x="{left}" y="{DECAY_Y + 28}" width="{bar_w}" height="8" rx="4"/>',
+    ]
+
+
+def lines_meter(lines):
+    """Horizontal code-lines bonus strip below Pet decay/boost: shows +added, −removed, total lines, bonus, and diff bar."""
+    added, removed = _clean_lines(lines)
+    total = added + removed
+    left = TILES_X + 10
+    track = DECAY_WIDTH - 20
+    exact = lambda value: infinite_number.format_readable(value, threshold=10**12)  # noqa: E731
+    status = f"{lines_bonus_text((added, removed))} · Code bonus"
+    status_fit = pa._fit_width(status, 14, track - 170)
+    status_attr = f' textLength="{status_fit}" lengthAdjust="spacingAndGlyphs"' if status_fit else ""
+    if total == 0:
+        diff_el = f'<text class="muted lines-diff" x="{left}" y="{LINES_Y + 35}">No code lines counted yet</text>'
+    else:
+        add_txt, del_txt = f"+{exact(added)} added", f"−{exact(removed)} removed"
+        diff_fit = pa._fit_width(f"{add_txt} · {del_txt}", 12, 360)
+        diff_attr = f' textLength="{diff_fit}" lengthAdjust="spacingAndGlyphs"' if diff_fit else ""
+        diff_el = (f'<text class="muted lines-diff" x="{left}" y="{LINES_Y + 35}"{diff_attr}>'
+                   f'<tspan class="diff-add">{escape(add_txt)}</tspan> · '
+                   f'<tspan class="diff-del">{escape(del_txt)}</tspan></text>')
+    total_txt = "1 line" if total == 1 else f"{exact(total)} lines"
+    tot_fit = pa._fit_width(total_txt, 12, 195)
+    tot_attr = f' textLength="{tot_fit}" lengthAdjust="spacingAndGlyphs"' if tot_fit else ""
+    bar_y = LINES_Y + 43
+    bar_parts = [
+        f'<defs><clipPath id="lines-clip"><rect x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/></clipPath></defs>',
+        f'<rect class="track" x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/>',
+    ]
+    if total > 0:
+        if added == 0:
+            add_w, del_w = 0, track
+        elif removed == 0:
+            add_w, del_w = track, 0
+        else:
+            # Exact integer math so 10^1000+ line counts never trigger int->float OverflowError.
+            add_w = min(track - 2, max(2, (track * added + total // 2) // total))
+            del_w = track - add_w
+        segs = []
+        if add_w:
+            segs.append(f'<rect class="diff-add" x="{left}" y="{bar_y}" width="{add_w}" height="8"/>')
+        if del_w:
+            segs.append(f'<rect class="diff-del" x="{left + add_w}" y="{bar_y}" width="{del_w}" height="8"/>')
+        bar_parts.append(f'<g class="lines-bar" clip-path="url(#lines-clip)">{"".join(segs)}</g>')
+    return [
+        f'<rect class="lines-strip" x="{TILES_X + .5}" y="{LINES_Y + .5}" width="{DECAY_WIDTH - 1}" height="{LINES_H - 1}" rx="6"/>',
+        line(left, LINES_Y + 19, "Code lines", "head", width=160, px=14),
+        f'<text class="lines-status lines-accent" x="{left + track}" y="{LINES_Y + 19}" text-anchor="end"{status_attr}>{escape(status)}</text>',
+        diff_el,
+        f'<text class="muted lines-total" x="{left + track}" y="{LINES_Y + 35}" text-anchor="end"{tot_attr}>{escape(total_txt)}</text>',
+        *bar_parts,
     ]
 
 
@@ -727,6 +1065,7 @@ def render(state, now, *, payout_decay=None):
         line(128, 106, f"Level {number(lv)} progress: {exact(state['xp'] - low)} / {exact(high - low)} XP", "muted", px=12),
         *tiles,
         *decay_meter(dec),
+        *lines_meter(state.get("lines")),
         line(26, GROWS_Y, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
         f'<rect class="track" x="26" y="{VISITORS_Y - 20}" width="588" height="1"/>',
         line(26, VISITORS_Y, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
@@ -736,18 +1075,49 @@ def render(state, now, *, payout_decay=None):
     ]) + "\n"
 
 
-def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None):
+def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=None):
     now, started = int(time.time()) if now is None else int(now), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
     state = json.loads(json.dumps(NEW_PET))
     if blob.returncode == 0:
         state.update(json.loads(blob.stdout))
+    state["lines"] = _clean_lines(state.get("lines"))
     # Smooth migration for a live pet saved before decay tracking existed: start healthy today.
     has_activity = any(state.get("seen") or ()) or state["last_fed"] is not None or state["plays"] or state["feeds"]
     if has_activity and _clean_day(state.get("active_day")) is None and not _clean_decay(state.get("decay")):
         state["active_day"] = utc_day(now)
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
+    lines_cache, lines_grew = None, False
+    lines_reader = lines if lines is not None else (fetch_code_lines if stats is fetch_stats else None)
+    if lines_reader is not None:
+        cache_blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{LINES_CACHE_PATH.as_posix()}"], capture_output=True)
+        prev_cache = None
+        if cache_blob.returncode == 0:
+            try:
+                prev_cache = json.loads(cache_blob.stdout)
+            except ValueError:
+                prev_cache = None
+        scanned = lines_reader(owner, prev_cache)
+        if scanned is not None:
+            new_lines, lines_cache = scanned
+            new_add, new_del = _clean_lines(new_lines)
+            old_add, old_del = state["lines"]
+            # Keep line totals monotonic even if a branch or repository is deleted later.
+            state["lines"] = [max(old_add, new_add), max(old_del, new_del)]
+            lines_grew = (old_add + old_del > 0) and (state["lines"][0] > old_add or state["lines"][1] > old_del)
+        elif prev_cache is not None:
+            lines_cache = prev_cache  # never wipe the cache on pet-output after a transient API hiccup
     mine = stats(owner)
+    if mine and isinstance(lines_cache, dict):
+        # The Pet counts every push-accessible repo (public, private, collaborator, org) and every branch,
+        # while profile_activity.py stays strictly synced with upstream github-stats-extended for the README card.
+        owner_counts = list(mine[2])
+        all_commits = len(lines_cache.get("oids") or ())
+        all_stars = _clean_lines([lines_cache.get("stars", 0), 0])[0]
+        if all_commits > owner_counts[0] or all_stars > owner_counts[4]:
+            owner_counts[0] = max(owner_counts[0], all_commits)
+            owner_counts[4] = max(owner_counts[4], all_stars)
+            mine = (pa.readme_rank(*owner_counts), pa.rank_score(*owner_counts), owner_counts, *mine[3:])
     grown = 0
     today = utc_day(now)
     reviews, owner_days = {}, set()
@@ -821,18 +1191,25 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None):
             replies.append([issue["number"], f"🤭 Reading `pet: {word}` as `pet: {action}`. {reply}" if action and word else reply])
             if action:  # only a paid visit must never be paid twice; a no is simply said again
                 answered.append(issue["number"])
+    if lines_grew:
+        # Pushing new lines to a private repo or non-default branch also keeps the activity streak alive.
+        record_activity(state, today * DAY)
     # Forget a paid visit only once its issue is closed: one left open (reply or close failed) is never paid twice.
     # A full list may leave older open issues out, so then forget nothing.
     still_open = {issue["number"] for issue in issues} if len(issues) < ISSUE_LIMIT else set(answered)
     state["answered"] = [n for n in answered[:-200] if n in still_open] + answered[-200:]
     if state.get("seen"):
-        state["board"] = board(state["rank"], state["score"], state["seen"], state["xp"], current_decay(state, now))
+        state["board"] = board(state["rank"], state["score"], state["seen"], state["xp"],
+                               current_decay(state, now), state.get("lines"))
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
+    if lines_cache is not None:
+        LINES_CACHE_PATH.write_text(json.dumps(lines_cache, separators=(",", ":")) + "\n", encoding="utf8")
     SVG_PATH.write_text(render(state, now), encoding="utf8")
     REPLIES_PATH.write_text(json.dumps(replies, ensure_ascii=False) + "\n", encoding="utf8")
     print(f"::notice::Pet: +{number(grown)} XP from activity, {len(replies)} visit(s), "
-          f"level {number(level(state['xp']))}, {mood(state, now)}, decay {decay_text(current_decay(state, now))}.")
+          f"level {number(level(state['xp']))}, {mood(state, now)}, decay {decay_text(current_decay(state, now))}, "
+          f"lines {lines_bonus_text(state.get('lines'))}.")
 
 
 if __name__ == "__main__":

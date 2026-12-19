@@ -76,6 +76,7 @@ jobs:
           python3 .github/scripts/pet.py
           mkdir -p publish/images
           cp images/pet.svg images/pet.json publish/images/
+          [ -f images/pet-lines-cache.json ] && cp images/pet-lines-cache.json publish/images/ || true
 
       - name: Publish pet card
         if: steps.gate.outputs.should_run == 'true'

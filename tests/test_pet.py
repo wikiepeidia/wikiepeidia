@@ -699,7 +699,7 @@ class TestRankXP(unittest.TestCase):
         svg = pet.render(state, 0)
         self.assertIn('<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; '
                       "visitors bring their own rank<", svg)
-        for y in (86, 106, pet.TILES_Y + 17, pet.TILES_Y + 37, pet.DECAY_Y + 19, pet.GROWS_Y):
+        for y in (86, 106, pet.TILES_Y + 17, pet.TILES_Y + 37, pet.DECAY_Y + 19, pet.LINES_Y + 19, pet.GROWS_Y):
             self.assertNotRegex(svg, rf'y="{y}" textLength')  # fits at full size, nothing crushed
         self.assertNotIn("per commit, PR, star", svg)
         self.assertNotIn("rank B =", svg)  # the multiplier moves with every stat; the grade alone misleads
@@ -1179,11 +1179,12 @@ class TestLevelBonus(unittest.TestCase):
         crowd = [[f"a-very-long-visitor-name-{i}", ("feed", "play")[i % 2], 0, 1 + i % 5] for i in range(10)]
         cases = [(0, 0, ()), (69, 1, crowd[:1]), (1_846_901, 1, crowd[:2]), (10**20, 10**9, crowd),
                  (10**99384, 10**30, crowd), (10**10**6, 10**10**6, crowd)]
-        px = {38: 18, 62: 15, 106: 12, pet.TILES_Y + 17: 11, pet.TILES_Y + 37: 16, pet.DECAY_Y + 19: 14}
+        px = {38: 18, 62: 15, 106: 12, pet.TILES_Y + 17: 11, pet.TILES_Y + 37: 16,
+              pet.DECAY_Y + 19: 14, pet.LINES_Y + 19: 14, pet.LINES_Y + 35: 12}
         for xp, count, recent in cases:
             with self.subTest(xp=f"10^{len(str(xp)) - 1}"):
                 svg = pet.render(dict(new_pet(), xp=xp, feeds=count, plays=count, owner="wikiepeidia", score=1e-9,
-                                      seen=[count] * 6, recent=[list(r) for r in recent]), 0)
+                                      seen=[count] * 6, lines=[count, count], recent=[list(r) for r in recent]), 0)
                 ET.fromstring(svg)
                 # Centred on the 26..110 left column and the title-to-progress block (y 24..110)
                 x, y = (26 + 110) // 2, (24 + 110) // 2
@@ -1199,6 +1200,10 @@ class TestLevelBonus(unittest.TestCase):
                         text, size = re.sub("<[^>]+>", "", inner), px.get(y, 13)
                         if y == pet.DECAY_Y + 19:
                             room = (pet.DECAY_WIDTH - 28) // 2  # label and status can each use half
+                        elif y == pet.LINES_Y + 19:
+                            room = 160 if 'text-anchor="end"' not in attrs else pet.DECAY_WIDTH - 20 - 170
+                        elif y == pet.LINES_Y + 35:
+                            room = 360 if 'text-anchor="end"' not in attrs else 195
                         else:
                             room = (x + pet.TILE_W - 20 if x in tiles else 614 if x in (26, 440) else 618) - x
                     text = text.replace("&#x27;", "'").replace("&amp;", "&")
@@ -1585,6 +1590,270 @@ class TestPetDecay(unittest.TestCase):
         self.assertGreater(saved["xp"], seed["xp"])
         self.assertEqual(saved["decay"], 0)
         self.assertEqual(saved["active_day"], day10)
+
+
+class TestPetCodeLines(unittest.TestCase):
+    """Code lines bonus: 1 + (added + removed) / 1,000,000 across all push-accessible repos and branches."""
+
+    DAY = 86400
+
+    def test_lines_bonus_formula_formatting_and_xp_scaling(self):
+        cases = [
+            ([0, 0], "×1.000"),
+            ([1_000, 0], "×1.001"),
+            ([500_000, 500_000], "×2.000"),
+            ([6_520_490, 2_179_800], "×9.700"),
+            ([8_999_499, 0], "×9.999"),
+            ([8_999_500, 0], "×10.00"),
+            ([8_000_000, 7_000_000], "×16.00"),
+            ([10_000_000, 9_000_000], "×20.00"),
+            ([1_000_000, 10_000_000], "×12.00"),
+            ([998_995_000, 0], "×1,000"),
+            ([999_000_000, 0], "×1,000"),
+            ([999_998_500_000, 0], "×1 Million"),
+            ([10**9, 0], "×1,001"),
+            ([10**15, 0], "×1 Billion"),
+            ([10**21, 0], "×1 Quadrillion"),
+            ([999 * 10**3009, 0], "×999 Millillion"),
+        ]
+        for lines, expected in cases:
+            with self.subTest(lines=lines):
+                self.assertEqual(pet.lines_bonus_text(lines), expected)
+        # XP scales linearly with lines_bonus_num, while dormant (×0.0) STILL pays strictly 0 XP
+        counts = (2647, 70, 30, 64, 21, 2)
+        mult = pet.multiplier(46.18, counts)
+        base_gain = pet.gain(10, mult, 500, decay_pct=-2, lines=[0, 0])
+        big_gain = pet.gain(10, mult, 500, decay_pct=-2, lines=[6_520_490, 2_179_800])
+        self.assertAlmostEqual(big_gain / base_gain, 9.70029, delta=0.002)
+        self.assertEqual(pet.gain(10, mult, 500, decay_pct=pet.DECAY_MAX, lines=[10**18, 10**18]), 0)
+        # apply() scales XP and mentions code lines in the reply
+        day0 = 20_000 * self.DAY
+        who = stats("B+", 46.18, counts)
+        s0 = dict(new_pet(), xp=2_500_000, lines=[0, 0])
+        s1 = dict(new_pet(), xp=2_500_000, lines=[6_520_490, 2_179_800])
+        r0 = pet.apply(s0, "alice", "feed", day0, who)
+        r1 = pet.apply(s1, "alice", "feed", day0, who)
+        self.assertNotIn("Code lines", r0)
+        self.assertIn("Code lines (8.7 Million changed) add ×9.700 on top.", r1)
+        self.assertAlmostEqual((s1["xp"] - 2_500_000) / (s0["xp"] - 2_500_000), 9.70029, delta=0.002)
+        # board() exposes lines_bonus and scales feed/play ranges
+        b0 = pet.board("B+", 46.18, counts, 2_500_000, decay_pct=-2, lines=[0, 0])
+        b1 = pet.board("B+", 46.18, counts, 2_500_000, decay_pct=-2, lines=[6_520_490, 2_179_800])
+        self.assertEqual(b0["lines_bonus"], "×1.000")
+        self.assertEqual(b1["lines_bonus"], "×9.700")
+        self.assertEqual(b0["multiplier"], b1["multiplier"])
+        low0 = int(re.sub(r"\D", "", b0["feed"].split(" to ")[0]))
+        low1 = int(re.sub(r"\D", "", b1["feed"].split(" to ")[0]))
+        self.assertAlmostEqual(low1 / low0, 9.70029, delta=0.002)
+
+    def test_lines_meter_geometry_diff_bar_and_wcag_contrast(self):
+        track = pet.DECAY_WIDTH - 20
+        for lines, expected_add_w, expected_del_w in (
+            ([0, 0], None, None),
+            ([1, 0], track, 0),
+            ([0, 500], 0, track),
+            ([500, 500], round(track / 2), track - round(track / 2)),
+            ([10**12, 1], track - 2, 2),  # tiny minority still gets a visible 2px sliver
+            ([1, 10**12], 2, track - 2),
+            ([10**1000, 3 * 10**1000], round(track / 4), track - round(track / 4)),  # exact int ratio, no float overflow
+        ):
+            with self.subTest(lines=lines):
+                svg = pet.render(dict(new_pet(), xp=2_500_000, owner="wikiepeidia", rank="B+", score=46.18, lines=lines), 0)
+                root = ET.fromstring(svg)
+                self.assertIn("Code lines", svg)
+                self.assertIn(f"{pet.lines_bonus_text(lines)} · Code bonus", svg)
+                bar_group = next((el for el in root.iter() if el.get("class") == "lines-bar"), None)
+                if expected_add_w is None:
+                    self.assertIsNone(bar_group)
+                    self.assertIn("No code lines counted yet", svg)
+                else:
+                    self.assertIsNotNone(bar_group)
+                    rects = {r.get("class"): int(r.get("width")) for r in bar_group}
+                    self.assertEqual(rects.get("diff-add", 0), expected_add_w)
+                    self.assertEqual(rects.get("diff-del", 0), expected_del_w)
+                    self.assertEqual(sum(rects.values()), track)
+
+        def contrast(a, b):
+            def lum(c):
+                rgb = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+                rgb = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
+                return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+            hi, lo = sorted((lum(a), lum(b)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+
+        light_css, dark_css = pet.STYLE.split("@media (prefers-color-scheme: dark)")
+        for cls in ("lines-accent", "diff-add", "diff-del"):
+            light_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", light_css)[1]
+            dark_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", dark_css)[1]
+            self.assertGreaterEqual(contrast(light_fg, "#f6f8fa"), 4.5, cls)
+            self.assertGreaterEqual(contrast(dark_fg, "#161b22"), 4.5, cls)
+
+    def test_fetch_code_lines_all_repos_branches_dedup_privacy_and_incremental_cache(self):
+        # Includes public, private, collaborator, org repos (ignores READ-only), multi-branch pagination,
+        # shared commits across branches & forks, and merge-interleaved commits on incremental updates.
+        history = {
+            ("wikiepeidia/pub", "tip-pub-main"): [{"oid": "c1", "additions": 100, "deletions": 20}, {"oid": "c0", "additions": 50, "deletions": 10}],
+            ("wikiepeidia/pub", "tip-pub-feat"): [{"oid": "c2", "additions": 40, "deletions": 5}, {"oid": "c0", "additions": 50, "deletions": 10}],
+            ("wikiepeidia/secret-private", "tip-priv-main"): [{"oid": "p1", "additions": 300, "deletions": 70}],
+            ("my-org/org-push", "tip-org-main"): [{"oid": "o1", "additions": 200, "deletions": 30}, {"oid": "c1", "additions": 100, "deletions": 20}],
+        }
+        pub_tip = "tip-pub-main"
+        hist_calls = []
+
+        def fake_gql(query, *variables):
+            args = dict(v.split("=", 1) for v in variables)
+            if "affiliations:[OWNER" in query:
+                return {"viewer": {
+                    "login": "wikiepeidia", "id": "VID_1",
+                    "repositories": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [
+                        {"nameWithOwner": "wikiepeidia/pub", "viewerPermission": "ADMIN", "stargazerCount": 5,
+                         "refs": {"pageInfo": {"hasNextPage": True, "endCursor": "ref-p2"},
+                                  "nodes": [{"name": "main", "target": {"oid": pub_tip}}]}},
+                        {"nameWithOwner": "wikiepeidia/secret-private", "viewerPermission": "ADMIN", "stargazerCount": 2,
+                         "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                  "nodes": [{"name": "secret-branch", "target": {"oid": "tip-priv-main"}}]}},
+                    ]},
+                }}
+            if "organizations(first:20" in query:
+                return {"viewer": {
+                    "organizations": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [{"repositories": {"nodes": [
+                        {"nameWithOwner": "my-org/org-push", "viewerPermission": "WRITE", "stargazerCount": 4,
+                         "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                  "nodes": [{"name": "main", "target": {"oid": "tip-org-main"}}]}},
+                        {"nameWithOwner": "my-org/org-readonly", "viewerPermission": "READ", "stargazerCount": 99,
+                         "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                  "nodes": [{"name": "main", "target": {"oid": "tip-ro"}}]}},
+                    ]}}]},
+                }}
+            if "refs(refPrefix:" in query:
+                return {"repository": {"refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                                "nodes": [{"name": "feat", "target": {"oid": "tip-pub-feat"}}]}}}
+            repo_key = (f"{args['owner']}/{args['name']}", args["oid"])
+            hist_calls.append(repo_key)
+            return {"repository": {"object": {"history": {
+                "pageInfo": {"hasNextPage": False, "endCursor": None},
+                "nodes": history[repo_key],
+            }}}}
+
+        lines1, cache1 = pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql)
+        # Unique commits: c0(50,10) + c1(100,20) + c2(40,5) + p1(300,70) + o1(200,30) = (690, 135)
+        self.assertEqual(lines1, [690, 135])
+        # Stars across push-accessible repos only (5 pub + 2 private + 4 org-push = 11; 99 READ-only ignored)
+        self.assertEqual(cache1["stars"], 11)
+        self.assertEqual(len(cache1["oids"]), 5)
+        # Privacy: no private repo name, branch name, or raw commit SHA may appear in the published cache
+        dumped = json.dumps(cache1)
+        for secret in ("secret-private", "secret-branch", "tip-priv-main", "p1", "my-org/org-push"):
+            self.assertNotIn(secret, dumped)
+
+        # Incremental run with no branch changes makes ZERO history calls
+        hist_calls.clear()
+        lines2, cache2 = pet.fetch_code_lines("wikiepeidia", cache1, graphql=fake_gql)
+        self.assertEqual(lines2, [690, 135])
+        self.assertEqual(hist_calls, [])
+
+        # Merge push on wikiepeidia/pub:main interleaves an older commit behind known c1 -> must still be counted!
+        pub_tip = "tip-pub-merged"
+        history[("wikiepeidia/pub", "tip-pub-merged")] = [
+            {"oid": "m1", "additions": 10, "deletions": 2},
+            {"oid": "c1", "additions": 100, "deletions": 20},  # already seen!
+            {"oid": "old-branch-commit", "additions": 25, "deletions": 3},  # interleaved older commit!
+            {"oid": "c0", "additions": 50, "deletions": 10},
+        ]
+        lines3, _ = pet.fetch_code_lines("wikiepeidia", cache2, graphql=fake_gql)
+        self.assertEqual(lines3, [725, 140])
+        self.assertEqual(hist_calls, [("wikiepeidia/pub", "tip-pub-merged")])
+
+        # Token belonging to a different user safely aborts and returns None
+        wrong_viewer = lambda q, *v: {"viewer": {"login": "other-bot", "id": "X"}}  # noqa: E731
+        self.assertIsNone(pet.fetch_code_lines("wikiepeidia", cache2, graphql=wrong_viewer))
+
+    def test_main_updates_lines_monotonically_and_preserves_cache_on_api_failure(self):
+        day0 = 20_000 * self.DAY
+        same_stats = lambda login, full=True: ("B+", 46.18, [2647, 70, 30, 64, 21, 2], "full")  # noqa: E731
+        saved_state = dict(new_pet(), xp=2_500_000, owner="wikiepeidia", rank="B+", score=46.18,
+                           seen=[2647, 70, 30, 64, 21, 2], decay=0, active_day=day0 // self.DAY,
+                           lines=[500_000, 100_000])
+        saved_cache = {"version": 1, "owner": "wikiepeidia", "added": 500_000, "removed": 100_000, "tips": {"a": "b"}, "oids": ["x"]}
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                def fake_git(cmd, **kw):
+                    out = pet.subprocess.CompletedProcess(cmd, 0, b"", b"")
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
+                        out.stdout = json.dumps(saved_state).encode()
+                    elif cmd[:2] == ["git", "show"] and cmd[2].endswith("pet-lines-cache.json"):
+                        out.stdout = json.dumps(saved_cache).encode()
+                    else:
+                        out.returncode = 1
+                    return out
+
+                # 1) Smaller returned lines (e.g. deleted branch) never shrink state["lines"]
+                with patch.object(pet.subprocess, "run", side_effect=fake_git):
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0,
+                             lines=lambda owner, cache: ([400_000, 200_000], dict(saved_cache, added=400_000, removed=200_000)))
+                    st1 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual(st1["lines"], [500_000, 200_000])
+                    self.assertEqual(st1["board"]["lines_bonus"], "×1.700")
+                    self.assertTrue(Path("images/pet-lines-cache.json").exists())
+
+                # 2) Transient API failure (lines returns None) preserves existing cache on disk
+                Path("images/pet-lines-cache.json").unlink()
+                with patch.object(pet.subprocess, "run", side_effect=fake_git):
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0, lines=lambda owner, cache: None)
+                    st2 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    cache2 = json.loads(Path("images/pet-lines-cache.json").read_text(encoding="utf8"))
+                    self.assertEqual(st2["lines"], [500_000, 100_000])
+                    self.assertEqual(cache2, saved_cache)
+
+                # 3) Pushing new lines on a non-default branch (no public commit count delta) advances Pet Boost;
+                #    whereas an initial 0 -> 8.7M cold backfill after idle days does NOT falsely credit today.
+                prev_day_state = dict(saved_state, decay=0, active_day=day0 // self.DAY - 1, lines=[8_000_000, 7_000_000])
+                def fake_git_branch(cmd, **kw):
+                    out = pet.subprocess.CompletedProcess(cmd, 0, b"", b"")
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
+                        out.stdout = json.dumps(prev_day_state).encode()
+                    else:
+                        out.returncode = 1
+                    return out
+                with patch.object(pet.subprocess, "run", side_effect=fake_git_branch):
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0,
+                             lines=lambda owner, cache: ([10_000_000, 9_000_000], saved_cache))
+                    st3 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual(st3["lines"], [10_000_000, 9_000_000])
+                    self.assertEqual(st3["board"]["lines_bonus"], "×20.00")
+                    self.assertEqual(st3["decay"], -1)
+                    self.assertEqual(st3["active_day"], day0 // self.DAY)
+
+                idle_backfill_state = dict(saved_state, decay=0, active_day=day0 // self.DAY - 4, lines=[0, 0])
+                def fake_git_backfill(cmd, **kw):
+                    out = pet.subprocess.CompletedProcess(cmd, 0, b"", b"")
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
+                        out.stdout = json.dumps(idle_backfill_state).encode()
+                    else:
+                        out.returncode = 1
+                    return out
+                with patch.object(pet.subprocess, "run", side_effect=fake_git_backfill):
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0,
+                             lines=lambda owner, cache: ([8_000_000, 7_000_000], saved_cache))
+                    st4 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual(st4["board"]["lines_bonus"], "×16.00")
+                    self.assertEqual(st4["board"]["decay"], "×0.7")  # still decayed 3 idle days, backfill didn't cheat
+                    self.assertEqual(st4["active_day"], day0 // self.DAY - 4)
+
+                # 4) All-branch commits (len(oids)) and all-push-repo stars (cache["stars"]) feed the Pet's XP & seen
+                rich_cache = dict(saved_cache, stars=27, oids=[f"h{i}" for i in range(3214)])
+                with patch.object(pet.subprocess, "run", side_effect=fake_git):
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0,
+                             lines=lambda owner, cache: ([6_551_230, 2_203_624], rich_cache))
+                    st5 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual(st5["seen"][0], 3214)
+                    self.assertEqual(st5["seen"][4], 27)
+                    self.assertGreater(st5["xp"], saved_state["xp"])
+                    self.assertAlmostEqual(st5["score"], pa.rank_score(3214, 70, 30, 64, 27, 2))
+            finally:
+                os.chdir(cwd)
 
 
 if __name__ == "__main__":
