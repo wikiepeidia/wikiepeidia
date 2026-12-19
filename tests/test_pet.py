@@ -1288,17 +1288,24 @@ class TestPetDecay(unittest.TestCase):
         self.assertIn("×1.2", r3)
         self.assertEqual(state["decay"], -2)
 
-        for boost, tone, status in (
-            (1, "boost-1", "×1.1 · Boost"),
-            (5, "boost-1", "×1.5 · Boost"),
-            (10, "boost-2", "×2.0 · Boost"),
-            (40, "boost-3", "×5.0 · Boost"),
-            (90, "boost-4", "×10.0 · Boost"),
-            (990, "boost-5", "×100.0 · Boost"),
-            (10**15, "boost-6", "×100 Trillion · Boost"),
-            (10**16, "boost-6", "×1 Quadrillion · Boost"),
-            (999 * 10**304, "boost-6", "×999 Centillion · Boost"),
-            (999 * 10**3004, "boost-6", "×999 Millillion · Boost"),
+        for boost, tone, status, expect_fx in (
+            (1, "boost-1", "×1.1 · Boost", ()),
+            (6, "boost-1", "×1.6 · Boost", ()),
+            (7, "boost-2", "×1.7 · 1w Streak", ()),
+            (14, "boost-3", "×2.4 · 2w Streak", ()),
+            (30, "boost-4", "×4.0 · Habit", ("boost-grad",)),
+            (50, "boost-5", "×6.0 · Unstoppable", ("boost-grad",)),
+            (69, "boost-6", "×7.9 · Nice", ("boost-grad", 'class="gloss"')),
+            (100, "boost-7", "×11.0 · Century", ("boost-grad", "boost-shine")),
+            (200, "boost-8", "×21.0 · Inferno", ("boost-grad", "boost-shine")),
+            (365, "boost-9", "×37.5 · Orbit", ("boost-grad", "boost-shine", "boost-glow")),
+            (1_000, "boost-10", "×101.0 · Touch grass", ("boost-rain", "move rain")),
+            (10_000, "boost-11", "×1,001.0 · Legend", ("boost-rain", "boost-shine", "boost-glow")),
+            (10**7 - 10, "boost-12", "×1 Million · Cosmic", ("boost-rain", "boost-glow", "move pulse")),
+            (10**15, "boost-12", "×100 Trillion · Cosmic", ("boost-rain", "move pulse")),
+            (10**16, "boost-12", "×1 Quadrillion · Cosmic", ("boost-rain", "move pulse")),
+            (999 * 10**304, "boost-12", "×999 Centillion · Cosmic", ("boost-rain", "move pulse")),
+            (999 * 10**3004, "boost-12", "×999 Millillion · Cosmic", ("boost-rain", "move pulse")),
         ):
             with self.subTest(boost=boost):
                 svg = pet.render(dict(state, decay=-boost, active_day=day0 // self.DAY), day0)
@@ -1307,10 +1314,13 @@ class TestPetDecay(unittest.TestCase):
                 self.assertNotIn("% boost", svg)
                 self.assertIn(f'class="decay-fill {tone}"', svg)
                 self.assertIn(status, svg)
+                for marker in expect_fx:
+                    self.assertIn(marker, svg)
                 # Every boost stage past ×1.0 renders a full-width bar
-                strip, _, _, track, fill = map(ET.fromstring, pet.decay_meter(-boost))
+                els = list(map(ET.fromstring, pet.decay_meter(-boost)))
+                track = next(el for el in els if el.get("class") == "track")
+                fill = next(el for el in els if el.get("class") == f"decay-fill {tone}")
                 self.assertEqual(fill.get("width"), track.get("width"))
-                self.assertEqual(fill.get("class"), f"decay-fill {tone}")
 
     def test_infinite_quadrillion_day_boost_scales_xp_and_serializes(self):
         day0 = 20_000 * self.DAY
@@ -1519,13 +1529,15 @@ class TestPetDecay(unittest.TestCase):
             self.assertAlmostEqual(int(fill.get("width")), width * (pet.DECAY_MAX - decay) / pet.DECAY_MAX, delta=0.5)
 
     def test_decay_meter_renders_all_states_and_passes_wcag_contrast(self):
+        import colorsys
         day0 = 20_000 * self.DAY
         cases = [
-            (0, "decay-ok", "×1.0 · Full XP"),
-            (1, "decay-warn", "×0.9 · 1 day to ×1.0"),
-            (3, "decay-warn", "×0.7 · 3 days to ×1.0"),
-            (5, "decay-bad", "×0.5 · 5 days to ×1.0"),
-            (10, "decay-bad", "×0.0 · Dormant (feed to reopen)"),
+            (0, "decay-0", "×1.0 · Full XP"),
+            (1, "decay-1", "×0.9 · 1 day to ×1.0"),
+            (3, "decay-3", "×0.7 · 3 days to ×1.0"),
+            (5, "decay-5", "×0.5 · 5 days to ×1.0"),
+            (8, "decay-8", "×0.2 · 8 days to ×1.0"),
+            (10, "decay-10", "×0.0 · Dormant (feed to reopen)"),
         ]
         for idle_days, tone, text in cases:
             with self.subTest(idle_days=idle_days):
@@ -1546,12 +1558,23 @@ class TestPetDecay(unittest.TestCase):
             hi, lo = sorted((lum(a), lum(b)), reverse=True)
             return (hi + 0.05) / (lo + 0.05)
 
+        def red_distance(hex_color):
+            # Hue distance from pure red (0 deg) wrapped around 360: green (~130) -> amber (~35) -> red (~0).
+            h = colorsys.rgb_to_hsv(*(int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)))[0] * 360
+            return h if h <= 180 else h - 360
+
         light_css, dark_css = pet.STYLE.split("@media (prefers-color-scheme: dark)")
-        for cls in ("decay-ok", "decay-warn", "decay-bad", "boost-1", "boost-2", "boost-3", "boost-4", "boost-5", "boost-6"):
+        decay_classes = [f"decay-{i}" for i in range(pet.DECAY_MAX + 1)]
+        boost_classes = [f"boost-{i}" for i in range(1, len(pet.BOOST_MILESTONES) + 1)]
+        for cls in (*decay_classes, *boost_classes):
             light_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", light_css)[1]
             dark_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", dark_css)[1]
             self.assertGreaterEqual(contrast(light_fg, "#f6f8fa"), 4.5, cls)
             self.assertGreaterEqual(contrast(dark_fg, "#161b22"), 4.5, cls)
+        # Decay hues march smoothly from green (0) toward pure red (10) in both light and dark mode
+        for mode, css in (("light", light_css), ("dark", dark_css)):
+            hues = [red_distance(re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", css)[1]) for cls in decay_classes]
+            self.assertEqual(hues, sorted(hues, reverse=True), f"{mode} decay hues must step smoothly toward red: {hues}")
 
     def test_same_day_late_commit_does_not_falsely_credit_next_utc_day(self):
         day10 = 20_000
