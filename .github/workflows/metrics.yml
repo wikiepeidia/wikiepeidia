@@ -7,7 +7,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/metrics.yml, .github/scripts/profile_activity.py, .github/scripts/repository_stats.py, .github/scripts/wakatime_archive.py, .github/scripts/infinite_number.py]
+    paths: [.github/workflows/metrics.yml, .github/scripts/profile_activity.py, .github/scripts/rank_card.py,
+            .github/scripts/streak-copy.json, .github/scripts/wakatime_card.py, .github/scripts/wakatime_archive.py,
+            .github/scripts/repository_stats.py, .github/scripts/infinite_number.py]
 
 concurrency:
   group: profile-metrics

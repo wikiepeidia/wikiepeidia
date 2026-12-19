@@ -1,0 +1,392 @@
+"""SVG card rendering for the README pet (shared between CI and the Pyodide browser preview)."""
+
+import base64
+import json
+import math
+import sys
+from contextvars import ContextVar
+from functools import wraps
+from html import escape
+from pathlib import Path
+
+import infinite_number
+import profile_activity as pa
+
+
+class _Proxy:
+    def __init__(self, mapping):
+        self._m = mapping
+
+    def __getattr__(self, name):
+        return self._m[name]
+
+
+_CURRENT = ContextVar("_pet_card_pet", default=None)
+
+
+def _pet():
+    ns = _CURRENT.get()
+    if ns is not None:
+        return ns
+    mod = sys.modules.get("pet")
+    if mod is not None:
+        return mod
+    import pet
+    return pet
+
+
+def _bind_fn(fn, proxy):
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        token = _CURRENT.set(proxy)
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _CURRENT.reset(token)
+    return wrapped
+
+
+def bind_exports(namespace, names):
+    proxy = _Proxy(namespace)
+    g = globals()
+    for name in names:
+        val = g[name]
+        namespace[name] = _bind_fn(val, proxy) if callable(val) else val
+
+
+# The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
+BAR_FX = {"gradient": 3, "gloss": 10, "shimmer": 100, "glow": 10**4, "pulse": 10**7, "rainbow": 10**12}
+RAINBOW = ("#ef4444", "#f59e0b", "#eab308", "#22c55e", "#06b6d4", "#6366f1", "#d946ef", "#ef4444")
+
+
+def grade_class(grade):
+    """CSS class for a README grade: "B+" -> "rank-Bp". None (unknown) gets no colour."""
+    return "rank-" + grade.replace("+", "p").replace("-", "m") if grade in pa.RANK_THEMES else ""
+
+
+# Logins take their own rank's colour, the same shades the README rank card uses for text (contrast-tested there):
+# the light-theme badge colour on white, the dark-theme accent on the dark card. B is Emerald, so B is green.
+RANK_CSS = ("".join(f".{grade_class(g)} {{ fill: {theme[2]}; font-weight: 600 }} " for g, theme in pa.RANK_THEMES.items()) +
+            "@media (prefers-color-scheme: dark) { " +
+            "".join(f".{grade_class(g)} {{ fill: {theme[1]} }} " for g, theme in pa.RANK_THEMES.items()) + "}")
+STYLE = """
+text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
+.surface { fill: #ffffff; stroke: #d1d9e0 }
+.name { font-weight: 700; font-size: 18px }
+.head { font-weight: 700; font-size: 14px }
+.muted { fill: #59636e; font-size: 13px }
+.owner { fill: #0969da; font-weight: 600 }
+.who { font-size: 12px }
+.pet { font-size: 64px }
+.pet-grade { font-size: 28px }
+.pet-star { font-size: 18px; fill: #f59e0b }
+.track { fill: #d1d9e0 }
+.decay-strip, .lines-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
+.decay-ok { fill: #1a7f37 }
+.decay-warn { fill: #8a5700 }
+.decay-bad { fill: #cf222e }
+.boost-1 { fill: #0550ae }
+.boost-2 { fill: #6639ba }
+.boost-3 { fill: #a40e68 }
+.boost-4 { fill: #9a3412 }
+.boost-5 { fill: #0f766e }
+.boost-6 { fill: #4338ca }
+.decay-status, .lines-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
+.lines-accent { fill: #0f766e }
+.lines-diff, .lines-total { font-size: 12px; font-variant-numeric: tabular-nums }
+.diff-add { fill: #1a7f37 }
+.diff-del { fill: #cf222e }
+.key { fill: #59636e; font-size: 11px }
+.value { font-weight: 600; font-size: 16px }
+.spark { font-size: 12px }
+.move { animation: 3s linear infinite }
+.rain { animation-name: rain; animation-duration: 6s }
+.shine { animation-name: sweep; animation-timing-function: ease-in-out }
+.spark { animation-name: twinkle; animation-duration: 1.6s }
+.pulse { animation-name: twinkle; animation-duration: 2.4s; animation-timing-function: ease-in-out }
+@keyframes rain { to { transform: translateX(-300px) } }
+@keyframes sweep { 70%, 100% { transform: translateX(420px) } }
+@keyframes twinkle { 50% { opacity: .15 } }
+@media (prefers-reduced-motion: reduce) { .move { animation: none } }
+@media (prefers-color-scheme: dark) {
+  text { fill: #e6edf3 }
+  .surface { fill: #0d1117; stroke: #30363d }
+  .muted { fill: #9198a1 }
+  .owner { fill: #4493f8 }
+  .track { fill: #30363d }
+  .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
+  .decay-ok { fill: #3fb950 }
+  .decay-warn { fill: #e3b341 }
+  .decay-bad { fill: #ff7b72 }
+  .boost-1 { fill: #58a6ff }
+  .boost-2 { fill: #bc8cff }
+  .boost-3 { fill: #ff7eb6 }
+  .boost-4 { fill: #fbbf24 }
+  .boost-5 { fill: #2dd4bf }
+  .boost-6 { fill: #67e8f9 }
+  .lines-accent { fill: #2dd4bf }
+  .diff-add { fill: #3fb950 }
+  .diff-del { fill: #ff7b72 }
+  .key { fill: #9198a1 }
+}
+"""
+
+PET_X, PET_Y = 68, 67  # centre of the pet
+TILES_X, TILES_Y, TILE_W, TILE_GAP = 26, 126, 111, 8  # five stat tiles across the card, under the pet
+DECAY_Y = TILES_Y + 46 + TILE_GAP
+DECAY_WIDTH = 5 * TILE_W + 4 * TILE_GAP
+LINES_Y = DECAY_Y + 45 + TILE_GAP
+LINES_H = 58
+GROWS_Y = LINES_Y + LINES_H + 20  # 20px below the code-lines strip
+VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the rows follow 20px below
+
+
+def line(x, y, text, cls="", width=490, px=13, lead="", lead_cls=""):
+    """One line of text, squeezed only if it won't fit; `lead` goes in front in the highlight colour."""
+    fit = pa._fit_width(lead + text, px, width)
+    fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
+    lead = f'<tspan class="{" ".join(filter(None, ("owner", lead_cls)))}">{escape(lead)}</tspan>' if lead else ""
+    return f'<text class="{cls}" x="{x}" y="{y}"{fit}>{lead}{escape(text)}</text>'
+
+
+def short(text, px=12, width=84):  # a little under the 100px left in a cell: real glyphs run wider than the estimate
+    while pa._fit_width(text, px, width):
+        text = text[:-2] + "…"
+    return text
+
+
+def icon(name):
+    """A stage's icon as a data: URI, because an SVG inside an <img> can't load other files. None if it has none."""
+    p = _pet()
+    here, source = Path(__file__).parent, p.ICONS.get(name, "rank:")
+    if source.startswith(("rank:", "data:")):  # build_site.py already packed them for the rank page, which has no images/
+        return source if source.startswith("data:") else None
+    try:
+        if source.startswith("devicon:"):
+            kind, data = "svg+xml", json.loads((here / "devicons.json").read_text(encoding="utf8"))[source[8:]].encode()
+        else:
+            kind, data = "png" if source.endswith(".png") else "svg+xml", (here.parents[1] / "images" / source).read_bytes()
+    except (OSError, KeyError):
+        return None  # the emoji will do
+    return f"data:image/{kind};base64,{base64.b64encode(data).decode()}"
+
+
+def rank_ring(grade):
+    """The README's grade as a pet: its letter inside a ring of all nine, lit up to that one. S★ lights and pulses them all."""
+    ladder, r = list(pa.RANK_THEMES), 34
+    point = lambda turn: f"{PET_X + r * math.sin(math.tau * turn):.1f} {PET_Y - r * math.cos(math.tau * turn):.1f}"  # noqa: E731
+    top = ladder.index(grade[0] if "★" in grade else grade)
+    arcs = [f'<path d="M{point(i / 9 + .012)} A{r} {r} 0 0 1 {point((i + 1) / 9 - .012)}" fill="none" stroke="{pa.RANK_THEMES[g][3]}" '
+            f'stroke-width="{9 if i == top else 6}"{" opacity=\".2\"" if i > top else ""}/>' for i, g in enumerate(ladder)]
+    star = [f'<text class="pet-star" x="{PET_X}" y="{PET_Y + 23}" text-anchor="middle">★</text>'] if "★" in grade else []
+    glow = [f'<g class="move pulse" filter="url(#glow)">{"".join(arcs)}</g>'] if star else []
+    return [*glow, *arcs, f'<text class="pet-grade {grade_class(ladder[top])}" x="{PET_X}" y="{PET_Y + (5 if star else 10)}" '
+            f'text-anchor="middle">{ladder[top]}</text>', *star]
+
+
+def portrait(emoji, name):
+    """What the pet looks like: its rank ring, its icon or its emoji."""
+    p = _pet()
+    if p.ICONS.get(name, "").startswith("rank:"):
+        return rank_ring(p.ICONS[name][5:])
+    if picture := icon(name):
+        return [f'<image class="pet" x="{PET_X - 34}" y="{PET_Y - 34}" width="68" height="68" href="{picture}"/>']
+    return [f'<text class="pet" x="{PET_X}" y="{PET_Y}" text-anchor="middle" dominant-baseline="central">{emoji}</text>']
+
+
+def meter(lv, done, glow):
+    """The XP bar. A Bug gets a flat bar in its colour; each stage up unlocks a gradient toward the next stage's
+    colour, then a gloss, a shimmer, a glow, a pulsing glow, and finally a scrolling rainbow with sparkles. Hunger dims it all."""
+    p = _pet()
+    idx = sum(1 for s in p.STAGES if s[0] <= lv) - 1
+    fx = {effect for effect, at in p.BAR_FX.items() if lv >= at}
+    start = p.LOOKS[p.STAGES[idx][2]][0]
+    end = p.LOOKS[p.STAGES[min(idx + 1, len(p.STAGES) - 1)][2]][0] if "gradient" in fx else start
+    colours = p.RAINBOW if "rainbow" in fx else (start, end)
+    stops = "".join(f'<stop offset="{i / (len(colours) - 1):.3g}" stop-color="{c}"/>' for i, c in enumerate(colours))
+    width = round(300 * done)
+    bar = f'x="128" y="76" width="{width}" height="10" rx="5"'
+    out = [
+        "<defs>",
+        f'<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" '
+        f'spreadMethod="repeat">{stops}</linearGradient>',
+        '<linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+        '<stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>'
+        "</linearGradient>",
+        f"<clipPath id=\"fill\"><rect {bar}/></clipPath>",
+        '<filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>',
+        "</defs>",
+        '<rect class="track" x="128" y="76" width="300" height="10" rx="5"/>',
+        f'<g class="meter" opacity="{glow}">',
+    ]
+    if "glow" in fx:
+        out.append(f'<rect{' class="move pulse"' if "pulse" in fx else ""} {bar} fill="url(#grow)" filter="url(#glow)"/>')
+    out.append(f'<rect class="bar" {bar} fill="url(#grow)"/>')
+    # The moving layers sit in a clipped group: a clip on the moving rect itself would slide along with it
+    layers = []
+    if "rainbow" in fx:
+        layers.append('<rect class="move rain" x="128" y="76" width="600" height="10" fill="url(#grow)"/>')
+    if "gloss" in fx:
+        layers.append(f'<rect class="gloss" x="128" y="77" width="{width}" height="3" fill="#fff" fill-opacity=".35"/>')
+    if "shimmer" in fx:
+        layers.append('<rect class="move shine" x="68" y="76" width="60" height="10" fill="url(#shine)"/>')
+    if layers:
+        out += ['<g clip-path="url(#fill)">', *layers, "</g>"]
+    if "rainbow" in fx and width >= 30:
+        out += [f'<text class="move spark" x="{128 + round(width * f) - 6}" y="86" style="animation-delay:-{d}s">✨</text>'
+                for f, d in ((.2, 0), (.5, .5), (.8, 1.1))]
+    return out + ["</g>"]
+
+
+def decay_meter(decay_pct):
+    """Horizontal activity bar showing Pet decay (×0.0..×1.0) and Pet boost (×1.1+ full bar with milestone colours)."""
+    p = _pet()
+    dec = p._clean_decay(decay_pct)
+    left = TILES_X + 10
+    track = DECAY_WIDTH - 20
+    if dec < 0:
+        boost = -dec
+        heading = "Pet boost"
+        tone = next(cls for milestone, cls in p.BOOST_MILESTONES if boost >= milestone)
+        bar_w = track
+        status = f"{p.decay_text(dec)} · Boost"
+    else:
+        heading = "Pet decay"
+        tone = "decay-ok" if dec == 0 else "decay-warn" if dec <= 3 else "decay-bad"
+        bar_w = round(track * (p.DECAY_MAX - dec) / p.DECAY_MAX)
+        if dec == 0:
+            status = "×1.0 · Full XP"
+        elif dec == p.DECAY_MAX:
+            status = "×0.0 · Dormant (feed to reopen)"
+        elif dec == 1:
+            status = f"{p.decay_text(dec)} · 1 day to ×1.0"
+        else:
+            status = f"{p.decay_text(dec)} · {dec} days to ×1.0"
+    fit = pa._fit_width(status, 14, track - 150)
+    fit_attr = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
+    return [
+        f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
+        line(left, DECAY_Y + 19, heading, "head", px=14),
+        f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end"{fit_attr}>{escape(status)}</text>',
+        f'<rect class="track" x="{left}" y="{DECAY_Y + 28}" width="{track}" height="8" rx="4"/>',
+        f'<rect class="decay-fill {tone}" x="{left}" y="{DECAY_Y + 28}" width="{bar_w}" height="8" rx="4"/>',
+    ]
+
+
+def lines_meter(lines):
+    """Horizontal code-lines bonus strip below Pet decay/boost: shows +added, −removed, total lines, bonus, and diff bar."""
+    p = _pet()
+    added, removed = p._clean_lines(lines)
+    total = added + removed
+    left = TILES_X + 10
+    track = DECAY_WIDTH - 20
+    exact = lambda value: infinite_number.format_readable(value, threshold=10**12)  # noqa: E731
+    status = f"{p.lines_bonus_text((added, removed))} · Code bonus"
+    status_fit = pa._fit_width(status, 14, track - 170)
+    status_attr = f' textLength="{status_fit}" lengthAdjust="spacingAndGlyphs"' if status_fit else ""
+    if total == 0:
+        diff_el = f'<text class="muted lines-diff" x="{left}" y="{LINES_Y + 35}">No code lines counted yet</text>'
+    else:
+        add_txt, del_txt = f"+{exact(added)} added", f"−{exact(removed)} removed"
+        diff_fit = pa._fit_width(f"{add_txt} · {del_txt}", 12, 360)
+        diff_attr = f' textLength="{diff_fit}" lengthAdjust="spacingAndGlyphs"' if diff_fit else ""
+        diff_el = (f'<text class="muted lines-diff" x="{left}" y="{LINES_Y + 35}"{diff_attr}>'
+                   f'<tspan class="diff-add">{escape(add_txt)}</tspan> · '
+                   f'<tspan class="diff-del">{escape(del_txt)}</tspan></text>')
+    total_txt = "1 line" if total == 1 else f"{exact(total)} lines"
+    tot_fit = pa._fit_width(total_txt, 12, 195)
+    tot_attr = f' textLength="{tot_fit}" lengthAdjust="spacingAndGlyphs"' if tot_fit else ""
+    bar_y = LINES_Y + 43
+    bar_parts = [
+        f'<defs><clipPath id="lines-clip"><rect x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/></clipPath></defs>',
+        f'<rect class="track" x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/>',
+    ]
+    if total > 0:
+        if added == 0:
+            add_w, del_w = 0, track
+        elif removed == 0:
+            add_w, del_w = track, 0
+        else:
+            # Exact integer math so 10^1000+ line counts never trigger int->float OverflowError.
+            add_w = min(track - 2, max(2, (track * added + total // 2) // total))
+            del_w = track - add_w
+        segs = []
+        if add_w:
+            segs.append(f'<rect class="diff-add" x="{left}" y="{bar_y}" width="{add_w}" height="8"/>')
+        if del_w:
+            segs.append(f'<rect class="diff-del" x="{left + add_w}" y="{bar_y}" width="{del_w}" height="8"/>')
+        bar_parts.append(f'<g class="lines-bar" clip-path="url(#lines-clip)">{"".join(segs)}</g>')
+    return [
+        f'<rect class="lines-strip" x="{TILES_X + .5}" y="{LINES_Y + .5}" width="{DECAY_WIDTH - 1}" height="{LINES_H - 1}" rx="6"/>',
+        line(left, LINES_Y + 19, "Code lines", "head", width=160, px=14),
+        f'<text class="lines-status lines-accent" x="{left + track}" y="{LINES_Y + 19}" text-anchor="end"{status_attr}>{escape(status)}</text>',
+        diff_el,
+        f'<text class="muted lines-total" x="{left + track}" y="{LINES_Y + 35}" text-anchor="end"{tot_attr}>{escape(total_txt)}</text>',
+        *bar_parts,
+    ]
+
+
+def render(state, now, *, payout_decay=None):
+    p = _pet()
+    lv = p.level(state["xp"])
+    emoji, name = p.stage(lv)
+    low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
+    done = (state["xp"] - low) / (high - low)
+    feeling = p.mood(state, now)
+    tier = p.hunger(state, now)
+    # The rank preview shows the rate that paid for this feed, alongside the resulting XP.
+    dec = p.current_decay(state, now) if payout_decay is None else payout_decay
+    glow = (1, .85, .6, .4)[tier] if tier is not None else .6
+    owner = state.get("owner")
+    # The multiplier moves with every stat, not just the grade, so the card shows the number, not the rank
+    mult = p.times(p.multiplier(state["score"], state.get("seen", ()))) if owner else "×1.0"
+    grows = ("'s GitHub activity sets the multiplier; visitors bring their own rank" if owner
+             else "Grows when it's fed; visitors' rank and contributions multiply their XP")
+    # Last visitors in a 5-wide grid of 120px cells: emoji, then the login in its rank's colour, cut short with
+    # "…" if it won't fit. Visits saved before ranks were kept have none, except the owner's, whose rank we know.
+    def visitor(i, entry):
+        user, action, grade = entry[0], entry[1], entry[3] if len(entry) > 3 else None
+        grade = grade or (state.get("rank") if user == owner else None)
+        tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
+        return (f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{VISITORS_Y + 20 + 22 * (i // 5)}">'
+                f'{"🍖" if action == "feed" else "🎾"}<tspan x="{46 + 120 * (i % 5)}"{tint}>'
+                f'{escape(short("@" + user))}</tspan></text>')
+    visitors = [visitor(i, entry) for i, entry in enumerate(state["recent"][:p.RECENT])]
+    # Total XP (everything ever farmed) and level XP (progress inside this level, which is what the bar shows)
+    # are kept apart, so 1,846,901 / 1,849,000 can't read as "almost there" next to a 75% bar.
+    exact = lambda value: infinite_number.format_readable(value, threshold=10**12)  # noqa: E731
+    # Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "the next level"
+    target = "level " + p.number(lv + 1) if p.number(lv + 1) != p.number(lv) else "the next level"
+    stats = (("Total XP farmed", exact(state["xp"])), ("🍖 Fed", p.number(state["feeds"])),
+             ("🎾 Played", p.number(state["plays"])), ("XP multiplier", mult), ("Level bonus", p.bonus_text(lv)))
+    tiles = []
+    for i, (key, value) in enumerate(stats):
+        x = TILES_X + i * (TILE_W + TILE_GAP)
+        tiles += [f'<rect class="tile" x="{x + .5}" y="{TILES_Y + .5}" width="{TILE_W - 1}" height="45" rx="6"/>',
+                  line(x + 10, TILES_Y + 17, key, "key", width=TILE_W - 20, px=11),
+                  line(x + 10, TILES_Y + 37, value, "value", width=TILE_W - 20, px=16)]
+    # The card ends just under its last line: no visitor row, one row or two, never a blank strip
+    height = (VISITORS_Y + 20 + 22 * ((len(visitors) - 1) // 5) if visitors else VISITORS_Y) + 20
+    decay_note = f" Activity multiplier {p.decay_text(dec)}." if dec else ""
+    return "\n".join([
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
+        f"<title>README pet: {name}, level {escape(p.number(lv))}. {escape(feeling)}{decay_note}</title>",
+        f"<style>{p.STYLE}{p.RANK_CSS}</style>",
+        f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
+        # Centred on the title-to-progress block (y 24-110) and the 26-110 left column, whatever the glyph's width
+        *portrait(emoji, name),
+        line(128, 38, f"{name} · level {p.number(lv)}", "name", px=18),
+        line(128, 62, feeling, px=15),
+        *meter(lv, done, glow),
+        line(440, 86, f"{exact(high - state['xp'])} XP to {target}", "muted", width=174),
+        line(128, 106, f"Level {p.number(lv)} progress: {exact(state['xp'] - low)} / {exact(high - low)} XP", "muted", px=12),
+        *tiles,
+        *decay_meter(dec),
+        *lines_meter(state.get("lines")),
+        line(26, GROWS_Y, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
+        f'<rect class="track" x="26" y="{VISITORS_Y - 20}" width="588" height="1"/>',
+        line(26, VISITORS_Y, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
+             else "Nobody has visited yet. Open an issue titled pet: feed", "head", width=588, px=14),
+        *visitors,
+        "</svg>",
+    ]) + "\n"

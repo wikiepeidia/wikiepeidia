@@ -9,9 +9,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    # pet.py imports the rank card (and through it the WakaTime archive) and the number names
-    paths: [.github/workflows/pet.yml, .github/scripts/pet.py, .github/scripts/profile_activity.py,
-            .github/scripts/wakatime_archive.py, .github/scripts/infinite_number.py,
+    # pet.py imports its card renderer, CI code-lines scanner, rank math/themes, and number names
+    paths: [.github/workflows/pet.yml, .github/scripts/pet.py, .github/scripts/pet_card.py,
+            .github/scripts/pet_lines.py, .github/scripts/profile_activity.py, .github/scripts/rank_card.py,
+            .github/scripts/streak-copy.json, .github/scripts/infinite_number.py,
             .github/scripts/pet-stages.json, .github/scripts/devicons.json]
 
 # Runs for ordinary issues get a group of their own, so they never bump a queued pet run
