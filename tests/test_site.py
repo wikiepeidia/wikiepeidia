@@ -123,7 +123,7 @@ class TestPreview(unittest.TestCase):
             with self.subTest(gone=gone):
                 result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
                 self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts",
-                                                        "rank_part", "stats_part", "multiplier", "decay", "feed", "play"})  # no rank, no tier
+                                                        "rank_part", "stats_part", "multiplier", "decay", "lines_bonus", "feed", "play"})  # no rank, no tier
                 real = self.preview()
                 for part in ("rank_part", "stats_part", "multiplier"):  # an estimate that's never too high
                     estimate = re.fullmatch(r"at least ×([\d.,]+)", result[part])[1]
@@ -176,9 +176,14 @@ class TestPreview(unittest.TestCase):
         self.assertIn("×2.0 · Boost", res_boost["pet"])
         self.assertIn("×0.7 · 3 days to ×1.0", res_dec["pet"])
         self.assertIn("×0.0 · Dormant (feed to reopen)", res_dorm["pet"])
-        # Unknown rank still shows the exact pet decay rate (not "at least")
-        res_unknown = self.preview(counts=[None, *COUNTS[1:]], pet=json.dumps(decayed))
+        # Unknown rank still shows the exact pet decay rate and code-lines bonus (not "at least")
+        lined = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 4, "lines": [6_520_490, 2_179_800]}
+        res_unknown = self.preview(counts=[None, *COUNTS[1:]], pet=json.dumps(lined))
         self.assertEqual(res_unknown["decay"], "×0.7")
+        self.assertEqual(res_unknown["lines_bonus"], "×9.700")
+        self.assertIn("×9.700 · Code bonus", res_unknown["pet"])
+        self.assertIn("+6,520,490 added", res_unknown["pet"])
+        self.assertIn("−2,179,800 removed", res_unknown["pet"])
 
     @patch("preview.time.time", return_value=PET_NOW)
     def test_preview_meter_matches_board_across_daily_steps(self, _clock):
@@ -878,7 +883,8 @@ class TestPage(unittest.TestCase):
                 expect(page.locator("#who")).to_have_text("For example, @wikiepeidia right now")
                 expect(page.locator("#grade")).to_have_text("Rank B, Emerald")
                 board = pet.board("B", 50.0, COUNTS, self.github.xp)
-                for cell, text in {"multiplier": board["multiplier"], "decay": board["decay"], "feed": board["feed"], "play": board["play"],
+                for cell, text in {"multiplier": board["multiplier"], "decay": board["decay"], "lines-bonus": board["lines_bonus"],
+                                   "feed": board["feed"], "play": board["play"],
                                    "n-commits": board["counts"][0], "n-followers": board["counts"][5]}.items():
                     expect(page.locator(f"#{cell}")).to_have_text(text)
                 for picture in ("img#card", "img#pet"):
@@ -894,7 +900,7 @@ class TestPage(unittest.TestCase):
         self.github.published = True  # the pet's bot hasn't saved a board yet
         page = self.open()
         expect(page.locator("img#card")).to_be_visible()
-        self.assertEqual([page.locator(cell).text_content() for cell in ("#grade", "#multiplier", "#decay", "#feed", "#n-stars")], ["–"] * 5)
+        self.assertEqual([page.locator(cell).text_content() for cell in ("#grade", "#multiplier", "#decay", "#lines-bonus", "#feed", "#n-stars")], ["–"] * 6)
         self.assertEqual(page.errors, [])
 
     def test_failed_lookup_goes_back_to_the_owners_board(self):
@@ -1151,6 +1157,10 @@ class TestPage(unittest.TestCase):
             boost_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                  "last_fed": now, "decay": -boost, "active_day": pet.utc_day(now)}
             cards.append(pet.render(boost_state, now))
+        for lines in ([0, 0], [1, 0], [6_520_490, 2_179_800], [10**15, 10**15], [999 * 10**3004, 10**3004]):
+            lines_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
+                                                                 "last_fed": now, "decay": -2, "active_day": pet.utc_day(now), "lines": lines}
+            cards.append(pet.render(lines_state, now))
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
                   "@octocat: Rank unknown · README rank", "@octocat's README rank card: rank unknown", "The README pet right now",
@@ -1177,6 +1187,17 @@ class TestPage(unittest.TestCase):
                 if (label.right + 8 > value.left || Math.max(label.bottom, value.bottom) > track.top ||
                     Math.abs(value.right - track.right) > 1 || Math.abs(label.left - track.left) > 1) {
                   tight.push(["Decay meter overlap or misalignment", status.textContent]);
+                }
+              }
+              const lstatus = root.querySelector(".lines-status");
+              if (lstatus) {
+                const label = lstatus.previousElementSibling.getBoundingClientRect();
+                const value = lstatus.getBoundingClientRect();
+                const diff = root.querySelector(".lines-diff").getBoundingClientRect();
+                const total = root.querySelector(".lines-total").getBoundingClientRect();
+                if (label.right + 8 > value.left || diff.right + 8 > total.left ||
+                    Math.abs(value.right - total.right) > 1 || Math.abs(label.left - diff.left) > 1) {
+                  tight.push(["Code lines strip overlap or misalignment", lstatus.textContent]);
                 }
               }
               for (const text of root.querySelectorAll("text[textLength]")) {
@@ -1498,27 +1519,30 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#decay")).to_have_text("×0.7")
         expect(self.page.locator("#notes")).to_contain_text("activity decay")
 
-        self.github.pet_extra = {"decay": -10, "active_day": today_day - 1}
+        self.github.pet_extra = {"decay": -10, "active_day": today_day - 1, "lines": [6_520_490, 2_179_800]}
         boost_ctx = self.new_context("en-US")
         boost_ctx.clock.set_fixed_time(PET_NOW)
         boost_page = self.open("?user=octocat", boost_ctx)
         expect(boost_page.locator("#result")).to_be_visible(timeout=90_000)
         expect(boost_page.locator("#decay-label")).to_have_text("Pet boost")
         expect(boost_page.locator("#decay")).to_have_text("×2.0")
+        expect(boost_page.locator("#lines-bonus")).to_have_text("×9.700")
         status = boost_page.locator("#pet").evaluate("""async image => {
             const svg = await (await fetch(image.src)).text();
-            return new DOMParser().parseFromString(svg, "image/svg+xml").querySelector(".decay-status").textContent;
+            const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+            return [doc.querySelector(".decay-status").textContent, doc.querySelector(".lines-status").textContent];
         }""")
-        self.assertEqual(status, "×2.0 · Boost")
+        self.assertEqual(status, ["×2.0 · Boost", "×9.700 · Code bonus"])
         expect(boost_page.locator("#notes")).to_contain_text("streak boost")
 
-        self.github.pet_extra = {"decay": 0, "active_day": today_day - 11}
+        self.github.pet_extra = {"decay": 0, "active_day": today_day - 11, "lines": [6_520_490, 2_179_800]}
         context = self.new_context("vi-VN")
         context.clock.set_fixed_time(PET_NOW)
         page = self.open("?user=octocat", context)
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
         expect(page.locator("#decay-label")).to_have_text("Suy giảm thú cưng")
         expect(page.locator("#decay")).to_have_text("×0,0")
+        expect(page.locator("#lines-bonus")).to_have_text("×9,700")
         expect(page.locator("#feed")).to_have_text("+0 đến +0 XP")
         expect(page.locator("#play")).to_have_text("+0 đến +0 XP")
         expect(page.locator("#notes")).to_contain_text("10 ngày")

@@ -322,7 +322,7 @@ function show(result, isExample = false) {
     "pet-title": example || result.rank ? "The pet, if you interact with it" : "Estimate from the known stats",
     "rank-part": result.rank_part, "stats-part": result.stats_part, multiplier: result.multiplier,
     "decay-label": result.decay && !/^×[01]\.0+$|^×0\./.test(result.decay) ? "Pet boost" : "Pet decay",
-    decay: result.decay, feed: result.feed, play: result.play,
+    decay: result.decay, "lines-bonus": result.lines_bonus, feed: result.feed, play: result.play,
   };
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { texts[`n-${id}`] = result.counts?.[i]; });
   for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text ?? "–");

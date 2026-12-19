@@ -142,6 +142,7 @@ footer a { padding: 12px 0 }
   tr:nth-child(4) { animation-delay: .5s }
   tr:nth-child(5) { animation-delay: .55s }
   tr:nth-child(6) { animation-delay: .6s }
+  tr:nth-child(7) { animation-delay: .65s }
   #pet-dash { animation: rise .5s .6s var(--ease) backwards }
 
   .odo i { transition: transform .9s var(--ease) }

@@ -479,5 +479,86 @@ class TestPetDecayStress(unittest.TestCase):
         self.assertEqual(active_review_days, {0, 1, 5, 12})
 
 
+class TestPetCodeLinesStress(unittest.TestCase):
+    def test_stress_corrupt_and_extreme_lines_never_crash(self):
+        odd_parts = [None, True, False, -50, 0, 1, 999_999, 10**9, 10**15, 999 * 10**3004,
+                     "bad", "12345", float("inf"), float("-inf"), float("nan")]
+        for lines in [None, "bad", 42, [], [1], [1, 2, 3], *([a, b] for a in odd_parts for b in (0, 1, 10**15, "bad", float("nan")))]:
+            clean = pet._clean_lines(lines)
+            self.assertEqual(len(clean), 2)
+            self.assertTrue(all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in clean))
+            self.assertTrue(pet.lines_bonus_text(lines).startswith("×"))
+            self.assertGreaterEqual(pet.gain(10, 100, 500, decay_pct=0, lines=lines), 1)
+            self.assertEqual(pet.gain(10, 100, 500, decay_pct=pet.DECAY_MAX, lines=lines), 0)
+            state = dict(new_pet(), xp=10**40, lines=lines, owner="wikiepeidia", rank="S", score=1.0)
+            ET.fromstring(pet.render(state, 20_050 * 86400))
+
+    def test_stress_random_multi_repo_incremental_replays_match_cold_scan(self):
+        rng = random.Random(20261219)
+        repos = [f"wikiepeidia/repo-{i}" for i in range(6)] + ["org/shared-repo"]
+        # Map (repo, branch) -> list of commit dicts (newest first)
+        branches = {(r, "main"): [] for r in repos}
+        commit_pool = []  # reusable commits to simulate forks / cherry-picks / merges
+        cache = None
+        cid = 0
+        for step in range(25):
+            # Randomly push new commits, branch off existing branches, or merge older commits behind tips
+            for _ in range(rng.randint(1, 5)):
+                r = rng.choice(repos)
+                b_names = [b for repo, b in branches if repo == r]
+                if rng.random() < 0.25:
+                    src = rng.choice(b_names)
+                    b = f"feat-{step}-{cid}"
+                    branches[(r, b)] = list(branches[(r, src)])
+                else:
+                    b = rng.choice(b_names)
+                cid += 1
+                new_commit = {"oid": f"sha-{cid:06d}", "additions": rng.randint(0, 50_000), "deletions": rng.randint(0, 20_000)}
+                commit_pool.append(new_commit)
+                branches[(r, b)].insert(0, new_commit)
+                if commit_pool and rng.random() < 0.3:
+                    # Interleave a shared commit from another branch right behind the tip (merge simulation)
+                    shared = rng.choice(commit_pool)
+                    if all(c["oid"] != shared["oid"] for c in branches[(r, b)]):
+                        pos = min(len(branches[(r, b)]), rng.randint(1, 3))
+                        branches[(r, b)].insert(pos, shared)
+
+            # Build fake GraphQL responder paging commits by 7 so pagination is heavily exercised
+            by_tip = {}
+            repo_nodes = []
+            for r in repos:
+                ref_nodes = []
+                for (repo, b), commits in branches.items():
+                    if repo != r or not commits:
+                        continue
+                    tip_oid = commits[0]["oid"]
+                    by_tip[(r, tip_oid)] = commits
+                    ref_nodes.append({"name": b, "target": {"oid": tip_oid}})
+                repo_nodes.append({
+                    "nameWithOwner": r, "viewerPermission": "ADMIN",
+                    "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": ref_nodes},
+                })
+
+            def fake_gql(query, *variables, _nodes=repo_nodes, _tips=by_tip):
+                args = dict(v.split("=", 1) for v in variables)
+                if "affiliations:[OWNER" in query:
+                    return {"viewer": {"login": "wikiepeidia", "id": "VID",
+                                       "repositories": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": _nodes}}}
+                if "organizations(first:20" in query:
+                    return {"viewer": {"organizations": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}
+                commits = _tips[(f"{args['owner']}/{args['name']}", args["oid"])]
+                offset = int(args.get("after", 0))
+                chunk = commits[offset:offset + 7]
+                more = offset + 7 < len(commits)
+                return {"repository": {"object": {"history": {
+                    "pageInfo": {"hasNextPage": more, "endCursor": str(offset + 7) if more else None},
+                    "nodes": chunk,
+                }}}}
+
+            inc_lines, cache = pet.fetch_code_lines("wikiepeidia", cache, graphql=fake_gql)
+            cold_lines, _ = pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql)
+            self.assertEqual(inc_lines, cold_lines, f"step {step} incremental != cold")
+
+
 if __name__ == "__main__":
     unittest.main()
