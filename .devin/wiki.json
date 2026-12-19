@@ -1,0 +1,303 @@
+Maximum for wiki is 30 page, AI: SEARCH AND UPADTE SHITS!
+{
+  "repo_notes": [
+    {
+      "content": ""
+    }
+  ],
+  "pages": [
+    {
+      "title": "Overview",
+      "purpose": "What this repository is: a GitHub profile README with a self-built metrics/automation pipeline, a virtual pet, an AI quote card, and a browser-based rank preview site. Links to child pages.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Repository Layout and Conventions",
+      "purpose": "Directory map (.github/scripts, .github/workflows, site/, images/, tests/, notebooks/), naming conventions (*-tile.svg, *-rare-*), .gitignore, TODO.MD, LICENSE.",
+      "parent": "Overview",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Getting Started and Local Development",
+      "purpose": "Running generator scripts locally, secrets/env vars (GH_TOKEN, WAKATIME_TOKEN, DATABASE_URL, GROK/OPENROUTER keys), building and serving the preview site, running the unittest suite.",
+      "parent": "Overview",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Agent and Contributor Directives",
+      "purpose": "AGENTS.md / CLAUDE.md / GEMINI.md / copilot-instructions.md rules: co-authorship trailers, pr-previews mock renders, AI reviewer orchestration and .coderabbit.yaml.",
+      "parent": "Overview",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "README Profile Manifest",
+      "purpose": "Overview of how README.md is structured as a rendered profile page and how it consumes generated cards; links to children.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Embedded Cards and External Widgets",
+      "purpose": "Dynamic blocks in README: quote widgets, pet widget, metrics-overview/activity/wakatime SVGs, Pacman graph, activity graph, and their output branches.",
+      "parent": "README Profile Manifest",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Technology Stack Icon Matrix",
+      "purpose": "How tech-inventory tables are built: devicon links vs local tiles, light/dark <picture> switching, crossed-out 'rarely used' convention.",
+      "parent": "README Profile Manifest",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Socials, Games and Support Sections",
+      "purpose": "Social badge row, gaming/sandbox interest matrix, donation/bank QR blocks.",
+      "parent": "README Profile Manifest",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Metrics Generation Pipeline",
+      "purpose": "Overview of the Python generators producing SVG cards and the data they fetch; links to per-script child pages.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "profile_activity.py — Rank, Streak and WakaTime Cards",
+      "purpose": "Data fetching, SVG composition and layout for metrics-activity.svg and metrics-wakatime.svg.",
+      "parent": "Metrics Generation Pipeline",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Ranking Engine: Tiers, Levers and Percentiles",
+      "purpose": "rank_score/readme_rank/rank_needs, RANK_LEVELS, TIERS, mythic styling, heat/overload gradients.",
+      "parent": "Metrics Generation Pipeline",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "WakaTime Integration and Archive Fallback",
+      "purpose": "WakaTime API wrappers, token handling, AI token metrics, spend_vnd conversion, Neon Postgres archive in wakatime_archive.py.",
+      "parent": "Metrics Generation Pipeline",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "repository_stats.py — Releases, Deployments, Licenses",
+      "purpose": "GraphQL pagination, compute_stats aggregation, license filtering and tie-breaks, GITHUB_OUTPUT serialization.",
+      "parent": "Metrics Generation Pipeline",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "ai_quote.py — Daily AI Quote Card",
+      "purpose": "Groq/OpenRouter failover, payload parsing, {codeblock:} tokenization, grapheme-safe wrapping, SVG wrapping, archive rotation and ai-quote-output branches.",
+      "parent": "Metrics Generation Pipeline",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Number Formatting Utilities (infinite_number.py)",
+      "purpose": "Compact number formatting, Tier 1 short-scale naming and Tier 2 SI/Millillion handling used by the cards.",
+      "parent": "Metrics Generation Pipeline",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Virtual Pet System",
+      "purpose": "Overview of the README pet: issue-driven interaction, XP economy, SVG badge and the pet-output branch; links to children.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Pet State Machine and XP Economy",
+      "purpose": "pet.py main/apply/grow pipeline, STAGES, hunger/mood, rank and stats multipliers, random rolls, level bonus, pet.json persistence.",
+      "parent": "Virtual Pet System",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Pet Rendering and Issue Commands",
+      "purpose": "render() SVG badge, BAR_FX progression, read_command parsing of 'pet: feed'/'pet: play' issues, pet-replies.json and recent visitors.",
+      "parent": "Virtual Pet System",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "pet.yml Workflow",
+      "purpose": "How the pet workflow is triggered by issues/schedule, gates, commits state and publishes to pet-output; dependabot config.",
+      "parent": "Virtual Pet System",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Rank Preview Web App (site/)",
+      "purpose": "Overview of the browser-based rank/pet preview app served from GitHub Pages: static assets plus Pyodide-run Python modules; links to children.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Client Orchestrator (app.js) and GitHub Data Fetching",
+      "purpose": "run/lookup pipeline, unauthenticated API buckets and quota math, session caching, Problem errors, Pyodide bootstrap.",
+      "parent": "Rank Preview Web App (site/)",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "preview.py and Pyodide Rendering",
+      "purpose": "How preview.preview() reuses profile_activity/pet to produce SVG cards, ladders for unreachable tiers, and module staging by build_site.py.",
+      "parent": "Rank Preview Web App (site/)",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "UI, Styling, Animation and Localization",
+      "purpose": "index.html structure, style.css theming and reduced-motion, ignition.js animations, counter.js, i18n.js and translations.json language coverage.",
+      "parent": "Rank Preview Web App (site/)",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "CI/CD Automation",
+      "purpose": "Overview of the GitHub Actions workflows, output branches, and scheduling strategy; links to child pages.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "metrics.yml Workflow and lowlighter/metrics",
+      "purpose": "Job steps, pinned SHA256 container image, extras_css/extras_js DOM patching, secrets, publishing to metrics-output.",
+      "parent": "CI/CD Automation",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Schedule Gate Throttling",
+      "purpose": "schedule_gate.py logic, event handling, min-age checks, and how all workflows gate on should_run.",
+      "parent": "CI/CD Automation",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "snake.yml, ai-quote.yml and pages.yml Publishing Workflows",
+      "purpose": "Pacman contribution graph generation, AI quote publishing to dedicated output branches via ghaction-github-pages, and Pages deployment of the preview site.",
+      "parent": "CI/CD Automation",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Testing and Quality Gates",
+      "purpose": "Overview of the unittest suites covering scripts, workflows, README integrity, accessibility, browser E2E and stress tests.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Workflow and README Integrity Tests",
+      "purpose": "TestWorkflows and TestReadmeIntegrityAndSecurity: YAML validation, cron checks, supply-chain pinning, secret scanning, asset existence.",
+      "parent": "Testing and Quality Gates",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Accessibility and WCAG Contrast Enforcement",
+      "purpose": "SVG tiles checked for 3:1 non-text contrast in GitHub light/dark modes, alt/title requirements, crossed-out marker rules, reduced-motion.",
+      "parent": "Testing and Quality Gates",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    }
+  ]
+}
