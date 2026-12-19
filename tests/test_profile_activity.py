@@ -1984,6 +1984,39 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
             finally:
                 os.chdir(cwd)
 
+    def test_localize_svg_numbers_swaps_thousands_and_decimals_safely(self):
+        sample = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380.5">'
+            '<title>README pet: PostgreSQL, level 2,115. Activity multiplier ×1.2.</title>'
+            '<style>.x { stroke-width: 1.5 }</style>'
+            '<rect x="26.5" y="180.5" width="586.0" height="45"/>'
+            '<text x="36" y="163">×2,801</text>'
+            '<text x="512" y="163">×3.115</text>'
+            '<text x="603" y="199">×1.2 · Boost</text>'
+            '<text x="603" y="252">×9.72 · Code bonus</text>'
+            '<text x="36" y="268"><tspan>+6,541,174 added</tspan> · <tspan>−2,182,221 removed</tspan></text>'
+            '<text x="603" y="268">8,723,395 lines</text>'
+            '<text x="26" y="290">Top 46.2% · 2,861 contributions since 9 Sep 2018 · 6.51 / day · $89,600 · 1.5 Million</text>'
+            '<text x="26" y="310">v3.12.1 on 127.0.0.1 in 2026</text>'
+            '<text x="26" y="330"><tspan>@user1,234</tspan></text>'
+            '</svg>'
+        )
+        out = pa.localize_svg_numbers(sample)
+        ET.fromstring(out)
+        self.assertIn('data-num-locale="vi"', out)
+        # Coordinates and CSS remain untouched
+        self.assertIn('viewBox="0 0 640 380.5"', out)
+        self.assertIn('stroke-width: 1.5', out)
+        self.assertIn('x="26.5" y="180.5" width="586.0"', out)
+        # Visible numbers use '.' for thousands and ',' for decimals (including before sentence periods)
+        for want in ("level 2.115.", "×1,2.", "×2.801", "×3,115", "×1,2 · Boost", "×9,72 · Code bonus",
+                     "+6.541.174 added", "−2.182.221 removed", "8.723.395 lines",
+                     "Top 46,2%", "2.861 contributions since 9 Sep 2018", "6,51 / day", "$89.600", "1,5 Million"):
+            self.assertIn(want, out)
+        # Semver, IP, plain year, and @handle stay untouched
+        self.assertIn("v3.12.1 on 127.0.0.1 in 2026", out)
+        self.assertIn("@user1,234", out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import subprocess
 import time
 from collections import Counter, defaultdict
@@ -111,6 +112,31 @@ def banner(caption, value, accent="#aba9ff"):
             f'fill="none" stroke="{accent}" stroke-opacity=".26" stroke-width="3"/>',
             label(18, 28, caption, "kicker"),
             label(18, 64, text, "hero", max_width=_fit_width(text, 28, 444))]
+
+
+_SVG_NUM = re.compile(r"(?<![\w.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+)(?!\.\d|\w)")
+_SWAP_SEP = str.maketrans({",": ".", ".": ","})
+
+
+def localize_svg_numbers(svg):
+    """Format visible numbers in a published README SVG with '.' thousands and ',' decimals
+    (e.g. 44.755.200, ×2.801, ×1,2, ×9,72) without touching coordinates, CSS, dates, semver, or @handles."""
+    parts = re.split(r"(<[^>]+>)", svg)
+    in_text, out = 0, []
+    for part in parts:
+        if part.startswith("<"):
+            if part.startswith("<svg ") and "data-num-locale=" not in part:
+                part = part.replace("<svg ", '<svg data-num-locale="vi" ', 1)
+            elif re.match(r"^<(?:text|title)\b", part) and not part.endswith("/>"):
+                in_text += 1
+            elif re.match(r"^</(?:text|title)\b", part):
+                in_text = max(0, in_text - 1)
+            out.append(part)
+        elif in_text and not part.lstrip().startswith("@"):
+            out.append(_SVG_NUM.sub(lambda m: m.group(1).translate(_SWAP_SEP), part))
+        else:
+            out.append(part)
+    return "".join(out)
 
 
 def clipped(value, limit):
@@ -1222,6 +1248,10 @@ def main():
             print(f"repo_count={repo_count}", file=output)
             print(f"joined_date={joined:%d/%m/%Y}", file=output)
     render_wakatime(public_repos)
+    for card in ("metrics-activity.svg", "metrics-wakatime.svg"):
+        path = Path("images", card)
+        if path.exists():
+            path.write_text(localize_svg_numbers(path.read_text(encoding="utf8")), encoding="utf8")
 
 
 if __name__ == "__main__":

@@ -180,8 +180,8 @@ class TestPreview(unittest.TestCase):
         lined = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 4, "lines": [6_520_490, 2_179_800]}
         res_unknown = self.preview(counts=[None, *COUNTS[1:]], pet=json.dumps(lined))
         self.assertEqual(res_unknown["decay"], "×0.7")
-        self.assertEqual(res_unknown["lines_bonus"], "×9.700")
-        self.assertIn("×9.700 · Code bonus", res_unknown["pet"])
+        self.assertEqual(res_unknown["lines_bonus"], "×9.70")
+        self.assertIn("×9.70 · Code bonus", res_unknown["pet"])
         self.assertIn("+6,520,490 added", res_unknown["pet"])
         self.assertIn("−2,179,800 removed", res_unknown["pet"])
 
@@ -1526,13 +1526,13 @@ class TestPage(unittest.TestCase):
         expect(boost_page.locator("#result")).to_be_visible(timeout=90_000)
         expect(boost_page.locator("#decay-label")).to_have_text("Pet boost")
         expect(boost_page.locator("#decay")).to_have_text("×2.0")
-        expect(boost_page.locator("#lines-bonus")).to_have_text("×9.700")
+        expect(boost_page.locator("#lines-bonus")).to_have_text("×9.70")
         status = boost_page.locator("#pet").evaluate("""async image => {
             const svg = await (await fetch(image.src)).text();
             const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
             return [doc.querySelector(".decay-status").textContent, doc.querySelector(".lines-status").textContent];
         }""")
-        self.assertEqual(status, ["×2.0 · Boost", "×9.700 · Code bonus"])
+        self.assertEqual(status, ["×2.0 · Boost", "×9.70 · Code bonus"])
         expect(boost_page.locator("#notes")).to_contain_text("streak boost")
 
         self.github.pet_extra = {"decay": 0, "active_day": today_day - 11, "lines": [6_520_490, 2_179_800]}
@@ -1542,11 +1542,29 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
         expect(page.locator("#decay-label")).to_have_text("Suy giảm thú cưng")
         expect(page.locator("#decay")).to_have_text("×0,0")
-        expect(page.locator("#lines-bonus")).to_have_text("×9,700")
+        expect(page.locator("#lines-bonus")).to_have_text("×9,70")
         expect(page.locator("#feed")).to_have_text("+0 đến +0 XP")
         expect(page.locator("#play")).to_have_text("+0 đến +0 XP")
         expect(page.locator("#notes")).to_contain_text("10 ngày")
         self.assertEqual(page.errors + boost_page.errors, [])
+
+    def test_published_readme_cards_normalize_for_every_browser_locale(self):
+        state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 44_755_200, "owner": "wikiepeidia", "rank": "B+", "score": 43.54,
+                                                        "seen": [3191, 72, 30, 65, 26, 2], "decay": -2, "lines": [6_541_174, 2_182_221]}
+        published_pet = pa.localize_svg_numbers(pet.render(state, PET_NOW))
+        self.assertIn("×2.801", published_pet)
+        self.assertIn("×1,2 · Boost", published_pet)
+        self.assertIn("×9,72 · Code bonus", published_pet)
+        for locale, expected in (
+            ("en-US", ["×2,801", "×1.2 · Boost", "×9.72 · Code bonus", "+6,541,174 added"]),
+            ("vi-VN", ["×2.801", "×1,2 · Tăng tốc", "×9,72 · Thưởng mã", "+6.541.174 thêm"]),
+            ("zh-CN", ["×2,801", "×1.2 · 加成", "×9.72 · 代码加成", "+6,541,174 新增"]),
+        ):
+            with self.subTest(locale=locale):
+                page = self.open(context=self.new_context(locale))
+                out = page.evaluate("async (svg) => { const { translateCard } = await import('./i18n.js'); return translateCard(svg); }", published_pet)
+                for piece in expected:
+                    self.assertIn(piece, out)
 
 
 if __name__ == "__main__":

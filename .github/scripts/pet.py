@@ -349,17 +349,15 @@ def lines_bonus_num(lines):
 
 
 def lines_bonus_text(lines):
-    """Exact code-lines bonus text: ×1.000 at 0 lines, ×2.000 at 1M, ×9.700 at 8.7M, readable names past ×1M."""
+    """Exact code-lines bonus text: ×1.00 at 0 lines, ×2.00 at 1M, ×9.72 at 8.72M, readable names past ×1M."""
     num = lines_bonus_num(lines)
     if num >= 1_000_000 * LINES_ONE:
         return f"×{number(num // LINES_ONE)}"
-    places = 3 if num < 10 * LINES_ONE else 2 if num < 1_000 * LINES_ONE else 0
+    places = 2 if num < 1_000 * LINES_ONE else 0
     scale = 10 ** places
     whole, part = divmod((num * scale + LINES_ONE // 2) // LINES_ONE, scale)
     if whole >= 1_000_000:
         return f"×{number(whole)}"
-    if whole >= 10 and places == 3:
-        return f"×{whole:,}.00"
     if whole >= 1_000 and places == 2:
         return f"×{whole:,}"
     return f"×{whole:,}" + (f".{part:0{places}d}" if places else "")
@@ -1205,7 +1203,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
     if lines_cache is not None:
         LINES_CACHE_PATH.write_text(json.dumps(lines_cache, separators=(",", ":")) + "\n", encoding="utf8")
-    SVG_PATH.write_text(render(state, now), encoding="utf8")
+    SVG_PATH.write_text(pa.localize_svg_numbers(render(state, now)), encoding="utf8")
     REPLIES_PATH.write_text(json.dumps(replies, ensure_ascii=False) + "\n", encoding="utf8")
     print(f"::notice::Pet: +{number(grown)} XP from activity, {len(replies)} visit(s), "
           f"level {number(level(state['xp']))}, {mood(state, now)}, decay {decay_text(current_decay(state, now))}, "
