@@ -29,6 +29,8 @@ Here are some ideas to get you started
 
 [🍖 Feed it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&body=Just+press+Create+%F0%9F%8D%96) or [🎾 play with it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&body=Just+press+Create+%F0%9F%8E%BE): this opens an issue, and a bot updates the pet and closes it.
 
+🧮 Wanna calculate how much XP `@wikiepeidia`'s pet will gain from your GitHub account? Test it out on [wikiepeidia.github.io/wikiepeidia](https://wikiepeidia.github.io/wikiepeidia/)!
+
 ## GitHub Stats
 
 <table>
