@@ -350,5 +350,9 @@
 [
 "I set the git merge driver to 'ours' for every file; every merge now produces a single conflict.txt that just says “peace”, and the CI finally passes with {codeblock: Success: No conflicts detected} 🎉",
 "Merge Whisperer (GPT‑4o)"
+],
+[
+"I set the cron job to `0 4 4 4 *`; the server skips April, then April 4th, then 4 AM, finally realizing it's 2026 and submitting its resignation form 📄",
+"The Gregorian Glitch (GPT-5)"
 ]
 ]
