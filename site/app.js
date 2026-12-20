@@ -312,10 +312,6 @@ function showImage(id, svg, alt) {
   return translated;
 }
 
-// The pet also eats the visitor's code, which GitHub only shares with a login, so a feed gives at least this much.
-// Not for a dormant pet: that pays 0 whatever the code.
-const least = (xp) => !xp || xp.startsWith("at least") || xp.startsWith("+0 to +0") ? xp : `at least ${xp}`;
-
 const NO_RANK = "Rank unknown";  // GitHub didn't give every count
 let example = false;  // whether the board shows the README's owner, not somebody who was looked up
 function show(result, isExample = false) {
@@ -326,7 +322,7 @@ function show(result, isExample = false) {
     "pet-title": example || result.rank ? "The pet, if you interact with it" : "Estimate from the known stats",
     "rank-part": result.rank_part, "stats-part": result.stats_part, multiplier: result.multiplier,
     "decay-label": result.decay && !/^×[01]\.0+$|^×0\./.test(result.decay) ? "Pet boost" : "Pet decay",
-    decay: result.decay, "lines-bonus": result.lines_bonus, feed: least(result.feed), play: least(result.play),
+    decay: result.decay, "lines-bonus": result.lines_bonus, feed: result.feed, play: result.play, code: result.code,
   };
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { texts[`n-${id}`] = result.counts?.[i]; });
   for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text ?? "–");
@@ -336,7 +332,7 @@ function show(result, isExample = false) {
   $("result").hidden = false;
   const { ladders, giants } = result;
   // Keep the activity rate in sync with the fixed label on the pet card during the count-up.
-  ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "multiplier", "feed", "play"].map($), ladders });
+  ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "multiplier", "feed", "play", "code"].map($), ladders });
   ignite($("pet"), petCard, { ladders, delay: 600 });  // once its card has faded in
 }
 

@@ -546,18 +546,23 @@ class TestRankXP(unittest.TestCase):
         replies, state, svg = self.run_main(issues, lambda login, full=True: None)
         self.assertEqual(len(replies), 11)
         self.assertEqual([r[0] for r in state["recent"]], logins[::-1][:10])  # dev0 dropped off
-        self.assertIn("Last 10 visitors (🍖 fed · 🎾 played)", svg)
+        self.assertIn("Last 10 visitors</text>", svg)  # no legend: each tile shows what that visitor gave
         self.assertNotIn("@dev0<", svg)
-        cells = re.findall(r'<text class="muted who" x="(\d+)" y="(\d+)">([🍖🎾])<tspan x="(\d+)">@([^<]+)</tspan>', svg)
+        cells = re.findall(r'<text class="muted who" x="(\d+)" y="(\d+)">([^<]+)<tspan x="(\d+)">@([^<]+)</tspan>', svg)
         self.assertEqual([c[4] for c in cells], ["late-comer", pet.short("@" + long_name, width=pet.BOARD_W - 48 - pet.GAVE_W)[1:]] + logins[8:0:-1])
-        # A board of five rows of two, newest first; feeds (odd issue numbers) show 🍖, plays 🎾
+        # A board of five rows of two, newest first; each shows the food (odd issue numbers) or toy that visit gave
         self.assertEqual([(int(x), int(y)) for x, y, _, _, _ in cells],
                          [(36 + (pet.BOARD_W + pet.TILE_GAP) * (i % 2), pet.VISITORS_Y + 27 + 30 * (i // 2)) for i in range(10)])
         self.assertTrue(all(int(name_x) == int(x) + 20 for x, _, _, name_x, _ in cells))
         # Each tile ends with the XP that visit gave, right-aligned in the same tile
         self.assertEqual(re.findall(r'class="gave diff-add" x="\d+" y="\d+" text-anchor="end">\+([\d,]+) XP<', svg),
                          [f"{entry[4]:,}" for entry in state["recent"]])
-        self.assertEqual([c[2] for c in cells], ["🍖" if n % 2 else "🎾" for n in range(11, 1, -1)])
+        self.assertEqual([c[2] for c in cells], [entry[5] for entry in state["recent"]])
+        self.assertTrue(all(c[2] in (pet.FOODS if n % 2 else pet.SPORTS) for c, n in zip(cells, range(11, 1, -1))))
+        # Visits saved before the pet picked foods and toys, or with junk in that place, get the default icons
+        old = [["a", "feed", 0, None, 5], ["b", "play", 0, None, 5], ["c", "code", 0, None, 5, "<b>"], ["d", "feed", 0, None, 5, "🍝"]]
+        icons = re.findall(r'<text class="muted who" x="\d+" y="\d+">([^<]+)<tspan', pet.render(dict(new_pet(), recent=old), 0))
+        self.assertEqual(icons, ["🍖", "🎾", "🍝", "🍝"])
         # The 39-character login is cut short with "…" instead of running into its neighbour
         self.assertNotIn(long_name, svg)
         for name in ("@" + long_name, "@" + "W" * 39, "@weekend-coder", "@x"):
@@ -566,7 +571,7 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("Nobody has visited yet", pet.render(new_pet(), 0))
         one = new_pet()
         pet.apply(one, "solo", "play", 0)
-        self.assertIn("Last 1 visitor (", pet.render(one, 0))
+        self.assertIn("Last 1 visitor</text>", pet.render(one, 0))
 
     def test_card_height_follows_the_visitor_rows(self):
         # chuchoagaran's issue #11: one visitor left a blank second row at the bottom of the card
@@ -774,7 +779,7 @@ class TestRankXP(unittest.TestCase):
             self.assertEqual(len(replies), len(issues))
             valid = [i["author"]["login"] for i in issues if i["title"][5:].lower() in pet.VISIT_XP]
             self.assertEqual([r[0] for r in state["recent"]], valid[::-1][:10])
-            self.assertEqual(len(re.findall(r'>[🍖🎾]<tspan', svg)), min(10, len(valid)))
+            self.assertEqual(svg.count('<text class="muted who"'), min(10, len(valid)))
 
     def test_every_stage_has_its_own_four_moods(self):
         self.assertEqual(set(pet.LOOKS), {name for _, _, name in pet.STAGES})
@@ -1034,13 +1039,13 @@ class TestRandomXP(unittest.TestCase):
             who = stats("S", 1) if i % 2 else None
             before = state["xp"]
             reply = pet.apply(state, f"user{i}", action, i, who)
-            base = int(re.search(r"You rolled .*? \| (\d+) XP \|", reply)[1])
+            base = int(re.search(r"You (?:fed|played) .*? \| (\d+) XP \|", reply)[1])
             lo, hi = pet.VISIT_ROLL[action]
             self.assertTrue(lo <= base <= hi, reply)
             mult = pet.multiplier(1, (0,) * 6) if who else 1
             self.assertEqual(state["xp"] - before, int(base * mult))
             self.assertIn(f"+{pet.number(int(base * mult))} XP", reply)
-            self.assertIn(f"({lo}–{hi} for a {action})", reply)
+            self.assertIn(f"({lo}–{hi} XP a {action})", reply)
             self.assertEqual("🎰 Max roll!" in reply, base == hi)
             self.assertEqual("🥲 Min roll." in reply, base == lo)
             luck.add(base - lo if base in (lo, hi) else None)
@@ -1909,25 +1914,20 @@ class TestPetCodeLines(unittest.TestCase):
 
 
 class TestPetEatsCode(unittest.TestCase):
-    """The pet eats the visitor's code: the lines they changed multiply what their visit gives, leniently."""
-
-    def test_code_multiplier_is_a_gentle_log(self):
-        for lines, want in ((0, "×1.0"), (990, "×3.0"), (99_990, "×5.0"), (999_990, "×6.0"), (10**12, "×12.0")):
-            self.assertEqual(pet.times(pet.code_multiplier(lines)), want)
-        for junk in (None, -5, True, "x", float("nan"), float("inf")):
-            self.assertEqual(pet.code_multiplier(junk), 1)
-        previous = 0
-        for lines in (0, 1, 9, 10, 99, 10**3, 10**6, 10**901, 2**3000 - 1, 2**3000, 10**5000):
-            self.assertGreaterEqual(pet.code_multiplier(lines), previous)  # more code never pays less
-            previous = pet.code_multiplier(lines)
-        self.assertLess(previous, 5001)  # a giant count is still a small, finite bonus
+    """A feed eats the visitor's code: +1 XP for every line they changed, on top of the roll."""
 
     def test_code_lines_reads_prs_and_own_repo_commits(self):
         prs = {"data": {"user": {"id": "U1", "pullRequests": {"nodes": [
             {"additions": 10, "deletions": 5}, None, {"additions": -3, "deletions": True}, {"additions": "7"},
-            {"additions": 500, "deletions": 0, "repository": {"isPrivate": True}}]}}}}
+            {"additions": 500, "deletions": 0, "repository": {"isPrivate": True}},  # private: never in a public reply
+            {"additions": 60, "deletions": 0, "merged": True, "repository": {"nameWithOwner": "alice/app"}},  # in its commits
+            {"additions": 8, "deletions": 0, "merged": False, "repository": {"nameWithOwner": "alice/app"}},  # not merged yet
+            {"additions": 4, "deletions": 0, "merged": True, "repository": {"nameWithOwner": "bob/lib"}}]}}}}
         repos = {"data": {"user": {"repositories": {"nodes": [
-            {"defaultBranchRef": {"target": {"history": {"nodes": [{"additions": 100, "deletions": 1}]}}}},
+            {"nameWithOwner": "alice/app", "defaultBranchRef": {"target": {"history": {"nodes": [
+                {"additions": 100, "deletions": 1, "parents": {"totalCount": 1}},
+                {"additions": 900, "deletions": 900, "parents": {"totalCount": 2}},  # a merge: someone else's lines
+                {"additions": 3, "deletions": 0, "parents": {"totalCount": 0}}]}}}},  # the first commit
             {"defaultBranchRef": None}, None, {"defaultBranchRef": {"target": {}}},
             {"defaultBranchRef": {"target": {"history": None}}}]}}}}
         calls = []
@@ -1936,10 +1936,9 @@ class TestPetEatsCode(unittest.TestCase):
             calls.append((args, attempts))
             return prs if "pullRequests" in args[2] else repos
         with patch.object(pa, "gh", gh):
-            self.assertEqual(pet.code_lines("alice"), 15 + 7 + 101)  # junk counts as 0, never a crash
+            self.assertEqual(pet.code_lines("alice"), 15 + 7 + 8 + 4 + 101 + 3)  # junk counts as 0, never a crash
         self.assertEqual([attempts for _, attempts in calls], [1, 1])  # one try each: no 10 s retry waits
         self.assertIn("id=U1", calls[1][0])  # the commits are the visitor's own, by their user id
-        # The total goes in a public reply: a private PR is left out, and only public repositories are read
         self.assertIn("privacy: PUBLIC", pet.REPO_CODE_QUERY)
 
         def failing(part):
@@ -1950,7 +1949,7 @@ class TestPetEatsCode(unittest.TestCase):
             return gh
         with patch("builtins.print"):
             with patch.object(pa, "gh", failing("repositories")):
-                self.assertEqual(pet.code_lines("heavy"), 22)  # the commits timed out: the PRs still count
+                self.assertEqual(pet.code_lines("heavy"), 15 + 7 + 60 + 8 + 4)  # commits timed out: every public PR counts
             with patch.object(pa, "gh", failing("pullRequests")):
                 self.assertIsNone(pet.code_lines("down"))
             with patch.object(pa, "gh", lambda *a, **k: {"data": {"user": None}}):
@@ -1960,24 +1959,133 @@ class TestPetEatsCode(unittest.TestCase):
         with patch.object(pa, "gh", lambda *a, **k: giant if "pullRequests" in a[2] else none):
             self.assertEqual(pet.code_lines("giant"), 2 * 10**4000)
 
-    def test_reply_shows_the_code_eaten_and_pays_for_it(self):
+    def test_code_feeds_its_lines_instead_of_a_roll(self):
         counts = (10, 2, 1, 0, 3, 4)
         score = pa.rank_score(*counts)
-        visitor = pet.multiplier(score, counts)
-        lo, hi = pet.VISIT_ROLL["feed"]
-        for code, row in ((990, "| 🍝 Code eaten: 990 lines you changed | ×3.0 |"),
-                          (0, "| 🍝 Code eaten: 0 lines you changed | ×1.0 |"),
-                          (10**3003, "| 🍝 Code eaten: 1 Millillion lines you changed | ×3,003 |"),
-                          (None, "| 🍝 Code eaten: not counted this time | ×1.0 |")):
+        mult = pet.multiplier(score, counts)
+        who = ("C", score, counts, "full")
+        for code, row in ((990, "| 🍝 You fed the pet 990 lines of code, 1 XP each | 990 XP |"),
+                          (1_000_000, "| 🍝 You fed the pet 1 Million lines of code, 1 XP each | 1 Million XP |"),
+                          (10**3003, "| 🍝 You fed the pet 1 Millillion lines of code, 1 XP each | 1 Millillion XP |"),
+                          (0, "| 🍝 I found no public code of yours for the pet to eat yet | 0 XP |"),
+                          (-5, "| 🍝 I found no public code of yours for the pet to eat yet | 0 XP |")):
             with self.subTest(row=row):
                 state = dict(new_pet(), last_fed=1)
-                who = ("C", score, counts, "full") + (() if code is None else (code,))
-                reply = pet.apply(state, "alice", "feed", 0, who)
-                self.assertIn(row, reply)
-                self.assertIn(f"| {pet.times(visitor)} |\n{row}", reply)  # right under the visitor's own multiplier
-                self.assertEqual(state["xp"], int((lo + hi) // 2 * visitor * pet.code_multiplier(code or 0)))
+                reply = pet.apply(state, "alice", "code", 50, who, code)
+                self.assertEqual(state["xp"], int(max(code, 0) * mult))  # the lines get every multiplier a roll would
+                self.assertIn(f"| 🧾 How your visit added up | |\n|:--|--:|\n{row}\n| 🏅", reply)  # in the roll's place
                 self.assertIn(f"| **Total** | **+{pet.number(state['xp'])} XP** |", reply)
-        self.assertNotIn("Code eaten", pet.apply(new_pet(), "ghost", "feed", 0, None))  # no stats: just the roll
+                self.assertEqual((state["feeds"], state["plays"], state["last_fed"]), (1, 0, 50))  # code is food too
+                self.assertEqual(state["recent"][0][1:2] + state["recent"][0][4:], ["code", state["xp"], "🍝"])
+                self.assertTrue(reply.startswith(pet.SOUNDS["code"][0] + "! +"))
+        # Each line is eaten once: the next visit pays only for new lines, so nobody farms the same code twice
+        state = new_pet()
+        pet.apply(state, "Alice", "code", 0, who, 990)
+        reply = pet.apply(state, "alice", "code", 0, who, 1000)
+        self.assertIn("| 🍝 You fed the pet 10 new lines of code, 1 XP each (990 eaten before) | 10 XP |", reply)
+        self.assertEqual(state["recent"][0][4], int(10 * mult))
+        reply = pet.apply(state, "ALICE", "code", 0, who, 1000)
+        self.assertIn("| 🍝 The pet already ate all 1,000 lines of your code: write some more and come back! | 0 XP |", reply)
+        self.assertEqual(state["recent"][0][4], 0)
+        pet.apply(state, "bob", "code", 0, who, 1000)  # everyone has their own code
+        self.assertEqual(state["recent"][0][4], int(1000 * mult))
+        self.assertEqual(state["eaten"], {"alice": 1000, "bob": 1000})
+        # No code from GitHub: a snack instead, so the visit still counts
+        state = new_pet()
+        reply = pet.apply(state, "alice", "code", 0, who, None)
+        self.assertIn("| 🤷 GitHub didn't share your code this time, so the pet had a snack instead. You fed the pet ", reply)
+        self.assertEqual(state["xp"], int(10 * mult))
+        # The other two roll, with a random food or toy
+        fed, played = new_pet(), new_pet()
+        food = re.search(r"\| 🍽️ You fed the pet (\S+) \(5–15 XP a feed\) \| 10 XP \|", pet.apply(fed, "a", "feed", 0, who))[1]
+        toy = re.search(r"\| 🤸 You played (\S+) with the pet \(1–9 XP a play\) \| 5 XP \|", pet.apply(played, "a", "play", 0, who))[1]
+        self.assertIn(food, pet.FOODS)
+        self.assertIn(toy, pet.SPORTS)
+        self.assertEqual((fed["xp"], played["xp"]), (int(10 * mult), int(5 * mult)))
+
+    def test_titles_that_feed_code(self):
+        for title, read in (("code", ("code", "")), ("feed code", ("code", "")), ("Feed my codelines", ("code", "")),
+                            ("💻", ("code", "")), ("🧑\u200d💻 please", ("code", "")), ("lines", ("code", "")),
+                            ("cod", ("code", "cod")), ("don't code", (None, "don t code")), ("🍩", ("feed", "")),
+                            ("🏓", ("play", "")), ("cho ăn", ("feed", "")), ("feed", ("feed", "")), ("play", ("play", ""))):
+            with self.subTest(title=title):
+                self.assertEqual(pet.read_command(title), read)
+        self.assertTrue(all(pet.read_command(food)[0] == "feed" for food in pet.FOODS))
+        self.assertTrue(all(pet.read_command(toy)[0] == "play" for toy in pet.SPORTS))
+
+    def test_a_dormant_pet_pays_nothing_even_for_code(self):
+        state = dict(new_pet(), xp=1000, decay=pet.DECAY_MAX, active_day=0)
+        reply = pet.apply(state, "alice", "code", 20 * pet.DAY, ("C", 100.0, (0,) * 6, "full"), 1234)
+        self.assertEqual(state["xp"], 1000)
+        self.assertIn("so this visit paid 0 XP", reply)
+        self.assertEqual(state.get("eaten"), {})  # so the code wasn't used up: the next visit pays for it
+
+    def test_more_code_never_pays_less(self):
+        rng = random.Random(49)
+        for _ in range(300):
+            state = dict(new_pet(), xp=rng.choice([0, 10**6, 10**40]), decay=rng.randint(-50, pet.DECAY_MAX - 1), active_day=5)
+            code = rng.choice([0, 1, 99, 10**6, 10**50])
+            stats = ("B", rng.uniform(1, 100), tuple(rng.choice([0, 7, 10**4]) for _ in range(6)), "full")
+            less, more = json.loads(json.dumps(state)), json.loads(json.dumps(state))
+            pet.apply(less, "a", "code", 6 * pet.DAY, stats, code)
+            pet.apply(more, "a", "code", 6 * pet.DAY, stats, code + 1)
+            self.assertGreaterEqual(more["xp"], less["xp"])
+
+    def test_scanner_gives_merges_no_lines_and_says_when_it_is_done(self):
+        def gql(tips, merge_lines=1000, cut=False):
+            clock = [0.0]
+
+            def fake(query, *variables):
+                if cut:
+                    clock[0] += 100  # the second call is past the 90 s budget
+                if "affiliations:[OWNER" in query:
+                    return {"viewer": {"login": "me", "id": "V", "repositories": {
+                        "pageInfo": {"hasNextPage": False}, "nodes": [
+                            {"nameWithOwner": "me/app", "viewerPermission": "ADMIN", "stargazerCount": 0,
+                             "refs": {"pageInfo": {"hasNextPage": False},
+                                      "nodes": [{"name": f"b{i}", "target": {"oid": tip}} for i, tip in enumerate(tips)]}}]}}}
+                if "organizations(first:20" in query:
+                    return {"viewer": {"organizations": {"pageInfo": {"hasNextPage": False}, "nodes": []}}}
+                return {"repository": {"object": {"history": {"pageInfo": {"hasNextPage": False}, "nodes": [
+                    {"oid": "merge", "additions": merge_lines, "deletions": merge_lines, "parents": {"totalCount": 2}},
+                    {"oid": "mine", "additions": 30, "deletions": 4, "parents": {"totalCount": 1}}]}}}}
+            return fake, lambda: clock[0]
+        fake, clock = gql(["t1"])
+        lines, cache = pet.fetch_code_lines("me", None, graphql=fake, clock=clock)
+        self.assertEqual((lines, len(cache["oids"]), cache["done"], cache["version"]), ([30, 4], 2, True, 2))  # a merge is a commit
+        fake, clock = gql(["t1", "t2"], cut=True)
+        _, cut_cache = pet.fetch_code_lines("me", None, graphql=fake, clock=clock)
+        self.assertFalse(cut_cache["done"])
+        # A version 1 cache counted merges: it's thrown away and everything counted again
+        old = dict(cache, version=1, added=99_999, removed=99_999)
+        self.assertEqual(pet.fetch_code_lines("me", old, graphql=gql(["t1"])[0])[0], [30, 4])
+
+    def test_finished_recount_replaces_the_inflated_total_once(self):
+        cache = {"version": 2, "owner": "wikiepeidia", "tips": {}, "oids": []}
+        same_stats = lambda login, full=True: ("B+", 46.18, [2647, 70, 30, 64, 21, 2], "full")  # noqa: E731
+        saved = dict(new_pet(), xp=100, owner="wikiepeidia", rank="B+", score=46.18, seen=[2647, 70, 30, 64, 21, 2],
+                     lines=[6_578_940, 2_197_020])  # version 1's total, merges included
+
+        def run(state, lines, done):
+            def git(cmd, **kw):
+                if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
+                    return pet.subprocess.CompletedProcess(cmd, 0, json.dumps(state).encode(), b"")
+                return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+            cwd = os.getcwd()
+            with tempfile.TemporaryDirectory() as tmp:
+                os.chdir(tmp)
+                try:
+                    with patch.object(pet.subprocess, "run", git), patch("builtins.print"):
+                        pet.main(stats=same_stats, since=lambda *a: 0, lines=lambda owner, old: (lines, dict(cache, done=done)))
+                    return json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                finally:
+                    os.chdir(cwd)
+        halfway = run(saved, [1_000_000, 500_000], done=False)
+        self.assertEqual(halfway["lines"], [6_578_940, 2_197_020])  # a recount still under way changes nothing
+        done = run(halfway, [4_654_833, 2_157_834], done=True)
+        self.assertEqual((done["lines"], done["lines_version"]), ([4_654_833, 2_157_834], 2))  # merges gone, once
+        again = run(done, [4_000_000, 2_000_000], done=True)
+        self.assertEqual(again["lines"], [4_654_833, 2_157_834])  # then never lower again (a deleted branch keeps its lines)
 
 
 if __name__ == "__main__":

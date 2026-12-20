@@ -27,7 +27,7 @@ Here are some ideas to get you started
 
 <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood and its last 10 visitors" /></a>
 
-[🍖 Feed it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&body=Just+press+Create+%F0%9F%8D%96) or [🎾 play with it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&body=Just+press+Create+%F0%9F%8E%BE): this opens an issue, and a bot updates the pet and closes it.
+[🍖 Feed it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&body=Just+press+Create+%F0%9F%8D%96), [🎾 play with it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&body=Just+press+Create+%F0%9F%8E%BE) or [🍝 feed it your code](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+code&body=Just+press+Create+%F0%9F%8D%9D) (one XP for every line you changed; it eats each line once): this opens an issue, and a bot updates the pet and closes it.
 
 🧮 Wanna calculate how much XP `@wikiepeidia`'s pet will gain from your GitHub account? Test it out on [wikiepeidia.github.io/wikiepeidia](https://wikiepeidia.github.io/wikiepeidia/)!
 

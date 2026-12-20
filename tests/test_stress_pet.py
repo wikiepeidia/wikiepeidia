@@ -163,7 +163,7 @@ class TestMessyIssueTitles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             state, replies, _ = run_main(tmp, issues)
         self.assertEqual([number for number, _ in replies], list(range(1, len(titles) + 1)))
-        self.assertTrue(all("only understands `pet: feed` and `pet: play`" in reply for _, reply in replies))
+        self.assertTrue(all("only understands `pet: feed`, `pet: play` and `pet: code`" in reply for _, reply in replies))
         with tempfile.TemporaryDirectory() as tmp:  # said again on a re-run, not "already counted"
             _, again, _ = run_main(tmp, issues, saved=state)
         self.assertEqual(again, replies)
@@ -254,7 +254,7 @@ class TestProperties(unittest.TestCase):
             before = dict(state, recent=list(state["recent"]))
             reply = pet.apply(state, nasty_login(rng), action, i * 600, stats)
             gained = state["xp"] - before["xp"]
-            base = int(re.search(r"You rolled .*? \| (\d+) XP \|", reply)[1])
+            base = int(re.search(r"You (?:fed|played) .*? \| (\d+) XP \|", reply)[1])
             lo, hi = pet.VISIT_ROLL[action]
             self.assertTrue(lo <= base <= hi)
             self.assertGreaterEqual(gained, base)
@@ -565,26 +565,30 @@ class TestPetCodeLinesStress(unittest.TestCase):
 
 
 class TestPetEatsCodeStress(unittest.TestCase):
-    def test_only_full_visitor_lookups_eat_code(self):
-        # Reading code takes a few seconds: once per visitor, on a full lookup, and never for the owner's own stats
+    def test_only_code_visits_read_code(self):
+        # Reading code takes a few seconds: only for `pet: code`, once per visitor, and never past the lookup budget
         clock, eaten = [0.0], []
 
         def stats(login, full=True):
-            clock[0] += 70  # each lookup "takes" 70 s: the owner's, then alice's (full), then bob's (quick)
+            clock[0] += 70  # each lookup "takes" 70 s: the owner's, alice's, bob's, carol's; dave is out of time
             return ("C", 100.0, (0,) * 6, "full" if full else "estimate")
 
         def code(login):
             eaten.append(login)
             return 990
-        issues = [{"number": n, "title": f"pet: {action}", "author": {"login": who}}
-                  for n, who, action in ((1, "alice", "feed"), (2, "bob", "feed"), (3, "alice", "play"))]
+        issues = [{"number": n, "title": f"pet: {action}", "author": {"login": who}} for n, who, action in (
+            (1, "alice", "code"), (2, "bob", "feed"), (3, "alice", "feed my code"), (4, "carol", "play"), (5, "dave", "code"))]
         with tempfile.TemporaryDirectory() as tmp:
-            _, replies, _ = run_main(tmp, issues, stats=stats, clock=lambda: clock[0], code=code)
+            state, replies, _ = run_main(tmp, issues, stats=stats, clock=lambda: clock[0], code=code)
         self.assertEqual(eaten, ["alice"])
         said = dict(replies)
-        for n in (1, 3):
-            self.assertIn("| 🍝 Code eaten: 990 lines you changed | ×3.0 |", said[n])
-        self.assertIn("| 🍝 Code eaten: not counted this time | ×1.0 |", said[2])
+        self.assertIn("| 🍝 You fed the pet 990 lines of code, 1 XP each | 990 XP |", said[1])
+        self.assertIn("| 🍝 The pet already ate all 990 lines of your code: write some more and come back! | 0 XP |", said[3])
+        self.assertEqual(json.loads(state)["eaten"], {"alice": 990})  # kept for the next run, so it's never paid twice
+        self.assertIn("| 🍽️ You fed the pet ", said[2])
+        self.assertIn("| 🤸 You played ", said[4])
+        self.assertIn("so the pet had a snack instead", said[5])
+        self.assertEqual([entry[1] for entry in json.loads(state)["recent"]], ["code", "play", "code", "feed", "code"])
 
     def test_stress_visitors_closing_their_own_issues(self):
         # pet.yml around pet.py: visitors open "pet: feed" (or a title it can't read) and some close it before the
