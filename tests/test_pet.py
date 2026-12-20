@@ -120,13 +120,15 @@ class TestPet(unittest.TestCase):
     def test_stress_thousands_of_visits(self):
         import random
         rng = random.Random(7)
-        state, last_level, expected_xp = new_pet(), 0, 0
+        state, last_level, expected_xp, last = new_pet(), 0, 0, {}
         for i in range(5000):
             action = rng.choice(["feed", "play", "pat", "FEED"[:rng.randint(0, 4)]])
             before_lv = pet.level(state["xp"])
             dec_before = pet.current_decay(state, i * 60)
-            pet.apply(state, f"user{rng.randrange(50)}", action, i * 60)
-            if action in pet.VISIT_XP:
+            user = f"user{rng.randrange(50)}"
+            pet.apply(state, user, action, i * 60)
+            if action in pet.VISIT_XP and i * 60 - last.get((user, action), -3600) >= 3600:  # once an hour each
+                last[user, action] = i * 60
                 expected_xp += pet.gain(pet.VISIT_XP[action], 1, before_lv, dec_before)
             self.assertGreaterEqual(pet.level(state["xp"]), last_level)
             last_level = pet.level(state["xp"])
@@ -402,8 +404,9 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("only understands", replies[5])
         self.assertIn("only understands", replies[6])
         units = 2453 + 35 * 5 + 21 * 3 + 60 * 3 + 17 * 10 + 2 * 20
+        self.assertIn("you're on cooldown! You can feed it again in 1 hour.", replies[3])  # star-dev's second feed
         expected = (int(units * pet.multiplier(53.3, (2453, 35, 21, 60, 17, 2)))
-                    + 2 * int(10 * pet.multiplier(10.0)) + 5 + 10)
+                    + int(10 * pet.multiplier(10.0)) + 5 + 10)
         self.assertEqual(state["xp"], expected)
         self.assertEqual((state["owner"], state["rank"], state["seen"]), ("wikiepeidia", "B", [2453, 35, 21, 60, 17, 2]))
         self.assertEqual(state["board"], pet.board("B", 53.3, state["seen"], expected))  # what the rank page opens with
@@ -415,7 +418,7 @@ class TestRankXP(unittest.TestCase):
         self.assertIn('<tspan class="owner rank-B">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier', svg)
         x = pet.TILES_X + 10 + 3 * (pet.TILE_W + pet.TILE_GAP)
         self.assertIn(f'class="value" x="{x}" y="{pet.TILES_Y + 37}">{mult}<', svg)  # the XP multiplier tile
-        self.assertIn("Last 4 visitors", svg)
+        self.assertIn("Last 3 visitors", svg)
         self.assertRegex(svg, r">[\d.]+ XP to level [\d.]+<")
 
     def test_same_rank_different_stats_get_different_multipliers(self):
@@ -740,8 +743,8 @@ class TestRankXP(unittest.TestCase):
 
     def test_play_and_feed_sounds_rotate(self):
         state = new_pet()
-        plays = [pet.apply(state, "kid", "play", t).split("!")[0] for t in range(10)]
-        feeds = [pet.apply(state, "chef", "feed", t).split("!")[0] for t in range(10)]
+        plays = [pet.apply(state, "kid", "play", t * 3600).split("!")[0] for t in range(10)]
+        feeds = [pet.apply(state, "chef", "feed", t * 3600).split("!")[0] for t in range(10)]
         self.assertEqual(plays[:5], pet.SOUNDS["play"])
         self.assertEqual(feeds[:5], pet.SOUNDS["feed"])
         self.assertEqual(plays[5:], plays[:5])  # and wrap around
@@ -763,12 +766,13 @@ class TestRankXP(unittest.TestCase):
             issues = [{"number": n, "title": f"pet: {rng.choice(['feed', 'play', 'PLAY', 'Feed', 'nap'])}",
                        "author": {"login": f"v{rng.randrange(10)}"}} for n in range(1, rng.randint(1, 40))]
             replies, state, svg = self.run_main(issues, fake)
-            expected, feeds, plays = 0, 0, 0
+            expected, feeds, plays, valid = 0, 0, 0, []
             for issue in issues:
                 action = issue["title"][5:].lower()
-                if action not in pet.VISIT_XP:
-                    continue
                 login = issue["author"]["login"]
+                if action not in pet.VISIT_XP or (login, action) in {(who, what) for who, what in valid}:
+                    continue  # not a command, or the same visitor again within the hour: no XP
+                valid.append((login, action))
                 mult = 1 if login in down else pet.multiplier(pa.rank_score(*people[login]), people[login])
                 expected += int(pet.VISIT_XP[action] * mult)
                 feeds, plays = feeds + (action == "feed"), plays + (action == "play")
@@ -777,8 +781,7 @@ class TestRankXP(unittest.TestCase):
             expected += int(units * pet.multiplier(pa.rank_score(*owner), owner))
             self.assertEqual((state["xp"], state["feeds"], state["plays"]), (expected, feeds, plays))
             self.assertEqual(len(replies), len(issues))
-            valid = [i["author"]["login"] for i in issues if i["title"][5:].lower() in pet.VISIT_XP]
-            self.assertEqual([r[0] for r in state["recent"]], valid[::-1][:10])
+            self.assertEqual([r[0] for r in state["recent"]], [who for who, _ in valid][::-1][:10])
             self.assertEqual(svg.count('<text class="muted who"'), min(10, len(valid)))
 
     def test_every_stage_has_its_own_four_moods(self):
@@ -1941,9 +1944,8 @@ class TestPetEatsCode(unittest.TestCase):
             calls.append((args, attempts))
             return prs if "pullRequests" in args[2] else repos
         with patch.object(pa, "gh", gh):
-            # c3 is the squash of a PR opened at B2: it keeps that date, so a PR fed while open isn't new again
-            self.assertEqual(pet.code_lines("alice"), [["C1", 101], ["B2", 50], ["C4", 3], ["2026-12-01T00:00:00Z", 15],
-                                                       ["", 7], ["D3", 8], ["D4", 4]])
+            # c1 and c3 carry the two merged PRs' lines (c3 is a squash); the open one and the one never read count
+            self.assertEqual(pet.code_lines("alice"), 101 + 50 + 3 + 15 + 7 + 8 + 4)  # junk counts as 0, never a crash
         self.assertEqual([attempts for _, attempts in calls], [1, 1])  # one try each: no 10 s retry waits
         self.assertIn("id=U1", calls[1][0])  # the commits are the visitor's own, by their user id
         self.assertIn("privacy: PUBLIC", pet.REPO_CODE_QUERY)
@@ -1956,7 +1958,7 @@ class TestPetEatsCode(unittest.TestCase):
             return gh
         with patch("builtins.print"):
             with patch.object(pa, "gh", failing("repositories")):
-                self.assertEqual(sum(lines for _, lines in pet.code_lines("heavy")), 15 + 7 + 60 + 50 + 8 + 4)  # commits timed out: every public PR counts
+                self.assertEqual(pet.code_lines("heavy"), 15 + 7 + 60 + 50 + 8 + 4)  # commits timed out: every public PR counts
             with patch.object(pa, "gh", failing("pullRequests")):
                 self.assertIsNone(pet.code_lines("down"))
             with patch.object(pa, "gh", lambda *a, **k: {"data": {"user": None}}):
@@ -1964,7 +1966,7 @@ class TestPetEatsCode(unittest.TestCase):
         giant = {"data": {"user": {"id": "U", "pullRequests": {"nodes": [{"additions": 10**4000, "deletions": 10**4000}]}}}}
         none = {"data": {"user": {"repositories": {"nodes": []}}}}
         with patch.object(pa, "gh", lambda *a, **k: giant if "pullRequests" in a[2] else none):
-            self.assertEqual(pet.code_lines("giant"), [["", 2 * 10**4000]])
+            self.assertEqual(pet.code_lines("giant"), 2 * 10**4000)
 
     def test_code_feeds_its_lines_instead_of_a_roll(self):
         counts = (10, 2, 1, 0, 3, 4)
@@ -1977,39 +1979,44 @@ class TestPetEatsCode(unittest.TestCase):
                           (0, "| 🍝 I found no public code of yours for the pet to eat yet | 0 XP |")):
             with self.subTest(row=row):
                 state = dict(new_pet(), last_fed=1)
-                reply = pet.apply(state, "alice", "code", 50, who, [["2026-12-20T10:00:00Z", code - 9], ["", 9]] if code else [])
+                reply = pet.apply(state, "alice", "code", 50, who, code)
                 self.assertEqual(state["xp"], int(code * mult))  # the lines get every multiplier a roll would
                 self.assertIn(f"| 🧾 How your visit added up | |\n|:--|--:|\n{row}\n| 🏅", reply)  # in the roll's place
                 self.assertIn(f"| **Total** | **+{pet.number(state['xp'])} XP** |", reply)
                 self.assertEqual((state["feeds"], state["plays"], state["last_fed"]), (1, 0, 50))  # code is food too
                 self.assertEqual(state["recent"][0][1:2] + state["recent"][0][4:], ["code", state["xp"], "🍝"])
                 self.assertTrue(reply.startswith(pet.SOUNDS["code"][0] + "! +"))
-        # Each change is eaten once: the next visit pays only for what's newer, so nobody farms the same code twice.
-        # Newer by date, not by a bigger total: a new 20-line commit pushes an old one out of the 50-commit sample
-        state = new_pet()
-        old = [["2026-12-01T00:00:00Z", 20], ["2026-12-02T00:00:00Z", 970]]
-        pet.apply(state, "Alice", "code", 0, who, old)
-        reply = pet.apply(state, "alice", "code", 0, who, [["2026-12-03T00:00:00Z", 20], old[1]])
-        self.assertIn("| 🍝 You fed the pet 20 new lines of code, 1 XP each | 20 XP |", reply)
-        self.assertEqual(state["recent"][0][4], int(20 * mult))
-        reply = pet.apply(state, "ALICE", "code", 0, who, [["2026-12-03T00:00:00Z", 20], old[1]])
-        self.assertIn("| 🍝 The pet already ate all your code: write some more and come back! | 0 XP |", reply)
-        self.assertEqual(state["recent"][0][4], 0)
-        pet.apply(state, "bob", "code", 0, who, old)  # everyone has their own code
-        self.assertEqual(state["recent"][0][4], int(990 * mult))
-        self.assertEqual(state["eaten"], {"alice": "2026-12-03T00:00:00Z", "bob": "2026-12-02T00:00:00Z"})
-        pet.apply(dict(state, eaten={"alice": 5}), "alice", "code", 0, who, old)  # junk in pet.json: everything is new
-        # Fed while a PR was open (opened 10:00, a fix pushed to it 11:00, fed 12:00), then merged: nothing new
+        # Code always feeds all of it, once a day: 8 Million lines, then a cooldown, then 8.1 Million the next day
         state, day = new_pet(), int(pet.stamp_time("2026-12-01T00:00:00Z"))
-        pet.apply(state, "carol", "code", day + 12 * 3600, who, [["2026-12-01T10:00:00Z", 130]])
-        reply = pet.apply(state, "carol", "code", day + 13 * 3600, who, [["2026-12-01T10:00:00Z", 100], ["2026-12-01T11:00:00Z", 30]])
-        self.assertIn("| 🍝 The pet already ate all your code", reply)
-        self.assertEqual(state["eaten"], {"carol": "2026-12-01T12:00:00Z"})
-        # No code from GitHub: a snack instead, so the visit still counts
+        self.assertIn("| 🍝 You fed the pet 8 Million lines of code, 1 XP each | 8 Million XP |",
+                      pet.apply(state, "Alice", "code", day, who, 8_000_000))
+        xp = state["xp"]
+        self.assertEqual(pet.apply(state, "alice", "code", day + 23 * 3600 + 59, who, 8_100_000),
+                         "⏳ @alice, you're on cooldown! You can feed it your code again in 1 hour. "
+                         "No XP this time: open a new issue then.")
+        self.assertEqual((state["xp"], state["feeds"]), (xp, 1))  # nothing paid, nothing counted
+        self.assertIn("| 🍝 You fed the pet 8.1 Million lines of code, 1 XP each | 8.1 Million XP |",
+                      pet.apply(state, "alice", "code", day + pet.DAY, who, 8_100_000))
+        self.assertEqual(state["cooldowns"], {"alice": {"code": day + pet.DAY}})
+        # Feeds and plays have their own hour, and everyone has their own clock
+        self.assertIn("| 🍽️ You fed the pet ", pet.apply(state, "alice", "feed", day + pet.DAY, who))
+        self.assertIn("| 🤸 You played ", pet.apply(state, "alice", "play", day + pet.DAY, who))
+        self.assertIn("in 23 minutes.", pet.apply(state, "alice", "feed", day + pet.DAY + 37 * 60, who))
+        self.assertIn("in 1 minute.", pet.apply(state, "ALICE", "play", day + pet.DAY + 3599, who))
+        self.assertIn("| 🍽️ You fed the pet ", pet.apply(state, "bob", "feed", day + pet.DAY + 60, who))
+        self.assertIn("| 🍽️ You fed the pet ", pet.apply(state, "alice", "feed", day + pet.DAY + 3600, who))
+        # An hour later the old ones are forgotten, and anything odd in pet.json counts as no cooldown
+        pet.cooldowns(state, day + 3 * pet.DAY)
+        self.assertEqual(state["cooldowns"], {})
+        for junk in (None, [], {"alice": 5}, {"alice": {"feed": "x", "dance": day, "play": float(day)}}, {"alice": {"feed": 10**400}}):
+            self.assertIn("| 🍽️ You fed the pet ", pet.apply(dict(state, cooldowns=junk), "alice", "feed", day, who))
+        self.assertEqual([pet.wait_text(s) for s in (1, 60, 61, 3600, 23 * 3600 + 12 * 60, pet.DAY)],
+                         ["1 minute", "1 minute", "2 minutes", "1 hour", "23 hours 12 minutes", "24 hours"])
+        # No code from GitHub: a snack instead, so the visit still counts, and the code can be tried again right away
         state = new_pet()
         reply = pet.apply(state, "alice", "code", 0, who, None)
         self.assertIn("| 🤷 GitHub didn't share your code this time, so the pet had a snack instead. You fed the pet ", reply)
-        self.assertEqual(state["xp"], int(10 * mult))
+        self.assertEqual((state["xp"], state["cooldowns"]), (int(10 * mult), {}))
         # The other two roll, with a random food or toy
         fed, played = new_pet(), new_pet()
         food = re.search(r"\| 🍽️ You fed the pet (\S+) \(5–15 XP a feed\) \| 10 XP \|", pet.apply(fed, "a", "feed", 0, who))[1]
@@ -2030,10 +2037,9 @@ class TestPetEatsCode(unittest.TestCase):
 
     def test_a_dormant_pet_pays_nothing_even_for_code(self):
         state = dict(new_pet(), xp=1000, decay=pet.DECAY_MAX, active_day=0)
-        reply = pet.apply(state, "alice", "code", 20 * pet.DAY, ("C", 100.0, (0,) * 6, "full"), [["2026-12-01T00:00:00Z", 1234]])
+        reply = pet.apply(state, "alice", "code", 20 * pet.DAY, ("C", 100.0, (0,) * 6, "full"), 1234)
         self.assertEqual(state["xp"], 1000)
         self.assertIn("so this visit paid 0 XP", reply)
-        self.assertEqual(state.get("eaten"), {})  # so the code wasn't used up: the next visit pays for it
 
     def test_more_code_never_pays_less(self):
         rng = random.Random(49)
@@ -2042,8 +2048,8 @@ class TestPetEatsCode(unittest.TestCase):
             code = rng.choice([0, 1, 99, 10**6, 10**50])
             stats = ("B", rng.uniform(1, 100), tuple(rng.choice([0, 7, 10**4]) for _ in range(6)), "full")
             less, more = json.loads(json.dumps(state)), json.loads(json.dumps(state))
-            pet.apply(less, "a", "code", 6 * pet.DAY, stats, [["2026-12-01T00:00:00Z", code]])
-            pet.apply(more, "a", "code", 6 * pet.DAY, stats, [["2026-12-01T00:00:00Z", code + 1]])
+            pet.apply(less, "a", "code", 6 * pet.DAY, stats, code)
+            pet.apply(more, "a", "code", 6 * pet.DAY, stats, code + 1)
             self.assertGreaterEqual(more["xp"], less["xp"])
 
     def test_scanner_gives_merges_no_lines_and_says_when_it_is_done(self):

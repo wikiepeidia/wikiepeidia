@@ -104,7 +104,7 @@ def main():
     save("issues.json", issues)
     save("visitors.json", {"now": now, "reviews": reviews, "visitors": visitors})
     save("owner-anser.json", owner_scan())
-    print("Recorded", {login: sum(lines for _, lines in v["code"] or []) for login, v in visitors.items()}, "reviews", reviews)
+    print("Recorded", {login: v["code"] for login, v in visitors.items()}, "reviews", reviews)
 
 
 if __name__ == "__main__":

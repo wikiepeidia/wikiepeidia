@@ -122,7 +122,7 @@ class TestRealLife(unittest.TestCase):
             for login, seen in SEEN["visitors"].items():
                 with self.subTest(login=login):
                     self.assertEqual(pet.code_lines(login), seen["code"])
-        self.assertGreater(sum(lines for _, lines in SEEN["visitors"]["hinatanguyen"]["code"]), 10**6)
+        self.assertGreater(SEEN["visitors"]["hinatanguyen"]["code"], 10**6)
         # Only public code was recorded: a private PR isn't in the file at all
         for seen in SEEN["visitors"].values():
             for call in seen["calls"]:
@@ -148,27 +148,29 @@ class TestRealLife(unittest.TestCase):
             state = json.loads(saved)
             burst = sorted(issue["number"] for issue in ISSUES if issue["number"] > 9000)
             self.assertEqual(sorted(replies), burst)  # the old visits stay quiet; every new one gets an answer
-            code = {login: seen["code"] for login, seen in SEEN["visitors"].items()}
-            lines = sum(lines for _, lines in code["hinatanguyen"])
-            self.assertIn(f"| 🍝 You fed the pet {pet.number(lines)} lines of code, 1 XP each |", replies[9001])
-            self.assertIn("| 🍝 The pet already ate all", replies[9006])  # the same code again pays nothing
-            self.assertIn("| **Total** | **+0 XP** |", replies[9006])
+            code = SEEN["visitors"]["hinatanguyen"]["code"]
+            self.assertIn(f"| 🍝 You fed the pet {pet.number(code)} lines of code, 1 XP each |", replies[9001])
+            # Back 35 minutes later for more code, and 19 minutes after a play: too soon, so a ping and no XP
+            self.assertTrue(replies[9006].startswith("⏳ @hinatanguyen, you're on cooldown! You can feed it your code again "
+                                                     "in 23 hours 25 minutes."))
+            self.assertTrue(replies[9008].startswith("🤭 Reading `pet: plya` as `pet: play`. ⏳ @sindresorhus, you're on "
+                                                     "cooldown! You can play with it again in 41 minutes."))
             self.assertTrue(replies[9007].startswith("🤭 Reading `pet: cod` as `pet: code`."))
-            self.assertTrue(replies[9008].startswith("🤭 Reading `pet: plya` as `pet: play`."))
             self.assertIn("It only understands `pet: feed`, `pet: play` and `pet: code`", replies[9009])
             self.assertIn("| 🍽️ You fed the pet ", replies[9010])  # closed before the run, and still paid
-            # What each one fed is marked by the date of the newest change, so new code pays next time and old never again
-            visits = {issue["author"]["login"]: issue["createdAt"] for issue in reversed(ISSUES) if issue["number"] in (9001, 9003, 9005, 9007)}
-            self.assertEqual(state["eaten"], {login: max(visits[login], *(date for date, _ in code[login])) for login in visits})
-            # 7 feeds (code is food) and 2 plays; "pet: dance" paid nothing
-            self.assertEqual((state["feeds"] - BEFORE["feeds"], state["plays"] - BEFORE["plays"]), (7, 2))
+            # Each clock starts at the visit (a feed and code are separate), and waits for the next run in pet.json
+            at = {issue["number"]: int(pet.stamp_time(issue["createdAt"])) for issue in ISSUES}
+            self.assertEqual(state["cooldowns"]["hinatanguyen"], {"code": at[9001], "feed": at[9010]})
+            self.assertEqual(state["cooldowns"]["sindresorhus"], {"play": at[9004]})
+            # 6 feeds (code is food) and 1 play; the two cooldowns and "pet: dance" paid nothing
+            self.assertEqual((state["feeds"] - BEFORE["feeds"], state["plays"] - BEFORE["plays"]), (6, 1))
             self.assertEqual(sorted(state["answered"]), sorted([41, *(n for n in burst if n != 9009)]))
             # Each paid visit's receipt is what the board shows, and the XP only grew
-            for entry in state["recent"][:9]:
+            for entry in state["recent"][:7]:
                 self.assertIn(entry[5], {*pet.FOODS, *pet.SPORTS, "🍝"})
-            gave = [int(entry[4]) for entry in state["recent"][:9]]
+            gave = [int(entry[4]) for entry in state["recent"][:7]]
             self.assertGreaterEqual(state["xp"] - BEFORE["xp"], sum(gave))
-            self.assertEqual(sorted(gave)[:2], [0, min(value for value in gave if value)])  # only 9006 paid nothing
+            self.assertGreater(min(gave), 0)
             # A finished version 2 recount replaces the 8.78 Million counted with merges once (here only ANSER's)
             self.assertEqual((state["lines"], state["lines_version"]), (SCAN["lines"], 2))
             ET.fromstring(svg)
@@ -180,8 +182,8 @@ class TestRealLife(unittest.TestCase):
             again, more, _, _ = run(tmp, answered, saved, cache, asked, reviews=0)
             self.assertEqual(more, {})
             self.assertNotIn("history", asked)
-            self.assertEqual({key: json.loads(again)[key] for key in ("xp", "feeds", "plays", "eaten", "lines")},
-                             {key: state[key] for key in ("xp", "feeds", "plays", "eaten", "lines")})
+            self.assertEqual({key: json.loads(again)[key] for key in ("xp", "feeds", "plays", "cooldowns", "lines")},
+                             {key: state[key] for key in ("xp", "feeds", "plays", "cooldowns", "lines")})
 
 
 if __name__ == "__main__":

@@ -205,8 +205,9 @@ class TestMessyIssueTitles(unittest.TestCase):
                 # quoted words can't ping (@), escape (`), hide (Hangul fillers) or sprawl
                 self.assertRegex(word, r"^([^\W_\u115f\u1160\u3164\uffa0]+( |$))*$")
                 self.assertLessEqual(len(word), 30)
-        for _, reply in replies:
-            self.assertNotIn("@", reply)
+        authors = {issue["number"]: issue["author"]["login"] for issue in issues}
+        for number, reply in replies:
+            self.assertNotIn("@", reply.replace(f"⏳ @{authors[number]}, you're on cooldown!", ""))  # only the visitor's ping
             self.assertEqual(reply.count("`") % 2, 0, reply)
             self.assertLess(len(reply), 1200)
 
@@ -578,7 +579,7 @@ class TestPetEatsCodeStress(unittest.TestCase):
 
         def code(login):
             eaten.append(login)
-            return [["2026-12-20T09:00:00Z", 900], ["2026-12-19T09:00:00Z", 90]]
+            return 990
         issues = [{"number": n, "title": f"pet: {action}", "author": {"login": who}} for n, who, action in (
             (1, "alice", "code"), (2, "bob", "feed"), (3, "alice", "feed my code"), (4, "carol", "play"), (5, "dave", "code"))]
         with tempfile.TemporaryDirectory() as tmp:
@@ -586,14 +587,12 @@ class TestPetEatsCodeStress(unittest.TestCase):
         self.assertEqual(eaten, ["alice"])
         said = dict(replies)
         self.assertIn("| 🍝 You fed the pet 990 lines of code, 1 XP each | 990 XP |", said[1])
-        self.assertIn("| 🍝 The pet already ate all your code: write some more and come back! | 0 XP |", said[3])
-        eaten = json.loads(state)["eaten"]  # kept, so it's never paid twice: up to the visit, or the newest change
-        self.assertEqual(list(eaten), ["alice"])
-        self.assertGreaterEqual(eaten["alice"], "2026-12-20T09:00:00Z")
+        self.assertTrue(said[3].startswith("⏳ @alice, you're on cooldown! You can feed it your code again in 24 hours."))
+        self.assertEqual(list(json.loads(state)["cooldowns"]["alice"]), ["code"])  # kept for the next run
         self.assertIn("| 🍽️ You fed the pet ", said[2])
         self.assertIn("| 🤸 You played ", said[4])
         self.assertIn("so the pet had a snack instead", said[5])
-        self.assertEqual([entry[1] for entry in json.loads(state)["recent"]], ["code", "play", "code", "feed", "code"])
+        self.assertEqual([entry[1] for entry in json.loads(state)["recent"]], ["code", "play", "feed", "code"])
 
     def test_stress_visitors_closing_their_own_issues(self):
         # pet.yml around pet.py: visitors open "pet: feed" (or a title it can't read) and some close it before the
@@ -610,7 +609,7 @@ class TestPetEatsCodeStress(unittest.TestCase):
                     if issue["open"] and not issue["replies"] and rng.random() < 0.4:
                         issue["open"] = False  # the visitor closed it before the pet answered
                 calm = run == 24
-                listed = [{"number": n, "title": issue["title"], "author": {"login": f"u{n % 5}"},
+                listed = [{"number": n, "title": issue["title"], "author": {"login": f"u{n}"},  # one each: no cooldowns
                            "state": "OPEN" if issue["open"] else "CLOSED"} for n, issue in sorted(issues.items())]
                 saved, replies, _ = run_main(tmp, listed, saved=saved)
                 for i, (number, _) in enumerate(replies):

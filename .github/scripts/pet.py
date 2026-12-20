@@ -82,6 +82,7 @@ CONFUSED = ("🤔 The pet tilts its head.", "🙃 The pet sniffs your issue, sne
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
 LINES_ONE = 1_000_000  # +1× XP multiplier per 1,000,000 lines changed (additions + deletions), uncapped
 DAY = 86400
+COOLDOWNS = {"feed": 3600, "play": 3600, "code": DAY}  # each visitor feeds and plays once an hour, and feeds code once a day
 DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0), +0.1 per active UTC day (×1.1+ boost, uncapped)
 # Boost milestones aligned with contribution-streak milestones & idle-game tiers:
 # (min active boost days, CSS class, short badge label, bar effects)
@@ -327,17 +328,17 @@ def quick_counts(login):
 # 10 own repositories they pushed to most recently. GitHub only shares lines of code with a login. Public code only:
 # the workflow's token may see private repositories, and the total goes in a public reply.
 PR_CODE_QUERY = """query($login:String!) { user(login:$login) { id
-  pullRequests(last: 100) { nodes { additions deletions createdAt merged mergeCommit { oid }
+  pullRequests(last: 100) { nodes { additions deletions merged mergeCommit { oid }
     commits(last: 1) { nodes { commit { oid } } } repository { isPrivate } } } } }"""
 REPO_CODE_QUERY = """query($login:String!, $id:ID!) { user(login:$login) {
   repositories(ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC, first: 10, orderBy: {field: PUSHED_AT, direction: DESC}) {
     nodes { nameWithOwner defaultBranchRef { target { ... on Commit { history(first: 50, author: {id: $id}) {
-      nodes { oid additions deletions committedDate parents { totalCount } } } } } } } } } }"""
+      nodes { oid additions deletions parents { totalCount } } } } } } } } } }"""
 
 
 def code_lines(login):
-    """What a visitor changed, as [date, lines] for each PR and commit, or None if GitHub wouldn't say. One try each:
-    a heavy account's commits can time out, and then its PRs still count."""
+    """Lines a visitor changed, or None if GitHub wouldn't say. One try each: a heavy account's commits can time out,
+    and then its PRs still count."""
     def ask(query, *variables):
         fields = [arg for variable in (f"login={login}", *variables) for arg in ("-f", variable)]
         return pa.gh("graphql", "-f", f"query={query}", *fields, attempts=1)["data"]["user"]
@@ -357,19 +358,12 @@ def code_lines(login):
     read = {node.get("oid") for node in commits} - {None}
     prs = [pr for pr in prs or [] if isinstance(pr, dict) and (pr.get("repository") or {}).get("isPrivate") is not True]
 
-    def landed(pr):  # a merged PR's merge (or squash) and last commit, if they were just read
+    def landed(pr):  # a merged PR whose merge (or squash) or last commit was just read: its lines are in those commits
         heads = (((node or {}).get("commit") or {}).get("oid") for node in (pr.get("commits") or {}).get("nodes") or [])
-        return {(pr.get("mergeCommit") or {}).get("oid"), *heads} & read if pr.get("merged") is True else set()
-    opened = {oid: pr["createdAt"] for pr in prs if isinstance(pr.get("createdAt"), str) for oid in landed(pr)}
-
-    def dated(node):  # a PR fed while open is not new again once it lands: its commits take the PR's date
-        dates = [date for date in (node.get("committedDate"), node.get("createdAt"), opened.get(node.get("oid"))) if isinstance(date, str)]
-        return min(dates, default="")
-    # A merged PR whose commits were just read is counted through them. Not a merge commit (its lines are the other
-    # branch's, often someone else's PR), and never private: replies are public
+        return pr.get("merged") is True and not read.isdisjoint({(pr.get("mergeCommit") or {}).get("oid"), *heads})
+    # Not a merge commit (its lines are the other branch's, often someone else's PR), and never private: replies are public
     found = [node for node in commits if ((node.get("parents") or {}).get("totalCount") or 0) < 2]
-    found += [pr for pr in prs if not landed(pr)]
-    return [[dated(node), lines] for node in found if (lines := lines_total([node.get("additions"), node.get("deletions")]))]
+    return sum(lines_total([node.get("additions"), node.get("deletions")]) for node in found + [pr for pr in prs if not landed(pr)])
 
 
 def fetch_stats(login, full=True):
@@ -538,28 +532,39 @@ def board(rank, score, counts, xp, decay_pct=0, lines=None):
             "counts": [f"{count:,}" for count in counts], **pays}
 
 
+def cooldowns(state, now):
+    """{visitor: {action: when}} for the visits still cooling down at `now`; anything odd in pet.json is dropped"""
+    saved = state.get("cooldowns")
+    state["cooldowns"] = {login: left for login, times in (saved.items() if isinstance(saved, dict) else ())
+                          if isinstance(times, dict) and (left := {action: at for action, at in times.items() if action in COOLDOWNS
+                                                                   and type(at) is int and 0 <= now - at < COOLDOWNS[action]})}
+    return state["cooldowns"]
+
+
+def wait_text(seconds):
+    """23 hours 12 minutes, 1 hour, 42 minutes: rounded up to the minute"""
+    hours, minutes = divmod(max(1, math.ceil(seconds / 60)), 60)
+    return " ".join(f"{n} {unit}{'s' * (n != 1)}" for n, unit in ((hours, "hour"), (minutes, "minute")) if n)
+
+
 def apply(state, user, action, now, stats=None, code=None):
-    """Update the pet for one issue and return the reply to post on it. code is the visitor's [date, lines] for each PR
-    and commit, for `pet: code`: one XP a line it hasn't eaten yet, then the same multipliers a roll gets."""
+    """Update the pet for one issue and return the reply to post on it. code is the visitor's lines of code, for
+    `pet: code`: one XP a line, all of them every time, then the same multipliers a roll gets."""
     if action not in ACTIONS:
         said = f"not `pet: {action}`" if action else "and your title had nothing it knows after `pet:`"
         return (f"{CONFUSED[sum(map(ord, action)) % len(CONFUSED)]} It only understands `pet: feed`, `pet: play` "
                 f"and `pet: code`, {said}. No XP this time: open a new issue to try again.")
+    # Too soon after this visitor's last one of the same kind: a reply saying when, and no XP
+    last = cooldowns(state, now).get(user.lower(), {}).get(action)
+    if last is not None:
+        verb = {"feed": "feed it", "play": "play with it", "code": "feed it your code"}[action]
+        return (f"⏳ @{user}, you're on cooldown! You can {verb} again in {wait_text(last + COOLDOWNS[action] - now)}. "
+                "No XP this time: open a new issue then.")
     mult = multiplier(stats[1], stats[2]) if stats else 1
     snack = action == "code" and code is None  # GitHub didn't share the code: the pet has a snack instead
     if action == "code" and not snack:
-        # Each change is eaten once: another `pet: code` pays only for PRs and commits newer than the newest it ate
-        # (by date, since a total can't tell: old commits leave the sample as new ones come)
-        eaten = state["eaten"] = state["eaten"] if isinstance(state.get("eaten"), dict) else {}
-        last = eaten.get(user.lower())
-        fresh = [(date, lines) for date, lines in code if not isinstance(last, str) or date > last]
-        base, treat = sum(lines for _, lines in fresh), "🍝"  # spaghetti code
-        if not code:
-            what = "🍝 I found no public code of yours for the pet to eat yet"
-        elif not fresh:
-            what = "🍝 The pet already ate all your code: write some more and come back!"
-        else:
-            what = f"🍝 You fed the pet {number(base)} {'new ' * isinstance(last, str)}lines of code, 1 XP each"
+        base, treat = _clean_lines([code, 0])[0], "🍝"  # spaghetti code
+        what = f"🍝 You fed the pet {number(base)} lines of code, 1 XP each" if base else "🍝 I found no public code of yours for the pet to eat yet"
         rows = [(what, f"{number(base)} XP")]
     else:
         lo, hi = VISIT_ROLL["feed" if snack else action]
@@ -577,9 +582,8 @@ def apply(state, user, action, now, stats=None, code=None):
     decay_before, decay_after = record_activity(state, now)
     gained = gain(base, mult, before, decay_before, state.get("lines"))
     state["xp"] += gained
-    if treat == "🍝" and gained:  # a dormant pet paid nothing for it, so the code isn't used up
-        # Up to the visit too: what went into an open PR before it was fed is in that PR, and not new once it lands
-        eaten[user.lower()] = max(time.strftime(STAMP, time.gmtime(now)), *(date for date, _ in fresh))
+    if not snack:  # a snack because GitHub didn't share the code: they can try the code again right away
+        state["cooldowns"].setdefault(user.lower(), {})[action] = int(now)
     state["plays" if action == "play" else "feeds"] += 1  # code is food too
     if action != "play":
         state["last_fed"] = now
