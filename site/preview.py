@@ -86,6 +86,7 @@ def preview(raw):
     elif decay_pct < 0:
         notes.append("The pet has an active streak boost right now: each active day adds +0.1 to its XP multiplier, and idle days reduce it by 0.1.")
     if rank:
+        state.pop("cooldowns", None)  # show what a feed does even if this visitor just fed it
         board = pet.board(rank, score, counts, state["xp"], decay_pct, lines)
         pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
     else:

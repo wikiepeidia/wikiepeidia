@@ -2002,6 +2002,15 @@ class TestPetEatsCode(unittest.TestCase):
         self.assertIn("| 🍽️ You fed the pet ", pet.apply(state, "alice", "feed", day + pet.DAY, who))
         self.assertIn("| 🤸 You played ", pet.apply(state, "alice", "play", day + pet.DAY, who))
         self.assertIn("in 23 minutes.", pet.apply(state, "alice", "feed", day + pet.DAY + 37 * 60, who))
+        # A late, older visit (a closed issue the next run finds) keeps everyone's clocks: bob plays at 11:50, carol's
+        # feed from 11:30 turns up, and bob's 12:10 play is still too soon. His own late visits within an hour are too.
+        late, noon = new_pet(), day + 12 * 3600
+        self.assertIn("| 🤸 You played ", pet.apply(late, "bob", "play", noon - 600, who))
+        self.assertIn("| 🍽️ You fed the pet ", pet.apply(late, "carol", "feed", noon - 1800, who))
+        self.assertIn("again in 40 minutes.", pet.apply(late, "bob", "play", noon + 600, who))
+        self.assertIn("again in 1 hour 20 minutes.", pet.apply(late, "bob", "play", noon - 1800, who))
+        self.assertIn("| 🤸 You played ", pet.apply(late, "bob", "play", noon - 4200, who))  # 70 minutes before: fine
+        self.assertEqual(late["cooldowns"], {"bob": {"play": noon - 600}, "carol": {"feed": noon - 1800}})
         self.assertIn("in 1 minute.", pet.apply(state, "ALICE", "play", day + pet.DAY + 3599, who))
         self.assertIn("| 🍽️ You fed the pet ", pet.apply(state, "bob", "feed", day + pet.DAY + 60, who))
         self.assertIn("| 🍽️ You fed the pet ", pet.apply(state, "alice", "feed", day + pet.DAY + 3600, who))
@@ -2009,7 +2018,7 @@ class TestPetEatsCode(unittest.TestCase):
         pet.cooldowns(state, day + 3 * pet.DAY)
         self.assertEqual(state["cooldowns"], {})
         for junk in (None, [], {"alice": 5}, {"alice": {"feed": "x", "dance": day, "play": float(day)}}, {"alice": {"feed": 10**400}}):
-            self.assertIn("| 🍽️ You fed the pet ", pet.apply(dict(state, cooldowns=junk), "alice", "feed", day, who))
+            self.assertIn("| 🍽️ You fed the pet ", pet.apply(dict(state, cooldowns=junk), "alice", "feed", day + 0.5, who))
         self.assertEqual([pet.wait_text(s) for s in (1, 60, 61, 3600, 23 * 3600 + 12 * 60, pet.DAY)],
                          ["1 minute", "1 minute", "2 minutes", "1 hour", "23 hours 12 minutes", "24 hours"])
         # No code from GitHub: a snack instead, so the visit still counts, and the code can be tried again right away

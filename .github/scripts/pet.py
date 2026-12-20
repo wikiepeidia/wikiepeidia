@@ -533,11 +533,12 @@ def board(rank, score, counts, xp, decay_pct=0, lines=None):
 
 
 def cooldowns(state, now):
-    """{visitor: {action: when}} for the visits still cooling down at `now`; anything odd in pet.json is dropped"""
+    """{visitor: {action: when}} for the visits not cooled down by `now`, later ones too (a late, older visit must not
+    wipe them); anything odd in pet.json is dropped"""
     saved = state.get("cooldowns")
     state["cooldowns"] = {login: left for login, times in (saved.items() if isinstance(saved, dict) else ())
                           if isinstance(times, dict) and (left := {action: at for action, at in times.items() if action in COOLDOWNS
-                                                                   and type(at) is int and 0 <= now - at < COOLDOWNS[action]})}
+                                                                   and type(at) is int and now - COOLDOWNS[action] < at})}
     return state["cooldowns"]
 
 
@@ -555,8 +556,9 @@ def apply(state, user, action, now, stats=None, code=None):
         return (f"{CONFUSED[sum(map(ord, action)) % len(CONFUSED)]} It only understands `pet: feed`, `pet: play` "
                 f"and `pet: code`, {said}. No XP this time: open a new issue to try again.")
     # Too soon after this visitor's last one of the same kind: a reply saying when, and no XP
-    last = cooldowns(state, now).get(user.lower(), {}).get(action)
-    if last is not None:
+    clocks = cooldowns(state, now).get(user.lower(), {})
+    last = clocks.get(action)
+    if last is not None and last - COOLDOWNS[action] < now < last + COOLDOWNS[action]:  # a late, earlier visit can be too close too
         verb = {"feed": "feed it", "play": "play with it", "code": "feed it your code"}[action]
         return (f"⏳ @{user}, you're on cooldown! You can {verb} again in {wait_text(last + COOLDOWNS[action] - now)}. "
                 "No XP this time: open a new issue then.")
@@ -583,7 +585,7 @@ def apply(state, user, action, now, stats=None, code=None):
     gained = gain(base, mult, before, decay_before, state.get("lines"))
     state["xp"] += gained
     if not snack:  # a snack because GitHub didn't share the code: they can try the code again right away
-        state["cooldowns"].setdefault(user.lower(), {})[action] = int(now)
+        state["cooldowns"][user.lower()] = clocks | {action: max(int(now), last or 0)}  # the later visit starts the clock
     state["plays" if action == "play" else "feeds"] += 1  # code is food too
     if action != "play":
         state["last_fed"] = now
