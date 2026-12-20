@@ -587,38 +587,54 @@ class TestPetEatsCodeStress(unittest.TestCase):
         self.assertIn("| 🍝 Code eaten: not counted this time | ×1.0 |", said[2])
 
     def test_stress_visitors_closing_their_own_issues(self):
-        # pet.yml around pet.py: visitors open "pet: feed" and some close it before the run; the reply step (label,
-        # comment, close) sometimes dies partway, which stops the rest (bash -e). The workflow lists open issues and
-        # closed ones with no comment yet. Every visit must be paid exactly once, and every one answered.
+        # pet.yml around pet.py: visitors open "pet: feed" (or a title it can't read) and some close it before the
+        # run, often with a comment of their own; the reply step (label, comment, close) sometimes dies partway, which
+        # stops the rest (bash -e). The workflow lists open issues and this week's closed ones. Every valid visit is
+        # paid exactly once, and the pet never talks on a closed issue it already handled.
         rng = random.Random(46)
-        issues, saved = {}, None
+        issues, saved, lost = {}, None, set()
         with tempfile.TemporaryDirectory() as tmp:
             for run in range(25):
                 for _ in range(rng.randint(0, 3)):
-                    issues[len(issues) + 1] = {"open": True, "comments": 0}
+                    issues[len(issues) + 1] = {"open": True, "replies": 0, "title": rng.choice(["pet: feed"] * 4 + ["pet: hi"])}
                 for issue in issues.values():
-                    if issue["open"] and not issue["comments"] and rng.random() < 0.4:
+                    if issue["open"] and not issue["replies"] and rng.random() < 0.4:
                         issue["open"] = False  # the visitor closed it before the pet answered
                 calm = run == 24
-                listed = [{"number": n, "title": "pet: feed", "author": {"login": f"u{n % 5}"}}
-                          for n, issue in sorted(issues.items()) if issue["open"] or not issue["comments"]]
+                listed = [{"number": n, "title": issue["title"], "author": {"login": f"u{n % 5}"},
+                           "state": "OPEN" if issue["open"] else "CLOSED"} for n, issue in sorted(issues.items())]
                 saved, replies, _ = run_main(tmp, listed, saved=saved)
-                for number, _ in replies:
-                    if not calm and rng.random() < 0.1:
-                        break  # the comment failed
-                    issues[number]["comments"] += 1
-                    if not calm and rng.random() < 0.1:
-                        break  # commented, but the close failed
+                for i, (number, _) in enumerate(replies):
+                    self.assertTrue(issues[number]["open"] or not issues[number]["replies"])  # no repeats when closed
+                    if not calm and rng.random() < 0.2:
+                        lost |= {n for n, _ in replies[i:]}  # if its visitor closes it, the pet won't say it again
+                        break  # the comment or the close failed
+                    issues[number]["replies"] += 1
                     issues[number]["open"] = False
         state = json.loads(saved)
-        self.assertEqual(state["feeds"], len(issues))
-        self.assertTrue(all(issue["comments"] and not issue["open"] for issue in issues.values()))
+        self.assertEqual(state["feeds"], sum(issue["title"] == "pet: feed" for issue in issues.values()))
+        self.assertTrue(all(issue["replies"] or n in lost for n, issue in issues.items() if issue["title"] == "pet: feed"))
+        self.assertFalse(any(issue["open"] for issue in issues.values()))
+
+    def test_closed_issues_are_paid_once_and_otherwise_left_alone(self):
+        saved = json.dumps(pet.NEW_PET | {"answered": [1, 2]})
+        listed = [{"number": n, "title": title, "author": {"login": "alice"}, "state": state} for n, title, state in (
+            (1, "pet: feed", "CLOSED"),  # paid before: nothing more to say
+            (2, "pet: feed", "OPEN"),    # paid, but its close failed: say so again
+            (3, "pet: feed", "CLOSED"),  # closed before the run: paid now
+            (4, "pet: hi", "CLOSED"))]   # can't read it, and it's closed: leave it
+        with tempfile.TemporaryDirectory() as tmp:
+            state, replies, _ = run_main(tmp, listed, saved=saved)
+        self.assertEqual([number for number, _ in replies], [2, 3])
+        self.assertEqual(replies[0][1], "This visit was already counted. Thanks for stopping by!")
+        self.assertEqual((json.loads(state)["feeds"], json.loads(state)["answered"]), (1, [1, 2, 3]))
 
     def test_workflow_answers_issues_closed_before_the_run(self):
         workflow = (ROOT / ".github" / "workflows" / "pet.yml").read_text(encoding="utf8")
         listing = workflow[:workflow.index("> pet-issues.json")]
         self.assertIn(f"--state open --limit {pet.ISSUE_LIMIT} ", listing)
-        self.assertIn('--state closed --limit 100 --search "pet in:title comments:0 created:>=$since"', listing)
+        self.assertIn('--state closed --limit 100 --search "pet in:title created:>=$since"', listing)
+        self.assertEqual(listing.count("--json number,title,author,createdAt,state"), 2)  # pet.py tells them apart
         self.assertIn("jq -s 'add | unique_by(.number)'", listing)
         reply = workflow[workflow.index("pet-replies.json | while"):]
         # Label, then comment, then close: `gh issue close --comment` skips the comment on an already closed issue

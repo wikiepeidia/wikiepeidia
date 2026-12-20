@@ -325,12 +325,13 @@ def quick_counts(login):
 
 
 # What the pet eats: lines added and removed in a visitor's last 100 PRs, and in their last 50 commits on each of the
-# 10 own repositories they pushed to most recently. GitHub only shares lines of code with a login.
+# 10 own repositories they pushed to most recently. GitHub only shares lines of code with a login. Public code only:
+# the workflow's token may see private repositories, and the total goes in a public reply.
 # shortcut: a PR into one's own repository also shows up in its commits, so that code counts twice; fine for a snack.
 PR_CODE_QUERY = """query($login:String!) { user(login:$login) { id
-  pullRequests(last: 100) { nodes { additions deletions } } } }"""
+  pullRequests(last: 100) { nodes { additions deletions repository { isPrivate } } } } }"""
 REPO_CODE_QUERY = """query($login:String!, $id:ID!) { user(login:$login) {
-  repositories(ownerAffiliations: OWNER, isFork: false, first: 10, orderBy: {field: PUSHED_AT, direction: DESC}) {
+  repositories(ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC, first: 10, orderBy: {field: PUSHED_AT, direction: DESC}) {
     nodes { defaultBranchRef { target { ... on Commit { history(first: 50, author: {id: $id}) {
       nodes { additions deletions } } } } } } } } }"""
 
@@ -342,7 +343,8 @@ def code_lines(login):
         fields = [arg for variable in (f"login={login}", *variables) for arg in ("-f", variable)]
         return pa.gh("graphql", "-f", f"query={query}", *fields, attempts=1)["data"]["user"]
     def changed(nodes):
-        return sum(lines_total([node.get("additions"), node.get("deletions")]) for node in nodes or [] if isinstance(node, dict))
+        return sum(lines_total([node.get("additions"), node.get("deletions")]) for node in nodes or []
+                   if isinstance(node, dict) and (node.get("repository") or {}).get("isPrivate") is not True)
     try:
         user = ask(PR_CODE_QUERY)
         lines = changed(user["pullRequests"]["nodes"])
@@ -695,11 +697,14 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             continue
         issue, visited = visit
         command = COMMAND.match(issue["title"])
+        # A closed issue is listed so a visitor who closed theirs before the run still gets paid; nothing else on it
+        closed = issue.get("state") == "CLOSED"
         if command and issue["number"] in answered:  # paid on a run whose close step failed: reply, don't pay again
-            replies.append([issue["number"], "This visit was already counted. Thanks for stopping by!"])
+            if not closed:
+                replies.append([issue["number"], "This visit was already counted. Thanks for stopping by!"])
         elif command:
             login, (action, word) = issue["author"]["login"], read_command(command[1])
-            if not action and login == owner and len(word.split()) > 2:
+            if not action and (closed or login == owner and len(word.split()) > 2):
                 continue  # the owner's own note about the pet ("pet: card overflows"): leave it open
             # Each lookup costs several API calls, so only valid commands get one, once per visitor
             if action in VISIT_XP and login not in visitors:

@@ -1924,7 +1924,8 @@ class TestPetEatsCode(unittest.TestCase):
 
     def test_code_lines_reads_prs_and_own_repo_commits(self):
         prs = {"data": {"user": {"id": "U1", "pullRequests": {"nodes": [
-            {"additions": 10, "deletions": 5}, None, {"additions": -3, "deletions": True}, {"additions": "7"}]}}}}
+            {"additions": 10, "deletions": 5}, None, {"additions": -3, "deletions": True}, {"additions": "7"},
+            {"additions": 500, "deletions": 0, "repository": {"isPrivate": True}}]}}}}
         repos = {"data": {"user": {"repositories": {"nodes": [
             {"defaultBranchRef": {"target": {"history": {"nodes": [{"additions": 100, "deletions": 1}]}}}},
             {"defaultBranchRef": None}, None, {"defaultBranchRef": {"target": {}}},
@@ -1938,6 +1939,8 @@ class TestPetEatsCode(unittest.TestCase):
             self.assertEqual(pet.code_lines("alice"), 15 + 7 + 101)  # junk counts as 0, never a crash
         self.assertEqual([attempts for _, attempts in calls], [1, 1])  # one try each: no 10 s retry waits
         self.assertIn("id=U1", calls[1][0])  # the commits are the visitor's own, by their user id
+        # The total goes in a public reply: a private PR is left out, and only public repositories are read
+        self.assertIn("privacy: PUBLIC", pet.REPO_CODE_QUERY)
 
         def failing(part):
             def gh(*args, attempts=3):
