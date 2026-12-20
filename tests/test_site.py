@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
-from urllib.parse import unquote
+from urllib.parse import unquote, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO_ROOT / ".github" / "scripts"), str(REPO_ROOT / "site")]
@@ -206,6 +206,15 @@ class TestPetFonts(unittest.TestCase):
 
 
 class TestBuild(unittest.TestCase):
+    def test_fake_github_only_counts_the_api_hostname(self):
+        github = FakeGitHub()
+        github.calls = [
+            "https://api.github.com/users/octocat",
+            "https://evil.example/api.github.com/users/octocat",
+            "https://api.github.com.evil.example/users/octocat",
+        ]
+        self.assertEqual(github.github_calls(), ["https://api.github.com/users/octocat"])
+
     def test_page_loads_the_modules_the_build_ships(self):
         with tempfile.TemporaryDirectory() as folder:
             build_site.build(folder)
@@ -422,7 +431,7 @@ class FakeGitHub:
             return self.reply(route, [{"id": f"{page} {i}", "stargazers_count": count} for i, count in enumerate(self.stars)], "core")
         if self.missing and url.endswith(self.missing):
             return route.fulfill(status=404, headers={"access-control-allow-origin": "*"}, json={})
-        if "api.github.com/users/" in url:
+        if urlparse(url).hostname == "api.github.com" and urlparse(url).path.startswith("/users/"):
             return self.reply(route, self.user, "core")
         return route.abort()
 
@@ -434,7 +443,7 @@ class FakeGitHub:
         route.fulfill(status=self.status if bucket else 200, headers=headers, json=body)
 
     def github_calls(self):
-        return [url for url in self.calls if "api.github.com" in url]
+        return [url for url in self.calls if urlparse(url).hostname == "api.github.com"]
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
