@@ -201,6 +201,7 @@ LINES_H = 58
 GROWS_Y = LINES_Y + LINES_H + 20  # 20px below the code-lines strip
 VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the board starts 10px below
 BOARD_W, BOARD_ROW, GAVE_W = (DECAY_WIDTH - TILE_GAP) // 2, 30, 140  # visitor board: two tiles a row, XP gets 140px
+VISIT_ICONS = {"feed": "🍖", "play": "🎾", "code": "🍝"}
 
 
 def line(x, y, text, cls="", width=490, px=13, lead="", lead_cls=""):
@@ -482,12 +483,14 @@ def render(state, now, *, payout_decay=None):
         grade = grade or (state.get("rank") if user == owner else None)
         tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
         given = entry[4] if len(entry) > 4 and type(entry[4]) is int and entry[4] >= 0 else None
+        # What they gave (saved since the pet started handing out random food and toys); older visits get the default
+        icon = entry[5] if len(entry) > 5 and entry[5] in {*p.FOODS, *p.SPORTS, *VISIT_ICONS.values()} else VISIT_ICONS.get(action, "🍖")
         gave = "–" if given is None else f"+{p.number(given)} XP"
         fit = pa._fit_width(gave, 13, GAVE_W)
         fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
         x, top = TILES_X + (BOARD_W + TILE_GAP) * (i % 2), VISITORS_Y + 10 + BOARD_ROW * (i // 2)
         return [f'<rect class="tile" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/>',
-                f'<text class="muted who" x="{x + 10}" y="{top + 17}">{"🍖" if action == "feed" else "🎾"}'
+                f'<text class="muted who" x="{x + 10}" y="{top + 17}">{icon}'
                 f'<tspan x="{x + 30}"{tint}>{escape(short("@" + user, width=BOARD_W - 48 - GAVE_W))}</tspan></text>',
                 f'<text class="gave diff-add" x="{x + BOARD_W - 10}" y="{top + 17}" text-anchor="end"'
                 f'{fit}>{escape(gave)}</text>']
@@ -526,7 +529,7 @@ def render(state, now, *, payout_decay=None):
         *lines_meter(state.get("lines")),
         line(26, GROWS_Y, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
         f'<rect class="track" x="26" y="{VISITORS_Y - 20}" width="588" height="1"/>',
-        line(26, VISITORS_Y, f"Last {len(shown)} visitor{'s' * (len(shown) > 1)} (🍖 fed · 🎾 played)" if shown
+        line(26, VISITORS_Y, f"Last {len(shown)} visitor{'s' * (len(shown) > 1)}" if shown
              else "Nobody has visited yet. Open an issue titled pet: feed", "head", width=588, px=14),
         *visitors,
         "</svg>",

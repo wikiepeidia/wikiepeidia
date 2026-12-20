@@ -52,6 +52,7 @@ def bind_exports(namespace, names):
 LINES_BUDGET = 90  # seconds of GraphQL all-repo/all-branch code-line scanning per run
 LINES_STOP_AFTER = 20  # consecutive known commits before stopping incremental branch history walk
 PUSH_PERMISSIONS = frozenset({"ADMIN", "MAINTAIN", "WRITE"})
+CACHE_VERSION = 2  # 2: merges have no lines of their own (version 1 counted the merged branch's changes again)
 
 
 def _cache_hash(text):
@@ -105,7 +106,7 @@ BRANCH_HISTORY_QUERY = """query($owner:String!, $name:String!, $oid:GitObjectID!
       ... on Commit {
         history(first:100, after:$after, author:{id:$author}) {
           pageInfo { hasNextPage endCursor }
-          nodes { oid additions deletions }
+          nodes { oid additions deletions parents { totalCount } }
         }
       }
     }
@@ -116,12 +117,14 @@ BRANCH_HISTORY_QUERY = """query($owner:String!, $name:String!, $oid:GitObjectID!
 def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, budget=LINES_BUDGET):
     """Count total lines added & removed by `login` across every push-accessible repo (public, private, collaborator,
     org) and every branch, deduplicating commits by OID and caching privacy-safe SHA-256 hashes incrementally.
-    Returns ([added, removed], updated_cache), or None if the token cannot read `login`'s viewer inventory."""
+    Returns ([added, removed], updated_cache), or None if the token cannot read `login`'s viewer inventory.
+    The cache says "done" when every branch tip is counted, so a total built from scratch is complete."""
     p = _pet()
     started = clock()
     run_gql = graphql or (lambda query, *variables: p.pa.gh(
         "graphql", "-f", f"query={query}", *(arg for var in variables for arg in ("-f", var)), attempts=2
     )["data"])
+    done = True  # nothing was cut short by the time budget or a failed read
     try:
         repos_by_name = {}
         vid, after, cursors = None, None, set()
@@ -142,11 +145,15 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                 break
             after = page_info.get("endCursor")
             if not after or after in cursors or clock() - started >= budget:
+                done = False  # more repositories were left unlisted
                 break
             cursors.add(after)
         # Also sweep organization repositories separately to stay well below GitHub's 500k GraphQL node cap.
         org_after, org_cursors = None, set()
-        while clock() - started < budget:
+        while True:
+            if clock() - started >= budget:
+                done = False
+                break
             org_data = run_gql(VIEWER_ORGS_QUERY, *([f"cursor={org_after}"] if org_after else []))
             org_conn = ((org_data or {}).get("viewer") or {}).get("organizations") or {}
             for org in org_conn.get("nodes") or ():
@@ -158,33 +165,40 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                 break
             org_after = org_info.get("endCursor")
             if not org_after or org_after in org_cursors:
+                done = False
                 break
             org_cursors.add(org_after)
     except Exception as error:
         print(f"::warning::Couldn't list @{login}'s repositories for code lines ({type(error).__name__}).")
         return None
 
-    fresh = isinstance(cache, dict) and cache.get("version") == 1 and (cache.get("owner") or "").lower() == login.lower()
+    fresh = isinstance(cache, dict) and cache.get("version") == CACHE_VERSION and (cache.get("owner") or "").lower() == login.lower()
     added, removed = p._clean_lines([cache.get("added", 0), cache.get("removed", 0)]) if fresh else [0, 0]
     known_tips = dict(cache.get("tips") or {}) if fresh else {}
     seen_hashes = set(cache.get("oids") or ()) if fresh else set()
 
     def scan_repo(repo):
+        """(new commits, branch tips now fully counted, whether every branch got counted)"""
         if clock() - started >= budget:
-            return {}, {}
+            return {}, {}, False
         full_name = repo["nameWithOwner"]
         r_owner, r_name = full_name.split("/", 1)
         refs_conn = repo.get("refs") or {}
         branches = list(refs_conn.get("nodes") or ())
         ref_info = refs_conn.get("pageInfo") or {}
         ref_after, ref_cursors = ref_info.get("endCursor") if ref_info.get("hasNextPage") else None, set()
-        while ref_after and ref_after not in ref_cursors and clock() - started < budget:
+        whole = not ref_info.get("hasNextPage") or bool(ref_after)
+        while ref_after and ref_after not in ref_cursors:
+            if clock() - started >= budget:
+                whole = False
+                break
             ref_cursors.add(ref_after)
             try:
                 more = (run_gql(REPO_REFS_QUERY, f"owner={r_owner}", f"name={r_name}", f"after={ref_after}")
                         .get("repository") or {}).get("refs") or {}
             except Exception as error:
                 print(f"::warning::Couldn't list extra branches for a repository ({type(error).__name__}).")
+                whole = False
                 break
             branches.extend(more.get("nodes") or ())
             more_info = more.get("pageInfo") or {}
@@ -207,8 +221,10 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
         found_oids, completed_tips = {}, {}
         for tip_oid, branch_entries in by_tip.items():
             if clock() - started >= budget:
+                whole = False
                 break
-            after_c, c_cursors, consecutive, finished = None, set(), 0, True
+            # Kept only if the branch is read to its end: a cut walk saved as known would end the next one early
+            after_c, c_cursors, consecutive, finished, tip_oids = None, set(), 0, True, {}
             while True:
                 if clock() - started >= budget:
                     finished = False
@@ -229,14 +245,17 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                     if not commit or not commit.get("oid"):
                         continue
                     oid_h = _cache_hash(commit["oid"])
-                    if oid_h in seen_hashes or oid_h in found_oids:
+                    if oid_h in seen_hashes or oid_h in found_oids or oid_h in tip_oids:
                         consecutive += 1
                         if consecutive >= LINES_STOP_AFTER:
                             break
                         continue
                     consecutive = 0
-                    c_add, c_del = p._clean_lines([commit.get("additions", 0), commit.get("deletions", 0)])
-                    found_oids[oid_h] = (c_add, c_del)
+                    # A merge's lines are the other branch's changes (often someone else's PR): it counts as a
+                    # commit, with no lines of its own
+                    merge = ((commit.get("parents") or {}).get("totalCount") or 0) > 1
+                    c_add, c_del = (0, 0) if merge else p._clean_lines([commit.get("additions", 0), commit.get("deletions", 0)])
+                    tip_oids[oid_h] = (c_add, c_del)
                 if consecutive >= LINES_STOP_AFTER:
                     break
                 p_info = hist.get("pageInfo") or {}
@@ -248,13 +267,16 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                     break
                 c_cursors.add(after_c)
             if finished:
+                found_oids.update(tip_oids)
                 for branch_key, tip_hash in branch_entries:
                     completed_tips[branch_key] = tip_hash
-        return found_oids, completed_tips
+            whole = whole and finished
+        return found_oids, completed_tips, whole
 
     repos = list(repos_by_name.values())
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, max(1, len(repos)))) as pool:
-        for found_oids, completed_tips in pool.map(scan_repo, repos):
+        for found_oids, completed_tips, whole in pool.map(scan_repo, repos):
+            done = done and whole
             for oid_h, (c_add, c_del) in found_oids.items():
                 if oid_h not in seen_hashes:
                     seen_hashes.add(oid_h)
@@ -264,7 +286,8 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
 
     total_stars = sum(max(0, int(r.get("stargazerCount") or 0)) for r in repos)
     updated = {
-        "version": 1,
+        "version": CACHE_VERSION,
+        "done": done,
         "owner": login.lower(),
         "added": added,
         "removed": removed,

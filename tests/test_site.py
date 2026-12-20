@@ -123,13 +123,13 @@ class TestPreview(unittest.TestCase):
             with self.subTest(gone=gone):
                 result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
                 self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts",
-                                                        "rank_part", "stats_part", "multiplier", "decay", "lines_bonus", "feed", "play"})  # no rank, no tier
+                                                        "rank_part", "stats_part", "multiplier", "decay", "lines_bonus", "feed", "play", "code"})  # no rank, no tier
                 real = self.preview()
                 for part in ("rank_part", "stats_part", "multiplier"):  # an estimate that's never too high
                     estimate = re.fullmatch(r"at least ×([\d.,]+)", result[part])[1]
                     self.assertLessEqual(float(estimate.replace(",", "")), float(real[part][1:].replace(",", "")), part)
                     self.assertGreaterEqual(float(estimate.replace(",", "")), 1)
-                for part in ("feed", "play"):
+                for part in ("feed", "play", "code"):
                     least, most = ([int(n.replace(",", "")) for n in re.findall(r"\+([\d,]+)", text)] for text in (result[part], real[part]))
                     self.assertTrue(all(a <= b for a, b in zip(least, most)), (least, most))
                 self.assertEqual(result["counts"], [None if i == gone else f"{count:,}" for i, count in enumerate(COUNTS)])
@@ -1112,7 +1112,7 @@ class TestPage(unittest.TestCase):
         texts = """[...document.querySelectorAll("main *")].flatMap((e) => [...e.childNodes])
                    .filter((n) => n.nodeType === 3 && !n.parentElement.closest("noscript, code")).map((n) => n.data.trim()).filter(Boolean)"""
         english = set(self.page.evaluate(texts))
-        same = {"Contributions", "Public", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🎾", "🐾", "·"}
+        same = {"Contributions", "Public", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🎾", "🍝", "🐾", "·"}
         for locale, button, number in (("vi-VN", "Xem hạng", "2.560"), ("fr-CA", "Voir mon rang", "2\u202f560"),
                                        ("zh-TW", "查看等级", "2,560"), ("pt-BR", "Ver o meu rank", "2560")):
             with self.subTest(locale=locale):

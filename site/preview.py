@@ -86,6 +86,7 @@ def preview(raw):
     elif decay_pct < 0:
         notes.append("The pet has an active streak boost right now: each active day adds +0.1 to its XP multiplier, and idle days reduce it by 0.1.")
     if rank:
+        state.pop("cooldowns", None)  # show what a feed does even if this visitor just fed it
         board = pet.board(rank, score, counts, state["xp"], decay_pct, lines)
         pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
     else:
@@ -93,7 +94,7 @@ def preview(raw):
         # More of anything never lowers the rank or the multiplier, so with 0 for the missing ones they can't be too high
         known = pet.clean(counts)
         least = pet.board(pa.readme_rank(*known), pa.rank_score(*known), known, state["xp"], decay_pct, lines)
-        board = {part: f"at least {least[part]}" for part in ("rank_part", "stats_part", "multiplier", "feed", "play")}
+        board = {part: f"at least {least[part]}" for part in ("rank_part", "stats_part", "multiplier", "feed", "play", "code")}
         board["decay"] = least["decay"]
         board["lines_bonus"] = least["lines_bonus"]
         board["counts"] = [None if count is None else f"{count:,}" for count in counts]

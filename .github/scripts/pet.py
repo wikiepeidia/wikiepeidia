@@ -41,6 +41,8 @@ VISIT_ROLL = {"feed": (5, 15), "play": (1, 9)}
 # Per unit of each rank input, in profile_activity's counts order (commits, PRs, issues, reviews, stars, followers)
 ACTIVITY_ROLL = ((1, 2), (1, 9), (1, 5), (1, 5), (1, 19), (1, 39))
 VISIT_XP = {action: (lo + hi) // 2 for action, (lo, hi) in VISIT_ROLL.items()}
+BOT = "github-actions"  # who posts the pet's replies (pet.yml's GITHUB_TOKEN)
+ACTIONS = (*VISIT_ROLL, "code")  # "pet: code" feeds the pet the visitor's lines of code: one XP a line instead of a roll
 ACTIVITY_XP = tuple((lo + hi) // 2 for lo, hi in ACTIVITY_ROLL)
 ROLLS = 1000  # dice rolled per input per check; units past that pay the average
 # A bug grows into a feature, then legacy code, then something cosmology has opinions about. Stages sit close
@@ -55,26 +57,32 @@ ICONS = {s["name"]: s["icon"] for s in _STAGES if "icon" in s}
 HUNGER = [6, 24, 72, math.inf]
 # Rotated so a run of visits doesn't read like a form letter
 SOUNDS = {"feed": ["🍖 Nom nom", "🍕 Chomp", "🍪 Crunch", "🍜 Slurp", "🧁 Gulp"],
-          "play": ["🎾 Boing", "🪀 Wheee", "🧶 Pounce", "🛝 Zoom", "🫧 Bloop"]}
+          "play": ["🎾 Boing", "🪀 Wheee", "🧶 Pounce", "🛝 Zoom", "🫧 Bloop"],
+          "code": ["🍝 Slurp", "💾 Byte byte", "🤖 Beep boop", "📜 Munch", "🧑\u200d💻 Crunch"]}
+# What a feed hands the pet and what a play throws it, picked at random each visit
+FOODS = ["🍖", "🍕", "🍪", "🍜", "🧁", "🍗", "🥩", "🍔", "🍎", "🍩", "🍣", "🥐", "🧀", "🍉", "🍓", "🥞", "🍙", "🌮"]
+SPORTS = ["⚽", "🏀", "🏈", "⚾", "🎾", "🏐", "🏉", "🥏", "🎱", "🏓", "🏸", "🏒", "🪀", "🪁", "🛹", "🎳", "🥊", "🧶"]
 RECENT = 10
 # Anything after "pet:" gets an answer (the workflow labels every such issue); read_command works out what it meant
 COMMAND = re.compile(r"(?i)^\s*pet\s*[:：]\s*(.*)")  # "：" is what CJK keyboards type
 # The emoji the replies use for each action and a few more, so "pet: 🍕" feeds and "pet: ⚽" plays
 EMOJI_ACTIONS = {sound.split()[0]: action for action, sounds in SOUNDS.items() for sound in sounds}
-EMOJI_ACTIONS |= dict.fromkeys("🍗🥩🍔🦴🥕🍎", "feed") | dict.fromkeys("⚽🏀🥏🪁🎮", "play")
+EMOJI_ACTIONS |= dict.fromkeys([*FOODS, "🦴", "🥕"], "feed") | dict.fromkeys([*SPORTS, "🎮"], "play") | {"💻": "code"}
 ALIASES = {"food": "feed", "eat": "feed", "snack": "feed", "treat": "feed", "nom": "feed",
-           "fetch": "play", "ball": "play", "toy": "play", "choi": "play"}  # chơi: play in Vietnamese
+           "fetch": "play", "ball": "play", "toy": "play", "choi": "play",  # chơi: play in Vietnamese
+           "codes": "code", "codelines": "code", "lines": "code", "loc": "code", "commits": "code"}
 NEGATIONS = {"no", "not", "dont", "don", "never", "stop", "nope", "cannot", "cant", "wont", "doesnt", "didnt", "isnt",
              "shouldnt", "wouldnt", "couldnt"}
 # can't splits into "can t"; không/đừng (not/don't) negate before the verb, but "chơi không?" only asks
 FEED_VI = r"\bcho (?:\w+ ){0,2}an\b"  # cho ăn, cho nó ăn, cho con mèo ăn: feed in Vietnamese ("an" alone is English)
-NEGATED = re.compile(r"n t\b|\b(?:khong|đung)\b.*(?:" + FEED_VI + r"|\b(?:" + "|".join([*VISIT_XP, *ALIASES]) + r")\b)")
+NEGATED = re.compile(r"n t\b|\b(?:khong|đung)\b.*(?:" + FEED_VI + r"|\b(?:" + "|".join([*ACTIONS, *ALIASES]) + r")\b)")
 WORD = r"[^\W_\u02bc\u115f\u1160\u3164\uffa0]+"  # letters and digits, minus ʼ (a letter to Unicode) and the invisible Hangul fillers
 CONFUSED = ("🤔 The pet tilts its head.", "🙃 The pet sniffs your issue, sneezes, and waits.",
             "😹 The pet laughed so hard it forgot what it was doing.", "🦗 *cricket noises*")
 FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the job allows 10 minutes
 LINES_ONE = 1_000_000  # +1× XP multiplier per 1,000,000 lines changed (additions + deletions), uncapped
 DAY = 86400
+COOLDOWNS = {"feed": 3600, "play": 3600, "code": DAY}  # each visitor feeds and plays once an hour, and feeds code once a day
 DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0), +0.1 per active UTC day (×1.1+ boost, uncapped)
 # Boost milestones aligned with contribution-streak milestones & idle-game tiers:
 # (min active boost days, CSS class, short badge label, bar effects)
@@ -316,6 +324,48 @@ def quick_counts(login):
             sum(repo["stargazerCount"] for repo in user["repositories"]["nodes"]), user["followers"]["totalCount"])
 
 
+# What the pet eats: lines added and removed in a visitor's last 100 PRs, and in their last 50 commits on each of the
+# 10 own repositories they pushed to most recently. GitHub only shares lines of code with a login. Public code only:
+# the workflow's token may see private repositories, and the total goes in a public reply.
+PR_CODE_QUERY = """query($login:String!) { user(login:$login) { id
+  pullRequests(last: 100) { nodes { additions deletions merged mergeCommit { oid }
+    commits(last: 1) { nodes { commit { oid } } } repository { isPrivate } } } } }"""
+REPO_CODE_QUERY = """query($login:String!, $id:ID!) { user(login:$login) {
+  repositories(ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC, first: 10, orderBy: {field: PUSHED_AT, direction: DESC}) {
+    nodes { nameWithOwner defaultBranchRef { target { ... on Commit { history(first: 50, author: {id: $id}) {
+      nodes { oid additions deletions parents { totalCount } } } } } } } } } }"""
+
+
+def code_lines(login):
+    """Lines a visitor changed, or None if GitHub wouldn't say. One try each: a heavy account's commits can time out,
+    and then its PRs still count."""
+    def ask(query, *variables):
+        fields = [arg for variable in (f"login={login}", *variables) for arg in ("-f", variable)]
+        return pa.gh("graphql", "-f", f"query={query}", *fields, attempts=1)["data"]["user"]
+    try:
+        user = ask(PR_CODE_QUERY)
+        prs = user["pullRequests"]["nodes"]
+    except Exception as error:
+        print(f"::warning::Couldn't read @{login}'s code ({type(error).__name__}).")
+        return None
+    try:
+        repos = [repo for repo in ask(REPO_CODE_QUERY, f"id={user['id']}")["repositories"]["nodes"] if isinstance(repo, dict)]
+    except Exception as error:
+        print(f"::warning::Only @{login}'s PRs count as code this time ({type(error).__name__}).")
+        repos = []
+    commits = [node for repo in repos for node in (((repo.get("defaultBranchRef") or {}).get("target") or {}).get("history")
+                                                   or {}).get("nodes") or [] if isinstance(node, dict)]
+    read = {node.get("oid") for node in commits} - {None}
+    prs = [pr for pr in prs or [] if isinstance(pr, dict) and (pr.get("repository") or {}).get("isPrivate") is not True]
+
+    def landed(pr):  # a merged PR whose merge (or squash) or last commit was just read: its lines are in those commits
+        heads = (((node or {}).get("commit") or {}).get("oid") for node in (pr.get("commits") or {}).get("nodes") or [])
+        return pr.get("merged") is True and not read.isdisjoint({(pr.get("mergeCommit") or {}).get("oid"), *heads})
+    # Not a merge commit (its lines are the other branch's, often someone else's PR), and never private: replies are public
+    found = [node for node in commits if ((node.get("parents") or {}).get("totalCount") or 0) < 2]
+    return sum(lines_total([node.get("additions"), node.get("deletions")]) for node in found + [pr for pr in prs if not landed(pr)])
+
+
 def fetch_stats(login, full=True):
     """(rank, top %, counts, how) the way the README rank card works them out. Falls back to a one-call estimate,
     then to None (base XP): a missing user, a rate limit or an outage must not lose anyone's feed.
@@ -429,7 +479,7 @@ def grow(state, counts, score, new_reviews=None, now=None):
 
 
 def read_command(text):
-    """What a visitor meant after "pet:", as (action, words). action is "feed", "play" or None (a no, with no XP).
+    """What a visitor meant after "pet:", as (action, words). action is "feed", "play", "code" or None (a no, no XP).
     words is the typo it was read from ("fed" for feed), or for a no, the words to quote back: letters and digits
     only, so nothing from a title can ping anyone or break the reply's Markdown."""
     text = text[:80]
@@ -440,9 +490,12 @@ def read_command(text):
     # "pet: don't feed": take them at their word. The accents stay on for this check, so nó (it) is not "no"
     if NEGATIONS & set(shown) or NEGATED.search(" ".join(words)):
         return None, quoted
+    named = [ALIASES.get(word, word) for word in words if ALIASES.get(word, word) in ACTIONS]
+    if "code" in named:  # "pet: feed code", "pet: feed my codelines": code is on the menu
+        return "code", ""
     if re.search(FEED_VI, " ".join(words)):
         return "feed", ""
-    exact = next((ALIASES.get(word, word) for word in words if ALIASES.get(word, word) in VISIT_XP), None)
+    exact = next(iter(named), None)
     if exact:
         return exact, ""
     found = [(text.find(sign), action) for sign, action in EMOJI_ACTIONS.items() if sign in text]
@@ -451,7 +504,7 @@ def read_command(text):
     if words:
         # A typo of the first word, starting with the right letter: "fed", "plya", "FEEEEED", "f33d"; not "need"
         squeezed = re.sub(r"(.)\1{2,}", r"\1\1", words[0]).translate(str.maketrans("0134", "olea"))
-        close = get_close_matches(squeezed, [action for action in VISIT_XP if action[0] == squeezed[0]], n=1, cutoff=0.7)
+        close = get_close_matches(squeezed, [action for action in ACTIONS if action[0] == squeezed[0]], n=1, cutoff=0.7)
         if close:
             return close[0], words[0][:20]
     return None, quoted
@@ -472,41 +525,82 @@ def board(rank, score, counts, xp, decay_pct=0, lines=None):
     mult, lv, decay_pct, clean_lines = multiplier(score, counts), level(xp), _clean_decay(decay_pct), _clean_lines(lines)
     pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct, clean_lines))}" for base in rolls) + " XP"
             for action, rolls in VISIT_ROLL.items()}
+    pays["code"] = f"+{number(gain(1000, mult, lv, decay_pct, clean_lines))} XP per thousand lines"
     return {"rank": rank, "tier": pa.tier(rank, counts), "multiplier": times(mult), "rank_part": times(rank_multiplier(score)),
             "stats_part": times(stats_multiplier(counts)), "decay": decay_text(decay_pct),
             "lines_bonus": lines_bonus_text(clean_lines),
             "counts": [f"{count:,}" for count in counts], **pays}
 
 
-def apply(state, user, action, now, stats=None):
-    """Update the pet for one issue and return the reply to post on it."""
-    if action not in VISIT_XP:
+def cooldowns(state, now):
+    """{visitor: {action: when}} for the visits not cooled down by `now`, later ones too (a late, older visit must not
+    wipe them); anything odd in pet.json is dropped"""
+    saved = state.get("cooldowns")
+    state["cooldowns"] = {login: left for login, times in (saved.items() if isinstance(saved, dict) else ())
+                          if isinstance(times, dict) and (left := {action: at for action, at in times.items() if action in COOLDOWNS
+                                                                   and type(at) is int and now - COOLDOWNS[action] < at})}
+    return state["cooldowns"]
+
+
+def wait_text(seconds):
+    """23 hours 12 minutes, 1 hour, 42 minutes: rounded up to the minute"""
+    hours, minutes = divmod(max(1, math.ceil(seconds / 60)), 60)
+    return " ".join(f"{n} {unit}{'s' * (n != 1)}" for n, unit in ((hours, "hour"), (minutes, "minute")) if n)
+
+
+def apply(state, user, action, now, stats=None, code=None):
+    """Update the pet for one issue and return the reply to post on it. code is the visitor's lines of code, for
+    `pet: code`: one XP a line, all of them every time, then the same multipliers a roll gets."""
+    if action not in ACTIONS:
         said = f"not `pet: {action}`" if action else "and your title had nothing it knows after `pet:`"
-        return (f"{CONFUSED[sum(map(ord, action)) % len(CONFUSED)]} It only understands `pet: feed` and "
-                f"`pet: play`, {said}. No XP this time: open a new issue to try again.")
+        return (f"{CONFUSED[sum(map(ord, action)) % len(CONFUSED)]} It only understands `pet: feed`, `pet: play` "
+                f"and `pet: code`, {said}. No XP this time: open a new issue to try again.")
+    # Too soon after this visitor's last one of the same kind: a reply saying when, and no XP
+    clocks = cooldowns(state, now).get(user.lower(), {})
+    last = clocks.get(action)
+    if last is not None and last - COOLDOWNS[action] < now < last + COOLDOWNS[action]:  # a late, earlier visit can be too close too
+        verb = {"feed": "feed it", "play": "play with it", "code": "feed it your code"}[action]
+        return (f"⏳ @{user}, you're on cooldown! You can {verb} again in {wait_text(last + COOLDOWNS[action] - now)}. "
+                "No XP this time: open a new issue then.")
     mult = multiplier(stats[1], stats[2]) if stats else 1
-    lo, hi = VISIT_ROLL[action]
-    base = roll(lo, hi)
+    snack = action == "code" and code is None  # GitHub didn't share the code: the pet has a snack instead
+    if action == "code" and not snack:
+        base, treat = _clean_lines([code, 0])[0], "🍝"  # spaghetti code
+        what = f"🍝 You fed the pet {number(base)} lines of code, 1 XP each" if base else "🍝 I found no public code of yours for the pet to eat yet"
+        rows = [(what, f"{number(base)} XP")]
+    else:
+        lo, hi = VISIT_ROLL["feed" if snack else action]
+        base = roll(lo, hi)
+        luck = " 🎰 Max roll!" if base == hi else " 🥲 Min roll." if base == lo else ""
+        if action == "play":
+            treat = random.choice(SPORTS)
+            what = f"🤸 You played {treat} with the pet ({lo}–{hi} XP a play){luck}"
+        else:
+            treat = random.choice(FOODS)
+            what = f"You fed the pet {treat} ({lo}–{hi} XP a feed){luck}"
+            what = f"🤷 GitHub didn't share your code this time, so the pet had a snack instead. {what}" if snack else f"🍽️ {what}"
+        rows = [(what, f"{base} XP")]
     before = level(state["xp"])
     decay_before, decay_after = record_activity(state, now)
     gained = gain(base, mult, before, decay_before, state.get("lines"))
     state["xp"] += gained
-    state[action + "s"] += 1
-    if action == "feed":
+    if not snack:  # a snack because GitHub didn't share the code: they can try the code again right away
+        state["cooldowns"][user.lower()] = clocks | {action: max(int(now), last or 0)}  # the later visit starts the clock
+    state["plays" if action == "play" else "feeds"] += 1  # code is food too
+    if action != "play":
         state["last_fed"] = now
-    state["recent"] = ([[user, action, now, stats[0] if stats else None, gained]] + state["recent"])[:RECENT]
+    # The visitor board shows what each visitor gave: the food, the toy, or 🍝 for code
+    state["recent"] = ([[user, action, now, stats[0] if stats else None, gained, treat]] + state["recent"])[:RECENT]
     lv = level(state["xp"])
     emoji, name = stage(lv)
     sounds = SOUNDS[action]
-    # The reply is a receipt: one row per thing that multiplied the roll, and the XP it came to at the bottom
-    luck = " 🎰 Max roll!" if base == hi else " 🥲 Min roll." if base == lo else ""
-    rows = [(f"🎲 You rolled ({lo}–{hi} for a {action}){luck}", f"{base} XP")]
+    # The reply is a receipt: what the visitor gave, one row per thing that multiplied it, and the XP it came to
     if stats:
-        quick = ", estimated from a quick lookup" if stats[3:] == ("estimate",) else ""
+        quick = ", estimated from a quick lookup" if stats[3:4] == ("estimate",) else ""
         rows.append((f"🏅 Your multiplier: rank {stats[0]} (top {stats[1]:.2f}%) {times(rank_multiplier(stats[1]))}, "
                      f"contributions {times(stats_multiplier(stats[2]))}{quick}", times(mult)))
     else:
-        rows.append(("🤷 I couldn't read your GitHub stats, so you gave just the roll", "×1.0"))
+        rows.append(("🤷 I couldn't read your GitHub stats, so no multiplier this time", "×1.0"))
     rows.append((f"🐾 Pet level {number(before)} bonus", bonus_text(before)))
     if decay_before == DECAY_MAX:
         rows.append((f"💤 Dormant after {DECAY_MAX} idle days, so this visit paid 0 XP, but you reopened it at "
@@ -530,7 +624,8 @@ def apply(state, user, action, now, stats=None):
         after += " ⬆️ LEVEL UP!"
     if stage(before) != (emoji, name):
         after += f" New evolution: {name}!"
-    return f"{sounds[(state[action + 's'] - 1) % len(sounds)]}! +{number(gained)} XP.\n\n{table}\n\n{after} The card on the profile updates in a minute."
+    count = state["plays" if action == "play" else "feeds"]
+    return f"{sounds[(count - 1) % len(sounds)]}! +{number(gained)} XP.\n\n{table}\n\n{after} The card on the profile updates in a minute."
 
 
 # Bind sibling modules to this module instance's live dict so mocks, module_from_spec, and __main__ stay isolated.
@@ -553,7 +648,7 @@ except ImportError:  # browser preview (Pyodide) doesn't ship CI-only GraphQL sc
     fetch_code_lines = None
 
 
-def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=None):
+def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=None, code=None):
     now, started = int(time.time()) if now is None else int(now), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
     state = json.loads(json.dumps(NEW_PET))
@@ -567,6 +662,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
     lines_cache, lines_grew = None, False
     lines_reader = lines if lines is not None else (fetch_code_lines if stats is fetch_stats else None)
+    eat = code if code is not None else (code_lines if stats is fetch_stats else None)
     if lines_reader is not None:
         cache_blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{LINES_CACHE_PATH.as_posix()}"], capture_output=True)
         prev_cache = None
@@ -580,8 +676,13 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             new_lines, lines_cache = scanned
             new_add, new_del = _clean_lines(new_lines)
             old_add, old_del = state["lines"]
-            # Keep line totals monotonic even if a branch or repository is deleted later.
-            state["lines"] = [max(old_add, new_add), max(old_del, new_del)]
+            if isinstance(lines_cache, dict) and lines_cache.get("done") and lines_cache.get("version") != state.get("lines_version"):
+                # The counting rules changed (version 2 stopped counting merges): a finished recount replaces the
+                # old total once, even if it's lower, and from then on it only grows again
+                state["lines"], state["lines_version"] = [new_add, new_del], lines_cache["version"]
+            else:
+                # Keep line totals monotonic even if a branch or repository is deleted later.
+                state["lines"] = [max(old_add, new_add), max(old_del, new_del)]
             lines_grew = (old_add + old_del > 0) and (state["lines"][0] > old_add or state["lines"][1] > old_del)
         elif prev_cache is not None:
             lines_cache = prev_cache  # never wipe the cache on pet-output after a transient API hiccup
@@ -631,7 +732,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             reviews.setdefault(today, 0)
         reviews[owner_day] = reviews.get(owner_day, 0) if reviews else new_reviews
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
-    replies, visitors, answered = [], {}, state.get("answered", [])
+    replies, visitors, codes, answered = [], {}, {}, state.get("answered", [])
     # Merge delayed visits and owner/review days in chronological UTC day order.
     events = [(day, 0, None) for day in reviews]
     for issue in issues:
@@ -648,14 +749,24 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             continue
         issue, visited = visit
         command = COMMAND.match(issue["title"])
+        # A closed issue is listed so a visitor who closed theirs before the run still gets paid; nothing else on it
+        closed = issue.get("state") == "CLOSED"
+        # One the pet already answered was paid then, even if `answered` doesn't have it: runs before it existed
+        # didn't keep one, so this week's old visits (#6, #14 on the live pet) would otherwise be paid again
+        replied = closed and any(isinstance(comment, dict) and (comment.get("author") or {}).get("login") == BOT
+                                 for comment in issue.get("comments") or ())
+        if command and replied:
+            continue
         if command and issue["number"] in answered:  # paid on a run whose close step failed: reply, don't pay again
-            replies.append([issue["number"], "This visit was already counted. Thanks for stopping by!"])
+            if not closed:
+                replies.append([issue["number"], "This visit was already counted. Thanks for stopping by!"])
         elif command:
             login, (action, word) = issue["author"]["login"], read_command(command[1])
-            if not action and login == owner and len(word.split()) > 2:
-                continue  # the owner's own note about the pet ("pet: card overflows"): leave it open
+            # The owner's own note about the pet ("pet: card overflows", "pet: code bonus looks wrong"): leave it open
+            if not action and closed or login == owner and (len(command[1].split()) > 3 or not action and len(word.split()) > 2):
+                continue
             # Each lookup costs several API calls, so only valid commands get one, once per visitor
-            if action in VISIT_XP and login not in visitors:
+            if action in ACTIONS and login not in visitors:
                 spent = clock() - started
                 # A big sweep must finish inside the job timeout: full lookups first, then one-call estimates,
                 # then base XP. Anyone skipped still gets fed and told why.
@@ -664,7 +775,10 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                 else:
                     print(f"::warning::Out of lookup time ({spent:.0f}s); @{login} gets base XP.")
                     visitors[login] = None
-            reply = apply(state, login, action or word, visited, visitors.get(login))
+            # Reading someone's code takes a few more seconds: only for `pet: code`, once per visitor
+            if action == "code" and login not in codes:
+                codes[login] = eat(login) if eat and clock() - started < QUICK_BUDGET else None
+            reply = apply(state, login, action or word, visited, visitors.get(login), codes.get(login))
             # A close typo still counts: say how it was read, so nobody wonders why "fed" fed the pet
             replies.append([issue["number"], f"🤭 Reading `pet: {word}` as `pet: {action}`. {reply}" if action and word else reply])
             if action:  # only a paid visit must never be paid twice; a no is simply said again
