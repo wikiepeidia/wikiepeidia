@@ -41,7 +41,7 @@ def nasty_login(rng):
     return "".join(rng.choice(NASTY) for _ in range(rng.randint(1, 39)))
 
 
-def run_main(tmp, issues, saved=None, stats=lambda login, full=True: None, since=lambda *a: 0):
+def run_main(tmp, issues, saved=None, stats=lambda login, full=True: None, since=lambda *a: 0, **more):
     """One pet.py run in tmp, with `saved` (a pet.json text) standing in for the pet-output branch."""
     def git_show(cmd, **kwargs):
         if saved is not None:
@@ -52,7 +52,7 @@ def run_main(tmp, issues, saved=None, stats=lambda login, full=True: None, since
     try:
         Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
         with patch.object(pet.subprocess, "run", git_show), patch("builtins.print"):
-            pet.main(stats=stats, since=since)
+            pet.main(stats=stats, since=since, **more)
         return (Path("images/pet.json").read_text(encoding="utf8"),
                 json.loads(Path("pet-replies.json").read_text(encoding="utf8")),
                 Path("images/pet.svg").read_text(encoding="utf8"))
@@ -561,6 +561,70 @@ class TestPetCodeLinesStress(unittest.TestCase):
             inc_lines, cache = pet.fetch_code_lines("wikiepeidia", cache, graphql=fake_gql)
             cold_lines, _ = pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql)
             self.assertEqual(inc_lines, cold_lines, f"step {step} incremental != cold")
+
+
+
+class TestPetEatsCodeStress(unittest.TestCase):
+    def test_only_full_visitor_lookups_eat_code(self):
+        # Reading code takes a few seconds: once per visitor, on a full lookup, and never for the owner's own stats
+        clock, eaten = [0.0], []
+
+        def stats(login, full=True):
+            clock[0] += 70  # each lookup "takes" 70 s: the owner's, then alice's (full), then bob's (quick)
+            return ("C", 100.0, (0,) * 6, "full" if full else "estimate")
+
+        def code(login):
+            eaten.append(login)
+            return 990
+        issues = [{"number": n, "title": f"pet: {action}", "author": {"login": who}}
+                  for n, who, action in ((1, "alice", "feed"), (2, "bob", "feed"), (3, "alice", "play"))]
+        with tempfile.TemporaryDirectory() as tmp:
+            _, replies, _ = run_main(tmp, issues, stats=stats, clock=lambda: clock[0], code=code)
+        self.assertEqual(eaten, ["alice"])
+        said = dict(replies)
+        for n in (1, 3):
+            self.assertIn("| 🍝 Code eaten: 990 lines you changed | ×3.0 |", said[n])
+        self.assertIn("| 🍝 Code eaten: not counted this time | ×1.0 |", said[2])
+
+    def test_stress_visitors_closing_their_own_issues(self):
+        # pet.yml around pet.py: visitors open "pet: feed" and some close it before the run; the reply step (label,
+        # comment, close) sometimes dies partway, which stops the rest (bash -e). The workflow lists open issues and
+        # closed ones with no comment yet. Every visit must be paid exactly once, and every one answered.
+        rng = random.Random(46)
+        issues, saved = {}, None
+        with tempfile.TemporaryDirectory() as tmp:
+            for run in range(25):
+                for _ in range(rng.randint(0, 3)):
+                    issues[len(issues) + 1] = {"open": True, "comments": 0}
+                for issue in issues.values():
+                    if issue["open"] and not issue["comments"] and rng.random() < 0.4:
+                        issue["open"] = False  # the visitor closed it before the pet answered
+                calm = run == 24
+                listed = [{"number": n, "title": "pet: feed", "author": {"login": f"u{n % 5}"}}
+                          for n, issue in sorted(issues.items()) if issue["open"] or not issue["comments"]]
+                saved, replies, _ = run_main(tmp, listed, saved=saved)
+                for number, _ in replies:
+                    if not calm and rng.random() < 0.1:
+                        break  # the comment failed
+                    issues[number]["comments"] += 1
+                    if not calm and rng.random() < 0.1:
+                        break  # commented, but the close failed
+                    issues[number]["open"] = False
+        state = json.loads(saved)
+        self.assertEqual(state["feeds"], len(issues))
+        self.assertTrue(all(issue["comments"] and not issue["open"] for issue in issues.values()))
+
+    def test_workflow_answers_issues_closed_before_the_run(self):
+        workflow = (ROOT / ".github" / "workflows" / "pet.yml").read_text(encoding="utf8")
+        listing = workflow[:workflow.index("> pet-issues.json")]
+        self.assertIn(f"--state open --limit {pet.ISSUE_LIMIT} ", listing)
+        self.assertIn('--state closed --limit 100 --search "pet in:title comments:0 created:>=$since"', listing)
+        self.assertIn("jq -s 'add | unique_by(.number)'", listing)
+        reply = workflow[workflow.index("pet-replies.json | while"):]
+        # Label, then comment, then close: `gh issue close --comment` skips the comment on an already closed issue
+        steps = [reply.index(step) for step in ("--add-label pet", "gh issue comment", "gh issue close")]
+        self.assertEqual(steps, sorted(steps))
+        self.assertNotIn("--comment", reply)
 
 
 if __name__ == "__main__":

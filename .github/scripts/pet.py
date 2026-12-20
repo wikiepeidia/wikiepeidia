@@ -119,7 +119,15 @@ def rank_multiplier(score):
 def stats_multiplier(counts):
     """log10(10 + XP-weighted stats): 1 with no activity, +1 for every 10x more. The rank formula flattens out
     (10,000 and 100,000 commits score almost the same), so this keeps two people of one rank apart."""
-    units = sum(count * xp for count, xp in zip(clean(counts), ACTIVITY_XP))
+    return _log_bonus(sum(count * xp for count, xp in zip(clean(counts), ACTIVITY_XP)))
+
+
+def code_multiplier(lines):
+    """The pet eats code: log10(10 + lines a visitor changed). ×1 with none, ×3 at 990, ×5 at 99,990, ×6 at a Million."""
+    return _log_bonus(_clean_lines([lines, 0])[0])
+
+
+def _log_bonus(units):
     if units.bit_length() > 3000:  # past ~10^900 Decimal would overflow (at 10^999,999) or crawl; ~log is plenty
         return Decimal(units.bit_length()) * Decimal(2).log10()
     return (Decimal(10) + units).log10()
@@ -316,6 +324,40 @@ def quick_counts(login):
             sum(repo["stargazerCount"] for repo in user["repositories"]["nodes"]), user["followers"]["totalCount"])
 
 
+# What the pet eats: lines added and removed in a visitor's last 100 PRs, and in their last 50 commits on each of the
+# 10 own repositories they pushed to most recently. GitHub only shares lines of code with a login.
+# shortcut: a PR into one's own repository also shows up in its commits, so that code counts twice; fine for a snack.
+PR_CODE_QUERY = """query($login:String!) { user(login:$login) { id
+  pullRequests(last: 100) { nodes { additions deletions } } } }"""
+REPO_CODE_QUERY = """query($login:String!, $id:ID!) { user(login:$login) {
+  repositories(ownerAffiliations: OWNER, isFork: false, first: 10, orderBy: {field: PUSHED_AT, direction: DESC}) {
+    nodes { defaultBranchRef { target { ... on Commit { history(first: 50, author: {id: $id}) {
+      nodes { additions deletions } } } } } } } } }"""
+
+
+def code_lines(login):
+    """Lines a visitor changed, or None if GitHub wouldn't say. One try each: a heavy account's commits can time out,
+    and then its PRs still count."""
+    def ask(query, *variables):
+        fields = [arg for variable in (f"login={login}", *variables) for arg in ("-f", variable)]
+        return pa.gh("graphql", "-f", f"query={query}", *fields, attempts=1)["data"]["user"]
+    def changed(nodes):
+        return sum(lines_total([node.get("additions"), node.get("deletions")]) for node in nodes or [] if isinstance(node, dict))
+    try:
+        user = ask(PR_CODE_QUERY)
+        lines = changed(user["pullRequests"]["nodes"])
+    except Exception as error:
+        print(f"::warning::Couldn't read @{login}'s code ({type(error).__name__}).")
+        return None
+    try:
+        repos = ask(REPO_CODE_QUERY, f"id={user['id']}")["repositories"]["nodes"]
+        lines += sum(changed(((((repo or {}).get("defaultBranchRef") or {}).get("target") or {}).get("history") or {}).get("nodes"))
+                     for repo in repos)
+    except Exception as error:
+        print(f"::warning::Only @{login}'s PRs count as code this time ({type(error).__name__}).")
+    return lines
+
+
 def fetch_stats(login, full=True):
     """(rank, top %, counts, how) the way the README rank card works them out. Falls back to a one-call estimate,
     then to None (base XP): a missing user, a rate limit or an outage must not lose anyone's feed.
@@ -484,7 +526,9 @@ def apply(state, user, action, now, stats=None):
         said = f"not `pet: {action}`" if action else "and your title had nothing it knows after `pet:`"
         return (f"{CONFUSED[sum(map(ord, action)) % len(CONFUSED)]} It only understands `pet: feed` and "
                 f"`pet: play`, {said}. No XP this time: open a new issue to try again.")
-    mult = multiplier(stats[1], stats[2]) if stats else 1
+    visitor = multiplier(stats[1], stats[2]) if stats else 1
+    code = stats[4] if stats and len(stats) > 4 else None
+    mult = visitor * code_multiplier(code or 0)
     lo, hi = VISIT_ROLL[action]
     base = roll(lo, hi)
     before = level(state["xp"])
@@ -502,9 +546,11 @@ def apply(state, user, action, now, stats=None):
     luck = " 🎰 Max roll!" if base == hi else " 🥲 Min roll." if base == lo else ""
     rows = [(f"🎲 You rolled ({lo}–{hi} for a {action}){luck}", f"{base} XP")]
     if stats:
-        quick = ", estimated from a quick lookup" if stats[3:] == ("estimate",) else ""
+        quick = ", estimated from a quick lookup" if stats[3:4] == ("estimate",) else ""
         rows.append((f"🏅 Your multiplier: rank {stats[0]} (top {stats[1]:.2f}%) {times(rank_multiplier(stats[1]))}, "
-                     f"contributions {times(stats_multiplier(stats[2]))}{quick}", times(mult)))
+                     f"contributions {times(stats_multiplier(stats[2]))}{quick}", times(visitor)))
+        rows.append((f"🍝 Code eaten: {number(code)} lines you changed", times(code_multiplier(code))) if code is not None
+                    else ("🍝 Code eaten: not counted this time", "×1.0"))
     else:
         rows.append(("🤷 I couldn't read your GitHub stats, so you gave just the roll", "×1.0"))
     rows.append((f"🐾 Pet level {number(before)} bonus", bonus_text(before)))
@@ -553,7 +599,7 @@ except ImportError:  # browser preview (Pyodide) doesn't ship CI-only GraphQL sc
     fetch_code_lines = None
 
 
-def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=None):
+def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=None, code=None):
     now, started = int(time.time()) if now is None else int(now), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
     state = json.loads(json.dumps(NEW_PET))
@@ -567,6 +613,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
     lines_cache, lines_grew = None, False
     lines_reader = lines if lines is not None else (fetch_code_lines if stats is fetch_stats else None)
+    eat = code if code is not None else (code_lines if stats is fetch_stats else None)
     if lines_reader is not None:
         cache_blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{LINES_CACHE_PATH.as_posix()}"], capture_output=True)
         prev_cache = None
@@ -660,7 +707,10 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                 # A big sweep must finish inside the job timeout: full lookups first, then one-call estimates,
                 # then base XP. Anyone skipped still gets fed and told why.
                 if spent < QUICK_BUDGET:
-                    visitors[login] = stats(login, full=spent < FULL_BUDGET)
+                    full = spent < FULL_BUDGET
+                    found = stats(login, full=full)
+                    # The pet eats their code too, on a full lookup only: it takes a few more seconds
+                    visitors[login] = (*found, eat(login)) if found and full and eat else found
                 else:
                     print(f"::warning::Out of lookup time ({spent:.0f}s); @{login} gets base XP.")
                     visitors[login] = None

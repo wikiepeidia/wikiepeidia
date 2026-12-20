@@ -9,6 +9,8 @@
   "Pet XP multiplier": ["Hệ số XP cho thú cưng", "Multiplicateur d'XP de l'animal", "宠物经验倍数", "Multiplicador de XP do animal"],
   "Pet decay": ["Suy giảm thú cưng", "Déclin de l'animal", "宠物衰减", "Declínio do animal"],
   "Pet boost": ["Tăng tốc thú cưng", "Bonus de l'animal", "宠物加成", "Impulso do animal"],
+  "Your code (the pet eats it)": ["Mã của bạn (thú cưng ăn nó)", "Ton code (l'animal le mange)", "你的代码（宠物会吃掉）", "O teu código (o animal come-o)"],
+  "Counted when you feed": ["Được tính khi bạn cho ăn", "Compté quand tu le nourris", "喂食时计算", "Contado quando o alimentas"],
   "Code lines": ["Dòng mã", "Lignes de code", "代码行数", "Linhas de código"],
   "Rank {grade}, {tier}": ["Hạng {grade}, {tier}", "Rang {grade}, {tier}", "{grade} 级，{tier}", "Rank {grade}, {tier}"],
   "Contributions": ["Đóng góp", "Contributions", "贡献", "Contribuições"],

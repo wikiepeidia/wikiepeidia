@@ -1907,5 +1907,75 @@ class TestPetCodeLines(unittest.TestCase):
                 os.chdir(cwd)
 
 
+
+class TestPetEatsCode(unittest.TestCase):
+    """The pet eats the visitor's code: the lines they changed multiply what their visit gives, leniently."""
+
+    def test_code_multiplier_is_a_gentle_log(self):
+        for lines, want in ((0, "×1.0"), (990, "×3.0"), (99_990, "×5.0"), (999_990, "×6.0"), (10**12, "×12.0")):
+            self.assertEqual(pet.times(pet.code_multiplier(lines)), want)
+        for junk in (None, -5, True, "x", float("nan"), float("inf")):
+            self.assertEqual(pet.code_multiplier(junk), 1)
+        previous = 0
+        for lines in (0, 1, 9, 10, 99, 10**3, 10**6, 10**901, 2**3000 - 1, 2**3000, 10**5000):
+            self.assertGreaterEqual(pet.code_multiplier(lines), previous)  # more code never pays less
+            previous = pet.code_multiplier(lines)
+        self.assertLess(previous, 5001)  # a giant count is still a small, finite bonus
+
+    def test_code_lines_reads_prs_and_own_repo_commits(self):
+        prs = {"data": {"user": {"id": "U1", "pullRequests": {"nodes": [
+            {"additions": 10, "deletions": 5}, None, {"additions": -3, "deletions": True}, {"additions": "7"}]}}}}
+        repos = {"data": {"user": {"repositories": {"nodes": [
+            {"defaultBranchRef": {"target": {"history": {"nodes": [{"additions": 100, "deletions": 1}]}}}},
+            {"defaultBranchRef": None}, None, {"defaultBranchRef": {"target": {}}},
+            {"defaultBranchRef": {"target": {"history": None}}}]}}}}
+        calls = []
+
+        def gh(*args, attempts=3):
+            calls.append((args, attempts))
+            return prs if "pullRequests" in args[2] else repos
+        with patch.object(pa, "gh", gh):
+            self.assertEqual(pet.code_lines("alice"), 15 + 7 + 101)  # junk counts as 0, never a crash
+        self.assertEqual([attempts for _, attempts in calls], [1, 1])  # one try each: no 10 s retry waits
+        self.assertIn("id=U1", calls[1][0])  # the commits are the visitor's own, by their user id
+
+        def failing(part):
+            def gh(*args, attempts=3):
+                if part in args[2]:
+                    raise RuntimeError("502")
+                return prs if "pullRequests" in args[2] else repos
+            return gh
+        with patch("builtins.print"):
+            with patch.object(pa, "gh", failing("repositories")):
+                self.assertEqual(pet.code_lines("heavy"), 22)  # the commits timed out: the PRs still count
+            with patch.object(pa, "gh", failing("pullRequests")):
+                self.assertIsNone(pet.code_lines("down"))
+            with patch.object(pa, "gh", lambda *a, **k: {"data": {"user": None}}):
+                self.assertIsNone(pet.code_lines("ghost"))
+        giant = {"data": {"user": {"id": "U", "pullRequests": {"nodes": [{"additions": 10**4000, "deletions": 10**4000}]}}}}
+        none = {"data": {"user": {"repositories": {"nodes": []}}}}
+        with patch.object(pa, "gh", lambda *a, **k: giant if "pullRequests" in a[2] else none):
+            self.assertEqual(pet.code_lines("giant"), 2 * 10**4000)
+
+    def test_reply_shows_the_code_eaten_and_pays_for_it(self):
+        counts = (10, 2, 1, 0, 3, 4)
+        score = pa.rank_score(*counts)
+        visitor = pet.multiplier(score, counts)
+        lo, hi = pet.VISIT_ROLL["feed"]
+        for code, row in ((990, "| 🍝 Code eaten: 990 lines you changed | ×3.0 |"),
+                          (0, "| 🍝 Code eaten: 0 lines you changed | ×1.0 |"),
+                          (10**3003, "| 🍝 Code eaten: 1 Millillion lines you changed | ×3,003 |"),
+                          (None, "| 🍝 Code eaten: not counted this time | ×1.0 |")):
+            with self.subTest(row=row):
+                state = dict(new_pet(), last_fed=1)
+                who = ("C", score, counts, "full") + (() if code is None else (code,))
+                reply = pet.apply(state, "alice", "feed", 0, who)
+                self.assertIn(row, reply)
+                self.assertIn(f"| {pet.times(visitor)} |\n{row}", reply)  # right under the visitor's own multiplier
+                self.assertEqual(state["xp"], int((lo + hi) // 2 * visitor * pet.code_multiplier(code or 0)))
+                self.assertIn(f"| **Total** | **+{pet.number(state['xp'])} XP** |", reply)
+        self.assertNotIn("Code eaten", pet.apply(new_pet(), "ghost", "feed", 0, None))  # no stats: just the roll
+
+
 if __name__ == "__main__":
     unittest.main()

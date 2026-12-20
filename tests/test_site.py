@@ -916,7 +916,7 @@ class TestPage(unittest.TestCase):
                 expect(page.locator("#grade")).to_have_text("Rank B, Emerald")
                 board = pet.board("B", 50.0, COUNTS, self.github.xp)
                 for cell, text in {"multiplier": board["multiplier"], "decay": board["decay"], "lines-bonus": board["lines_bonus"],
-                                   "feed": board["feed"], "play": board["play"],
+                                   "feed": f"at least {board['feed']}", "play": f"at least {board['play']}",
                                    "n-commits": board["counts"][0], "n-followers": board["counts"][5]}.items():
                     expect(page.locator(f"#{cell}")).to_have_text(text)
                 for picture in ("img#card", "img#pet"):
