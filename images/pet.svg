@@ -1,5 +1,5 @@
-<svg data-num-locale="vi" xmlns="http://www.w3.org/2000/svg" width="640" height="387" viewBox="0 0 640 387" role="img">
-<title>README pet: Lone Maintainer, level 3.142. Content. Holding up the internet, unpaid Activity multiplier ×1,3.</title>
+<svg data-num-locale="vi" xmlns="http://www.w3.org/2000/svg" width="640" height="427" viewBox="0 0 640 427" role="img">
+<title>README pet: Lone Maintainer, level 3.162. Content. Holding up the internet, unpaid Activity multiplier ×1,3.</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -8,6 +8,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .muted { fill: #59636e; font-size: 13px }
 .owner { fill: #0969da; font-weight: 600 }
 .who { font-size: 12px }
+.gave { font-weight: 600; font-size: 13px }
 .pet { font-size: 64px }
 .pet-grade { font-size: 28px }
 .pet-star { font-size: 18px; fill: #f59e0b }
@@ -121,29 +122,29 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .key { fill: #9198a1 }
 }
 .rank-C { fill: #9a3412; font-weight: 600 } .rank-Cp { fill: #854d0e; font-weight: 600 } .rank-Bm { fill: #3f6212; font-weight: 600 } .rank-B { fill: #166534; font-weight: 600 } .rank-Bp { fill: #155e75; font-weight: 600 } .rank-Am { fill: #1e40af; font-weight: 600 } .rank-A { fill: #5b21b6; font-weight: 600 } .rank-Ap { fill: #86198f; font-weight: 600 } .rank-S { fill: #9d174d; font-weight: 600 } @media (prefers-color-scheme: dark) { .rank-C { fill: #fdba74 } .rank-Cp { fill: #fde047 } .rank-Bm { fill: #bef264 } .rank-B { fill: #86efac } .rank-Bp { fill: #67e8f9 } .rank-Am { fill: #93c5fd } .rank-A { fill: #c4b5fd } .rank-Ap { fill: #f0abfc } .rank-S { fill: #f9a8d4 } }</style>
-<rect class="surface" x="0.5" y="0.5" width="639" height="386" rx="10"/>
+<rect class="surface" x="0.5" y="0.5" width="639" height="426" rx="10"/>
 <text class="pet" x="68" y="67" text-anchor="middle" dominant-baseline="central">🐺</text>
-<text class="name" x="128" y="38">Lone Maintainer · level 3.142</text>
+<text class="name" x="128" y="38">Lone Maintainer · level 3.162</text>
 <text class="" x="128" y="62">Content. Holding up the internet, unpaid</text>
 <defs>
 <linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="#64748b"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>
 <linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<clipPath id="fill"><rect x="128" y="76" width="236" height="10" rx="5"/></clipPath>
+<clipPath id="fill"><rect x="128" y="76" width="134" height="10" rx="5"/></clipPath>
 <filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>
 </defs>
 <rect class="track" x="128" y="76" width="300" height="10" rx="5"/>
 <g class="meter" opacity="0.85">
-<rect class="bar" x="128" y="76" width="236" height="10" rx="5" fill="url(#grow)"/>
+<rect class="bar" x="128" y="76" width="134" height="10" rx="5" fill="url(#grow)"/>
 <g clip-path="url(#fill)">
-<rect class="gloss" x="128" y="77" width="236" height="3" fill="#fff" fill-opacity=".35"/>
+<rect class="gloss" x="128" y="77" width="134" height="3" fill="#fff" fill-opacity=".35"/>
 <rect class="move shine" x="68" y="76" width="60" height="10" fill="url(#shine)"/>
 </g>
 </g>
-<text class="muted" x="440" y="86">13.418 XP to level 3.143</text>
-<text class="muted" x="128" y="106">Level 3.142 progress: 49.432 / 62.850 XP</text>
+<text class="muted" x="440" y="86">35.081 XP to level 3.163</text>
+<text class="muted" x="128" y="106">Level 3.162 progress: 28.169 / 63.250 XP</text>
 <rect class="tile" x="26.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="36" y="143">Total XP farmed</text>
-<text class="value" x="36" y="163">98.771.072</text>
+<text class="value" x="36" y="163">100.010.609</text>
 <rect class="tile" x="145.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="155" y="143">🍖 Fed</text>
 <text class="value" x="155" y="163">2</text>
@@ -152,10 +153,10 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <text class="value" x="274" y="163">1</text>
 <rect class="tile" x="383.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="393" y="143">XP multiplier</text>
-<text class="value" x="393" y="163">×3.920</text>
+<text class="value" x="393" y="163">×3.924</text>
 <rect class="tile" x="502.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="512" y="143">Level bonus</text>
-<text class="value" x="512" y="163">×4,143</text>
+<text class="value" x="512" y="163">×4,163</text>
 <rect class="decay-strip" x="26.5" y="180.5" width="586" height="45" rx="6"/>
 <text class="head" x="36" y="199">Pet boost</text>
 <text class="decay-status boost-1" x="603" y="199" text-anchor="end">×1,3 · Boost</text>
@@ -164,15 +165,21 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <rect class="lines-strip" x="26.5" y="233.5" width="586" height="57" rx="6"/>
 <text class="head" x="36" y="252">Code lines</text>
 <text class="lines-status lines-accent lines-r4" x="603" y="252" text-anchor="end">×9,78 · Code bonus</text>
-<text class="muted lines-diff lines-r4" x="36" y="268"><tspan class="diff-add">+6.578.678 added</tspan> · <tspan class="diff-del">−2.196.959 removed</tspan></text>
-<text class="muted lines-total" x="603" y="268" text-anchor="end">Total lines modified: 8.775.637 lines</text>
+<text class="muted lines-diff lines-r4" x="36" y="268"><tspan class="diff-add">+6.578.940 added</tspan> · <tspan class="diff-del">−2.197.020 removed</tspan></text>
+<text class="muted lines-total" x="603" y="268" text-anchor="end">Total lines modified: 8.775.960 lines</text>
 <defs><clipPath id="lines-clip"><rect x="36" y="276" width="567" height="8" rx="4"/></clipPath></defs>
 <rect class="track" x="36" y="276" width="567" height="8" rx="4"/>
 <g class="lines-bar lines-r4" clip-path="url(#lines-clip)"><rect class="diff-add" x="36" y="276" width="425" height="8"/><rect class="diff-del" x="461" y="276" width="142" height="8"/></g>
 <text class="muted" x="26" y="311"><tspan class="owner rank-Bp">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; visitors bring their own rank</text>
 <rect class="track" x="26" y="327" width="588" height="1"/>
 <text class="head" x="26" y="347">Last 3 visitors (🍖 fed · 🎾 played)</text>
-<text class="muted who" x="26" y="367">🍖<tspan x="46" class="rank-C">@hinatanguyen</tspan></text>
-<text class="muted who" x="146" y="367">🎾<tspan x="166" class="rank-C">@chuchoagaran</tspan></text>
-<text class="muted who" x="266" y="367">🍖<tspan x="286" class="rank-Bp">@wikiepeidia</tspan></text>
+<rect class="tile" x="26.5" y="357.5" width="288" height="25" rx="6"/>
+<text class="muted who" x="36" y="374">🍖<tspan x="56" class="rank-C">@hinatanguyen</tspan></text>
+<text class="gave diff-add" x="305" y="374" text-anchor="end">+989 XP</text>
+<rect class="tile" x="323.5" y="357.5" width="288" height="25" rx="6"/>
+<text class="muted who" x="333" y="374">🎾<tspan x="353" class="rank-C">@chuchoagaran</tspan></text>
+<text class="gave diff-add" x="602" y="374" text-anchor="end">+21 XP</text>
+<rect class="tile" x="26.5" y="387.5" width="288" height="25" rx="6"/>
+<text class="muted who" x="36" y="404">🍖<tspan x="56" class="rank-Bp">@wikiepeidia</tspan></text>
+<text class="gave diff-add" x="305" y="404" text-anchor="end">+10 XP</text>
 </svg>
