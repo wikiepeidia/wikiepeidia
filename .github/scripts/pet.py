@@ -494,7 +494,7 @@ def apply(state, user, action, now, stats=None):
     state[action + "s"] += 1
     if action == "feed":
         state["last_fed"] = now
-    state["recent"] = ([[user, action, now, stats[0] if stats else None]] + state["recent"])[:RECENT]
+    state["recent"] = ([[user, action, now, stats[0] if stats else None, gained]] + state["recent"])[:RECENT]
     lv = level(state["xp"])
     emoji, name = stage(lv)
     sounds = SOUNDS[action]
@@ -534,7 +534,7 @@ def apply(state, user, action, now, stats=None):
 import pet_card as _pet_card  # noqa: E402
 _pet_card.bind_exports(globals(), (
     "BAR_FX", "DECAY_WIDTH", "DECAY_Y", "GROWS_Y", "LINES_H", "LINES_RATIOS", "LINES_Y", "PET_X", "PET_Y",
-    "RAINBOW", "RANK_CSS", "STYLE", "TILE_GAP", "TILE_W", "TILES_X", "TILES_Y", "VISITORS_Y",
+    "BOARD_ROW", "BOARD_W", "GAVE_W", "RAINBOW", "RANK_CSS", "STYLE", "TILE_GAP", "TILE_W", "TILES_X", "TILES_Y", "VISITORS_Y",
     "decay_meter", "grade_class", "icon", "line", "lines_meter", "lines_ratio_class", "meter", "portrait",
     "rank_ring", "render", "short",
 ))

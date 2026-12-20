@@ -1235,7 +1235,7 @@ class TestPage(unittest.TestCase):
             return [texts.filter((text) => tr(text) === text), tight];
         }"""
         # The same in that language on purpose: "+12 commits", "999 Millillion", "Top 5.0%", "Bronze", "Bug"…
-        same = re.compile(r"[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
+        same = re.compile(r"[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?|XP))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
                           + "|".join(rf"{re.escape(name)}( · level .+)?" for name in pet.ICONS))
         for locale in ("vi-VN", "fr-FR", "zh-CN", "pt-PT"):
             with self.subTest(locale=locale):

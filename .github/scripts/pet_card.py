@@ -77,6 +77,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .muted { fill: #59636e; font-size: 13px }
 .owner { fill: #0969da; font-weight: 600 }
 .who { font-size: 12px }
+.gave { font-weight: 600; font-size: 13px }
 .pet { font-size: 64px }
 .pet-grade { font-size: 28px }
 .pet-star { font-size: 18px; fill: #f59e0b }
@@ -198,7 +199,8 @@ DECAY_WIDTH = 5 * TILE_W + 4 * TILE_GAP
 LINES_Y = DECAY_Y + 45 + TILE_GAP
 LINES_H = 58
 GROWS_Y = LINES_Y + LINES_H + 20  # 20px below the code-lines strip
-VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the rows follow 20px below
+VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the board starts 10px below
+BOARD_W, BOARD_ROW, GAVE_W = (DECAY_WIDTH - TILE_GAP) // 2, 30, 140  # visitor board: two tiles a row, XP gets 140px
 
 
 def line(x, y, text, cls="", width=490, px=13, lead="", lead_cls=""):
@@ -472,16 +474,25 @@ def render(state, now, *, payout_decay=None):
     mult = p.times(p.multiplier(state["score"], state.get("seen", ()))) if owner else "×1.0"
     grows = ("'s GitHub activity sets the multiplier; visitors bring their own rank" if owner
              else "Grows when it's fed; visitors' rank and contributions multiply their XP")
-    # Last visitors in a 5-wide grid of 120px cells: emoji, then the login in its rank's colour, cut short with
-    # "…" if it won't fit. Visits saved before ranks were kept have none, except the owner's, whose rank we know.
+    # Last visitors as a board, two tiles a row, newest first: 🍖 or 🎾, the login in its rank's colour (cut short
+    # with "…"), and the XP the visit gave after every multiplier. Visits saved before ranks were kept have no colour,
+    # except the owner's, whose rank we know; those saved before the XP was kept show "–".
     def visitor(i, entry):
         user, action, grade = entry[0], entry[1], entry[3] if len(entry) > 3 else None
         grade = grade or (state.get("rank") if user == owner else None)
         tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
-        return (f'<text class="muted who" x="{26 + 120 * (i % 5)}" y="{VISITORS_Y + 20 + 22 * (i // 5)}">'
-                f'{"🍖" if action == "feed" else "🎾"}<tspan x="{46 + 120 * (i % 5)}"{tint}>'
-                f'{escape(short("@" + user))}</tspan></text>')
-    visitors = [visitor(i, entry) for i, entry in enumerate(state["recent"][:p.RECENT])]
+        given = entry[4] if len(entry) > 4 and type(entry[4]) is int and entry[4] >= 0 else None
+        gave = "–" if given is None else f"+{p.number(given)} XP"
+        fit = pa._fit_width(gave, 13, GAVE_W)
+        fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
+        x, top = TILES_X + (BOARD_W + TILE_GAP) * (i % 2), VISITORS_Y + 10 + BOARD_ROW * (i // 2)
+        return [f'<rect class="tile" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/>',
+                f'<text class="muted who" x="{x + 10}" y="{top + 17}">{"🍖" if action == "feed" else "🎾"}'
+                f'<tspan x="{x + 30}"{tint}>{escape(short("@" + user, width=BOARD_W - 48 - GAVE_W))}</tspan></text>',
+                f'<text class="gave diff-add" x="{x + BOARD_W - 10}" y="{top + 17}" text-anchor="end"'
+                f'{fit}>{escape(gave)}</text>']
+    shown = state["recent"][:p.RECENT]
+    visitors = [part for i, entry in enumerate(shown) for part in visitor(i, entry)]
     # Total XP (everything ever farmed) and level XP (progress inside this level, which is what the bar shows)
     # are kept apart, so 1,846,901 / 1,849,000 can't read as "almost there" next to a 75% bar.
     exact = lambda value: infinite_number.format_readable(value, threshold=10**12)  # noqa: E731
@@ -495,8 +506,8 @@ def render(state, now, *, payout_decay=None):
         tiles += [f'<rect class="tile" x="{x + .5}" y="{TILES_Y + .5}" width="{TILE_W - 1}" height="45" rx="6"/>',
                   line(x + 10, TILES_Y + 17, key, "key", width=TILE_W - 20, px=11),
                   line(x + 10, TILES_Y + 37, value, "value", width=TILE_W - 20, px=16)]
-    # The card ends just under its last line: no visitor row, one row or two, never a blank strip
-    height = (VISITORS_Y + 20 + 22 * ((len(visitors) - 1) // 5) if visitors else VISITORS_Y) + 20
+    # The card ends just under the board's last row, never a blank strip
+    height = VISITORS_Y + BOARD_ROW * ((len(shown) + 1) // 2) + 20 if shown else VISITORS_Y + 20
     decay_note = f" Activity multiplier {p.decay_text(dec)}." if dec else ""
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
@@ -515,7 +526,7 @@ def render(state, now, *, payout_decay=None):
         *lines_meter(state.get("lines")),
         line(26, GROWS_Y, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
         f'<rect class="track" x="26" y="{VISITORS_Y - 20}" width="588" height="1"/>',
-        line(26, VISITORS_Y, f"Last {len(visitors)} visitor{'s' * (len(visitors) > 1)} (🍖 fed · 🎾 played)" if visitors
+        line(26, VISITORS_Y, f"Last {len(shown)} visitor{'s' * (len(shown) > 1)} (🍖 fed · 🎾 played)" if shown
              else "Nobody has visited yet. Open an issue titled pet: feed", "head", width=588, px=14),
         *visitors,
         "</svg>",

@@ -330,6 +330,8 @@ class TestCard(unittest.TestCase):
                 entry = [nasty_login(rng), rng.choice(["feed", "play"]), i]
                 if rng.random() < .7:  # visits saved before ranks were kept have just 3 fields
                     entry.append(rng.choice(grades))
+                    if rng.random() < .6:  # and those saved before the XP was kept, 4
+                        entry.append(rng.choice([None, -5, "9", 1.5, True, 0, 10 ** rng.randint(0, 400)]))
                 state["recent"].insert(0, entry)
             state["xp"] = rng.choice([0, 9, 10, rng.randrange(10**rng.randint(1, 30)), 10**rng.randint(30, 3100)])
             state["feeds"], state["plays"] = rng.randrange(10**rng.randint(1, 20)), rng.randrange(10**6)
@@ -342,12 +344,13 @@ class TestCard(unittest.TestCase):
                 root = ET.fromstring(svg)
                 shown = min(len(state["recent"]), pet.RECENT)
                 height = int(root.get("height"))
-                rows = (shown + 4) // 5
-                self.assertEqual(height, (pet.VISITORS_Y + 20 + 22 * (rows - 1) if rows else pet.VISITORS_Y) + 20)
+                rows = (shown + 1) // 2
+                self.assertEqual(height, pet.VISITORS_Y + 30 * rows + 20 if rows else pet.VISITORS_Y + 20)
                 ys = [float(y) for y in re.findall(r'<text[^>]* y="([\d.]+)"', svg)]
                 self.assertLessEqual(max(ys) + 4, height)
                 self.assertNotIn("<b>", svg)
                 self.assertEqual(svg.count('class="muted who"'), shown)
+                self.assertEqual(svg.count('class="gave diff-add"'), shown)
                 bar = float(re.search(r'class="bar" x="128" y="76" width="([\d.]+)"', svg)[1])
                 self.assertTrue(0 <= bar <= 300)
 
