@@ -1,7 +1,7 @@
 ---
-name: Bug report
+name: I SEE ISSUER
 about: Create a report to help us improve
-title: 'BUG: '
+title: 'ISSUE: '
 labels: 'bug'
 assignees: 'chuchoagaran'
 
