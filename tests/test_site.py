@@ -129,8 +129,10 @@ class TestPreview(unittest.TestCase):
                     estimate = re.fullmatch(r"at least ×([\d.,]+)", result[part])[1]
                     self.assertLessEqual(float(estimate.replace(",", "")), float(real[part][1:].replace(",", "")), part)
                     self.assertGreaterEqual(float(estimate.replace(",", "")), 1)
+                names = {"": 1, "Million": 10**6, "Billion": 10**9, "Trillion": 10**12}
                 for part in ("feed", "play", "code"):
-                    least, most = ([int(n.replace(",", "")) for n in re.findall(r"\+([\d,]+)", text)] for text in (result[part], real[part]))
+                    least, most = ([float(n.replace(",", "")) * names[name] for n, name in re.findall(r"\+([\d.,]+) ?(\w*illion)?", text)]
+                                   for text in (result[part], real[part]))
                     self.assertTrue(all(a <= b for a, b in zip(least, most)), (least, most))
                 self.assertEqual(result["counts"], [None if i == gone else f"{count:,}" for i, count in enumerate(COUNTS)])
                 self.assertIn("Rank unknown", result["card"])

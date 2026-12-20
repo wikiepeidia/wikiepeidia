@@ -586,7 +586,7 @@ class TestPetEatsCodeStress(unittest.TestCase):
             state, replies, _ = run_main(tmp, issues, stats=stats, clock=lambda: clock[0], code=code)
         self.assertEqual(eaten, ["alice"])
         said = dict(replies)
-        self.assertIn("| 🍝 You fed the pet 990 lines of code, 1 XP each | 990 XP |", said[1])
+        self.assertIn("| 🍝 You fed the pet 990 lines of code (1–3 XP a line) | ", said[1])
         self.assertTrue(said[3].startswith("⏳ @alice, you're on cooldown! You can feed it your code again in 24 hours."))
         self.assertEqual(list(json.loads(state)["cooldowns"]["alice"]), ["code"])  # kept for the next run
         self.assertIn("| 🍽️ You fed the pet ", said[2])

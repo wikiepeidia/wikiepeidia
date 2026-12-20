@@ -42,7 +42,8 @@ VISIT_ROLL = {"feed": (5, 15), "play": (1, 9)}
 ACTIVITY_ROLL = ((1, 2), (1, 9), (1, 5), (1, 5), (1, 19), (1, 39))
 VISIT_XP = {action: (lo + hi) // 2 for action, (lo, hi) in VISIT_ROLL.items()}
 BOT = "github-actions"  # who posts the pet's replies (pet.yml's GITHUB_TOKEN)
-ACTIONS = (*VISIT_ROLL, "code")  # "pet: code" feeds the pet the visitor's lines of code: one XP a line instead of a roll
+ACTIONS = (*VISIT_ROLL, "code")  # "pet: code" feeds the pet the visitor's lines of code, each line rolling CODE_ROLL XP
+CODE_ROLL = (1, 3)
 ACTIVITY_XP = tuple((lo + hi) // 2 for lo, hi in ACTIVITY_ROLL)
 ROLLS = 1000  # dice rolled per input per check; units past that pay the average
 # A bug grows into a feature, then legacy code, then something cosmology has opinions about. Stages sit close
@@ -525,7 +526,7 @@ def board(rank, score, counts, xp, decay_pct=0, lines=None):
     mult, lv, decay_pct, clean_lines = multiplier(score, counts), level(xp), _clean_decay(decay_pct), _clean_lines(lines)
     pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct, clean_lines))}" for base in rolls) + " XP"
             for action, rolls in VISIT_ROLL.items()}
-    pays["code"] = f"+{number(gain(1000, mult, lv, decay_pct, clean_lines))} XP per thousand lines"
+    pays["code"] = " to ".join(f"+{number(gain(1000 * n, mult, lv, decay_pct, clean_lines))}" for n in CODE_ROLL) + " XP per thousand lines"
     return {"rank": rank, "tier": pa.tier(rank, counts), "multiplier": times(mult), "rank_part": times(rank_multiplier(score)),
             "stats_part": times(stats_multiplier(counts)), "decay": decay_text(decay_pct),
             "lines_bonus": lines_bonus_text(clean_lines),
@@ -550,7 +551,7 @@ def wait_text(seconds):
 
 def apply(state, user, action, now, stats=None, code=None):
     """Update the pet for one issue and return the reply to post on it. code is the visitor's lines of code, for
-    `pet: code`: one XP a line, all of them every time, then the same multipliers a roll gets."""
+    `pet: code`: 1–3 XP rolled for each line, all of them every time, then the same multipliers a roll gets."""
     if action not in ACTIONS:
         said = f"not `pet: {action}`" if action else "and your title had nothing it knows after `pet:`"
         return (f"{CONFUSED[sum(map(ord, action)) % len(CONFUSED)]} It only understands `pet: feed`, `pet: play` "
@@ -565,8 +566,10 @@ def apply(state, user, action, now, stats=None, code=None):
     mult = multiplier(stats[1], stats[2]) if stats else 1
     snack = action == "code" and code is None  # GitHub didn't share the code: the pet has a snack instead
     if action == "code" and not snack:
-        base, treat = _clean_lines([code, 0])[0], "🍝"  # spaghetti code
-        what = f"🍝 You fed the pet {number(base)} lines of code, 1 XP each" if base else "🍝 I found no public code of yours for the pet to eat yet"
+        loc, (lo, hi), treat = _clean_lines([code, 0])[0], CODE_ROLL, "🍝"  # spaghetti code
+        base = roll(lo, hi, loc)
+        what = (f"🍝 You fed the pet {number(loc)} lines of code ({lo}–{hi} XP a line)" if loc
+                else "🍝 I found no public code of yours for the pet to eat yet")
         rows = [(what, f"{number(base)} XP")]
     else:
         lo, hi = VISIT_ROLL["feed" if snack else action]

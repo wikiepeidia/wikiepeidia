@@ -149,7 +149,7 @@ class TestRealLife(unittest.TestCase):
             burst = sorted(issue["number"] for issue in ISSUES if issue["number"] > 9000)
             self.assertEqual(sorted(replies), burst)  # the old visits stay quiet; every new one gets an answer
             code = SEEN["visitors"]["hinatanguyen"]["code"]
-            self.assertIn(f"| 🍝 You fed the pet {pet.number(code)} lines of code, 1 XP each |", replies[9001])
+            self.assertIn(f"| 🍝 You fed the pet {pet.number(code)} lines of code (1–3 XP a line) |", replies[9001])
             # Back 35 minutes later for more code, and 19 minutes after a play: too soon, so a ping and no XP
             self.assertTrue(replies[9006].startswith("⏳ @hinatanguyen, you're on cooldown! You can feed it your code again "
                                                      "in 23 hours 25 minutes."))
