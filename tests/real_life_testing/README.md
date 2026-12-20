@@ -9,6 +9,6 @@ Real GitHub answers, recorded once, so [`tests/test_real_life.py`](../test_real_
 | `issues.json` | The repo's real pet issues (#6, #14, #41, with the pet's replies), and visits from the same people during the burst (numbers from 9001) |
 | `pet-before-burst.json` | The live pet at 09:42 UTC on Dec 20, just before the burst (pet-output `000a2d1`) |
 
-Only public data is kept: the owner's repository list is cut to the public ANSER repo, a private PR keeps its lines but not its name, and people are kept by login only.
+Only public data is kept: the owner's repository list is cut to the public ANSER repo, private PRs are left out, and people are kept by login only.
 
 To record again (logged in to `gh` as the owner): `python tests/real_life_testing/record.py`. The numbers in the test that come from GitHub (95 master commits, 33 merges, 23 burst commits) may need updating after that.

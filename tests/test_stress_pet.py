@@ -587,7 +587,9 @@ class TestPetEatsCodeStress(unittest.TestCase):
         said = dict(replies)
         self.assertIn("| 🍝 You fed the pet 990 lines of code, 1 XP each | 990 XP |", said[1])
         self.assertIn("| 🍝 The pet already ate all your code: write some more and come back! | 0 XP |", said[3])
-        self.assertEqual(json.loads(state)["eaten"], {"alice": "2026-12-20T09:00:00Z"})  # kept, so it's never paid twice
+        eaten = json.loads(state)["eaten"]  # kept, so it's never paid twice: up to the visit, or the newest change
+        self.assertEqual(list(eaten), ["alice"])
+        self.assertGreaterEqual(eaten["alice"], "2026-12-20T09:00:00Z")
         self.assertIn("| 🍽️ You fed the pet ", said[2])
         self.assertIn("| 🤸 You played ", said[4])
         self.assertIn("so the pet had a snack instead", said[5])

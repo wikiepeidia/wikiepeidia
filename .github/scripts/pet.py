@@ -355,16 +355,21 @@ def code_lines(login):
     commits = [node for repo in repos for node in (((repo.get("defaultBranchRef") or {}).get("target") or {}).get("history")
                                                    or {}).get("nodes") or [] if isinstance(node, dict)]
     read = {node.get("oid") for node in commits} - {None}
+    prs = [pr for pr in prs or [] if isinstance(pr, dict) and (pr.get("repository") or {}).get("isPrivate") is not True]
 
-    def landed(pr):  # a merged PR whose merge, squash or last commit was just read: its lines are in those commits
+    def landed(pr):  # a merged PR's merge (or squash) and last commit, if they were just read
         heads = (((node or {}).get("commit") or {}).get("oid") for node in (pr.get("commits") or {}).get("nodes") or [])
-        return pr.get("merged") is True and not read.isdisjoint({(pr.get("mergeCommit") or {}).get("oid"), *heads})
-    # Not a merge (its lines are the other branch's, often someone else's PR), and never private: replies are public
-    found = [(node.get("committedDate"), node) for node in commits if ((node.get("parents") or {}).get("totalCount") or 0) < 2]
-    found += [(pr.get("createdAt"), pr) for pr in prs or [] if isinstance(pr, dict)
-              and (pr.get("repository") or {}).get("isPrivate") is not True and not landed(pr)]
-    return [[date if isinstance(date, str) else "", lines] for date, node in found
-            if (lines := lines_total([node.get("additions"), node.get("deletions")]))]
+        return {(pr.get("mergeCommit") or {}).get("oid"), *heads} & read if pr.get("merged") is True else set()
+    opened = {oid: pr["createdAt"] for pr in prs if isinstance(pr.get("createdAt"), str) for oid in landed(pr)}
+
+    def dated(node):  # a PR fed while open is not new again once it lands: its commits take the PR's date
+        dates = [date for date in (node.get("committedDate"), node.get("createdAt"), opened.get(node.get("oid"))) if isinstance(date, str)]
+        return min(dates, default="")
+    # A merged PR whose commits were just read is counted through them. Not a merge commit (its lines are the other
+    # branch's, often someone else's PR), and never private: replies are public
+    found = [node for node in commits if ((node.get("parents") or {}).get("totalCount") or 0) < 2]
+    found += [pr for pr in prs if not landed(pr)]
+    return [[dated(node), lines] for node in found if (lines := lines_total([node.get("additions"), node.get("deletions")]))]
 
 
 def fetch_stats(login, full=True):
@@ -573,7 +578,8 @@ def apply(state, user, action, now, stats=None, code=None):
     gained = gain(base, mult, before, decay_before, state.get("lines"))
     state["xp"] += gained
     if treat == "🍝" and gained:  # a dormant pet paid nothing for it, so the code isn't used up
-        eaten[user.lower()] = max(date for date, _ in fresh)
+        # Up to the visit too: what went into an open PR before it was fed is in that PR, and not new once it lands
+        eaten[user.lower()] = max(time.strftime(STAMP, time.gmtime(now)), *(date for date, _ in fresh))
     state["plays" if action == "play" else "feeds"] += 1  # code is food too
     if action != "play":
         state["last_fed"] = now

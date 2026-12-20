@@ -123,11 +123,11 @@ class TestRealLife(unittest.TestCase):
                 with self.subTest(login=login):
                     self.assertEqual(pet.code_lines(login), seen["code"])
         self.assertGreater(sum(lines for _, lines in SEEN["visitors"]["hinatanguyen"]["code"]), 10**6)
-        # A private PR keeps its lines in the recording but never counts: its lines go in public replies
-        hidden = [(login, pr) for login, seen in SEEN["visitors"].items() for call in seen["calls"] if call["query"] == "prs"
-                  for pr in call["answer"]["data"]["user"]["pullRequests"]["nodes"] if pr["repository"]["isPrivate"]]
-        for login, pr in hidden:
-            self.assertEqual(pr["repository"]["nameWithOwner"], "private/hidden")
+        # Only public code was recorded: a private PR isn't in the file at all
+        for seen in SEEN["visitors"].values():
+            for call in seen["calls"]:
+                for pr in call["answer"]["data"]["user"].get("pullRequests", {}).get("nodes", []):
+                    self.assertIs(pr["repository"]["isPrivate"], False)
 
     def test_old_visits_are_never_paid_again(self):
         # The live pet only remembers #41: #6 and #14 were paid before it kept a list, and they're still this week's
@@ -158,8 +158,8 @@ class TestRealLife(unittest.TestCase):
             self.assertIn("It only understands `pet: feed`, `pet: play` and `pet: code`", replies[9009])
             self.assertIn("| 🍽️ You fed the pet ", replies[9010])  # closed before the run, and still paid
             # What each one fed is marked by the date of the newest change, so new code pays next time and old never again
-            self.assertEqual(state["eaten"], {login: max(date for date, _ in code[login])
-                                              for login in ("hinatanguyen", "wikiepeidia", "gaearon", "chuchoagaran")})
+            visits = {issue["author"]["login"]: issue["createdAt"] for issue in reversed(ISSUES) if issue["number"] in (9001, 9003, 9005, 9007)}
+            self.assertEqual(state["eaten"], {login: max(visits[login], *(date for date, _ in code[login])) for login in visits})
             # 7 feeds (code is food) and 2 plays; "pet: dance" paid nothing
             self.assertEqual((state["feeds"] - BEFORE["feeds"], state["plays"] - BEFORE["plays"]), (7, 2))
             self.assertEqual(sorted(state["answered"]), sorted([41, *(n for n in burst if n != 9009)]))

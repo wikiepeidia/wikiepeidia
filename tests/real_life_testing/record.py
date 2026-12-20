@@ -2,8 +2,8 @@
 
     python tests/real_life_testing/record.py
 
-Only public data is kept: the owner's repository list is cut to the public ANSER repo, a private PR keeps its lines but
-not its name, and people are kept by login only."""
+Only public data is kept: the owner's repository list is cut to the public ANSER repo, private PRs are left out, and
+people are kept by login only."""
 
 import json
 import subprocess
@@ -79,9 +79,9 @@ def visitor(login):
         except subprocess.CalledProcessError:
             calls.append({"query": kind, "error": True})
             raise
-        for pr in ((((answer.get("data") or {}).get("user") or {}).get("pullRequests") or {}).get("nodes") or []):
-            if (pr.get("repository") or {}).get("isPrivate") is not False:
-                pr.update(repository={"isPrivate": True, "nameWithOwner": "private/hidden"}, mergeCommit=None, commits=None)
+        prs = (((answer.get("data") or {}).get("user") or {}).get("pullRequests") or {})
+        if prs.get("nodes"):  # never counted, and not ours to publish
+            prs["nodes"] = [pr for pr in prs["nodes"] if (pr.get("repository") or {}).get("isPrivate") is False]
         calls.append({"query": kind, "answer": answer})
         return answer
     with patch.object(pa, "gh", gh):

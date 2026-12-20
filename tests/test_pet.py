@@ -1924,7 +1924,7 @@ class TestPetEatsCode(unittest.TestCase):
             {"additions": -3, "deletions": True}, {"additions": "7", "createdAt": 7},  # junk counts as 0 and dates as ""
             {"additions": 500, "deletions": 0, "repository": {"isPrivate": True}},  # private: never in a public reply
             {"additions": 60, "merged": True, "commits": head("c1"), "createdAt": "D1"},  # merged: c1 was read below
-            {"additions": 50, "merged": True, "mergeCommit": {"oid": "c3"}, "commits": head("x"), "createdAt": "D2"},  # squash
+            {"additions": 50, "merged": True, "mergeCommit": {"oid": "c3"}, "commits": head("x"), "createdAt": "B2"},  # squash
             {"additions": 8, "merged": False, "commits": head("c1"), "createdAt": "D3"},  # not merged yet
             {"additions": 4, "merged": True, "commits": head("old"), "mergeCommit": None, "createdAt": "D4"}]}}}}  # not read
         repos = {"data": {"user": {"repositories": {"nodes": [
@@ -1941,7 +1941,8 @@ class TestPetEatsCode(unittest.TestCase):
             calls.append((args, attempts))
             return prs if "pullRequests" in args[2] else repos
         with patch.object(pa, "gh", gh):
-            self.assertEqual(pet.code_lines("alice"), [["C1", 101], ["C3", 50], ["C4", 3], ["2026-12-01T00:00:00Z", 15],
+            # c3 is the squash of a PR opened at B2: it keeps that date, so a PR fed while open isn't new again
+            self.assertEqual(pet.code_lines("alice"), [["C1", 101], ["B2", 50], ["C4", 3], ["2026-12-01T00:00:00Z", 15],
                                                        ["", 7], ["D3", 8], ["D4", 4]])
         self.assertEqual([attempts for _, attempts in calls], [1, 1])  # one try each: no 10 s retry waits
         self.assertIn("id=U1", calls[1][0])  # the commits are the visitor's own, by their user id
@@ -1998,6 +1999,12 @@ class TestPetEatsCode(unittest.TestCase):
         self.assertEqual(state["recent"][0][4], int(990 * mult))
         self.assertEqual(state["eaten"], {"alice": "2026-12-03T00:00:00Z", "bob": "2026-12-02T00:00:00Z"})
         pet.apply(dict(state, eaten={"alice": 5}), "alice", "code", 0, who, old)  # junk in pet.json: everything is new
+        # Fed while a PR was open (opened 10:00, a fix pushed to it 11:00, fed 12:00), then merged: nothing new
+        state, day = new_pet(), int(pet.stamp_time("2026-12-01T00:00:00Z"))
+        pet.apply(state, "carol", "code", day + 12 * 3600, who, [["2026-12-01T10:00:00Z", 130]])
+        reply = pet.apply(state, "carol", "code", day + 13 * 3600, who, [["2026-12-01T10:00:00Z", 100], ["2026-12-01T11:00:00Z", 30]])
+        self.assertIn("| 🍝 The pet already ate all your code", reply)
+        self.assertEqual(state["eaten"], {"carol": "2026-12-01T12:00:00Z"})
         # No code from GitHub: a snack instead, so the visit still counts
         state = new_pet()
         reply = pet.apply(state, "alice", "code", 0, who, None)
