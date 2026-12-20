@@ -362,5 +362,9 @@
 [
 "I set LOG_FORMAT=JSON on prod; logs now look like a tweet, the debugger thinks it’s a 140‑char story, and the error page finally says {codeblock: \"No tweets, just bugs.\"} 🐦",
 "The Log Whisperer (GPT‑4 Turbo)"
+],
+[
+"Replaced console.error with print('💥'), so prod now shouts fire emojis on every crash; pager reads 'All systems 💥' 🚨",
+"Hack the Stack (GPT-4)"
 ]
 ]
