@@ -1035,6 +1035,24 @@ class TestRandomXP(unittest.TestCase):
         # A thousand dice land close to their average: a big first check isn't a lottery
         self.assertAlmostEqual(pet.roll(1, 39, 10**6) / 10**6, 20, delta=0.05)
 
+    def test_code_rolls_one_to_three_xp_for_every_line(self):
+        self.assertEqual(pet.CODE_ROLL, (1, 3))
+        totals = []
+        for _ in range(200):
+            state = new_pet()
+            reply = pet.apply(state, "alice", "code", 50, None, 990)
+            totals.append(state["xp"])
+            self.assertIn(f"| 🍝 You fed the pet 990 lines of code (1–3 XP a line) | {state['xp']:,} XP |", reply)
+        self.assertTrue(all(990 <= xp <= 2970 for xp in totals))  # 1 to 3 for each line
+        self.assertGreater(len(set(totals)), 20)  # each line rolls, so the total changes from visit to visit
+        self.assertAlmostEqual(sum(totals) / len(totals) / 990, 2, delta=0.02)
+        # With the same dice, one more line can only add, past the thousand dice too
+        for code in (0, 999, pet.ROLLS, 8_000_000):
+            random.seed(code)
+            less = pet.roll(*pet.CODE_ROLL, code)
+            random.seed(code)
+            self.assertGreater(pet.roll(*pet.CODE_ROLL, code + 1), less)
+
     def test_visits_pay_a_roll_times_the_visitor_multiplier(self):
         state, total, luck = new_pet(), 0, set()
         for i in range(600):
@@ -1917,7 +1935,7 @@ class TestPetCodeLines(unittest.TestCase):
 
 
 class TestPetEatsCode(unittest.TestCase):
-    """A feed eats the visitor's code: +1 XP for every line they changed, on top of the roll."""
+    """`pet: code` feeds the pet the visitor's code: 1–3 XP rolled for every line they changed, in place of the roll."""
 
     def test_code_lines_reads_prs_and_own_repo_commits(self):
         def head(oid):
@@ -1973,14 +1991,15 @@ class TestPetEatsCode(unittest.TestCase):
         score = pa.rank_score(*counts)
         mult = pet.multiplier(score, counts)
         who = ("C", score, counts, "full")
-        for code, row in ((990, "| 🍝 You fed the pet 990 lines of code, 1 XP each | 990 XP |"),
-                          (1_000_000, "| 🍝 You fed the pet 1 Million lines of code, 1 XP each | 1 Million XP |"),
-                          (10**3003, "| 🍝 You fed the pet 1 Millillion lines of code, 1 XP each | 1 Millillion XP |"),
+        # Every line rolls 1–3 XP; here the dice land on the average, 2 (TestRandomXP rolls them for real)
+        for code, row in ((990, "| 🍝 You fed the pet 990 lines of code (1–3 XP a line) | 1,980 XP |"),
+                          (1_000_000, "| 🍝 You fed the pet 1 Million lines of code (1–3 XP a line) | 2 Million XP |"),
+                          (10**3003, "| 🍝 You fed the pet 1 Millillion lines of code (1–3 XP a line) | 2 Millillion XP |"),
                           (0, "| 🍝 I found no public code of yours for the pet to eat yet | 0 XP |")):
             with self.subTest(row=row):
                 state = dict(new_pet(), last_fed=1)
                 reply = pet.apply(state, "alice", "code", 50, who, code)
-                self.assertEqual(state["xp"], int(code * mult))  # the lines get every multiplier a roll would
+                self.assertEqual(state["xp"], int(2 * code * mult))  # the lines get every multiplier a roll would
                 self.assertIn(f"| 🧾 How your visit added up | |\n|:--|--:|\n{row}\n| 🏅", reply)  # in the roll's place
                 self.assertIn(f"| **Total** | **+{pet.number(state['xp'])} XP** |", reply)
                 self.assertEqual((state["feeds"], state["plays"], state["last_fed"]), (1, 0, 50))  # code is food too
@@ -1988,14 +2007,14 @@ class TestPetEatsCode(unittest.TestCase):
                 self.assertTrue(reply.startswith(pet.SOUNDS["code"][0] + "! +"))
         # Code always feeds all of it, once a day: 8 Million lines, then a cooldown, then 8.1 Million the next day
         state, day = new_pet(), int(pet.stamp_time("2026-12-01T00:00:00Z"))
-        self.assertIn("| 🍝 You fed the pet 8 Million lines of code, 1 XP each | 8 Million XP |",
+        self.assertIn("| 🍝 You fed the pet 8 Million lines of code (1–3 XP a line) | 16 Million XP |",
                       pet.apply(state, "Alice", "code", day, who, 8_000_000))
         xp = state["xp"]
         self.assertEqual(pet.apply(state, "alice", "code", day + 23 * 3600 + 59, who, 8_100_000),
                          "⏳ @alice, you're on cooldown! You can feed it your code again in 1 hour. "
                          "No XP this time: open a new issue then.")
         self.assertEqual((state["xp"], state["feeds"]), (xp, 1))  # nothing paid, nothing counted
-        self.assertIn("| 🍝 You fed the pet 8.1 Million lines of code, 1 XP each | 8.1 Million XP |",
+        self.assertIn("| 🍝 You fed the pet 8.1 Million lines of code (1–3 XP a line) | 16.2 Million XP |",
                       pet.apply(state, "alice", "code", day + pet.DAY, who, 8_100_000))
         self.assertEqual(state["cooldowns"], {"alice": {"code": day + pet.DAY}})
         # Feeds and plays have their own hour, and everyone has their own clock
