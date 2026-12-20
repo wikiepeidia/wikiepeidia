@@ -37,7 +37,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <path d="M335 85 L403 17 L471 85 M376 85 L443 18 L480 55" fill="none" stroke="#67e8f9" stroke-opacity=".26" stroke-width="3"/>
 <text x="18" y="28" class="kicker" text-anchor="start">GITHUB README RANK  ·  PLATINUM</text>
 <text x="18" y="64" class="hero" text-anchor="start">Grade B+</text>
-<text x="18" y="116" class="name" text-anchor="start">3.180 contributions since 9 Sep 2018</text>
+<text x="18" y="116" class="name" text-anchor="start">3.181 contributions since 9 Sep 2018</text>
 <rect x="18" y="133" width="42" height="30" rx="8" class="track"/>
 <text x="39" y="154" class="number" text-anchor="middle">C</text>
 <rect x="68" y="133" width="42" height="30" rx="8" class="track"/>
@@ -88,7 +88,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="376" y="330" class="meta" text-anchor="middle">Top 43,7%  ·  A- at 37,5%</text>
 <text x="18" y="260" class="comparison progress" text-anchor="start">+28 stars</text>
 <text x="18" y="279" class="comparison progress" text-anchor="start">+100 PRs</text>
-<text x="18" y="298" class="comparison progress" text-anchor="start">+337 followers</text>
+<text x="18" y="298" class="comparison progress" text-anchor="start">+334 followers</text>
 <text x="18" y="319" class="meta" text-anchor="start">Any one of these reaches A-</text>
 <rect x="18" y="332" width="264" height="87" rx="10" fill="none" class="progress-line" stroke-width="1.5"/>
 <text x="30" y="351" class="meta" text-anchor="start">Or a quest: do all 3</text>
@@ -98,7 +98,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="30" y="390" class="comparison progress" text-anchor="start">+20 stars</text>
 <rect class="bar-track" x="198" y="381" width="72" height="8" rx="4"/>
 <rect class="bar-fill progress" x="198" y="381" width="38.5" height="8" rx="4"/>
-<text x="30" y="409" class="comparison progress" text-anchor="start">+343 commits</text>
+<text x="30" y="409" class="comparison progress" text-anchor="start">+342 commits</text>
 <rect class="bar-track" x="198" y="400" width="72" height="8" rx="4"/>
 <rect class="bar-fill progress" x="198" y="400" width="63.9" height="8" rx="4"/>
 <line x1="18" y1="438" x2="462" y2="438" class="divider"/>
