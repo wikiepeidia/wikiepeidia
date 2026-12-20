@@ -494,47 +494,50 @@ def apply(state, user, action, now, stats=None):
     state[action + "s"] += 1
     if action == "feed":
         state["last_fed"] = now
-    state["recent"] = ([[user, action, now, stats[0] if stats else None]] + state["recent"])[:RECENT]
+    state["recent"] = ([[user, action, now, stats[0] if stats else None, gained]] + state["recent"])[:RECENT]
     lv = level(state["xp"])
     emoji, name = stage(lv)
     sounds = SOUNDS[action]
+    # The reply is a receipt: one row per thing that multiplied the roll, and the XP it came to at the bottom
     luck = " 🎰 Max roll!" if base == hi else " 🥲 Min roll." if base == lo else ""
-    reply = (f"{sounds[(state[action + 's'] - 1) % len(sounds)]}! +{number(gained)} XP. "
-             f"🎲 You rolled {base} base XP ({lo}–{hi} for a {action}).{luck} ")
-    reply += (f"Your GitHub rank {stats[0]} (top {stats[1]:.2f}%) and your contributions give a {times(mult)} "
-              f"multiplier: {times(rank_multiplier(stats[1]))} for the rank, {times(stats_multiplier(stats[2]))} "
-              f"for the contributions{', estimated from a quick lookup' if stats[3:] == ('estimate',) else ''}."
-              if stats else "I couldn't read your GitHub stats, so you gave just the roll (×1.0).")
-    reply += f" The pet's level {number(before)} bonus adds {bonus_text(before)} on top."
+    rows = [(f"🎲 You rolled ({lo}–{hi} for a {action}){luck}", f"{base} XP")]
+    if stats:
+        quick = ", estimated from a quick lookup" if stats[3:] == ("estimate",) else ""
+        rows.append((f"🏅 Your multiplier: rank {stats[0]} (top {stats[1]:.2f}%) {times(rank_multiplier(stats[1]))}, "
+                     f"contributions {times(stats_multiplier(stats[2]))}{quick}", times(mult)))
+    else:
+        rows.append(("🤷 I couldn't read your GitHub stats, so you gave just the roll", "×1.0"))
+    rows.append((f"🐾 Pet level {number(before)} bonus", bonus_text(before)))
     if decay_before == DECAY_MAX:
-        reply += (f" 💤 The pet was dormant after {DECAY_MAX} idle days ({decay_text(decay_before)} decay), "
-                  f"so this visit paid 0 XP — but you reopened it at {decay_text(decay_after)} (+0.1 per active day back to ×1.0)!")
-    elif decay_before > 0 and decay_after < decay_before:
-        reply += f" ⏳ Activity decay scaled this to {decay_text(decay_before)}, and your visit restored +0.1 to {decay_text(decay_after)}."
+        rows.append((f"💤 Dormant after {DECAY_MAX} idle days, so this visit paid 0 XP, but you reopened it at "
+                     f"{decay_text(decay_after)} (+0.1 per active day back to ×1.0)!", decay_text(decay_before)))
     elif decay_before > 0:
-        reply += f" ⏳ Activity decay scaled this to {decay_text(decay_before)} (already recovered +0.1 today)."
+        rows.append(("⏳ Activity decay" + (f", and your visit restored +0.1 to {decay_text(decay_after)}"
+                     if decay_after < decay_before else " (already recovered +0.1 today)"), decay_text(decay_before)))
     elif decay_before == 0 and decay_after < 0:
-        reply += f" ⚡ Daily streak boost activated! Next active day starts at {decay_text(decay_after)} (+0.1 per active day)."
-    elif decay_before < 0 and decay_after < decay_before:
-        reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)}, and your visit raised it +0.1 to {decay_text(decay_after)}!"
+        rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)} "
+                     f"(+0.1 per active day)", decay_text(decay_before)))
     elif decay_before < 0:
-        reply += f" ⚡ Pet boost scaled this to {decay_text(decay_before)} (already boosted +0.1 today)."
+        rows.append(("⚡ Pet boost" + (f", and your visit raised it +0.1 to {decay_text(decay_after)}!"
+                     if decay_after < decay_before else " (already boosted +0.1 today)"), decay_text(decay_before)))
     total_lines = lines_total(state.get("lines"))
     if total_lines > 0:
-        reply += f" 📝 Code lines ({number(total_lines)} changed) add {lines_bonus_text(state.get('lines'))} on top."
-    reply += f" The pet is now level {number(lv)} {emoji} {name}."
+        rows.append((f"📝 Code lines ({number(total_lines)} changed)", lines_bonus_text(state.get("lines"))))
+    rows.append(("**Total**", f"**+{number(gained)} XP**"))
+    table = "\n".join(["| 🧾 How your visit added up | |", "|:--|--:|", *(f"| {what} | {value} |" for what, value in rows)])
+    after = f"The pet is now level {number(lv)} {emoji} {name}."
     if lv > before:
-        reply += " ⬆️ LEVEL UP!"
+        after += " ⬆️ LEVEL UP!"
     if stage(before) != (emoji, name):
-        reply += f" New evolution: {name}!"
-    return reply + " The card on the profile updates in a minute."
+        after += f" New evolution: {name}!"
+    return f"{sounds[(state[action + 's'] - 1) % len(sounds)]}! +{number(gained)} XP.\n\n{table}\n\n{after} The card on the profile updates in a minute."
 
 
 # Bind sibling modules to this module instance's live dict so mocks, module_from_spec, and __main__ stay isolated.
 import pet_card as _pet_card  # noqa: E402
 _pet_card.bind_exports(globals(), (
     "BAR_FX", "DECAY_WIDTH", "DECAY_Y", "GROWS_Y", "LINES_H", "LINES_RATIOS", "LINES_Y", "PET_X", "PET_Y",
-    "RAINBOW", "RANK_CSS", "STYLE", "TILE_GAP", "TILE_W", "TILES_X", "TILES_Y", "VISITORS_Y",
+    "BOARD_ROW", "BOARD_W", "GAVE_W", "RAINBOW", "RANK_CSS", "STYLE", "TILE_GAP", "TILE_W", "TILES_X", "TILES_Y", "VISITORS_Y",
     "decay_meter", "grade_class", "icon", "line", "lines_meter", "lines_ratio_class", "meter", "portrait",
     "rank_ring", "render", "short",
 ))

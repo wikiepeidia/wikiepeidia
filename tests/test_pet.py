@@ -361,13 +361,13 @@ class TestRankXP(unittest.TestCase):
         reply = pet.apply(state, "legend", "feed", 0, stats("S", 1))
         self.assertEqual(state["xp"], 10 * 10**16)
         self.assertIn("+100 Quadrillion XP", reply)
-        self.assertIn("Your GitHub rank S (top 1.00%) and your contributions give a ×10 Quadrillion multiplier: "
-                      "×10 Quadrillion for the rank, ×1.0 for the contributions.", reply)
+        self.assertIn("| 🏅 Your multiplier: rank S (top 1.00%) ×10 Quadrillion, contributions ×1.0 | ×10 Quadrillion |", reply)
+        self.assertIn("| **Total** | **+100 Quadrillion XP** |", reply)
         self.assertIn("New evolution: Satellite Constellation!", reply)
         state = new_pet()
         reply = pet.apply(state, "newbie", "play", 0, stats("C", 99.9))
         self.assertEqual(state["xp"], 5)
-        self.assertIn("give a ×1.0 multiplier", reply)
+        self.assertRegex(reply, r"Your multiplier: .* \| ×1\.0 \|")
         self.assertNotIn("estimated", reply)
         reply = pet.apply(state, "ghost", "feed", 0, None)  # stats unavailable: base XP, and it says so
         self.assertEqual(state["xp"], 15)
@@ -438,9 +438,8 @@ class TestRankXP(unittest.TestCase):
         reply1 = pet.apply(a, "user1", "feed", 0, ("A", scores[0], user1, "full"))
         reply2 = pet.apply(b, "user2", "feed", 0, ("A", scores[1], user2, "full"))
         self.assertLess(a["xp"], b["xp"])
-        self.assertIn("rank A (top 13.37%) and your contributions give a ×41 Million multiplier: "
-                      "×9.8 Million for the rank, ×4.2 for the contributions.", reply1)
-        self.assertIn("×5.0 for the contributions", reply2)
+        self.assertIn("rank A (top 13.37%) ×9.8 Million, contributions ×4.2 | ×41 Million |", reply1)
+        self.assertIn("contributions ×5.0 |", reply2)
 
     def test_stress_more_of_any_stat_never_pays_less(self):
         rng = random.Random(1307)
@@ -550,11 +549,14 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("Last 10 visitors (🍖 fed · 🎾 played)", svg)
         self.assertNotIn("@dev0<", svg)
         cells = re.findall(r'<text class="muted who" x="(\d+)" y="(\d+)">([🍖🎾])<tspan x="(\d+)">@([^<]+)</tspan>', svg)
-        self.assertEqual([c[4] for c in cells], ["late-comer", "a" * 11 + "…"] + logins[8:0:-1])
-        # Two rows of five, newest first; feeds (odd issue numbers) show 🍖, plays 🎾
-        self.assertEqual({(x, y) for x, y, _, _, _ in cells},
-                         {(str(26 + 120 * c), str(y)) for c in range(5) for y in (pet.VISITORS_Y + 20, pet.VISITORS_Y + 42)})
+        self.assertEqual([c[4] for c in cells], ["late-comer", pet.short("@" + long_name, width=pet.BOARD_W - 48 - pet.GAVE_W)[1:]] + logins[8:0:-1])
+        # A board of five rows of two, newest first; feeds (odd issue numbers) show 🍖, plays 🎾
+        self.assertEqual([(int(x), int(y)) for x, y, _, _, _ in cells],
+                         [(36 + (pet.BOARD_W + pet.TILE_GAP) * (i % 2), pet.VISITORS_Y + 27 + 30 * (i // 2)) for i in range(10)])
         self.assertTrue(all(int(name_x) == int(x) + 20 for x, _, _, name_x, _ in cells))
+        # Each tile ends with the XP that visit gave, right-aligned in the same tile
+        self.assertEqual(re.findall(r'class="gave diff-add" x="\d+" y="\d+" text-anchor="end">\+([\d,]+) XP<', svg),
+                         [f"{entry[4]:,}" for entry in state["recent"]])
         self.assertEqual([c[2] for c in cells], ["🍖" if n % 2 else "🎾" for n in range(11, 1, -1)])
         # The 39-character login is cut short with "…" instead of running into its neighbour
         self.assertNotIn(long_name, svg)
@@ -584,11 +586,9 @@ class TestRankXP(unittest.TestCase):
             self.assertGreaterEqual(max(ys) + 24, height)
             heights[n] = height
         self.assertEqual(heights[0], pet.VISITORS_Y + 20)  # just the "Nobody has visited yet" line
-        self.assertEqual(heights[1], heights[4])
-        self.assertEqual(heights[1], heights[5])
-        self.assertEqual(heights[6], heights[10])
+        self.assertEqual(heights[5], heights[6])  # two to a row
         self.assertEqual(heights[10], heights[12])  # only the last 10 are shown
-        self.assertEqual(heights[6] - heights[5], 22)  # a second row adds exactly one row
+        self.assertEqual([heights[4] - heights[1], heights[6] - heights[4], heights[10] - heights[6]], [30, 30, 60])
         self.assertLess(heights[0], heights[1])
 
     def test_logins_take_their_rank_colour(self):
@@ -605,6 +605,10 @@ class TestRankXP(unittest.TestCase):
         for user in ("ghost", "old-friend"):
             self.assertRegex(svg, rf'<tspan x="\d+">@{user}</tspan>')
         self.assertEqual([entry[3] for entry in state["recent"][:4]], [None, "C", "B+", "S"])
+        # What each visit gave, after every multiplier; "–" for visits saved before that was kept
+        self.assertEqual(re.findall(r'class="gave diff-add"[^>]*>([^<]+)<', svg),
+                         [f"+{pet.number(entry[4])} XP" for entry in state["recent"][:4]] + ["–", "–"])
+        self.assertTrue(all(entry[4] > 0 for entry in state["recent"][:4]))
         # Emerald (B) is green; every grade has its own colour, readable on the light and the dark card
         self.assertEqual(pet.grade_class("B"), "rank-B")
         self.assertEqual({pet.grade_class(g) for g in pa.RANK_THEMES}, {f"rank-{g.replace('+', 'p').replace('-', 'm')}" for g in pa.RANK_THEMES})
@@ -725,7 +729,7 @@ class TestRankXP(unittest.TestCase):
             self.assertEqual((played["last_fed"], played["plays"], played["feeds"]), (123, 1, 0))  # play isn't food
             self.assertEqual(pet.hunger(played, 999), pet.hunger(dict(new_pet(), last_fed=123), 999))
             for reply in (feed_reply, play_reply):
-                self.assertIn(f"give a {pet.times(mult)} multiplier", reply)
+                self.assertIn(f"| {pet.times(mult)} |", reply)
                 self.assertEqual("estimated from a quick lookup" in reply, who[3] == "estimate")
             self.assertTrue(play_reply.startswith("🎾 Boing! +" + pet.number(played["xp"]) + " XP."))
 
@@ -1030,7 +1034,7 @@ class TestRandomXP(unittest.TestCase):
             who = stats("S", 1) if i % 2 else None
             before = state["xp"]
             reply = pet.apply(state, f"user{i}", action, i, who)
-            base = int(re.search(r"You rolled (\d+) base XP", reply)[1])
+            base = int(re.search(r"You rolled .*? \| (\d+) XP \|", reply)[1])
             lo, hi = pet.VISIT_ROLL[action]
             self.assertTrue(lo <= base <= hi, reply)
             mult = pet.multiplier(1, (0,) * 6) if who else 1
@@ -1138,7 +1142,7 @@ class TestLevelBonus(unittest.TestCase):
         reply = pet.apply(state, "alice", "feed", 0)  # rolls the average, 10, with no stats (×1)
         self.assertEqual(state["xp"], 1_846_901 + 10 * pet.level_bonus(429) // pet.BONUS_ONE)  # +14
         self.assertIn("+14 XP", reply)
-        self.assertIn("The pet's level 429 bonus adds ×1.429 on top.", reply)
+        self.assertIn("| 🐾 Pet level 429 bonus | ×1.429 |", reply)
         # A rank-S visitor at level 1 billion: the roll × their multiplier × ~101 Million
         state = dict(new_pet(), xp=10 * 10**18)
         pet.apply(state, "legend", "play", 0, stats("S", 1))
@@ -1177,7 +1181,7 @@ class TestLevelBonus(unittest.TestCase):
 
     def test_stress_giant_numbers_stay_inside_their_boxes(self):
         # 100 Quintillion, 10^99,384 and 10^1,000,000 XP, with every count as silly, and ten long-named visitors
-        crowd = [[f"a-very-long-visitor-name-{i}", ("feed", "play")[i % 2], 0, 1 + i % 5] for i in range(10)]
+        crowd = [[f"a-very-long-visitor-name-{i}", ("feed", "play")[i % 2], 0, 1 + i % 5, 7 * 10 ** (i * 700)] for i in range(10)]
         cases = [(0, 0, ()), (69, 1, crowd[:1]), (1_846_901, 1, crowd[:2]), (10**20, 10**9, crowd),
                  (10**99384, 10**30, crowd), (10**10**6, 10**10**6, crowd)]
         px = {38: 18, 62: 15, 106: 12, pet.TILES_Y + 17: 11, pet.TILES_Y + 37: 16,
@@ -1196,7 +1200,9 @@ class TestLevelBonus(unittest.TestCase):
                     x, y = (int(re.search(rf'{a}="(\d+)"', attrs)[1]) for a in "xy")
                     if "who" in attrs:  # visitor cell: the name starts at the tspan and stops before the next cell
                         x, text, size = int(re.search(r'<tspan x="(\d+)"', inner)[1]), re.sub("<[^>]+>", "", inner)[1:], 12
-                        room = min(x - 20 + 120, 614) - x
+                        room = pet.BOARD_W - 48 - pet.GAVE_W
+                    elif "gave" in attrs:  # the XP at the right end of a visitor's tile
+                        text, size, room = re.sub("<[^>]+>", "", inner), 13, pet.GAVE_W
                     else:
                         text, size = re.sub("<[^>]+>", "", inner), px.get(y, 13)
                         if y == pet.DECAY_Y + 19:
@@ -1659,7 +1665,7 @@ class TestPetCodeLines(unittest.TestCase):
         r0 = pet.apply(s0, "alice", "feed", day0, who)
         r1 = pet.apply(s1, "alice", "feed", day0, who)
         self.assertNotIn("Code lines", r0)
-        self.assertIn("Code lines (8.7 Million changed) add ×9.70 on top.", r1)
+        self.assertIn("| 📝 Code lines (8.7 Million changed) | ×9.70 |", r1)
         self.assertAlmostEqual((s1["xp"] - 2_500_000) / (s0["xp"] - 2_500_000), 9.70029, delta=0.002)
         # board() exposes lines_bonus and scales feed/play ranges
         b0 = pet.board("B+", 46.18, counts, 2_500_000, decay_pct=-2, lines=[0, 0])
