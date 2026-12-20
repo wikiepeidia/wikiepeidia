@@ -74,6 +74,8 @@ class TestWorkflows(unittest.TestCase):
             if "schedule" not in _load_workflow(wf_path.name)["on"]:
                 continue
             raw = wf_path.read_text(encoding="utf8")
+            if "target_branch" not in raw:  # publishes nothing, so a backup run has nothing to skip
+                continue
             with self.subTest(workflow=wf_path.name):
                 self.assertIn("schedule_gate.py", raw)
                 self.assertIn("steps.gate.outputs.should_run == 'true'", raw)

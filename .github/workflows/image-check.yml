@@ -1,0 +1,29 @@
+name: Check README images
+
+# Every card's own workflow only fails its own run when GitHub rejects the deploy (issue #46).
+# This one looks at what the README actually shows: each image is there, is an SVG, and was updated recently.
+on:
+  schedule:
+    - cron: "53 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - .github/scripts/image_check.py
+      - .github/workflows/image-check.yml
+
+concurrency:
+  group: image-check
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the README's images and how fresh they are
+        run: python3 .github/scripts/image_check.py

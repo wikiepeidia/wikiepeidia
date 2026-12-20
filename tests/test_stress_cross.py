@@ -325,6 +325,8 @@ class TestWorkflowsCross(unittest.TestCase):
             gate = _gate(wf)
             targets = {(step.get("with") or {}).get("target_branch") for job in wf["jobs"].values()
                        for step in job.get("steps") or []} - {None}
+            if not targets:  # publishes nothing (the image check), so a backup run has nothing to skip
+                continue
             with self.subTest(workflow=name):
                 self.assertIsNotNone(gate)
                 branch, min_age = gate
