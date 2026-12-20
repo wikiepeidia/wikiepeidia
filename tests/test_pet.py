@@ -361,13 +361,13 @@ class TestRankXP(unittest.TestCase):
         reply = pet.apply(state, "legend", "feed", 0, stats("S", 1))
         self.assertEqual(state["xp"], 10 * 10**16)
         self.assertIn("+100 Quadrillion XP", reply)
-        self.assertIn("Your GitHub rank S (top 1.00%) and your contributions give a ×10 Quadrillion multiplier: "
-                      "×10 Quadrillion for the rank, ×1.0 for the contributions.", reply)
+        self.assertIn("| 🏅 Your multiplier: rank S (top 1.00%) ×10 Quadrillion, contributions ×1.0 | ×10 Quadrillion |", reply)
+        self.assertIn("| **Total** | **+100 Quadrillion XP** |", reply)
         self.assertIn("New evolution: Satellite Constellation!", reply)
         state = new_pet()
         reply = pet.apply(state, "newbie", "play", 0, stats("C", 99.9))
         self.assertEqual(state["xp"], 5)
-        self.assertIn("give a ×1.0 multiplier", reply)
+        self.assertRegex(reply, r"Your multiplier: .* \| ×1\.0 \|")
         self.assertNotIn("estimated", reply)
         reply = pet.apply(state, "ghost", "feed", 0, None)  # stats unavailable: base XP, and it says so
         self.assertEqual(state["xp"], 15)
@@ -438,9 +438,8 @@ class TestRankXP(unittest.TestCase):
         reply1 = pet.apply(a, "user1", "feed", 0, ("A", scores[0], user1, "full"))
         reply2 = pet.apply(b, "user2", "feed", 0, ("A", scores[1], user2, "full"))
         self.assertLess(a["xp"], b["xp"])
-        self.assertIn("rank A (top 13.37%) and your contributions give a ×41 Million multiplier: "
-                      "×9.8 Million for the rank, ×4.2 for the contributions.", reply1)
-        self.assertIn("×5.0 for the contributions", reply2)
+        self.assertIn("rank A (top 13.37%) ×9.8 Million, contributions ×4.2 | ×41 Million |", reply1)
+        self.assertIn("contributions ×5.0 |", reply2)
 
     def test_stress_more_of_any_stat_never_pays_less(self):
         rng = random.Random(1307)
@@ -730,7 +729,7 @@ class TestRankXP(unittest.TestCase):
             self.assertEqual((played["last_fed"], played["plays"], played["feeds"]), (123, 1, 0))  # play isn't food
             self.assertEqual(pet.hunger(played, 999), pet.hunger(dict(new_pet(), last_fed=123), 999))
             for reply in (feed_reply, play_reply):
-                self.assertIn(f"give a {pet.times(mult)} multiplier", reply)
+                self.assertIn(f"| {pet.times(mult)} |", reply)
                 self.assertEqual("estimated from a quick lookup" in reply, who[3] == "estimate")
             self.assertTrue(play_reply.startswith("🎾 Boing! +" + pet.number(played["xp"]) + " XP."))
 
@@ -1035,7 +1034,7 @@ class TestRandomXP(unittest.TestCase):
             who = stats("S", 1) if i % 2 else None
             before = state["xp"]
             reply = pet.apply(state, f"user{i}", action, i, who)
-            base = int(re.search(r"You rolled (\d+) base XP", reply)[1])
+            base = int(re.search(r"You rolled .*? \| (\d+) XP \|", reply)[1])
             lo, hi = pet.VISIT_ROLL[action]
             self.assertTrue(lo <= base <= hi, reply)
             mult = pet.multiplier(1, (0,) * 6) if who else 1
@@ -1143,7 +1142,7 @@ class TestLevelBonus(unittest.TestCase):
         reply = pet.apply(state, "alice", "feed", 0)  # rolls the average, 10, with no stats (×1)
         self.assertEqual(state["xp"], 1_846_901 + 10 * pet.level_bonus(429) // pet.BONUS_ONE)  # +14
         self.assertIn("+14 XP", reply)
-        self.assertIn("The pet's level 429 bonus adds ×1.429 on top.", reply)
+        self.assertIn("| 🐾 Pet level 429 bonus | ×1.429 |", reply)
         # A rank-S visitor at level 1 billion: the roll × their multiplier × ~101 Million
         state = dict(new_pet(), xp=10 * 10**18)
         pet.apply(state, "legend", "play", 0, stats("S", 1))
@@ -1666,7 +1665,7 @@ class TestPetCodeLines(unittest.TestCase):
         r0 = pet.apply(s0, "alice", "feed", day0, who)
         r1 = pet.apply(s1, "alice", "feed", day0, who)
         self.assertNotIn("Code lines", r0)
-        self.assertIn("Code lines (8.7 Million changed) add ×9.70 on top.", r1)
+        self.assertIn("| 📝 Code lines (8.7 Million changed) | ×9.70 |", r1)
         self.assertAlmostEqual((s1["xp"] - 2_500_000) / (s0["xp"] - 2_500_000), 9.70029, delta=0.002)
         # board() exposes lines_bonus and scales feed/play ranges
         b0 = pet.board("B+", 46.18, counts, 2_500_000, decay_pct=-2, lines=[0, 0])

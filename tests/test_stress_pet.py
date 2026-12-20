@@ -205,7 +205,7 @@ class TestMessyIssueTitles(unittest.TestCase):
         for _, reply in replies:
             self.assertNotIn("@", reply)
             self.assertEqual(reply.count("`") % 2, 0, reply)
-            self.assertLess(len(reply), 700)
+            self.assertLess(len(reply), 1200)
 
 
 class TestProperties(unittest.TestCase):
@@ -254,7 +254,7 @@ class TestProperties(unittest.TestCase):
             before = dict(state, recent=list(state["recent"]))
             reply = pet.apply(state, nasty_login(rng), action, i * 600, stats)
             gained = state["xp"] - before["xp"]
-            base = int(re.search(r"You rolled (\d+) base XP", reply)[1])
+            base = int(re.search(r"You rolled .*? \| (\d+) XP \|", reply)[1])
             lo, hi = pet.VISIT_ROLL[action]
             self.assertTrue(lo <= base <= hi)
             self.assertGreaterEqual(gained, base)
