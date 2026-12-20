@@ -414,6 +414,18 @@ class TestReadmeIntegrityAndSecurity(unittest.TestCase):
         self.assertIn("[wikiepeidia.github.io](https://wikiepeidia.github.io)", bullets[contact + 1])
         self.assertIn("(https://deepwiki.com/wikiepeidia/wikiepeidia)", bullets[contact + 2])
 
+    def test_output_branches_only_get_new_commits(self):
+        # Issue #46: the PROTECT ruleset blocks force-pushes on every branch, and a deploy without keep_history
+        # replaces the branch, so WakaTime and the pacman graph stopped updating
+        deploys = {}
+        for wf_path in WORKFLOWS_DIR.glob("*.yml"):
+            for job in _load_workflow(wf_path.name)["jobs"].values():
+                for step in job.get("steps") or []:
+                    if "ghaction-github-pages" in str(step.get("uses")):
+                        deploys[step["with"]["target_branch"]] = step["with"].get("keep_history")
+        self.assertEqual(set(deploys), {"metrics-output", "ai-quote-output", "pet-output", "output"})
+        self.assertEqual({branch for branch, kept in deploys.items() if kept is not True}, set())
+
     def test_readme_generated_card_urls_match_workflow_branches(self):
         readme = README_PATH.read_text(encoding="utf8")
 

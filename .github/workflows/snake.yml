@@ -42,5 +42,7 @@ jobs:
         with:
           target_branch: output
           build_dir: dist
+          # The PROTECT ruleset blocks force-pushes on every branch, so add a commit instead of replacing the branch
+          keep_history: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

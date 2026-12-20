@@ -116,5 +116,7 @@ jobs:
         with:
           target_branch: metrics-output
           build_dir: publish
+          # The PROTECT ruleset blocks force-pushes on every branch, so add a commit instead of replacing the branch
+          keep_history: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
