@@ -67,11 +67,12 @@ jobs:
             git fetch --depth=1 origin +refs/heads/pet-output:refs/remotes/origin/pet-output
           fi
           # Open ones, and this week's closed ones: a visitor may close theirs before the pet gets to it.
-          # pet.py pays a closed one only if it hasn't yet, and says nothing on the rest
+          # pet.py pays a closed one only if it hasn't yet (its comments show whether the pet already answered), and says
+          # nothing on the rest
           since=$(date -u -d '7 days ago' +%Y-%m-%d)
           { gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title,author,createdAt,state
             gh issue list --repo "$GITHUB_REPOSITORY" --state closed --limit 100 --search "pet in:title created:>=$since" \
-              --json number,title,author,createdAt,state
+              --json number,title,author,createdAt,state,comments --jq 'map(.comments |= map({author}))'
           } | jq -s 'add | unique_by(.number)' > pet-issues.json
 
       - name: Update pet

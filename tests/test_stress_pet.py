@@ -172,10 +172,13 @@ class TestMessyIssueTitles(unittest.TestCase):
     def test_owner_notes_stay_open_but_visitor_junk_is_answered(self):
         issues = [{"number": 1, "title": "pet: card overflows on mobile", "author": {"login": "wikiepeidia"}},
                   {"number": 2, "title": "pet: card overflows on mobile", "author": {"login": "visitor"}},
-                  {"number": 3, "title": "pet: dance", "author": {"login": "wikiepeidia"}}]
+                  {"number": 3, "title": "pet: dance", "author": {"login": "wikiepeidia"}},
+                  {"number": 4, "title": "pet: code bonus looks wrong", "author": {"login": "wikiepeidia"}},  # a note
+                  {"number": 5, "title": "pet: feed my codelines", "author": {"login": "wikiepeidia"}},
+                  {"number": 6, "title": "pet: code bonus looks wrong", "author": {"login": "visitor"}}]
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}):
-            _, replies, _ = run_main(tmp, issues)
-        self.assertEqual([number for number, _ in replies], [2, 3])
+            _, replies, _ = run_main(tmp, issues, code=lambda login: [])
+        self.assertEqual([number for number, _ in replies], [2, 3, 5, 6])
 
     def test_stress_random_characters_after_pet(self):
         rng = random.Random(1337)
@@ -575,7 +578,7 @@ class TestPetEatsCodeStress(unittest.TestCase):
 
         def code(login):
             eaten.append(login)
-            return 990
+            return [["2026-12-20T09:00:00Z", 900], ["2026-12-19T09:00:00Z", 90]]
         issues = [{"number": n, "title": f"pet: {action}", "author": {"login": who}} for n, who, action in (
             (1, "alice", "code"), (2, "bob", "feed"), (3, "alice", "feed my code"), (4, "carol", "play"), (5, "dave", "code"))]
         with tempfile.TemporaryDirectory() as tmp:
@@ -583,8 +586,8 @@ class TestPetEatsCodeStress(unittest.TestCase):
         self.assertEqual(eaten, ["alice"])
         said = dict(replies)
         self.assertIn("| 🍝 You fed the pet 990 lines of code, 1 XP each | 990 XP |", said[1])
-        self.assertIn("| 🍝 The pet already ate all 990 lines of your code: write some more and come back! | 0 XP |", said[3])
-        self.assertEqual(json.loads(state)["eaten"], {"alice": 990})  # kept for the next run, so it's never paid twice
+        self.assertIn("| 🍝 The pet already ate all your code: write some more and come back! | 0 XP |", said[3])
+        self.assertEqual(json.loads(state)["eaten"], {"alice": "2026-12-20T09:00:00Z"})  # kept, so it's never paid twice
         self.assertIn("| 🍽️ You fed the pet ", said[2])
         self.assertIn("| 🤸 You played ", said[4])
         self.assertIn("so the pet had a snack instead", said[5])
@@ -626,7 +629,10 @@ class TestPetEatsCodeStress(unittest.TestCase):
             (1, "pet: feed", "CLOSED"),  # paid before: nothing more to say
             (2, "pet: feed", "OPEN"),    # paid, but its close failed: say so again
             (3, "pet: feed", "CLOSED"),  # closed before the run: paid now
-            (4, "pet: hi", "CLOSED"))]   # can't read it, and it's closed: leave it
+            (4, "pet: hi", "CLOSED"),    # can't read it, and it's closed: leave it
+            (5, "pet: feed", "CLOSED"))]  # paid by a run before `answered` existed: the pet's reply says so
+        listed[4]["comments"] = [{"author": {"login": "alice"}}, {"author": {"login": pet.BOT}}]
+        listed[2]["comments"] = [{"author": {"login": "alice"}}, None, {"author": None}]  # only hers: still unpaid
         with tempfile.TemporaryDirectory() as tmp:
             state, replies, _ = run_main(tmp, listed, saved=saved)
         self.assertEqual([number for number, _ in replies], [2, 3])
@@ -639,6 +645,7 @@ class TestPetEatsCodeStress(unittest.TestCase):
         self.assertIn(f"--state open --limit {pet.ISSUE_LIMIT} ", listing)
         self.assertIn('--state closed --limit 100 --search "pet in:title created:>=$since"', listing)
         self.assertEqual(listing.count("--json number,title,author,createdAt,state"), 2)  # pet.py tells them apart
+        self.assertIn("--json number,title,author,createdAt,state,comments --jq 'map(.comments |= map({author}))'", listing)
         self.assertIn("jq -s 'add | unique_by(.number)'", listing)
         reply = workflow[workflow.index("pet-replies.json | while"):]
         # Label, then comment, then close: `gh issue close --comment` skips the comment on an already closed issue

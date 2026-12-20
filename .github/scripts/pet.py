@@ -41,6 +41,7 @@ VISIT_ROLL = {"feed": (5, 15), "play": (1, 9)}
 # Per unit of each rank input, in profile_activity's counts order (commits, PRs, issues, reviews, stars, followers)
 ACTIVITY_ROLL = ((1, 2), (1, 9), (1, 5), (1, 5), (1, 19), (1, 39))
 VISIT_XP = {action: (lo + hi) // 2 for action, (lo, hi) in VISIT_ROLL.items()}
+BOT = "github-actions"  # who posts the pet's replies (pet.yml's GITHUB_TOKEN)
 ACTIONS = (*VISIT_ROLL, "code")  # "pet: code" feeds the pet the visitor's lines of code: one XP a line instead of a roll
 ACTIVITY_XP = tuple((lo + hi) // 2 for lo, hi in ACTIVITY_ROLL)
 ROLLS = 1000  # dice rolled per input per check; units past that pay the average
@@ -326,26 +327,20 @@ def quick_counts(login):
 # 10 own repositories they pushed to most recently. GitHub only shares lines of code with a login. Public code only:
 # the workflow's token may see private repositories, and the total goes in a public reply.
 PR_CODE_QUERY = """query($login:String!) { user(login:$login) { id
-  pullRequests(last: 100) { nodes { additions deletions merged repository { isPrivate nameWithOwner } } } } }"""
+  pullRequests(last: 100) { nodes { additions deletions createdAt merged mergeCommit { oid }
+    commits(last: 1) { nodes { commit { oid } } } repository { isPrivate } } } } }"""
 REPO_CODE_QUERY = """query($login:String!, $id:ID!) { user(login:$login) {
   repositories(ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC, first: 10, orderBy: {field: PUSHED_AT, direction: DESC}) {
     nodes { nameWithOwner defaultBranchRef { target { ... on Commit { history(first: 50, author: {id: $id}) {
-      nodes { additions deletions parents { totalCount } } } } } } } } } }"""
+      nodes { oid additions deletions committedDate parents { totalCount } } } } } } } } } }"""
 
 
 def code_lines(login):
-    """Lines a visitor changed, or None if GitHub wouldn't say. One try each: a heavy account's commits can time out,
-    and then its PRs still count."""
+    """What a visitor changed, as [date, lines] for each PR and commit, or None if GitHub wouldn't say. One try each:
+    a heavy account's commits can time out, and then its PRs still count."""
     def ask(query, *variables):
         fields = [arg for variable in (f"login={login}", *variables) for arg in ("-f", variable)]
         return pa.gh("graphql", "-f", f"query={query}", *fields, attempts=1)["data"]["user"]
-    def changed(nodes, read=frozenset()):
-        # Not a merge (its lines are the other branch's, often someone else's PR), and not a merged PR whose commits
-        # were just read
-        return sum(lines_total([node.get("additions"), node.get("deletions")]) for node in nodes or []
-                   if isinstance(node, dict) and ((node.get("parents") or {}).get("totalCount") or 0) < 2
-                   and (node.get("repository") or {}).get("isPrivate") is not True
-                   and not (node.get("merged") is True and (node.get("repository") or {}).get("nameWithOwner") in read))
     try:
         user = ask(PR_CODE_QUERY)
         prs = user["pullRequests"]["nodes"]
@@ -357,9 +352,19 @@ def code_lines(login):
     except Exception as error:
         print(f"::warning::Only @{login}'s PRs count as code this time ({type(error).__name__}).")
         repos = []
-    read = {repo["nameWithOwner"] for repo in repos if isinstance(repo.get("nameWithOwner"), str)}
-    return changed(prs, read) + sum(changed((((repo.get("defaultBranchRef") or {}).get("target") or {}).get("history") or {}).get("nodes"))
-                                    for repo in repos)
+    commits = [node for repo in repos for node in (((repo.get("defaultBranchRef") or {}).get("target") or {}).get("history")
+                                                   or {}).get("nodes") or [] if isinstance(node, dict)]
+    read = {node.get("oid") for node in commits} - {None}
+
+    def landed(pr):  # a merged PR whose merge, squash or last commit was just read: its lines are in those commits
+        heads = (((node or {}).get("commit") or {}).get("oid") for node in (pr.get("commits") or {}).get("nodes") or [])
+        return pr.get("merged") is True and not read.isdisjoint({(pr.get("mergeCommit") or {}).get("oid"), *heads})
+    # Not a merge (its lines are the other branch's, often someone else's PR), and never private: replies are public
+    found = [(node.get("committedDate"), node) for node in commits if ((node.get("parents") or {}).get("totalCount") or 0) < 2]
+    found += [(pr.get("createdAt"), pr) for pr in prs or [] if isinstance(pr, dict)
+              and (pr.get("repository") or {}).get("isPrivate") is not True and not landed(pr)]
+    return [[date if isinstance(date, str) else "", lines] for date, node in found
+            if (lines := lines_total([node.get("additions"), node.get("deletions")]))]
 
 
 def fetch_stats(login, full=True):
@@ -529,8 +534,8 @@ def board(rank, score, counts, xp, decay_pct=0, lines=None):
 
 
 def apply(state, user, action, now, stats=None, code=None):
-    """Update the pet for one issue and return the reply to post on it. code is the visitor's lines of code, for
-    `pet: code`: one XP a line it hasn't eaten yet, then the same multipliers a roll gets."""
+    """Update the pet for one issue and return the reply to post on it. code is the visitor's [date, lines] for each PR
+    and commit, for `pet: code`: one XP a line it hasn't eaten yet, then the same multipliers a roll gets."""
     if action not in ACTIONS:
         said = f"not `pet: {action}`" if action else "and your title had nothing it knows after `pet:`"
         return (f"{CONFUSED[sum(map(ord, action)) % len(CONFUSED)]} It only understands `pet: feed`, `pet: play` "
@@ -538,18 +543,18 @@ def apply(state, user, action, now, stats=None, code=None):
     mult = multiplier(stats[1], stats[2]) if stats else 1
     snack = action == "code" and code is None  # GitHub didn't share the code: the pet has a snack instead
     if action == "code" and not snack:
-        # Each line is eaten once: another `pet: code` pays only for the lines written since, or it would pay again
+        # Each change is eaten once: another `pet: code` pays only for PRs and commits newer than the newest it ate
+        # (by date, since a total can't tell: old commits leave the sample as new ones come)
         eaten = state["eaten"] = state["eaten"] if isinstance(state.get("eaten"), dict) else {}
-        lines, before_eaten = (_clean_lines([value, 0])[0] for value in (code, eaten.get(user.lower(), 0)))
-        base, treat = max(0, lines - before_eaten), "🍝"  # spaghetti code
-        if not lines:
+        last = eaten.get(user.lower())
+        fresh = [(date, lines) for date, lines in code if not isinstance(last, str) or date > last]
+        base, treat = sum(lines for _, lines in fresh), "🍝"  # spaghetti code
+        if not code:
             what = "🍝 I found no public code of yours for the pet to eat yet"
-        elif not base:
-            what = f"🍝 The pet already ate all {number(before_eaten)} lines of your code: write some more and come back!"
-        elif before_eaten:
-            what = f"🍝 You fed the pet {number(base)} new lines of code, 1 XP each ({number(before_eaten)} eaten before)"
+        elif not fresh:
+            what = "🍝 The pet already ate all your code: write some more and come back!"
         else:
-            what = f"🍝 You fed the pet {number(base)} lines of code, 1 XP each"
+            what = f"🍝 You fed the pet {number(base)} {'new ' * isinstance(last, str)}lines of code, 1 XP each"
         rows = [(what, f"{number(base)} XP")]
     else:
         lo, hi = VISIT_ROLL["feed" if snack else action]
@@ -568,7 +573,7 @@ def apply(state, user, action, now, stats=None, code=None):
     gained = gain(base, mult, before, decay_before, state.get("lines"))
     state["xp"] += gained
     if treat == "🍝" and gained:  # a dormant pet paid nothing for it, so the code isn't used up
-        eaten[user.lower()] = lines
+        eaten[user.lower()] = max(date for date, _ in fresh)
     state["plays" if action == "play" else "feeds"] += 1  # code is food too
     if action != "play":
         state["last_fed"] = now
@@ -734,13 +739,20 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         command = COMMAND.match(issue["title"])
         # A closed issue is listed so a visitor who closed theirs before the run still gets paid; nothing else on it
         closed = issue.get("state") == "CLOSED"
+        # One the pet already answered was paid then, even if `answered` doesn't have it: runs before it existed
+        # didn't keep one, so this week's old visits (#6, #14 on the live pet) would otherwise be paid again
+        replied = closed and any(isinstance(comment, dict) and (comment.get("author") or {}).get("login") == BOT
+                                 for comment in issue.get("comments") or ())
+        if command and replied:
+            continue
         if command and issue["number"] in answered:  # paid on a run whose close step failed: reply, don't pay again
             if not closed:
                 replies.append([issue["number"], "This visit was already counted. Thanks for stopping by!"])
         elif command:
             login, (action, word) = issue["author"]["login"], read_command(command[1])
-            if not action and (closed or login == owner and len(word.split()) > 2):
-                continue  # the owner's own note about the pet ("pet: card overflows"): leave it open
+            # The owner's own note about the pet ("pet: card overflows", "pet: code bonus looks wrong"): leave it open
+            if not action and closed or login == owner and (len(command[1].split()) > 3 or not action and len(word.split()) > 2):
+                continue
             # Each lookup costs several API calls, so only valid commands get one, once per visitor
             if action in ACTIONS and login not in visitors:
                 spent = clock() - started

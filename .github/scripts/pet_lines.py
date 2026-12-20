@@ -223,7 +223,8 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
             if clock() - started >= budget:
                 whole = False
                 break
-            after_c, c_cursors, consecutive, finished = None, set(), 0, True
+            # Kept only if the branch is read to its end: a cut walk saved as known would end the next one early
+            after_c, c_cursors, consecutive, finished, tip_oids = None, set(), 0, True, {}
             while True:
                 if clock() - started >= budget:
                     finished = False
@@ -244,7 +245,7 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                     if not commit or not commit.get("oid"):
                         continue
                     oid_h = _cache_hash(commit["oid"])
-                    if oid_h in seen_hashes or oid_h in found_oids:
+                    if oid_h in seen_hashes or oid_h in found_oids or oid_h in tip_oids:
                         consecutive += 1
                         if consecutive >= LINES_STOP_AFTER:
                             break
@@ -254,7 +255,7 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                     # commit, with no lines of its own
                     merge = ((commit.get("parents") or {}).get("totalCount") or 0) > 1
                     c_add, c_del = (0, 0) if merge else p._clean_lines([commit.get("additions", 0), commit.get("deletions", 0)])
-                    found_oids[oid_h] = (c_add, c_del)
+                    tip_oids[oid_h] = (c_add, c_del)
                 if consecutive >= LINES_STOP_AFTER:
                     break
                 p_info = hist.get("pageInfo") or {}
@@ -266,6 +267,7 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                     break
                 c_cursors.add(after_c)
             if finished:
+                found_oids.update(tip_oids)
                 for branch_key, tip_hash in branch_entries:
                     completed_tips[branch_key] = tip_hash
             whole = whole and finished

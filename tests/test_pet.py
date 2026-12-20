@@ -1917,17 +1917,22 @@ class TestPetEatsCode(unittest.TestCase):
     """A feed eats the visitor's code: +1 XP for every line they changed, on top of the roll."""
 
     def test_code_lines_reads_prs_and_own_repo_commits(self):
+        def head(oid):
+            return {"nodes": [{"commit": {"oid": oid}}]}
         prs = {"data": {"user": {"id": "U1", "pullRequests": {"nodes": [
-            {"additions": 10, "deletions": 5}, None, {"additions": -3, "deletions": True}, {"additions": "7"},
+            {"additions": 10, "deletions": 5, "createdAt": "2026-12-01T00:00:00Z"}, None,
+            {"additions": -3, "deletions": True}, {"additions": "7", "createdAt": 7},  # junk counts as 0 and dates as ""
             {"additions": 500, "deletions": 0, "repository": {"isPrivate": True}},  # private: never in a public reply
-            {"additions": 60, "deletions": 0, "merged": True, "repository": {"nameWithOwner": "alice/app"}},  # in its commits
-            {"additions": 8, "deletions": 0, "merged": False, "repository": {"nameWithOwner": "alice/app"}},  # not merged yet
-            {"additions": 4, "deletions": 0, "merged": True, "repository": {"nameWithOwner": "bob/lib"}}]}}}}
+            {"additions": 60, "merged": True, "commits": head("c1"), "createdAt": "D1"},  # merged: c1 was read below
+            {"additions": 50, "merged": True, "mergeCommit": {"oid": "c3"}, "commits": head("x"), "createdAt": "D2"},  # squash
+            {"additions": 8, "merged": False, "commits": head("c1"), "createdAt": "D3"},  # not merged yet
+            {"additions": 4, "merged": True, "commits": head("old"), "mergeCommit": None, "createdAt": "D4"}]}}}}  # not read
         repos = {"data": {"user": {"repositories": {"nodes": [
             {"nameWithOwner": "alice/app", "defaultBranchRef": {"target": {"history": {"nodes": [
-                {"additions": 100, "deletions": 1, "parents": {"totalCount": 1}},
-                {"additions": 900, "deletions": 900, "parents": {"totalCount": 2}},  # a merge: someone else's lines
-                {"additions": 3, "deletions": 0, "parents": {"totalCount": 0}}]}}}},  # the first commit
+                {"oid": "c1", "additions": 100, "deletions": 1, "committedDate": "C1", "parents": {"totalCount": 1}},
+                {"oid": "c2", "additions": 900, "deletions": 900, "parents": {"totalCount": 2}},  # a merge: someone else's lines
+                {"oid": "c3", "additions": 50, "deletions": 0, "committedDate": "C3", "parents": {"totalCount": 1}},
+                {"additions": 3, "deletions": 0, "committedDate": "C4", "parents": {"totalCount": 0}}]}}}},  # the first commit
             {"defaultBranchRef": None}, None, {"defaultBranchRef": {"target": {}}},
             {"defaultBranchRef": {"target": {"history": None}}}]}}}}
         calls = []
@@ -1936,7 +1941,8 @@ class TestPetEatsCode(unittest.TestCase):
             calls.append((args, attempts))
             return prs if "pullRequests" in args[2] else repos
         with patch.object(pa, "gh", gh):
-            self.assertEqual(pet.code_lines("alice"), 15 + 7 + 8 + 4 + 101 + 3)  # junk counts as 0, never a crash
+            self.assertEqual(pet.code_lines("alice"), [["C1", 101], ["C3", 50], ["C4", 3], ["2026-12-01T00:00:00Z", 15],
+                                                       ["", 7], ["D3", 8], ["D4", 4]])
         self.assertEqual([attempts for _, attempts in calls], [1, 1])  # one try each: no 10 s retry waits
         self.assertIn("id=U1", calls[1][0])  # the commits are the visitor's own, by their user id
         self.assertIn("privacy: PUBLIC", pet.REPO_CODE_QUERY)
@@ -1949,7 +1955,7 @@ class TestPetEatsCode(unittest.TestCase):
             return gh
         with patch("builtins.print"):
             with patch.object(pa, "gh", failing("repositories")):
-                self.assertEqual(pet.code_lines("heavy"), 15 + 7 + 60 + 8 + 4)  # commits timed out: every public PR counts
+                self.assertEqual(sum(lines for _, lines in pet.code_lines("heavy")), 15 + 7 + 60 + 50 + 8 + 4)  # commits timed out: every public PR counts
             with patch.object(pa, "gh", failing("pullRequests")):
                 self.assertIsNone(pet.code_lines("down"))
             with patch.object(pa, "gh", lambda *a, **k: {"data": {"user": None}}):
@@ -1957,7 +1963,7 @@ class TestPetEatsCode(unittest.TestCase):
         giant = {"data": {"user": {"id": "U", "pullRequests": {"nodes": [{"additions": 10**4000, "deletions": 10**4000}]}}}}
         none = {"data": {"user": {"repositories": {"nodes": []}}}}
         with patch.object(pa, "gh", lambda *a, **k: giant if "pullRequests" in a[2] else none):
-            self.assertEqual(pet.code_lines("giant"), 2 * 10**4000)
+            self.assertEqual(pet.code_lines("giant"), [["", 2 * 10**4000]])
 
     def test_code_feeds_its_lines_instead_of_a_roll(self):
         counts = (10, 2, 1, 0, 3, 4)
@@ -1967,29 +1973,31 @@ class TestPetEatsCode(unittest.TestCase):
         for code, row in ((990, "| 🍝 You fed the pet 990 lines of code, 1 XP each | 990 XP |"),
                           (1_000_000, "| 🍝 You fed the pet 1 Million lines of code, 1 XP each | 1 Million XP |"),
                           (10**3003, "| 🍝 You fed the pet 1 Millillion lines of code, 1 XP each | 1 Millillion XP |"),
-                          (0, "| 🍝 I found no public code of yours for the pet to eat yet | 0 XP |"),
-                          (-5, "| 🍝 I found no public code of yours for the pet to eat yet | 0 XP |")):
+                          (0, "| 🍝 I found no public code of yours for the pet to eat yet | 0 XP |")):
             with self.subTest(row=row):
                 state = dict(new_pet(), last_fed=1)
-                reply = pet.apply(state, "alice", "code", 50, who, code)
-                self.assertEqual(state["xp"], int(max(code, 0) * mult))  # the lines get every multiplier a roll would
+                reply = pet.apply(state, "alice", "code", 50, who, [["2026-12-20T10:00:00Z", code - 9], ["", 9]] if code else [])
+                self.assertEqual(state["xp"], int(code * mult))  # the lines get every multiplier a roll would
                 self.assertIn(f"| 🧾 How your visit added up | |\n|:--|--:|\n{row}\n| 🏅", reply)  # in the roll's place
                 self.assertIn(f"| **Total** | **+{pet.number(state['xp'])} XP** |", reply)
                 self.assertEqual((state["feeds"], state["plays"], state["last_fed"]), (1, 0, 50))  # code is food too
                 self.assertEqual(state["recent"][0][1:2] + state["recent"][0][4:], ["code", state["xp"], "🍝"])
                 self.assertTrue(reply.startswith(pet.SOUNDS["code"][0] + "! +"))
-        # Each line is eaten once: the next visit pays only for new lines, so nobody farms the same code twice
+        # Each change is eaten once: the next visit pays only for what's newer, so nobody farms the same code twice.
+        # Newer by date, not by a bigger total: a new 20-line commit pushes an old one out of the 50-commit sample
         state = new_pet()
-        pet.apply(state, "Alice", "code", 0, who, 990)
-        reply = pet.apply(state, "alice", "code", 0, who, 1000)
-        self.assertIn("| 🍝 You fed the pet 10 new lines of code, 1 XP each (990 eaten before) | 10 XP |", reply)
-        self.assertEqual(state["recent"][0][4], int(10 * mult))
-        reply = pet.apply(state, "ALICE", "code", 0, who, 1000)
-        self.assertIn("| 🍝 The pet already ate all 1,000 lines of your code: write some more and come back! | 0 XP |", reply)
+        old = [["2026-12-01T00:00:00Z", 20], ["2026-12-02T00:00:00Z", 970]]
+        pet.apply(state, "Alice", "code", 0, who, old)
+        reply = pet.apply(state, "alice", "code", 0, who, [["2026-12-03T00:00:00Z", 20], old[1]])
+        self.assertIn("| 🍝 You fed the pet 20 new lines of code, 1 XP each | 20 XP |", reply)
+        self.assertEqual(state["recent"][0][4], int(20 * mult))
+        reply = pet.apply(state, "ALICE", "code", 0, who, [["2026-12-03T00:00:00Z", 20], old[1]])
+        self.assertIn("| 🍝 The pet already ate all your code: write some more and come back! | 0 XP |", reply)
         self.assertEqual(state["recent"][0][4], 0)
-        pet.apply(state, "bob", "code", 0, who, 1000)  # everyone has their own code
-        self.assertEqual(state["recent"][0][4], int(1000 * mult))
-        self.assertEqual(state["eaten"], {"alice": 1000, "bob": 1000})
+        pet.apply(state, "bob", "code", 0, who, old)  # everyone has their own code
+        self.assertEqual(state["recent"][0][4], int(990 * mult))
+        self.assertEqual(state["eaten"], {"alice": "2026-12-03T00:00:00Z", "bob": "2026-12-02T00:00:00Z"})
+        pet.apply(dict(state, eaten={"alice": 5}), "alice", "code", 0, who, old)  # junk in pet.json: everything is new
         # No code from GitHub: a snack instead, so the visit still counts
         state = new_pet()
         reply = pet.apply(state, "alice", "code", 0, who, None)
@@ -2015,7 +2023,7 @@ class TestPetEatsCode(unittest.TestCase):
 
     def test_a_dormant_pet_pays_nothing_even_for_code(self):
         state = dict(new_pet(), xp=1000, decay=pet.DECAY_MAX, active_day=0)
-        reply = pet.apply(state, "alice", "code", 20 * pet.DAY, ("C", 100.0, (0,) * 6, "full"), 1234)
+        reply = pet.apply(state, "alice", "code", 20 * pet.DAY, ("C", 100.0, (0,) * 6, "full"), [["2026-12-01T00:00:00Z", 1234]])
         self.assertEqual(state["xp"], 1000)
         self.assertIn("so this visit paid 0 XP", reply)
         self.assertEqual(state.get("eaten"), {})  # so the code wasn't used up: the next visit pays for it
@@ -2027,8 +2035,8 @@ class TestPetEatsCode(unittest.TestCase):
             code = rng.choice([0, 1, 99, 10**6, 10**50])
             stats = ("B", rng.uniform(1, 100), tuple(rng.choice([0, 7, 10**4]) for _ in range(6)), "full")
             less, more = json.loads(json.dumps(state)), json.loads(json.dumps(state))
-            pet.apply(less, "a", "code", 6 * pet.DAY, stats, code)
-            pet.apply(more, "a", "code", 6 * pet.DAY, stats, code + 1)
+            pet.apply(less, "a", "code", 6 * pet.DAY, stats, [["2026-12-01T00:00:00Z", code]])
+            pet.apply(more, "a", "code", 6 * pet.DAY, stats, [["2026-12-01T00:00:00Z", code + 1]])
             self.assertGreaterEqual(more["xp"], less["xp"])
 
     def test_scanner_gives_merges_no_lines_and_says_when_it_is_done(self):
@@ -2056,6 +2064,27 @@ class TestPetEatsCode(unittest.TestCase):
         fake, clock = gql(["t1", "t2"], cut=True)
         _, cut_cache = pet.fetch_code_lines("me", None, graphql=fake, clock=clock)
         self.assertFalse(cut_cache["done"])
+        # A branch cut short is kept out of the cache: saved as known, its first 20 commits would end the next walk
+        # before the pages it never read (110 commits: 100 on the first page, then the time ran out)
+        def long_branch(budget_calls):
+            calls = [0]
+
+            def fake(query, *variables):
+                if "history(" not in query:
+                    return gql(["tip"])[0](query, *variables)
+                calls[0] += 1
+                page = 1 if any(variable.startswith("after=") for variable in variables) else 0
+                return {"repository": {"object": {"history": {
+                    "pageInfo": {"hasNextPage": page == 0, "endCursor": "p2"},
+                    "nodes": [{"oid": f"c{n}", "additions": 1, "deletions": 0, "parents": {"totalCount": 1}}
+                              for n in range(page * 100, min(110, page * 100 + 100))]}}}}
+            return fake, lambda: 100.0 if calls[0] >= budget_calls else 0.0
+        fake, clock = long_branch(1)
+        lines, cut_cache = pet.fetch_code_lines("me", None, graphql=fake, clock=clock)
+        self.assertEqual((lines, cut_cache["done"], cut_cache["oids"], cut_cache["tips"]), ([0, 0], False, [], {}))
+        fake, clock = long_branch(99)
+        lines, cache_110 = pet.fetch_code_lines("me", cut_cache, graphql=fake, clock=clock)
+        self.assertEqual((lines, cache_110["done"], len(cache_110["oids"])), ([110, 0], True, 110))
         # A version 1 cache counted merges: it's thrown away and everything counted again
         old = dict(cache, version=1, added=99_999, removed=99_999)
         self.assertEqual(pet.fetch_code_lines("me", old, graphql=gql(["t1"])[0])[0], [30, 4])
