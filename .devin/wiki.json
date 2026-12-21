@@ -1,7 +1,7 @@
 {
   "repo_notes": [
     {
-      "content": "What this repository is: the GitHub profile README of the user wikiepeidia. Python scripts in .github/scripts/ run in GitHub Actions, draw SVG cards, and publish them to orphan output branches; README.md embeds each card by its raw.githubusercontent.com URL. The cards: metrics-activity.svg (README Rank & Contribution Streak), metrics-overview.svg (lowlighter/metrics) and metrics-wakatime.svg on metrics-output; ai-quote.svg plus its ai-quotes.json archive on ai-quote-output; the virtual pet (pet.svg, pet.json state, pet-lines-cache.json) on pet-output; the Pacman contribution graph on output. A GitHub Pages site built from site/ runs the same Python modules in the visitor's browser through Pyodide, so anyone can see their own rank card and what their visit would give the pet."
+      "content": "What this repository is: the GitHub profile README of the user wikiepeidia. Python scripts in .github/scripts/ run in GitHub Actions, draw SVG cards, and publish them to orphan output branches; README.md embeds each card by its raw.githubusercontent.com URL. The cards: metrics-activity.svg (README Rank & Contribution Streak), metrics-overview.svg (lowlighter/metrics) and metrics-wakatime.svg on metrics-output; ai-quote.svg plus its ai-quotes.json archive on ai-quote-output; the virtual pet (pet.svg, pet.json state, pet-leaderboard.json, pet-lines-cache.json) on pet-output; the Pacman contribution graph on output. A GitHub Pages site built from site/ runs the same Python modules in the visitor's browser through Pyodide, so anyone can see their own rank card, what their visit would give the pet, and the scrollable 1,000-visitor pet leaderboard."
     },
     {
       "content": "Easter eggs, not documentation: LICENSE (song lyrics), CODE_OF_CONDUCT.md, SECURITY.md and CONTRIBUTING.md (multilingual joke text), HANDOVER.md (an old AI chat log), TODO.MD (the owner's scratchpad), .devin/NOTICE.MD, and the joke issue templates in .github/ISSUE_TEMPLATE/ are deliberate jokes. Do not give them pages, quote them, summarise them, or describe them as the project's license, security policy or contribution guide. images/TODO/ holds screenshots for the owner's notes, not assets."
@@ -13,10 +13,10 @@
       "content": "Live branches are deploy targets, not feature branches, and are never deleted: main, ai-quote-output, metrics-output, pet-output, output (Pacman graph) and pr-previews (PR mock renders). Workflows publish to them with crazy-max/ghaction-github-pages. The README always reads the newest file on each branch, so a failed deploy leaves a stale card rather than a broken page; image_check.py exists to catch that."
     },
     {
-      "content": "Module split: profile_activity.py (rank math, GitHub fetchers, shared SVG primitives, metrics entrypoint) and pet.py (pet rules, commands, replies, pet.yml entrypoint) are the parents. rank_card.py, wakatime_card.py, pet_card.py and pet_lines.py hold the renderers and scanners and bind their functions back into the parent through bind_exports, so callers and tests use one namespace (profile_activity.render_rank_streak, pet.render, pet.fetch_code_lines). Browser-safe modules (profile_activity, rank_card, pet, pet_card, infinite_number and the JSON data files) are copied into the site by build_site.py; wakatime_card, wakatime_archive, pet_lines and ai_quote are CI only."
+      "content": "Module split: profile_activity.py (rank math, GitHub fetchers, shared SVG primitives, metrics entrypoint) and pet.py (pet rules, commands, replies, pet.yml entrypoint) are the parents. rank_card.py, wakatime_card.py, pet_card.py and pet_lines.py hold the renderers and scanners and bind their functions back into the parent through bind_exports, so callers and tests use one namespace (profile_activity.render_rank_streak, pet.render, pet.fetch_code_lines). Browser-safe modules (profile_activity, rank_card, pet, pet_card, infinite_number and the JSON data files) are copied into the site by build_site.py; wakatime_card, wakatime_archive, pet_lines, pet_archive and ai_quote are CI only."
     },
     {
-      "content": "Copy and data live in JSON, not code: .github/scripts/streak-copy.json (contribution streak pill messages and 30-day heatmap palettes), .github/scripts/pet-stages.json (pet evolution levels, icons, colours and hunger moods), .github/scripts/devicons.json (the icon artwork the pet stages use; build_site.py inlines it for the site) and site/translations.json (728 strings; the English text is the key, with Vietnamese, French, Chinese and Portuguese translations). Every visible string in the cards or the site, including ones drawn by Python, goes through translations.json, and tests check that translated text still fits."
+      "content": "Copy and data live in JSON, not code: .github/scripts/streak-copy.json (contribution streak pill messages and 30-day heatmap palettes), .github/scripts/pet-stages.json (pet evolution levels, icons, colours and hunger moods), .github/scripts/devicons.json (the icon artwork the pet stages use; build_site.py inlines it for the site) and site/translations.json (749 strings; the English text is the key, with Vietnamese, French, Chinese and Portuguese translations). Every visible string in the cards or the site, including ones drawn by Python, goes through translations.json, and tests check that translated text still fits."
     },
     {
       "content": "Infinite-number naming is a deliberate house style, not a mistake to correct: .github/scripts/infinite_number.py uses Roblox / idle-game names, never textbook Conway-Wechsler. Tier 1 (10^3 to 10^3000) uses the prefixes un duo tre quattuor quin sex septen octo novem (Sexdecillion, Novemdecillion, Sexvigintillion, Tresvigintillion; never Sedecillion, Novendecillion or Sesvigintillion). Tier 2+ (10^3003 to 10^9,007,199,254,740,991) uses EternityNum / Bowers-Munafo SI prefixes: Millillion, Micrillion, Nanillion, Picillion, Femtillion. The engine is ported from chuchoagaran/chuchoagaran.github.io, and commits touching it credit chuchoagaran as co-author."
@@ -25,7 +25,7 @@
       "content": "Ranks follow github-readme-stats' calculateRank.js with include_all_commits: rank_score turns commits, PRs, issues, reviews, stars and followers into a percentile (lower is better), and readme_rank maps it to S (top 1%), A+ (12.5), A (25), A- (37.5), B+ (50), B (62.5), B- (75), C+ (87.5) or C. Each grade has a tier name used across the cards and the site: C Bronze, C+ Gold, B- Jade, B Emerald, B+ Platinum, A- Diamond, A Master, A+ Grandmaster, S Mythic, and Conqueror past S. Numbers can be astronomically large on purpose (Python ints and Decimal), so code avoids floats wherever a value can grow without bound."
     },
     {
-      "content": "Tests are plain unittest. python tests/fast.py runs every tests/test*.py file on every CPU core (about 440 tests, a few minutes, mostly Playwright browser tests); python tests/fast.py pet gauge runs only tests whose names contain those words. Stress and property tests live in tests/test_stress_*.py; tests/test_real_life.py replays recorded real GitHub answers stored in tests/real_life_testing/. CI runs the suite on every push and PR."
+      "content": "Tests are plain unittest. python tests/fast.py runs every tests/test*.py file on every CPU core (about 445 tests, a few minutes, mostly Playwright browser tests); python tests/fast.py pet gauge runs only tests whose names contain those words. Stress and property tests live in tests/test_stress_*.py; tests/test_real_life.py replays recorded real GitHub answers stored in tests/real_life_testing/. CI runs the suite on every push and PR."
     }
   ],
   "pages": [
@@ -39,7 +39,7 @@
       "parent": "Overview",
       "page_notes": [
         {
-          "content": "Map, from the workflow files: metrics.yml (cron 23 */3 * * *) runs lowlighter/metrics for metrics-overview.svg, repository_stats.py, then profile_activity.py for metrics-activity.svg and metrics-wakatime.svg, and publishes to metrics-output. ai-quote.yml (hourly at :41) runs ai_quote.py and publishes ai-quote.svg and ai-quotes.json to ai-quote-output. pet.yml (on issues, plus cron 23 */6 * * *) runs pet.py and publishes images/pet.svg, images/pet.json and images/pet-lines-cache.json to pet-output. snake.yml (cron 17 */12 * * *) runs abozanona/pacman-contribution-graph and publishes the light and dark Pacman SVGs to output. pages.yml builds site/ with build_site.py and deploys GitHub Pages. image-check.yml (cron 53 */6 * * *) runs image_check.py. Scheduled runs pass through schedule_gate.py first."
+          "content": "Map, from the workflow files: metrics.yml (cron 23 */3 * * *) runs lowlighter/metrics for metrics-overview.svg, repository_stats.py, then profile_activity.py for metrics-activity.svg and metrics-wakatime.svg, and publishes to metrics-output. ai-quote.yml (hourly at :41) runs ai_quote.py and publishes ai-quote.svg and ai-quotes.json to ai-quote-output. pet.yml (on issues, plus cron 23 */6 * * *) runs pet.py (and optional pet_archive.py to Neon when DATABASE_URL is set) and publishes images/pet.svg, images/pet.json, images/pet-leaderboard.json and images/pet-lines-cache.json to pet-output. snake.yml (cron 17 */12 * * *) runs abozanona/pacman-contribution-graph and publishes the light and dark Pacman SVGs to output. pages.yml builds site/ with build_site.py and deploys GitHub Pages. image-check.yml (cron 53 */6 * * *) runs image_check.py. Scheduled runs pass through schedule_gate.py first."
         }
       ]
     },
@@ -109,13 +109,13 @@
       "purpose": "Overview of the README pet: it grows from the owner's GitHub activity, and visitors feed it, play with it or feed it their code by opening an issue titled 'pet: feed', 'pet: play' or 'pet: code'. A bot replies with the XP breakdown, updates pet.json and pet.svg on pet-output, and closes the issue. Link to the commands, XP economy, code-lines, card and workflow pages.",
       "page_notes": [
         {
-          "content": "Key ideas: every XP grant is multiplied by the giver's own README rank and activity, by the pet's level bonus, by its decay or boost, and by the owner's code-lines bonus. The pet evolves through the stages in pet-stages.json (for example level 6,312 is Chess Grandmaster). Visits have cooldowns: feed and play once an hour each per visitor, code once a day. Old visits are never paid twice, and visitors who close their own issue before the bot answers are still paid."
+          "content": "Key ideas: every visitor XP grant is multiplied by the giver's own README rank and activity, by the pet's level bonus, by its decay or boost, and by the owner's code-lines bonus; the owner's own visits pay only the raw roll (no multipliers) so they can't self-farm levels. The pet evolves through the stages in pet-stages.json (for example level 6,312 is Chess Grandmaster). Visits have cooldowns: feed and play once an hour each per visitor, code once a day. Old visits are never paid twice, and visitors who close their own issue before the bot answers are still paid."
         }
       ]
     },
     {
       "title": "Pet Commands, Visits, Cooldowns and Replies",
-      "purpose": "read_command and visit handling in pet.py: accepted titles, typo correction ('pet: plya' is read as 'pet: play', and the reply says so), food and sport emoji titles, phrases meaning code; apply() and the reply table (rows for the roll or code lines, the visitor's multiplier, level bonus, boost or decay, code-lines bonus, total); cooldowns() and wait_text(); owner notes that are skipped; closed issues and the bot-comment check in main().",
+      "purpose": "read_command and visit handling in pet.py: accepted titles, typo correction ('pet: plya' is read as 'pet: play', and the reply says so), food and sport emoji titles, phrases meaning code; apply() and the reply table (rows for the roll or code lines, the visitor's multiplier, level bonus, boost or decay, code-lines bonus, total; or the raw-roll-only row for the owner's own visits); cooldowns() and wait_text(); owner notes that are skipped; closed issues and the bot-comment check in main().",
       "parent": "Virtual Pet",
       "page_notes": [
         {
@@ -125,7 +125,7 @@
     },
     {
       "title": "Pet XP Economy: Rolls, Multipliers, Level Bonus, Decay and Boost",
-      "purpose": "The numbers behind each visit and the owner's growth: VISIT_ROLL (feed 5-15 XP, play 1-9 XP), CODE_ROLL (1-3 XP for each line of code) and roll(), rank_multiplier ((100 / top%)^8), stats_multiplier (log10 of 10 plus XP-weighted stats), level() and level_bonus (1 + lv/1,000 + lv^2/10^10, in exact ints), lines_bonus (1 + lines changed / 1,000,000), decay and boost (current_decay, record_activity, BOOST_MILESTONES), and grow() for the owner's own activity. Include a worked example of one visit.",
+      "purpose": "The numbers behind each visit and the owner's growth: VISIT_ROLL (feed 5-15 XP, play 1-9 XP), CODE_ROLL (1-3 XP for each line of code) and roll(), rank_multiplier ((100 / top%)^8), stats_multiplier (log10 of 10 plus XP-weighted stats), level() and level_bonus (1 + lv/1,000 + lv^2/10^10, in exact ints), lines_bonus (1 + lines changed / 1,000,000), decay and boost (current_decay, record_activity, BOOST_MILESTONES), the owner raw-roll rule (owner's own feed/play/code issues pay only the raw roll with no multipliers, still 0 XP when dormant), and grow() for the owner's own activity. Include a worked example of one visit.",
       "parent": "Virtual Pet",
       "page_notes": [
         {
@@ -145,12 +145,12 @@
     },
     {
       "title": "Pet Card, Evolution Stages and Visitor Board",
-      "purpose": "pet_card.py render(): the portrait and rank ring, the XP meter to the next level, the decay or boost meter, the code-lines meter and its ratio classes, the 'Last N visitors' board with each visitor's rank colour, XP and treat emoji, and light and dark colours with WCAG contrast. pet-stages.json: levels, names, icons (from devicons.json), colours and hunger moods (hunger(), mood()).",
+      "purpose": "pet_card.py render(): the portrait and rank ring, the XP meter to the next level, the decay or boost meter, the code-lines meter and its ratio classes, the two-page visitor board in the same box (0px taller) crossfading every 12s between 'Last N visitors' and '🏆 Top N visits' (medals 🥇🥈🥉 and #4-#10) with each visitor's rank colour, +XP, treat emoji and UTC visit date (DD/MM/YYYY, visit_date()), plus the prefers-reduced-motion fallback ('Top 10 on the website'), and light and dark colours with WCAG contrast. pet-stages.json: levels, names, icons (from devicons.json), colours and hunger moods (hunger(), mood()).",
       "parent": "Virtual Pet"
     },
     {
       "title": "pet.yml Workflow and Pet State",
-      "purpose": "pet.yml: triggers (issues opened, schedule, manual, push), listing open and recent closed issues with gh, fetching visitor stats and code, running pet.py, posting replies (comment first, then close), and publishing to pet-output. The pet.json state fields: xp, feeds, plays, last_fed, recent, decay, active_day, lines, lines_version, cooldowns, answered and seen, and how each one prevents double pay or farming.",
+      "purpose": "pet.yml: triggers (issues opened, schedule, manual, push), listing open and recent closed issues with gh, fetching visitor stats and code, running pet.py, posting replies (comment first, then close), optional Neon visit archiving via pet_archive.py (pet_visits table with xp text and ON CONFLICT (issue_number) DO NOTHING when DATABASE_URL is set), and publishing pet.svg, pet.json, pet-leaderboard.json (up to 1,000 visitors by exact total XP) and pet-lines-cache.json to pet-output. The pet.json state fields: xp, feeds, plays, last_fed, recent, top, decay, active_day, lines, lines_version, cooldowns, answered and seen, and how each one prevents double pay or farming.",
       "parent": "Virtual Pet"
     },
     {
@@ -164,7 +164,7 @@
     },
     {
       "title": "Rank Preview Website (site/)",
-      "purpose": "The GitHub Pages app 'What's your README rank?': type any GitHub username, with no login, and get the rank card, what the rank needs next, and the pet XP that user's feed, play or code visit would give. Pages: index.html and details.html (more stats, private work included, from one line the visitor pastes after running GitHub's own tool; the line is never sent or saved). Also sw.js (offline copy, network first, cache after 8 seconds) and counter.js (a global lookup counter that is never told who was looked up). Link to the child pages."
+      "purpose": "The GitHub Pages app 'What's your README rank?': type any GitHub username, with no login, and get the rank card, what the rank needs next, and the pet XP that user's feed, play or code visit would give. Includes the scrollable, searchable, paginated (50/page) pet leaderboard (leaderboard.js, fed by pet-leaderboard.json) with rank-coloured visitor links and looked-up user highlighting. Pages: index.html and details.html (more stats, private work included, from one line the visitor pastes after running GitHub's own tool; the line is never sent or saved). Also sw.js (offline copy, network first, cache after 8 seconds) and counter.js (a global lookup counter that is never told who was looked up). Link to the child pages."
     },
     {
       "title": "Lookup Pipeline and GitHub API Quotas (app.js)",
@@ -173,12 +173,12 @@
     },
     {
       "title": "Pyodide Bridge: preview.py and build_site.py",
-      "purpose": "build_site.py assembles _site/ from site/ plus the browser-safe Python modules and JSON data (py/). preview.py's preview() reuses profile_activity, rank_card and pet to draw the real rank card and a pet preview, returns the board (multiplier, feed, play and code XP, decay, lines bonus, counts) and notes for missing data, ladders for tiers out of reach, and giants once a user has conquered every grade. The simulated feed ignores cooldowns so the picture matches the numbers.",
+      "purpose": "build_site.py assembles _site/ from site/ (including leaderboard.js) plus the browser-safe Python modules and JSON data (py/), keeping CI-only modules like wakatime_archive, pet_lines and pet_archive out of the bundle. preview.py's preview() reuses profile_activity, rank_card and pet to draw the real rank card and a pet preview, returns the board (multiplier, feed, play and code XP — or raw-roll payouts with an explanatory note when looking up the pet owner — decay, lines bonus, counts) and notes for missing data, ladders for tiers out of reach, and giants once a user has conquered every grade. The simulated feed ignores cooldowns so the picture matches the numbers.",
       "parent": "Rank Preview Website (site/)"
     },
     {
       "title": "Motion, Styling and Localization",
-      "purpose": "style.css theming (light and dark), ignition.js (a new rank lands like a car starting: the needle sweeps the dial and drops to the real grade, numbers roll like an odometer and giant ones climb through the names), prefers-reduced-motion handling, and i18n.js with translations.json: English text as the key, translations into Vietnamese, French, Chinese and Portuguese, used by the page, its messages and the cards Python draws.",
+      "purpose": "style.css theming (light and dark, including the sticky-header leaderboard table with rank-synced visitor and badge colours and .lb-you highlight), ignition.js (a new rank lands like a car starting: the needle sweeps the dial and drops to the real grade, numbers roll like an odometer and giant ones climb through the names), prefers-reduced-motion handling, and i18n.js with translations.json: English text as the key, translations into Vietnamese, French, Chinese and Portuguese, used by the page, its messages, the leaderboard and the cards Python draws (with fit() isolating overlapping .board-page layers and skipping hidden reduced-motion text).",
       "parent": "Rank Preview Website (site/)"
     },
     {
@@ -196,7 +196,7 @@
     },
     {
       "title": "Browser Page Tests and Workflow Integrity Tests",
-      "purpose": "test_site.py: TestPreview (preview.py in plain Python) and TestPage (Playwright against a local server at desktop and phone widths: gauge animation, giant numbers, the pet card, missing data labels, translations that fit, reduced motion). test_workflows.py and README checks: YAML validity, cron schedules, pinned actions, no secrets in files, README images and alt text, and WCAG contrast of the SVG tiles in light and dark mode.",
+      "purpose": "test_site.py: TestPreview (preview.py in plain Python, including owner raw-roll previews) and TestPage (Playwright against a local server at desktop and phone widths: gauge animation, giant numbers, the pet card, scrollable/searchable/paginated leaderboard with rank-coloured visitor links and lookup auto-jump, missing data labels, translations that fit, reduced motion). test_workflows.py and README checks: YAML validity, cron schedules, pinned actions, no secrets in files, README images and alt text, and WCAG contrast of the SVG tiles in light and dark mode.",
       "parent": "Testing"
     }
   ]

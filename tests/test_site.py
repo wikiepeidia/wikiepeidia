@@ -1634,6 +1634,7 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#lb-summary")).to_have_text("Showing 1–50 of 120 visitors")
         expect(page.locator("#lb-page")).to_have_text("Page 1 of 3")
         expect(page.locator("#lb-body tr").first).to_contain_text("🥇")
+        expect(page.locator("#lb-body tr").first.locator("th.lb-user a")).to_have_class("lb-user-link rank-S")
         expect(page.locator("#lb-body tr").first).to_contain_text("+999 Quinmillillion XP")
         expect(page.locator("#lb-body tr").first).to_contain_text("25/10/2026")
 

@@ -79,6 +79,9 @@ function renderTable() {
       link.href = `?user=${encodeURIComponent(row.login)}`;
       link.textContent = `@${row.login}`;
       link.title = `@${row.login}`;
+      if (VALID_RANKS.has(row.rank)) {
+        link.className = `lb-user-link ${gradeClass(row.rank)}`;
+      }
       if (selectHandler) {
         link.addEventListener("click", (event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
