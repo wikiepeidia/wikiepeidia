@@ -23,6 +23,8 @@ Leave a blank line before the trailers, place `chuchoagaran` above all AI co-aut
 
 When adding features or non-trivial fixes in this repository (and the user asks to commit/ship), prefer creating a topic branch and opening a Pull Request into `main` (via `gh pr create`) rather than pushing directly to `main`, unless the user explicitly asks for a direct push to `main`. Run `python tests/fast.py` (the whole suite on every core) before opening the PR; while working, run only what you touch, like `python tests/fast.py gauge pet`.
 
+**Always check & resolve PR reviews first:** Before implementing a new feature or pushing follow-up work when an open PR exists, inspect all comments, `CHANGES_REQUESTED` reviews, and unresolved GraphQL `reviewThreads` (`gh pr list --state open`, `gh pr view <n> --json reviews,comments`, and `reviewThreads`). Handle valid feedback from **any** reviewer — human (owner or collaborator) or **any** review bot (ChatGPT Codex, CodeRabbit, Devin Review `devin-ai-integration[bot]`, etc.) — batch fixes together, add regression tests, push once, reply on each thread with the commit SHA and what changed (or why not), credit the bot via `Co-authored-by:` when fixing its finding, and resolve every handled thread on GitHub so open PRs move fast.
+
 ## Architecture & File Map
 
 See `AGENTS.md` for the full table; quick pointers for common edits:
@@ -30,5 +32,5 @@ See `AGENTS.md` for the full table; quick pointers for common edits:
 - **Pet stages, icons & moods:** `.github/scripts/pet-stages.json` (+ `site/translations.json`)
 - **Rank math / shared SVG helpers:** `.github/scripts/profile_activity.py`; **Rank & Streak SVG:** `.github/scripts/rank_card.py`; **WakaTime SVG (CI-only):** `.github/scripts/wakatime_card.py`
 - **Pet rules & CLI:** `.github/scripts/pet.py`; **Pet SVG:** `.github/scripts/pet_card.py`; **All-repo code-lines scanner (CI-only):** `.github/scripts/pet_lines.py`; **Neon visit archive (CI-only):** `.github/scripts/pet_archive.py`
-- **Browser preview bundle:** `.github/scripts/build_site.py` + `site/app.js` + `site/leaderboard.js` (ships only browser-safe modules — never `wakatime_*`, `pet_lines.py`, or `pet_archive.py`)
+- **Browser preview bundle:** `.github/scripts/build_site.py` + `site/app.js` + `site/leaderboard/index.html` + `site/leaderboard.js` (ships only browser-safe modules — never `wakatime_*`, `pet_lines.py`, or `pet_archive.py`)
 

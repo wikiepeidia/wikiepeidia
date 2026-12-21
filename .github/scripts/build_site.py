@@ -16,8 +16,13 @@ MODULES = ("infinite_number", "profile_activity", "rank_card", "pet", "pet_card"
 def build(target):
     target = Path(target)
     (target / "py").mkdir(parents=True, exist_ok=True)
+    (target / "leaderboard").mkdir(parents=True, exist_ok=True)
+    (target / "fonts").mkdir(parents=True, exist_ok=True)
     for name in ("index.html", "details.html", "style.css", "app.js", "i18n.js", "counter.js", "ignition.js", "leaderboard.js", "details.js", "sw.js", "translations.json"):
         shutil.copy(ROOT / "site" / name, target / name)
+    shutil.copy(ROOT / "site" / "leaderboard" / "index.html", target / "leaderboard" / "index.html")
+    for font in (ROOT / "site" / "fonts").glob("*.woff2"):
+        shutil.copy(font, target / "fonts" / font.name)
     for path in (*(ROOT / ".github" / "scripts" / f"{name}.py" for name in MODULES),
                  ROOT / ".github" / "scripts" / "streak-copy.json", ROOT / "site" / "preview.py"):
         shutil.copy(path, target / "py" / path.name)
