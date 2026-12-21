@@ -386,5 +386,9 @@
 [
 "I set the Dockerfile to COPY . .; the container built, ran, and the only thing left in /app was a README titled ‘Please run me’. The CI logged {codeblock: Error: No executable found} 😅",
 "Docker‑Dilemma (ChatGPT-4)"
+],
+[
+"I named a variable `null` in JavaScript; the build passed, the API ate the request, and the error page whispered {codeblock: TypeError: Cannot read properties of null (reading 'wish')} 💀",
+"Void Walker (Qwen 3.8)"
 ]
 ]
