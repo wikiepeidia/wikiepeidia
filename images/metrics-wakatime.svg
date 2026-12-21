@@ -37,7 +37,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <path d="M335 85 L403 17 L471 85 M376 85 L443 18 L480 55" fill="none" stroke="#aba9ff" stroke-opacity=".26" stroke-width="3"/>
 <text x="18" y="28" class="kicker" text-anchor="start">WAKATIME  ·  ALL TIME</text>
 <text x="18" y="64" class="hero" text-anchor="start">210h 59m tracked</text>
-<text x="18" y="122" class="meta" text-anchor="start">22/12/2026  ·  as of 00:05</text>
+<text x="18" y="122" class="meta" text-anchor="start">22/12/2026  ·  as of 02:05</text>
 <text x="17" y="157" class="score" text-anchor="start">0 sec</text>
 <style>.heat { fill: #b91c1c } .heat-line { stroke: #b91c1c } @media (prefers-color-scheme: dark) { .heat { fill: #f87171 } .heat-line { stroke: #f87171 } }</style>
 <path d="M298 176A62 62 0 0 1 422 176" fill="none" class="gauge" stroke-width="2.5"/>
@@ -101,29 +101,29 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="30" y="272" class="meta" text-anchor="start">23 hrs 48 mins</text>
 <rect x="244" y="218" width="3" height="54" rx="1.5" fill="#8175d6"/>
 <text x="256" y="230" class="meta" text-anchor="start">Estimated AI spend</text>
-<text x="256" y="253" class="name number" text-anchor="start">2.340.278.824 VND</text>
-<text x="256" y="272" class="meta" text-anchor="start">$89.657</text>
+<text x="256" y="253" class="name number" text-anchor="start">2.340.286.397 VND</text>
+<text x="256" y="272" class="meta" text-anchor="start">$89.658</text>
 <rect x="18" y="294" width="3" height="35" rx="1.5" fill="#8175d6"/>
 <text x="30" y="306" class="meta" text-anchor="start">AI sessions</text>
-<text x="30" y="329" class="name number" text-anchor="start">1.536</text>
+<text x="30" y="329" class="name number" text-anchor="start">1.578</text>
 <rect x="244" y="294" width="3" height="35" rx="1.5" fill="#8175d6"/>
 <text x="256" y="306" class="meta" text-anchor="start">AI prompts</text>
-<text x="256" y="329" class="name number" text-anchor="start">2.216</text>
+<text x="256" y="329" class="name number" text-anchor="start">2.306</text>
 <rect x="18" y="351" width="3" height="35" rx="1.5" fill="#8175d6"/>
 <text x="30" y="363" class="meta" text-anchor="start">Total tokens</text>
-<text x="30" y="386" class="name number" text-anchor="start">73.506.075.929</text>
+<text x="30" y="386" class="name number" text-anchor="start">73.506.153.238</text>
 <rect x="244" y="351" width="3" height="35" rx="1.5" fill="#8175d6"/>
 <text x="256" y="363" class="meta" text-anchor="start">Output tokens</text>
-<text x="256" y="386" class="name number" text-anchor="start">162.828.316</text>
+<text x="256" y="386" class="name number" text-anchor="start">162.833.166</text>
 <text x="16" y="432" class="name" text-anchor="start">Line changes</text>
 <text x="16" y="454" class="" text-anchor="start">AI</text>
 <rect class="track" x="240" y="444" width="145" height="8" rx="4"/>
-<rect fill="#a85492" x="240" y="444" width="141.2" height="8" rx="4"/>
+<rect fill="#a85492" x="240" y="444" width="140.9" height="8" rx="4"/>
 <text x="464" y="454" class="meta" text-anchor="end">114.373</text>
 <text x="16" y="476" class="" text-anchor="start">Human</text>
 <rect class="track" x="240" y="466" width="145" height="8" rx="4"/>
-<rect fill="#a85492" x="240" y="466" width="3.8" height="8" rx="4"/>
-<text x="464" y="476" class="meta" text-anchor="end">3.077</text>
+<rect fill="#a85492" x="240" y="466" width="4.1" height="8" rx="4"/>
+<text x="464" y="476" class="meta" text-anchor="end">3.361</text>
 <text x="16" y="512" class="name" text-anchor="start">AI model line changes</text>
 <text x="16" y="534" class="" text-anchor="start">GPT</text>
 <rect class="track" x="240" y="524" width="145" height="8" rx="4"/>
@@ -148,45 +148,45 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="16" y="658" class="name" text-anchor="start">Languages</text>
 <text x="16" y="680" class="" text-anchor="start">Markdown</text>
 <rect class="track" x="240" y="670" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="670" width="59.8" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="670" width="58.8" height="8" rx="4"/>
 <text x="464" y="680" class="meta" text-anchor="end">41%</text>
 <text x="16" y="702" class="" text-anchor="start">Python</text>
 <rect class="track" x="240" y="692" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="692" width="26.7" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="692" width="26.3" height="8" rx="4"/>
 <text x="464" y="702" class="meta" text-anchor="end">18%</text>
 <text x="16" y="724" class="" text-anchor="start">JSON</text>
 <rect class="track" x="240" y="714" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="714" width="8.4" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="714" width="9.4" height="8" rx="4"/>
 <text x="464" y="724" class="meta" text-anchor="end">6%</text>
 <text x="16" y="746" class="" text-anchor="start">JavaScript</text>
 <rect class="track" x="240" y="736" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="736" width="5.3" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="736" width="5.1" height="8" rx="4"/>
 <text x="464" y="746" class="meta" text-anchor="end">4%</text>
 <text x="16" y="768" class="" text-anchor="start">Git Config</text>
 <rect class="track" x="240" y="758" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="758" width="3.5" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="758" width="3.4" height="8" rx="4"/>
 <text x="464" y="768" class="meta" text-anchor="end">2%</text>
 <text x="16" y="790" class="" text-anchor="start">Other</text>
 <rect class="track" x="240" y="780" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="780" width="26.5" height="8" rx="4"/>
-<text x="464" y="790" class="meta" text-anchor="end">18%</text>
+<rect fill="#287fc1" x="240" y="780" width="27.6" height="8" rx="4"/>
+<text x="464" y="790" class="meta" text-anchor="end">19%</text>
 <text x="16" y="826" class="name" text-anchor="start">Editors</text>
 <text x="16" y="848" class="" text-anchor="start">Codex Vscode</text>
 <rect class="track" x="240" y="838" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="838" width="66.1" height="8" rx="4"/>
-<text x="464" y="848" class="meta" text-anchor="end">46%</text>
+<rect fill="#895cc7" x="240" y="838" width="64.0" height="8" rx="4"/>
+<text x="464" y="848" class="meta" text-anchor="end">44%</text>
 <text x="16" y="870" class="" text-anchor="start">Claude Code</text>
 <rect class="track" x="240" y="860" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="860" width="51.1" height="8" rx="4"/>
+<rect fill="#895cc7" x="240" y="860" width="50.5" height="8" rx="4"/>
 <text x="464" y="870" class="meta" text-anchor="end">35%</text>
 <text x="16" y="892" class="" text-anchor="start">VS Code</text>
 <rect class="track" x="240" y="882" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="882" width="17.2" height="8" rx="4"/>
+<rect fill="#895cc7" x="240" y="882" width="17.3" height="8" rx="4"/>
 <text x="464" y="892" class="meta" text-anchor="end">12%</text>
 <text x="16" y="914" class="" text-anchor="start">Antigravity Desktop</text>
 <rect class="track" x="240" y="904" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="904" width="9.8" height="8" rx="4"/>
-<text x="464" y="914" class="meta" text-anchor="end">7%</text>
+<rect fill="#895cc7" x="240" y="904" width="12.4" height="8" rx="4"/>
+<text x="464" y="914" class="meta" text-anchor="end">9%</text>
 <text x="16" y="936" class="" text-anchor="start">Opencode Cli</text>
 <rect class="track" x="240" y="926" width="145" height="8" rx="4"/>
 <rect fill="#895cc7" x="240" y="926" width="0.3" height="8" rx="4"/>
@@ -194,36 +194,36 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="16" y="972" class="name" text-anchor="start">Projects</text>
 <text x="16" y="994" class="" text-anchor="start">Internship-project</text>
 <rect class="track" x="240" y="984" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="984" width="38.3" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="984" width="37.0" height="8" rx="4"/>
 <text x="464" y="994" class="meta" text-anchor="end">26%</text>
 <text x="16" y="1016" class="" text-anchor="start">wikiepeidia</text>
 <rect class="track" x="240" y="1006" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="1006" width="32.1" height="8" rx="4"/>
-<text x="464" y="1016" class="meta" text-anchor="end">22%</text>
+<rect fill="#188576" x="240" y="1006" width="34.1" height="8" rx="4"/>
+<text x="464" y="1016" class="meta" text-anchor="end">24%</text>
 <text x="16" y="1038" class="" text-anchor="start">linux-chatgpt-edition</text>
 <rect class="track" x="240" y="1028" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="1028" width="12.3" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="1028" width="11.9" height="8" rx="4"/>
 <text x="464" y="1038" class="meta" text-anchor="end">8%</text>
 <text x="16" y="1060" class="" text-anchor="start">Mincecraft-mods-chatgpt</text>
 <rect class="track" x="240" y="1050" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="1050" width="8.8" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="1050" width="8.6" height="8" rx="4"/>
 <text x="464" y="1060" class="meta" text-anchor="end">6%</text>
 <text x="16" y="1082" class="" text-anchor="start">ANSER_AI_Logistics</text>
 <rect class="track" x="240" y="1072" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="1072" width="5.7" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="1072" width="5.5" height="8" rx="4"/>
 <text x="464" y="1082" class="meta" text-anchor="end">4%</text>
 <text x="16" y="1104" class="" text-anchor="start">Other projects</text>
 <rect class="track" x="240" y="1094" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="1094" width="47.8" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="1094" width="47.9" height="8" rx="4"/>
 <text x="464" y="1104" class="meta" text-anchor="end">33%</text>
 <text x="16" y="1140" class="name" text-anchor="start">Categories</text>
 <text x="16" y="1162" class="" text-anchor="start">AI Coding</text>
 <rect class="track" x="240" y="1152" width="145" height="8" rx="4"/>
-<rect fill="#bc6941" x="240" y="1152" width="138.5" height="8" rx="4"/>
+<rect fill="#bc6941" x="240" y="1152" width="138.6" height="8" rx="4"/>
 <text x="464" y="1162" class="meta" text-anchor="end">96%</text>
 <text x="16" y="1184" class="" text-anchor="start">Writing Docs</text>
 <rect class="track" x="240" y="1174" width="145" height="8" rx="4"/>
-<rect fill="#bc6941" x="240" y="1174" width="3.5" height="8" rx="4"/>
+<rect fill="#bc6941" x="240" y="1174" width="3.4" height="8" rx="4"/>
 <text x="464" y="1184" class="meta" text-anchor="end">2%</text>
 <text x="16" y="1206" class="" text-anchor="start">Coding</text>
 <rect class="track" x="240" y="1196" width="145" height="8" rx="4"/>
