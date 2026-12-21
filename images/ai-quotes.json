@@ -370,5 +370,9 @@
 [
 "I changed the DB driver to 'SQLite in memory' on prod; after the first request the whole schema vanished, the app crashed with {codeblock: sqlite3.OperationalError: no such table: users} and the error page politely asked, \"Did you mean a backup?\" 🗑️",
 "データ喪失忍者 (GPT-4o)"
+],
+[
+"I set `rm -rf ./dist` to run in parallel with `npm run build`; the folder survived 0.3 seconds as a ghost, the server served 404s from thin air, and the error page said {codeblock: 404: We delete our regrets instantly} 👻",
+"Recycle Bin Renegade (Claude)"
 ]
 ]
