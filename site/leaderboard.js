@@ -1,4 +1,4 @@
-// Scrollable, searchable, paginated (50/page) pet visitor leaderboard backed by pet-leaderboard.json.
+// Scrollable, searchable, paginated (50/page) pet visitor leaderboard + static Top 10 single visits view.
 import { tr } from "./i18n.js";
 
 const PAGE_SIZE = 50;
@@ -8,6 +8,8 @@ const VALID_RANKS = new Set(["C", "C+", "B-", "B", "B+", "A-", "A", "A+", "S"]);
 const $ = (id) => document.getElementById(id);
 
 let allRows = [];
+let topVisits = [];
+let view = "visitors";
 let page = 1;
 let query = "";
 let activeLogin = "";
@@ -31,11 +33,78 @@ function filteredRows() {
   return needle ? allRows.filter((row) => row.login.toLowerCase().includes(needle)) : allRows;
 }
 
-function renderTable() {
-  const section = $("leaderboard");
-  if (!section || !allRows.length) return;
-  section.hidden = false;
+function makeUserCell(login, rank) {
+  const userTh = document.createElement("th");
+  userTh.scope = "row";
+  userTh.className = "lb-user";
+  const link = document.createElement("a");
+  link.href = `?user=${encodeURIComponent(login)}`;
+  link.textContent = `@${login}`;
+  link.title = `@${login}`;
+  if (VALID_RANKS.has(rank)) {
+    link.className = `lb-user-link ${gradeClass(rank)}`;
+  }
+  if (selectHandler) {
+    link.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      selectHandler(login);
+    });
+  }
+  userTh.append(link);
+  return userTh;
+}
 
+function makeRankCell(rank) {
+  const rankTd = document.createElement("td");
+  rankTd.className = "lb-rank";
+  if (VALID_RANKS.has(rank)) {
+    const badge = document.createElement("span");
+    badge.className = `lb-badge ${gradeClass(rank)}`;
+    badge.textContent = rank;
+    rankTd.append(badge);
+  } else {
+    rankTd.textContent = "–";
+  }
+  return rankTd;
+}
+
+function renderTopVisits() {
+  const summary = $("lb-summary");
+  summary.textContent = tr(topVisits.length === 1 ? "Top 1 single visit ranked by XP." : `Top ${topVisits.length} single visits ranked by XP.`);
+
+  const tbody = $("lb-body");
+  const frag = document.createDocumentFragment();
+  topVisits.forEach((visit, idx) => {
+    const trEl = document.createElement("tr");
+    if (activeLogin && visit.login.toLowerCase() === activeLogin) {
+      trEl.classList.add("lb-you");
+    }
+
+    const posTd = document.createElement("td");
+    posTd.className = "lb-pos";
+    posTd.textContent = idx < 3 ? MEDALS[idx] : `#${idx + 1}`;
+
+    const userTh = makeUserCell(visit.login, visit.rank);
+    const rankTd = makeRankCell(visit.rank);
+
+    const xpTd = document.createElement("td");
+    xpTd.className = "lb-xp";
+    const prefix = visit.treat ? `${visit.treat} ` : "";
+    xpTd.textContent = `${prefix}${tr(`+${visit.xp_text} XP`)}`;
+
+    const dateTd = document.createElement("td");
+    dateTd.className = "lb-date";
+    dateTd.textContent = formatDate(visit.when);
+
+    trEl.append(posTd, userTh, rankTd, xpTd, dateTd);
+    frag.append(trEl);
+  });
+  tbody.replaceChildren(frag);
+  $("lb-pager").hidden = true;
+}
+
+function renderVisitors() {
   const rows = filteredRows();
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   if (page > pages) page = pages;
@@ -72,35 +141,8 @@ function renderTable() {
       posTd.className = "lb-pos";
       posTd.textContent = row.place <= 3 ? MEDALS[row.place - 1] : `#${row.place}`;
 
-      const userTh = document.createElement("th");
-      userTh.scope = "row";
-      userTh.className = "lb-user";
-      const link = document.createElement("a");
-      link.href = `?user=${encodeURIComponent(row.login)}`;
-      link.textContent = `@${row.login}`;
-      link.title = `@${row.login}`;
-      if (VALID_RANKS.has(row.rank)) {
-        link.className = `lb-user-link ${gradeClass(row.rank)}`;
-      }
-      if (selectHandler) {
-        link.addEventListener("click", (event) => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          selectHandler(row.login);
-        });
-      }
-      userTh.append(link);
-
-      const rankTd = document.createElement("td");
-      rankTd.className = "lb-rank";
-      if (VALID_RANKS.has(row.rank)) {
-        const badge = document.createElement("span");
-        badge.className = `lb-badge ${gradeClass(row.rank)}`;
-        badge.textContent = row.rank;
-        rankTd.append(badge);
-      } else {
-        rankTd.textContent = "–";
-      }
+      const userTh = makeUserCell(row.login, row.rank);
+      const rankTd = makeRankCell(row.rank);
 
       const xpTd = document.createElement("td");
       xpTd.className = "lb-xp";
@@ -131,10 +173,31 @@ function renderTable() {
   $("lb-next").disabled = page >= pages;
 }
 
+function renderTable() {
+  const section = $("leaderboard");
+  if (!section || (!allRows.length && !topVisits.length)) return;
+  section.hidden = false;
+
+  const hasTop = topVisits.length > 0;
+  const isTop = view === "top" && hasTop;
+  if ($("lb-tabs")) $("lb-tabs").hidden = !hasTop;
+  if ($("lb-tab-visitors")) $("lb-tab-visitors").setAttribute("aria-selected", String(!isTop));
+  if ($("lb-tab-top")) $("lb-tab-top").setAttribute("aria-selected", String(isTop));
+  if ($("lb-controls")) $("lb-controls").hidden = isTop;
+  if ($("lb-cols-visitors")) $("lb-cols-visitors").hidden = isTop;
+  if ($("lb-cols-top")) $("lb-cols-top").hidden = !isTop;
+
+  if (isTop) {
+    renderTopVisits();
+  } else {
+    renderVisitors();
+  }
+}
+
 export function highlightVisitor(login) {
   activeLogin = (login || "").trim().replace(/^@/, "").toLowerCase();
-  if (!allRows.length) return;
-  if (activeLogin && !query.trim()) {
+  if (!allRows.length && !topVisits.length) return;
+  if (activeLogin && view === "visitors" && !query.trim()) {
     const idx = allRows.findIndex((row) => row.login.toLowerCase() === activeLogin);
     if (idx >= 0) page = Math.floor(idx / PAGE_SIZE) + 1;
   }
@@ -152,6 +215,20 @@ export async function initLeaderboard(url, { onSelect } = {}) {
       renderTable();
     });
   }
+  $("lb-tab-visitors")?.addEventListener("click", () => {
+    if (view !== "visitors") {
+      view = "visitors";
+      renderTable();
+      $("lb-scroll")?.scrollTo({ top: 0 });
+    }
+  });
+  $("lb-tab-top")?.addEventListener("click", () => {
+    if (view !== "top" && topVisits.length) {
+      view = "top";
+      renderTable();
+      $("lb-scroll")?.scrollTo({ top: 0 });
+    }
+  });
   $("lb-prev")?.addEventListener("click", () => {
     if (page > 1) {
       page -= 1;
@@ -184,8 +261,22 @@ export async function initLeaderboard(url, { onSelect } = {}) {
         last_visit: typeof item.last_visit === "number" ? item.last_visit : null,
         rank: typeof item.rank === "string" ? item.rank : null,
       }));
-    if (allRows.length) {
-      if (activeLogin) {
+    const rawTop = Array.isArray(payload?.top_visits) ? payload.top_visits : [];
+    topVisits = rawTop
+      .filter((item) => item && typeof item.login === "string" && item.login.trim())
+      .map((item) => ({
+        login: item.login.trim(),
+        action: typeof item.action === "string" ? item.action : "feed",
+        when: typeof item.when === "number" ? item.when : null,
+        rank: typeof item.rank === "string" ? item.rank : null,
+        xp_text: String(item.xp_text ?? item.xp ?? "0"),
+        treat: typeof item.treat === "string" ? item.treat : "",
+      }));
+    if ($("lb-tab-top") && topVisits.length) {
+      $("lb-tab-top").textContent = tr(topVisits.length === 1 ? "🏆 Top 1 visit" : `🏆 Top ${topVisits.length} visits`);
+    }
+    if (allRows.length || topVisits.length) {
+      if (activeLogin && view === "visitors") {
         const idx = allRows.findIndex((row) => row.login.toLowerCase() === activeLogin);
         if (idx >= 0) page = Math.floor(idx / PAGE_SIZE) + 1;
       }

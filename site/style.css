@@ -88,6 +88,12 @@ dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular
 .lb-head p { margin: 0 }
 .lb-controls { flex: 1 1 220px; max-width: 300px }
 .lb-controls input { width: 100%; min-height: 40px }
+.lb-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px }
+.lb-tab { min-width: 0; min-height: 36px; padding: 6px 14px; font-size: 14px; color: var(--text);
+  background: var(--panel); border: 1px solid var(--line); transition: none }
+.lb-tab:hover { background: var(--line) }
+.lb-tab[aria-selected="true"] { color: #fff; background: #0969da; border-color: #0969da }
+.lb-tab[aria-selected="true"]:hover { background: #0757b5 }
 #lb-summary { margin: 0 0 10px; font-variant-numeric: tabular-nums }
 .lb-scroll { max-height: 440px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg) }
 .lb-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: 14px }

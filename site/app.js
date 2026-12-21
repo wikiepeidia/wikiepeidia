@@ -347,7 +347,8 @@ async function showExample() {
   const turn = latest;
   const [card, pet, state] = await Promise.all([optional(`${PUBLISHED}/metrics-output/images/metrics-activity.svg`, "text"),
     optional(`${PUBLISHED}/pet-output/images/pet.svg`, "text"), optional(PET_STATE)]);
-  if (card && pet && turn === latest) show({ ...state?.board, login: "wikiepeidia", card, pet, notes: [], ladders: {}, giants: [] }, true);
+  const notes = state?.board ? ["Owner visits pay the raw roll only (no multipliers), since the owner's GitHub activity already grows the pet."] : [];
+  if (card && pet && turn === latest) show({ ...state?.board, login: "wikiepeidia", card, pet, notes, ladders: {}, giants: [] }, true);
 }
 
 async function run(name) {
@@ -419,6 +420,7 @@ $("user").addEventListener("input", showQuota);
 translate(document.documentElement);
 $("result").ariaLabel = tr($("result").ariaLabel);
 if ($("leaderboard")) $("leaderboard").ariaLabel = tr($("leaderboard").ariaLabel);
+if ($("lb-tabs")) $("lb-tabs").ariaLabel = tr($("lb-tabs").ariaLabel);
 initLeaderboard(PET_LEADERBOARD, {
   onSelect: (login) => {
     $("user").value = login;

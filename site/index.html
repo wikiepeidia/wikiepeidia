@@ -85,16 +85,20 @@
         <h2>Pet leaderboard</h2>
         <p class="small">Top visitors ranked by total XP given to the pet (up to 1,000).</p>
       </div>
-      <div class="lb-controls">
+      <div id="lb-controls" class="lb-controls">
         <label for="lb-search" class="sr">Search visitors</label>
         <input id="lb-search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search visitors…">
       </div>
+    </div>
+    <div id="lb-tabs" class="lb-tabs" role="tablist" aria-label="Leaderboard view" hidden>
+      <button id="lb-tab-visitors" type="button" role="tab" aria-selected="true" class="lb-tab">All-time visitors</button>
+      <button id="lb-tab-top" type="button" role="tab" aria-selected="false" class="lb-tab">🏆 Top 10 visits</button>
     </div>
     <p id="lb-summary" class="small"></p>
     <div id="lb-scroll" class="lb-scroll" tabindex="0">
       <table class="lb-table">
         <thead>
-          <tr>
+          <tr id="lb-cols-visitors">
             <th scope="col" class="lb-pos">#</th>
             <th scope="col" class="lb-user">Visitor</th>
             <th scope="col" class="lb-rank">Rank</th>
@@ -102,6 +106,13 @@
             <th scope="col" class="lb-best">Best visit</th>
             <th scope="col" class="lb-visits">Visits</th>
             <th scope="col" class="lb-date">Last visit</th>
+          </tr>
+          <tr id="lb-cols-top" hidden>
+            <th scope="col" class="lb-pos">#</th>
+            <th scope="col" class="lb-user">Visitor</th>
+            <th scope="col" class="lb-rank">Rank</th>
+            <th scope="col" class="lb-xp">Visit XP</th>
+            <th scope="col" class="lb-date">Visit date</th>
           </tr>
         </thead>
         <tbody id="lb-body"></tbody>

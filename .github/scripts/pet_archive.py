@@ -6,6 +6,8 @@ Everything is a no-op without DATABASE_URL, and a database error never breaks th
 
 from datetime import datetime, timezone
 import json
+from pathlib import Path
+import sys
 
 import wakatime_archive
 
@@ -75,3 +77,23 @@ def load_all_visits():
             continue
         out.append((row[0], xp, _parse_ts(row[2]), row[3] or None))
     return out
+
+
+def flush_queue(state_path):
+    """Flush committed archive_queue entries from pet.json to Neon after publishing pet-output."""
+    path = Path(state_path)
+    if not path.exists():
+        return False
+    try:
+        state = json.loads(path.read_text(encoding="utf8"))
+    except (OSError, ValueError):
+        return False
+    queue = [v for v in (state.get("archive_queue") or []) if isinstance(v, dict) and v.get("issue") is not None]
+    if not queue:
+        return False
+    return record_visits(queue)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "--flush":
+        flush_queue(sys.argv[2])

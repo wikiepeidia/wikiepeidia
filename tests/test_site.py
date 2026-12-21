@@ -424,7 +424,7 @@ class FakeGitHub:
             return self.reply(route, self.leaderboard) if self.leaderboard is not None else route.abort()
         if "pet.json" in url:
             state = pet.NEW_PET | {"xp": self.xp} | self.pet_extra
-            board = {"board": pet.board("B", 50.0, COUNTS, self.xp, pet.current_decay(state, time.time()))} if self.published == "all" else {}
+            board = {"board": pet.board("B", 50.0, COUNTS, self.xp, pet.current_decay(state, time.time()), owner_visit=True)} if self.published == "all" else {}
             return self.reply(route, state | board) if self.pet else route.abort()
         if "/search/commits" in url and self.refuse_commits:
             return route.fulfill(status=403, headers={"access-control-allow-origin": "*;"}, json={"message": "Access to this site has been restricted."})
@@ -929,11 +929,13 @@ class TestPage(unittest.TestCase):
                 page.goto(self.url)
                 expect(page.locator("#who")).to_have_text("For example, @wikiepeidia right now")
                 expect(page.locator("#grade")).to_have_text("Rank B, Emerald")
-                board = pet.board("B", 50.0, COUNTS, self.github.xp)
+                board = pet.board("B", 50.0, COUNTS, self.github.xp, owner_visit=True)
+                self.assertEqual(board["feed"], "+5 to +15 XP")
                 for cell, text in {"multiplier": board["multiplier"], "decay": board["decay"], "lines-bonus": board["lines_bonus"],
                                    "feed": board["feed"], "play": board["play"],
                                    "n-commits": board["counts"][0], "n-followers": board["counts"][5]}.items():
                     expect(page.locator(f"#{cell}")).to_have_text(text)
+                expect(page.locator("#notes")).to_contain_text("Owner visits pay the raw roll only")
                 for picture in ("img#card", "img#pet"):
                     self.assertTrue(page.locator(picture).evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
                 self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
@@ -1626,7 +1628,12 @@ class TestPage(unittest.TestCase):
             login = "octocat" if i == 105 else f"visitor-{i:03d}"
             xp = 999 * 10**15_003 if i == 0 else (120 - i) * 10_000
             pet.record_leaderboard(board_map, login, xp, t0 + i * 60, "S" if i == 0 else "B+")
-        self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999)
+        top_visits = [
+            ["alice", "code", t0, "S", 999 * 10**15_003, "🍝"],
+            ["alice", "feed", t0 + 120, "S", 50_000_000, "🍕"],
+            ["octocat", "play", t0 + 240, "B+", 1_234_567, "🎾"],
+        ]
+        self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999, top_visits=top_visits)
 
         page = self.open(context=self.new_context("en-US"))
         expect(page.locator("#leaderboard")).to_be_visible()
@@ -1661,11 +1668,28 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#lb-page")).to_have_text("Page 3 of 3")
         expect(page.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
 
+        # Reduced-motion visitors can still view every individual Top 10 visit (including repeat visitors) via static tab
+        rm_ctx = self.new_context("en-US")
+        rm_page = rm_ctx.new_page()
+        rm_page.emulate_media(reduced_motion="reduce")
+        rm_page.goto(self.url)
+        expect(rm_page.locator("#lb-tabs")).to_be_visible()
+        rm_page.locator("#lb-tab-top").click()
+        expect(rm_page.locator("#lb-tab-top")).to_have_attribute("aria-selected", "true")
+        expect(rm_page.locator("#lb-body tr")).to_have_count(3)
+        expect(rm_page.locator("#lb-body tr").nth(0)).to_contain_text("@alice")
+        expect(rm_page.locator("#lb-body tr").nth(0)).to_contain_text("+999 Quinmillillion XP")
+        expect(rm_page.locator("#lb-body tr").nth(1)).to_contain_text("@alice")
+        expect(rm_page.locator("#lb-body tr").nth(1)).to_contain_text("+50 Million XP")
+        rm_page.locator("#lb-tab-visitors").click()
+        expect(rm_page.locator("#lb-body tr")).to_have_count(50)
+
         # Vietnamese locale translates leaderboard chrome & numbers cleanly with no mobile overflow
         vi_ctx = self.new_context("vi-VN")
         vi_page = self.open(context=vi_ctx)
         vi_page.set_viewport_size({"width": 390, "height": 844})
         expect(vi_page.locator("#leaderboard h2")).to_have_text("Bảng xếp hạng thú cưng")
+        expect(vi_page.locator("#lb-tab-visitors")).to_have_text("Tất cả khách")
         expect(vi_page.locator("#lb-page")).to_have_text("Trang 1/3")
         self.assertLessEqual(vi_page.evaluate("document.documentElement.scrollWidth"), 390)
         self.assertEqual(page.errors + vi_page.errors, [])

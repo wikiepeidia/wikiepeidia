@@ -87,14 +87,10 @@ def preview(raw):
         notes.append("The pet has an active streak boost right now: each active day adds +0.1 to its XP multiplier, and idle days reduce it by 0.1.")
     if rank:
         state.pop("cooldowns", None)  # show what a feed does even if this visitor just fed it
-        board = pet.board(rank, score, counts, state["xp"], decay_pct, lines)
-        if state.get("owner") and login.lower() == str(state["owner"]).lower():
+        is_owner = bool(state.get("owner")) and login.lower() == str(state["owner"]).lower()
+        board = pet.board(rank, score, counts, state["xp"], decay_pct, lines, owner_visit=is_owner)
+        if is_owner:
             notes.append("Owner visits pay the raw roll only (no multipliers), since the owner's GitHub activity already grows the pet.")
-            dormant = decay_pct == pet.DECAY_MAX
-            board["feed"] = "+0 to +0 XP" if dormant else " to ".join(f"+{pet.number(b)}" for b in pet.VISIT_ROLL["feed"]) + " XP"
-            board["play"] = "+0 to +0 XP" if dormant else " to ".join(f"+{pet.number(b)}" for b in pet.VISIT_ROLL["play"]) + " XP"
-            board["code"] = ("+0 to +0 XP per thousand lines" if dormant
-                             else " to ".join(f"+{pet.number(1000 * n)}" for n in pet.CODE_ROLL) + " XP per thousand lines")
         pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
     else:
         notes.append("The XP only counts the known stats, so it's the least you'd give. The pet is shown as it is now, not fed.")

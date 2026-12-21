@@ -409,7 +409,8 @@ class TestRankXP(unittest.TestCase):
                     + int(10 * pet.multiplier(10.0)) + 5 + 10)
         self.assertEqual(state["xp"], expected)
         self.assertEqual((state["owner"], state["rank"], state["seen"]), ("wikiepeidia", "B", [2453, 35, 21, 60, 17, 2]))
-        self.assertEqual(state["board"], pet.board("B", 53.3, state["seen"], expected))  # what the rank page opens with
+        self.assertEqual(state["board"], pet.board("B", 53.3, state["seen"], expected, owner_visit=True))  # what the rank page opens with
+        self.assertEqual(state["board"]["feed"], "+5 to +15 XP")
         self.assertEqual(state["board"]["counts"], ["2,453", "35", "21", "60", "17", "2"])
         self.assertIn("rank A+", replies[1])
         self.assertIn("couldn't read", replies[4])
@@ -2337,6 +2338,107 @@ class TestVisitDatesTopLeaderboardOwnerAndArchive(unittest.TestCase):
         self.assertGreater(int(by_user["alice"]["total_xp"]), 10_000)
         self.assertEqual(lb2["entries"], lb1["entries"])  # rerun did NOT double-count!
         self.assertEqual(st1["top"][0][0], "alice")
+        self.assertEqual(st1["board"]["feed"], "+5 to +15 XP")  # owner board shows raw roll only
+        self.assertEqual(lb1["top_visits"][0]["login"], "alice")
+
+    def test_leaderboard_preserves_visitors_below_public_cutoff_across_runs(self):
+        # Regression test: visitors dropped from the capped public pet-leaderboard.json keep their history in
+        # pet-leaderboard-all.json and can climb back into the public snapshot on a later visit.
+        t0 = pet.stamp_time("2026-12-20T12:00:00Z")
+        saved = {}
+
+        def fake_git(cmd, **kw):
+            if cmd[:2] == ["git", "show"]:
+                key = cmd[2].split(":", 1)[1]
+                if key in saved:
+                    return pet.subprocess.CompletedProcess(cmd, 0, saved[key], b"")
+            return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+
+        run1_issues = [
+            {"number": 1, "title": "pet: code", "author": {"login": "bob"}, "createdAt": "2026-12-20T10:00:00Z"},
+            {"number": 2, "title": "pet: code", "author": {"login": "carol"}, "createdAt": "2026-12-20T10:05:00Z"},
+            {"number": 3, "title": "pet: code", "author": {"login": "alice"}, "createdAt": "2026-12-20T10:10:00Z"},
+        ]
+        run1_lines = {"bob": 500, "carol": 450, "alice": 250}  # avg 2 XP/line -> 1000, 900, 500 XP
+        run2_issues = [
+            {"number": 4, "title": "pet: code", "author": {"login": "alice"}, "createdAt": "2026-12-21T11:00:00Z"},
+        ]
+        run2_lines = {"alice": 300}  # +600 XP -> 500 + 600 = 1,100 XP (beats bob ONLY if run 1 history was kept!)
+
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with patch.object(pet, "LEADERBOARD_LIMIT", 2), patch.object(pet.subprocess, "run", fake_git), \
+                     patch("builtins.print"), patch.object(pet, "pet_archive", None), \
+                     patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "owner"}):
+                    Path("pet-issues.json").write_text(json.dumps(run1_issues), encoding="utf8")
+                    pet.main(stats=lambda login, full=True: None, code=lambda login: run1_lines[login], since=lambda *a: 0, now=t0)
+                    pub1 = json.loads(Path("images/pet-leaderboard.json").read_text(encoding="utf8"))
+                    all1 = json.loads(Path("images/pet-leaderboard-all.json").read_text(encoding="utf8"))
+                    self.assertEqual([e["login"] for e in pub1["entries"]], ["bob", "carol"])  # alice excluded from public cap
+                    self.assertEqual([e["login"] for e in all1["entries"]], ["bob", "carol", "alice"])
+                    for rel in ("images/pet.json", "images/pet-leaderboard.json", "images/pet-leaderboard-all.json"):
+                        saved[rel] = Path(rel).read_bytes()
+
+                    Path("pet-issues.json").write_text(json.dumps(run2_issues), encoding="utf8")
+                    pet.main(stats=lambda login, full=True: None, code=lambda login: run2_lines[login], since=lambda *a: 0, now=t0 + 90_000)
+                    pub2 = json.loads(Path("images/pet-leaderboard.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        self.assertEqual([e["login"] for e in pub2["entries"]], ["alice", "bob"])
+        self.assertEqual(int(pub2["entries"][0]["total_xp"]), 1100)
+        self.assertEqual(pub2["entries"][0]["visits"], 2)
+        self.assertEqual(int(pub2["entries"][0]["best_xp"]), 600)
+
+    def test_archive_outbox_never_writes_pre_publish_and_retries_after_neon_outage(self):
+        import pet_archive
+        t0 = pet.stamp_time("2026-12-20T12:00:00Z")
+        saved, sent_batches = {}, []
+        neon_up = [False]
+
+        def fake_record(batch):
+            sent_batches.append((neon_up[0], list(batch)))
+            return neon_up[0]
+
+        def fake_git(cmd, **kw):
+            if cmd[:2] == ["git", "show"]:
+                key = cmd[2].split(":", 1)[1]
+                if key in saved:
+                    return pet.subprocess.CompletedProcess(cmd, 0, saved[key], b"")
+            return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                Path("pet-issues.json").write_text(json.dumps([
+                    {"number": 42, "title": "pet: feed", "author": {"login": "alice"}, "createdAt": "2026-12-20T10:00:00Z"},
+                ]), encoding="utf8")
+                with patch.object(pet.subprocess, "run", fake_git), patch("builtins.print"), \
+                     patch.object(pet_archive, "record_visits", side_effect=fake_record), \
+                     patch.object(pet, "pet_archive", pet_archive), \
+                     patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "owner", "DATABASE_URL": "postgres://fake"}):
+                    # Run 1: pet.main() enqueues visit #42 in pet.json WITHOUT calling Neon pre-publish
+                    pet.main(stats=lambda login, full=True: None, since=lambda *a: 0, now=t0)
+                    self.assertEqual(sent_batches, [])
+                    st1 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual([v["issue"] for v in st1["archive_queue"]], [42])
+                    # Simulate Publish pet card succeeding, then post-publish flush failing (Neon down)
+                    saved["images/pet.json"] = Path("images/pet.json").read_bytes()
+                    self.assertFalse(pet_archive.flush_queue("images/pet.json"))
+                    self.assertEqual(len(sent_batches), 1)
+                    # Run 2: Neon recovers -> pet.main() replays committed queue from pet.json and clears it!
+                    neon_up[0] = True
+                    Path("pet-issues.json").write_text("[]", encoding="utf8")
+                    pet.main(stats=lambda login, full=True: None, since=lambda *a: 0, now=t0 + 600)
+                    st2 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(len(sent_batches), 2)
+        self.assertTrue(sent_batches[1][0])
+        self.assertEqual([v["issue"] for v in sent_batches[1][1]], [42])
+        self.assertNotIn("archive_queue", st2)
 
     def test_pet_archive_records_and_rebuilds_safely(self):
         import pet_archive

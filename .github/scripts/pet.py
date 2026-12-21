@@ -30,7 +30,9 @@ if hasattr(sys, "set_int_max_str_digits"):
 OUTPUT_REF = "refs/remotes/origin/pet-output"
 STATE_PATH = Path("images/pet.json")
 LEADERBOARD_PATH = Path("images/pet-leaderboard.json")
+LEADERBOARD_ALL_PATH = Path("images/pet-leaderboard-all.json")
 LEADERBOARD_LIMIT = 1000
+ARCHIVE_QUEUE_UNCONFIGURED_LIMIT = 200
 LINES_CACHE_PATH = Path("images/pet-lines-cache.json")
 SVG_PATH = Path("images/pet.svg")
 ISSUES_PATH = Path("pet-issues.json")
@@ -522,13 +524,20 @@ def gain(base, mult, lv, decay_pct=0, lines=None):
                // (BONUS_ONE * DECAY_MAX * LINES_ONE))
 
 
-def board(rank, score, counts, xp, decay_pct=0, lines=None):
+def board(rank, score, counts, xp, decay_pct=0, lines=None, *, owner_visit=False):
     """What the rank page lists next to the cards, as text: for anyone it looks up, and for the owner from pet.json,
     so the page opens filled in without spending one of the visitor's lookups."""
     mult, lv, decay_pct, clean_lines = multiplier(score, counts), level(xp), _clean_decay(decay_pct), _clean_lines(lines)
-    pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct, clean_lines))}" for base in rolls) + " XP"
-            for action, rolls in VISIT_ROLL.items()}
-    pays["code"] = " to ".join(f"+{number(gain(1000 * n, mult, lv, decay_pct, clean_lines))}" for n in CODE_ROLL) + " XP per thousand lines"
+    if owner_visit:
+        dormant = decay_pct == DECAY_MAX
+        pays = {action: "+0 to +0 XP" if dormant else " to ".join(f"+{number(base)}" for base in rolls) + " XP"
+                for action, rolls in VISIT_ROLL.items()}
+        pays["code"] = ("+0 to +0 XP per thousand lines" if dormant
+                        else " to ".join(f"+{number(1000 * n)}" for n in CODE_ROLL) + " XP per thousand lines")
+    else:
+        pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct, clean_lines))}" for base in rolls) + " XP"
+                for action, rolls in VISIT_ROLL.items()}
+        pays["code"] = " to ".join(f"+{number(gain(1000 * n, mult, lv, decay_pct, clean_lines))}" for n in CODE_ROLL) + " XP per thousand lines"
     return {"rank": rank, "tier": pa.tier(rank, counts), "multiplier": times(mult), "rank_part": times(rank_multiplier(score)),
             "stats_part": times(stats_multiplier(counts)), "decay": decay_text(decay_pct),
             "lines_bonus": lines_bonus_text(clean_lines),
@@ -665,12 +674,14 @@ def record_leaderboard(board_map, login, gained, when, rank=None):
             cur["rank"] = valid_rank
 
 
-def dump_leaderboard(board_map, now, limit=LEADERBOARD_LIMIT):
-    """Serialize up to `limit` visitors sorted by total XP (exact decimal strings + human-readable names)."""
+def dump_leaderboard(board_map, now, limit=LEADERBOARD_LIMIT, top_visits=None):
+    """Serialize visitors sorted by total XP (exact decimal strings + human-readable names); limit=None keeps all."""
     ranked = sorted(
         board_map.values(),
         key=lambda r: (-r["total_xp"], -r["best_xp"], r["last_visit"], r["login"].lower()),
-    )[:limit]
+    )
+    if limit is not None:
+        ranked = ranked[:limit]
     entries = [
         {
             "login": r["login"],
@@ -685,7 +696,29 @@ def dump_leaderboard(board_map, now, limit=LEADERBOARD_LIMIT):
         for r in ranked
     ]
     stamp = time.strftime(STAMP, time.gmtime(int(now))) if isinstance(now, (int, float)) and math.isfinite(now) else ""
-    return {"version": 1, "updated": stamp, "total_visitors": len(entries), "entries": entries}
+    out = {"version": 1, "updated": stamp, "total_visitors": len(entries), "entries": entries}
+    if top_visits is not None:
+        visits_out = []
+        for entry in top_visits[:RECENT]:
+            if not isinstance(entry, (list, tuple)) or len(entry) < 5 or not isinstance(entry[0], str):
+                continue
+            xp = _clean_xp(entry[4])
+            if xp is None:
+                continue
+            when = int(entry[2]) if isinstance(entry[2], (int, float)) and not isinstance(entry[2], bool) and math.isfinite(entry[2]) else 0
+            rank = entry[3] if isinstance(entry[3], str) and entry[3] in pa.RANK_THEMES else None
+            treat = entry[5] if len(entry) > 5 and isinstance(entry[5], str) else ""
+            visits_out.append({
+                "login": entry[0],
+                "action": entry[1],
+                "when": when,
+                "rank": rank,
+                "xp": str(xp),
+                "xp_text": number(xp),
+                "treat": treat,
+            })
+        out["top_visits"] = visits_out
+    return out
 
 
 def apply(state, user, action, now, stats=None, code=None, owner=None):
@@ -831,8 +864,18 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             state["top"] = _seed_top(loaded_state)
     state["top"] = _seed_top(state)
     state["lines"] = _clean_lines(state.get("lines"))
-    lb_blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{LEADERBOARD_PATH.as_posix()}"], capture_output=True)
-    lb_raw = lb_blob.stdout.decode("utf8", "ignore") if lb_blob.returncode == 0 else None
+    # Flush already-committed pending archive entries from the previous pet-output state before rolling new visits.
+    # Anything acknowledged by Neon is cleared; if Neon is unavailable, entries stay queued for the next run.
+    pending_archive = [v for v in (state.get("archive_queue") or []) if isinstance(v, dict) and v.get("issue") is not None]
+    if pending_archive and pet_archive is not None and pet_archive.record_visits(pending_archive):
+        pending_archive = []
+    # Load full uncapped cumulative totals from pet-leaderboard-all.json so visitors past rank 1,000 never lose history.
+    lb_all_blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{LEADERBOARD_ALL_PATH.as_posix()}"], capture_output=True)
+    if lb_all_blob.returncode == 0:
+        lb_raw = lb_all_blob.stdout.decode("utf8", "ignore")
+    else:
+        lb_blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{LEADERBOARD_PATH.as_posix()}"], capture_output=True)
+        lb_raw = lb_blob.stdout.decode("utf8", "ignore") if lb_blob.returncode == 0 else None
     leaderboard = load_leaderboard(lb_raw, fallback_recent=state.get("recent"))
     # Smooth migration for a live pet saved before decay tracking existed: start healthy today.
     has_activity = any(state.get("seen") or ()) or state["last_fed"] is not None or state["plays"] or state["feeds"]
@@ -989,12 +1032,24 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     state["answered"] = [n for n in answered[:-200] if n in still_open] + answered[-200:]
     if state.get("seen"):
         state["board"] = board(state["rank"], state["score"], state["seen"], state["xp"],
-                               current_decay(state, now), state.get("lines"))
+                               current_decay(state, now), state.get("lines"), owner_visit=True)
+    # Persist newly paid visits into the durable outbox; pet.yml flushes them to Neon AFTER publishing pet-output,
+    # so a failed publish never writes stale XP to Neon and a Neon outage retries cleanly on the next run.
+    seen_issues = {v["issue"] for v in pending_archive}
+    for visit in paid_visits:
+        if visit["issue"] not in seen_issues:
+            pending_archive.append(visit)
+            seen_issues.add(visit["issue"])
+    if not os.environ.get("DATABASE_URL") and len(pending_archive) > ARCHIVE_QUEUE_UNCONFIGURED_LIMIT:
+        pending_archive = pending_archive[-ARCHIVE_QUEUE_UNCONFIGURED_LIMIT:]
+    if pending_archive:
+        state["archive_queue"] = pending_archive
+    else:
+        state.pop("archive_queue", None)
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
-    LEADERBOARD_PATH.write_text(json.dumps(dump_leaderboard(leaderboard, now), separators=(",", ":")) + "\n", encoding="utf8")
-    if pet_archive is not None and paid_visits:
-        pet_archive.record_visits(paid_visits)
+    LEADERBOARD_ALL_PATH.write_text(json.dumps(dump_leaderboard(leaderboard, now, limit=None), separators=(",", ":")) + "\n", encoding="utf8")
+    LEADERBOARD_PATH.write_text(json.dumps(dump_leaderboard(leaderboard, now, limit=LEADERBOARD_LIMIT, top_visits=state["top"]), separators=(",", ":")) + "\n", encoding="utf8")
     if lines_cache is not None:
         LINES_CACHE_PATH.write_text(json.dumps(lines_cache, separators=(",", ":")) + "\n", encoding="utf8")
     SVG_PATH.write_text(pa.localize_svg_numbers(render(state, now)), encoding="utf8")
