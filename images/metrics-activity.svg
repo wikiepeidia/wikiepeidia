@@ -61,7 +61,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="18" y="200" class="meta" text-anchor="start">Progress to A-</text>
 <text x="17" y="235" class="score progress" text-anchor="start">67%</text>
 <rect class="bar-track" x="104" y="217" width="172" height="12" rx="6"/>
-<rect class="bar-fill" x="104" y="217" width="114.5" height="12" rx="6" fill="url(#rank-bar)" clip-path="url(#rank-bar-clip)"/>
+<rect class="bar-fill" x="104" y="217" width="114.6" height="12" rx="6" fill="url(#rank-bar)" clip-path="url(#rank-bar-clip)"/>
 <path d="M296.0 307.0 A80 80 0 0 1 300.5 281.5" fill="none" stroke="#a0522d" stroke-width="7"/>
 <text x="316.9" y="301.6" class="grade" text-anchor="middle">C</text>
 <path d="M301.2 279.7 A80 80 0 0 1 314.1 257.3" fill="none" stroke="#ca8a04" stroke-width="7"/>
@@ -82,7 +82,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="435.1" y="301.6" class="grade" text-anchor="middle">S</text>
 <style>.aim { fill: #15803d } .aim-line { stroke: #15803d } @media (prefers-color-scheme: dark) { .aim { fill: #4ade80 } .aim-line { stroke: #4ade80 } }</style>
 
-<line x1="376" y1="308" x2="378.5" y2="264.1" class="pointer aim-line" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="376" y1="308" x2="378.6" y2="264.1" class="pointer aim-line" stroke-width="3.5" stroke-linecap="round"/>
 <circle cx="376" cy="308" r="6" class="aim"/>
 <circle cx="376" cy="308" r="2.5" class="surface"/>
 <text x="376" y="330" class="meta" text-anchor="middle">Top 41,7%  ·  A- at 37,5%</text>
@@ -98,7 +98,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="30" y="390" class="comparison progress" text-anchor="start">+14 stars</text>
 <rect class="bar-track" x="198" y="381" width="72" height="8" rx="4"/>
 <rect class="bar-fill progress" x="198" y="381" width="46.8" height="8" rx="4"/>
-<text x="30" y="409" class="comparison progress" text-anchor="start">+187 commits</text>
+<text x="30" y="409" class="comparison progress" text-anchor="start">+186 commits</text>
 <rect class="bar-track" x="198" y="400" width="72" height="8" rx="4"/>
 <rect class="bar-fill progress" x="198" y="400" width="67.5" height="8" rx="4"/>
 <line x1="18" y1="438" x2="462" y2="438" class="divider"/>
