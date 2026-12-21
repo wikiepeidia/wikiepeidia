@@ -2643,21 +2643,29 @@ class TestLuckyCritsAndActionPassives(unittest.TestCase):
     def test_fetch_action_runs_filters_pet_yml_failures_window_and_deduplicates(self):
         since = "2026-12-21T06:00:00Z"
         until = "2026-12-21T12:00:00Z"
+        # Page 1 has 100 entries including an older completion (05:55); page 2 has a long-running job that finished at 11:00!
+        page1 = [
+            {"id": 1, "path": ".github/workflows/ai-quote.yml", "conclusion": "success", "updated_at": "2026-12-21T11:30:00Z"},
+            {"id": 2, "path": ".github/workflows/metrics.yml", "conclusion": "success", "updated_at": "2026-12-21T10:00:00Z"},
+            {"id": 3, "path": ".github/workflows/pet.yml", "conclusion": "success", "updated_at": "2026-12-21T09:30:00Z"},  # self excluded!
+            {"id": 30, "path": ".github/workflows/pet.yml@main", "conclusion": "success", "updated_at": "2026-12-21T09:35:00Z"},  # @ref self excluded!
+            {"id": 4, "path": ".github/workflows/snake.yml", "conclusion": "failure", "updated_at": "2026-12-21T09:00:00Z"},  # failed excluded!
+            {"id": 5, "path": ".github/workflows/pages.yml", "conclusion": "success", "updated_at": "2026-12-21T06:00:00Z"},  # <= since excluded!
+            {"id": 6, "path": "dynamic/github-code-scanning/codeql", "conclusion": "success", "updated_at": "2026-12-21T12:00:00Z"},  # == until included!
+        ] + [
+            {"id": 1000 + i, "path": ".github/workflows/ai-quote.yml", "conclusion": "success", "updated_at": "2026-12-21T05:55:00Z"}
+            for i in range(93)  # fills page 1 to 100 rows with out-of-window completions
+        ]
+        page2 = [
+            {"id": 7, "path": ".github/workflows/slow-build.yml", "conclusion": "success", "updated_at": "2026-12-21T11:00:00Z"},  # late completion on page 2!
+            {"id": 1, "path": ".github/workflows/ai-quote.yml", "conclusion": "success", "updated_at": "2026-12-21T11:30:00Z"},  # pagination-shift dup ID
+        ]
         responses = {
-            "repos/wikiepeidia/wikiepeidia/actions/runs?status=completed&per_page=100&page=1": {
-                "workflow_runs": [
-                    {"id": 1, "path": ".github/workflows/ai-quote.yml", "conclusion": "success", "updated_at": "2026-12-21T11:30:00Z"},
-                    {"id": 2, "path": ".github/workflows/metrics.yml", "conclusion": "success", "updated_at": "2026-12-21T10:00:00Z"},
-                    {"id": 3, "path": ".github/workflows/pet.yml", "conclusion": "success", "updated_at": "2026-12-21T09:30:00Z"},  # self excluded!
-                    {"id": 4, "path": ".github/workflows/snake.yml", "conclusion": "failure", "updated_at": "2026-12-21T09:00:00Z"},  # failed excluded!
-                    {"id": 5, "path": ".github/workflows/pages.yml", "conclusion": "success", "updated_at": "2026-12-21T06:00:00Z"},  # <= since excluded!
-                    {"id": 6, "path": "dynamic/github-code-scanning/codeql", "conclusion": "success", "updated_at": "2026-12-21T12:00:00Z"},  # == until included!
-                ]
-            },
+            "repos/wikiepeidia/wikiepeidia/actions/runs?status=completed&per_page=100&page=1": {"workflow_runs": page1},
+            "repos/wikiepeidia/wikiepeidia/actions/runs?status=completed&per_page=100&page=2": {"workflow_runs": page2},
             "repos/wikiepeidia/other-repo/actions/runs?status=completed&per_page=100&page=1": {
                 "workflow_runs": [
                     {"id": 20, "path": ".github/workflows/ci.yml", "conclusion": "success", "updated_at": "2026-12-21T08:00:00Z"},
-                    {"id": 1, "path": ".github/workflows/ai-quote.yml", "conclusion": "success", "updated_at": "2026-12-21T11:30:00Z"},  # dup ID
                 ]
             },
         }
@@ -2668,35 +2676,64 @@ class TestLuckyCritsAndActionPassives(unittest.TestCase):
             api=lambda path: responses[path],
             by_day=days,
         )
-        # Counts #1 (ai-quote), #2 (metrics), #6 (codeql), #20 (other-repo ci) = 4 runs
-        self.assertEqual(count, 4)
-        self.assertEqual(sum(days.values()), 4)
-        # Total outage OR primary profile repo failure returns None so checkpoint can retry safely
+        # Counts #1 (ai-quote), #2 (metrics), #6 (codeql), #7 (page-2 slow-build), #20 (other-repo ci) = 5 runs
+        self.assertEqual(count, 5)
+        self.assertEqual(sum(days.values()), 5)
+        # Without per-repo checkpoints, ANY failed repo (primary OR secondary) returns None so a shared window never skips runs
         self.assertIsNone(pet.fetch_action_runs("wikiepeidia", since, until, repos=[], api=lambda path: (_ for _ in ()).throw(RuntimeError("down"))))
         self.assertIsNone(pet.fetch_action_runs(
             "wikiepeidia", since, until,
             repos=["wikiepeidia/other-repo"],
-            api=lambda path: (_ for _ in ()).throw(RuntimeError("502")) if "wikiepeidia/wikiepeidia" in path else responses[path],
+            api=lambda path: (_ for _ in ()).throw(RuntimeError("502")) if "other-repo" in path else responses[path],
+        ))
+        # With opaque per-repo checkpoints: healthy primary pays & advances to 12:00, failed secondary pays 0 & stays at 06:00,
+        # then next sweep at 18:00 recovers secondary's missed 08:00 run without double-counting primary!
+        checkpoints = {}
+        c1 = pet.fetch_action_runs(
+            "wikiepeidia", since, until,
+            repos=["wikiepeidia/other-repo"],
+            api=lambda path: (_ for _ in ()).throw(RuntimeError("502")) if "other-repo" in path else responses[path],
+            checkpoints=checkpoints,
+        )
+        self.assertEqual(c1, 4)  # only primary's 4 runs paid
+        self.assertNotIn("other-repo", json.dumps(checkpoints))  # opaque hashed keys only!
+        later = "2026-12-21T18:00:00Z"
+        c2 = pet.fetch_action_runs(
+            "wikiepeidia", until, later,
+            repos=["wikiepeidia/other-repo"],
+            api=lambda path: responses[path],
+            checkpoints=checkpoints,
+        )
+        self.assertEqual(c2, 1)  # recovers secondary's missed 08:00 run (#20); primary's 06:00-12:00 runs are NOT double-counted!
+        self.assertEqual(checkpoints, {})  # caught-up sparse retry map clears completely!
+        # Budget cutoff mid-pagination pays 0 partial results and preserves the retry checkpoint
+        ticks = iter([0.0, 0.0, 100.0])  # page 1 runs, page 2 exceeds budget
+        cp_budget = {}
+        self.assertIsNone(pet.fetch_action_runs(
+            "wikiepeidia", since, until, repos=[],
+            api=lambda path: responses[path],
+            clock=lambda: next(ticks, 100.0),
+            budget=10.0,
+            checkpoints=cp_budget,
         ))
         # Zero-width window returns 0 without API calls
         self.assertEqual(pet.fetch_action_runs("wikiepeidia", until, since, repos=[], api=lambda path: 1 / 0), 0)
 
     def test_action_passives_farm_xp_and_crit_without_preventing_pet_decay(self):
         day0 = 20_000 * self.DAY
-        # Active pet earns passive Actions XP (including crits!) WITHOUT touching active_day/decay
+        # Active pet earns passive Actions XP (including crits!) WITHOUT touching active_day/decay or exposing a public run counter
         state = dict(new_pet(), xp=100_000, owner="wikiepeidia", rank="B+", score=45.0,
                      seen=[3000, 50, 20, 50, 20, 5], decay=0, active_day=day0 // self.DAY)
         with patch.object(pet, "roll_crit", return_value=("⚡ Lucky Crit!", 5)):
             gained, label, mult = pet.grow_actions(state, 10, 45.0, now=day0 + self.DAY)
         self.assertGreater(gained, 0)
         self.assertEqual((label, mult), ("⚡ Lucky Crit!", 5))
-        self.assertEqual(state["actions_runs"], 10)
+        self.assertNotIn("actions_runs", state)
         # active_day did NOT advance, so going AFK 11 days still decays the pet to ×0.0 Dormant!
         self.assertEqual(state["active_day"], day0 // self.DAY)
         self.assertEqual(pet.current_decay(state, day0 + 11 * self.DAY), pet.DECAY_MAX)
         dormant_gain, _, _ = pet.grow_actions(state, 50, 45.0, now=day0 + 11 * self.DAY)
         self.assertEqual(dormant_gain, 0)
-        self.assertEqual(state["actions_runs"], 10)  # dormant ticks don't inflate count
 
     def test_main_runs_action_passives_and_retries_checkpoint_on_api_failure(self):
         day0 = 20_000 * self.DAY
@@ -2705,33 +2742,39 @@ class TestLuckyCritsAndActionPassives(unittest.TestCase):
                            seen=[3000, 50, 20, 50, 20, 5], checked=checked, decay=-4, active_day=day0 // self.DAY)
         same_stats = lambda login, full=True: ("B+", 45.0, [3000, 50, 20, 50, 20, 5], "full")  # noqa: E731
         calls = []
+        git_state = [json.dumps(saved_state).encode()]
         cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
             os.chdir(tmp)
             try:
                 def fake_git(cmd, **kw):
                     if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
-                        return pet.subprocess.CompletedProcess(cmd, 0, json.dumps(saved_state).encode(), b"")
+                        return pet.subprocess.CompletedProcess(cmd, 0, git_state[0], b"")
                     return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
 
-                # 1) Transient failure returns None -> actions_checked NOT advanced so next run retries!
+                # 1) First rollout scan fails -> checked advances to day0, BUT actions_checked is persisted at `checked`!
                 with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
                     pet.main(stats=same_stats, since=lambda *a: 0, now=day0,
                              actions=lambda owner, s, u: (calls.append((s, u)), None)[1])
                     st_fail = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
                 self.assertEqual(st_fail["xp"], 100_000)
-                self.assertNotIn("actions_checked", st_fail)
+                self.assertEqual(st_fail["checked"], time.strftime(pet.STAMP, time.gmtime(day0)))
+                self.assertEqual(st_fail["actions_checked"], checked)
                 self.assertEqual(calls[0][0], checked)
 
-                # 2) Recovery returns 8 green workflow runs -> pays passive XP and advances actions_checked!
+                # 2) Next run 3h later loads st_fail -> scans from preserved `checked` (NOT day0!) and pays passive XP!
+                git_state[0] = Path("images/pet.json").read_bytes()
+                later = day0 + 3 * 3600
                 with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
-                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0, actions=lambda owner, s, u: 8)
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=later,
+                             actions=lambda owner, s, u: (calls.append((s, u)), 8)[1])
                     st_ok = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
             finally:
                 os.chdir(cwd)
+        self.assertEqual(calls[1], (checked, time.strftime(pet.STAMP, time.gmtime(later))))
         self.assertGreater(st_ok["xp"], 100_000)
-        self.assertEqual(st_ok["actions_runs"], 8)
-        self.assertEqual(st_ok["actions_checked"], time.strftime(pet.STAMP, time.gmtime(day0)))
+        self.assertNotIn("actions_runs", st_ok)
+        self.assertEqual(st_ok["actions_checked"], time.strftime(pet.STAMP, time.gmtime(later)))
         self.assertEqual(st_ok["decay"], -4)  # passive Actions runs never fake an active streak day!
 
 

@@ -593,7 +593,8 @@ def grow(state, counts, score, new_reviews=None, now=None):
 
 def grow_actions(state, run_count, score, now=None):
     """Passive XP from green GitHub Actions workflow runs on other workflows (excluding pet.yml).
-    Scales with current_decay without calling record_activity, so automated cron runs never prevent Pet Decay."""
+    Scales with current_decay without calling record_activity, so automated cron runs never prevent Pet Decay.
+    Does not persist a public run counter so private repository workflow counts are never exposed."""
     runs = max(0, int(run_count or 0))
     if runs == 0:
         return 0, None, 1
@@ -607,7 +608,6 @@ def grow_actions(state, run_count, score, now=None):
     crit_label, crit_mult = roll_crit()
     gained *= crit_mult
     state["xp"] += gained
-    state["actions_runs"] = max(0, int(state.get("actions_runs") or 0)) + runs
     return gained, crit_label, crit_mult
 
 
@@ -1295,28 +1295,36 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         record_activity(state, today * DAY)
     # Multi-workflow passive XP from green GitHub Actions runs (excluding pet.yml).
     # Runs AFTER owner/visit activity settles so it pays at today's multiplier without ever preventing Pet Decay.
-    action_runs_paid, action_xp, action_crit = 0, 0, None
+    action_xp, action_crit = 0, None
     if mine and actions_reader is not None:
         now_stamp = time.strftime(STAMP, time.gmtime(now))
         actions_since = state.get("actions_checked") or prev_checked
         if actions_since:
+            # Persist the inherited checkpoint immediately so a failed first rollout never skips ahead on retry.
+            state["actions_checked"] = actions_since
             since_ts = stamp_time(actions_since)
-            if since_ts > now:
-                state["actions_checked"] = actions_since
-            else:
-                if now - since_ts > 7 * DAY:
-                    actions_since = time.strftime(STAMP, time.gmtime(now - 7 * DAY))
+            if since_ts <= now:
+                window_since = time.strftime(STAMP, time.gmtime(now - 7 * DAY)) if now - since_ts > 7 * DAY else actions_since
                 if actions_reader is fetch_action_runs:
-                    found_runs = actions_reader(owner, actions_since, now_stamp, repos=active_repos or None)
+                    raw_cp = state.get("actions_checkpoints")
+                    cp_map = {str(k): str(v) for k, v in raw_cp.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(raw_cp, dict) else {}
+                    found_runs = actions_reader(owner, window_since, now_stamp, repos=active_repos or None, checkpoints=cp_map)
+                    if found_runs is not None:
+                        if cp_map:
+                            trimmed = sorted(cp_map.items(), key=lambda kv: stamp_time(kv[1]), reverse=True)[:30]
+                            state["actions_checkpoints"] = dict(trimmed)
+                        else:
+                            state.pop("actions_checkpoints", None)
                 else:
-                    found_runs = actions_reader(owner, actions_since, now_stamp)
+                    found_runs = actions_reader(owner, window_since, now_stamp)
                 if found_runs is not None:
-                    action_runs_paid = max(0, int(found_runs))
-                    if action_runs_paid > 0:
-                        action_xp, action_crit, _ = grow_actions(state, action_runs_paid, mine[1], now=now)
+                    paid = max(0, int(found_runs))
+                    if paid > 0:
+                        action_xp, action_crit, _ = grow_actions(state, paid, mine[1], now=now)
                     state["actions_checked"] = now_stamp
                 elif now - since_ts >= 7 * DAY:
                     state["actions_checked"] = now_stamp
+                    state.pop("actions_checkpoints", None)
         else:
             state["actions_checked"] = now_stamp
     # Forget a paid visit only once its issue is closed: one left open (reply or close failed) is never paid twice.
@@ -1362,7 +1370,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     SVG_PATH.write_text(pa.localize_svg_numbers(render(state, now)), encoding="utf8")
     REPLIES_PATH.write_text(json.dumps(replies, ensure_ascii=False) + "\n", encoding="utf8")
     crit_note = f" ({action_crit})" if action_crit else ""
-    print(f"::notice::Pet: +{number(grown)} XP from activity, +{number(action_xp)} XP from {action_runs_paid} action run(s){crit_note}, "
+    print(f"::notice::Pet: +{number(grown)} XP from activity, +{number(action_xp)} XP from Actions passives{crit_note}, "
           f"{len(replies)} visit(s), level {number(level(state['xp']))}, {mood(state, now)}, "
           f"decay {decay_text(current_decay(state, now))}, lines {lines_bonus_text(state.get('lines'))}.")
 

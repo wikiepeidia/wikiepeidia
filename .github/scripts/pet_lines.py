@@ -307,22 +307,23 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
 
 
 def _is_pet_workflow(path):
-    """Exclude pet.yml itself so the pet never farms its own workflow runs."""
-    clean = str(path or "").strip().lower()
+    """Exclude pet.yml itself (including @ref-suffixed paths) so the pet never farms its own workflow runs."""
+    clean = str(path or "").partition("@")[0].strip().lower()
     return clean == "pet.yml" or clean.endswith("/pet.yml")
 
 
 def fetch_action_runs(login, since_iso, until_iso, *, repos=None, api=None, clock=time.monotonic,
-                      budget=ACTIONS_BUDGET, by_day=None):
+                      budget=ACTIONS_BUDGET, by_day=None, checkpoints=None):
     """Count successful GitHub Actions workflow runs (excluding pet.yml) completed strictly inside
-    (since_iso, until_iso] across the owner's profile repo and recently active repos.
-    Returns int count (or None if every repo query failed so the caller can retry from the same checkpoint).
-    Never persists repo or workflow names."""
+    each repository's (repo_since, until_iso] window across the owner's profile repo and recently active repos.
+    When `checkpoints` (an opaque hashed-key -> ISO dict) is provided, only repositories whose scan completes
+    fully pay out and advance their checkpoint; failed or budget-cut repos pay nothing and retry on the next sweep.
+    Returns int count (or None if every repo query failed). Never persists repo or workflow names."""
     p = _pet()
-    start, end = p.stamp_time(since_iso), p.stamp_time(until_iso)
-    if start == float("-inf") or end == float("-inf"):
+    default_start, end = p.stamp_time(since_iso), p.stamp_time(until_iso)
+    if default_start == float("-inf") or end == float("-inf"):
         return None
-    if end <= start:
+    if end <= default_start and not checkpoints:
         return 0
     started = clock()
     call_api = api or (lambda path: p.pa.gh(path, attempts=1))
@@ -358,49 +359,81 @@ def fetch_action_runs(login, since_iso, until_iso, *, repos=None, api=None, cloc
         except Exception as error:
             print(f"::warning::Couldn't list @{login}'s repos for Actions passives ({type(error).__name__}).")
 
+    cp_map = checkpoints if isinstance(checkpoints, dict) else {}
+
+    def repo_window_start(full_name):
+        key = _cache_hash(f"{login.lower()}:actions:{full_name.lower()}")
+        saved_iso = cp_map.get(key)
+        ts = p.stamp_time(saved_iso) if saved_iso else default_start
+        if not math.isfinite(ts):
+            ts = default_start
+        if end - ts > 7 * p.DAY:
+            ts = end - 7 * p.DAY
+        return key, ts
+
     def scan_repo_runs(full_name):
-        """Return (ok, {run_id: completed_ts}) for one repository."""
+        """Return (ok, repo_key, repo_start_ts, {run_id: completed_ts}) for one repository."""
+        repo_key, repo_start = repo_window_start(full_name)
+        if end <= repo_start:
+            return True, repo_key, repo_start, {}
         found = {}
         for page in range(1, ACTIONS_MAX_PAGES + 1):
             if clock() - started >= budget:
-                return bool(found), found
+                return False, repo_key, repo_start, {}
             try:
                 data = call_api(f"repos/{full_name}/actions/runs?status=completed&per_page=100&page={page}")
             except Exception as error:
                 print(f"::warning::Couldn't read Actions runs for a repository ({type(error).__name__}).")
-                return False, found
+                return False, repo_key, repo_start, {}
             runs = (data or {}).get("workflow_runs") if isinstance(data, dict) else None
             if not isinstance(runs, list) or not runs:
-                return True, found
-            oldest_ts = float("inf")
+                return True, repo_key, repo_start, found
             for run in runs:
                 if not isinstance(run, dict):
                     continue
-                completed_ts = p.stamp_time(run.get("updated_at") or run.get("created_at"))
-                if math.isfinite(completed_ts) and completed_ts < oldest_ts:
-                    oldest_ts = completed_ts
                 if run.get("conclusion") != "success":
                     continue
                 if _is_pet_workflow(run.get("path")):
                     continue
-                if start < completed_ts <= end:
+                completed_ts = p.stamp_time(run.get("updated_at") or run.get("created_at"))
+                if repo_start < completed_ts <= end:
                     run_id = run.get("id")
                     if run_id is not None:
                         found[run_id] = completed_ts
-            if len(runs) < 100 or oldest_ts <= start:
-                return True, found
-        return True, found
+            if len(runs) < 100:
+                return True, repo_key, repo_start, found
+        return True, repo_key, repo_start, found
 
     all_found = {}
-    primary_ok = False
+    any_ok = False
+    all_ok = True
+    failed_starts = {}
+    succeeded_keys = set()
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, max(1, len(targets)))) as pool:
-        for idx, (ok, repo_runs) in enumerate(pool.map(scan_repo_runs, targets)):
-            if idx == 0:
-                primary_ok = ok
-            all_found.update(repo_runs)
+        for ok, repo_key, repo_start, repo_runs in pool.map(scan_repo_runs, targets):
+            if ok:
+                any_ok = True
+                all_found.update(repo_runs)
+                succeeded_keys.add(repo_key)
+            else:
+                all_ok = False
+                failed_starts[repo_key] = time.strftime(p.STAMP, time.gmtime(repo_start))
 
-    if not primary_ok:
+    if not any_ok:
         return None
+    # When no per-repo checkpoint map is tracked, require every target repo to finish before advancing a shared window.
+    if checkpoints is None and not all_ok:
+        return None
+    if isinstance(checkpoints, dict):
+        # Sparse retry map: clear caught-up repos, preserve oldest failed start for failed repos, drop >7d stale entries.
+        for key in succeeded_keys:
+            checkpoints.pop(key, None)
+        for key, start_iso in failed_starts.items():
+            checkpoints.setdefault(key, start_iso)
+        for key in list(checkpoints):
+            ts = p.stamp_time(checkpoints[key])
+            if not math.isfinite(ts) or end - ts > 7 * p.DAY:
+                checkpoints.pop(key, None)
     if by_day is not None:
         for ts in all_found.values():
             day = p.utc_day(ts)
