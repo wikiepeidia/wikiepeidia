@@ -246,6 +246,9 @@ class TestBuild(unittest.TestCase):
         self.assertEqual([stage["name"] for stage in packed["stages"]], [name for _, _, name in pet.STAGES])
         for stage in packed["stages"]:  # the page has no images/, so every picture must travel inside
             self.assertTrue(stage.get("icon", "data:").startswith(("data:", "rank:")), stage["name"])
+        for route in ("index.html", "details.html", "leaderboard/index.html"):
+            html = (REPO_ROOT / "site" / route).read_text(encoding="utf8")
+            self.assertRegex(html, r'Content-Security-Policy"[^>]*font-src \'self\'', route)
         self.assertEqual(kept - {"./"}, files - {"index.html", "sw.js"})  # everything is there offline
 
     def test_browser_bundle_runs_without_ci_only_modules(self):
@@ -1770,7 +1773,17 @@ class TestPage(unittest.TestCase):
         err_page = self.open("leaderboard/", context=self.new_context("en-US"))
         expect(err_page.locator("#lb-empty")).to_be_visible()
         expect(err_page.locator("#lb-empty-text")).to_contain_text("Couldn't load the leaderboard")
-        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + err_page.errors, [])
+
+        # Older browsers without Element.prototype.ariaLabel (e.g. Firefox 115-118 ESR) still boot cleanly (Devin Review regression)
+        self.github.leaderboard = pet.dump_leaderboard(one_grade, t0 + 120)
+        legacy_ctx = self.new_context("vi-VN")
+        legacy_ctx.add_init_script("delete Element.prototype.ariaLabel;")
+        legacy_lb = self.open("leaderboard/", context=legacy_ctx)
+        expect(legacy_lb.locator("#lb-body tr")).to_have_count(2)
+        expect(legacy_lb.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
+        legacy_home = self.open("", context=legacy_ctx)
+        expect(legacy_home.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
+        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
 
     def test_mobile_ui_stress_across_widths_locales_and_routes(self):
         self.github.published = "all"

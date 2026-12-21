@@ -398,7 +398,7 @@ async function boot() {
   translate(document.documentElement);
   document.title = tr(document.title);
   for (const el of document.querySelectorAll("[aria-label]")) {
-    el.ariaLabel = tr(el.ariaLabel);
+    el.setAttribute("aria-label", tr(el.getAttribute("aria-label")));
   }
   const search = $("lb-search");
   if (search) {

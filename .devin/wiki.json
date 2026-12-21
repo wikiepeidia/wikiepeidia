@@ -55,7 +55,7 @@
     },
     {
       "title": "Agent Rules, Pull Requests and Reviews",
-      "purpose": "The rules in AGENTS.md: topic branch and PR for features, running tests/fast.py before a PR, mock renders of changed cards in the PR body (pushed to pr-previews/pr-<number>/), the AI reviewer budget and how reviews are credited, deleting merged branches but never the live output branches, and the chuchoagaran co-author trailer for infinite-number changes. Also .coderabbit.yaml, .github/pull_request_template.md and .github/dependabot.yml.",
+      "purpose": "The rules in AGENTS.md: topic branch and PR for features, always checking and resolving open PR comments/reviews/threads (human or any review bot such as Codex, CodeRabbit, or Devin Review) before implementing new features or pushing follow-ups, running tests/fast.py before a PR, mock renders of changed cards in the PR body (pushed to pr-previews/pr-<number>/), the AI reviewer budget and how reviews are credited, deleting merged branches but never the live output branches, and the chuchoagaran co-author trailer for infinite-number changes. Also .coderabbit.yaml, .github/pull_request_template.md and .github/dependabot.yml.",
       "parent": "Overview"
     },
     {

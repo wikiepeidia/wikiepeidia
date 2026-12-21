@@ -361,7 +361,7 @@ async function run(name) {
   };
   busy = true;
   showQuota();
-  $("result").ariaBusy = "true";
+  $("result").setAttribute("aria-busy", "true");
   say(`Reading @${name}'s public GitHub activity…`);
   try {
     const drawing = startPython().catch(() => {
@@ -396,7 +396,7 @@ async function run(name) {
   } finally {
     if (turn === latest) {
       busy = false;
-      $("result").ariaBusy = "false";
+      $("result").setAttribute("aria-busy", "false");
     }
     showQuota();
   }
@@ -418,7 +418,7 @@ $("lookup").addEventListener("submit", (event) => {
 $("user").addEventListener("input", showQuota);
 
 translate(document.documentElement);
-for (const el of document.querySelectorAll("[aria-label]")) el.ariaLabel = tr(el.ariaLabel);
+for (const el of document.querySelectorAll("[aria-label]")) el.setAttribute("aria-label", tr(el.getAttribute("aria-label")));
 addEventListener("storage", ({ key }) => {  // another tab did a lookup
   if (key === "quota") spent = load(local, "quota") ?? {};
 });

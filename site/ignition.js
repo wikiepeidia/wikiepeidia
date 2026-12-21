@@ -78,7 +78,7 @@ export function ignite(image, svg, { cells = [], ladders, giants = [], delay = 0
     const card = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
     card.style.cssText = "display: block; width: 100%; height: auto";
     stage = document.createElement("div");
-    stage.ariaHidden = "true";  // the image underneath keeps its description
+    stage.setAttribute("aria-hidden", "true");  // the image underneath keeps its description
     stage.attachShadow({ mode: "open" }).append(card);  // keeps the card's styles off the page
     image.after(stage);
     image.style.opacity = "0";
