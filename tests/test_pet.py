@@ -2459,9 +2459,47 @@ class TestVisitDatesTopLeaderboardOwnerAndArchive(unittest.TestCase):
         self.assertIn(str(10**500), captured[0][-1][1][0])
 
         rows = [["alice", str(10**500), "2026-12-20 12:00:00+00", "S"], ["bad", "not-int", "2026-12-20 12:00:00+00", None]]
-        with patch.object(pet_archive.wakatime_archive, "query", return_value=[[], rows]):
+        with patch.object(pet_archive.wakatime_archive, "query", return_value=[[], [], rows]):
             loaded = pet_archive.load_all_visits()
         self.assertEqual(loaded, [("alice", 10**500, pet.stamp_time("2026-12-20T12:00:00Z"), "S")])
+
+        # load_recent_visits & load_top_visits query Neon with exact length-first decimal ordering and respect limit
+        visit_rows = [
+            ["41", "hinatanguyen", "feed", "989", "🍕", "C", "2026-12-19 13:12:09+00"],
+            ["14", "chuchoagaran", "play", "21", "🎾", "C", "2026-12-14 12:14:04+00"],
+            ["99", "giant", "code", str(999 * 10**15_003), "🍝", "S", "2026-12-20 10:00:00+00"],
+        ]
+        sqls = []
+        with patch.object(pet_archive.wakatime_archive, "query", side_effect=lambda stmts: (sqls.append(stmts), [[], [], visit_rows])[1]):
+            recent = pet_archive.load_recent_visits(1000)
+            top = pet_archive.load_top_visits(1000)
+        self.assertIn("ORDER BY visited_at DESC, issue_number DESC", sqls[0][-1][0])
+        self.assertEqual(sqls[0][-1][1], ["1000"])
+        self.assertIn("ORDER BY length(xp) DESC, xp DESC", sqls[1][-1][0])
+        self.assertEqual(sqls[1][-1][1], ["1000"])
+        self.assertEqual(len(recent), 3)
+        self.assertEqual(top[2]["xp"], 999 * 10**15_003)
+
+    def test_recent_and_top_visits_cap_at_1000_and_merge_neon_without_duplicates(self):
+        t0 = pet.stamp_time("2026-12-20T00:00:00Z")
+        board_map = pet.load_leaderboard()
+        many = [
+            {"issue": i + 1, "login": f"dev-{i}", "action": "feed" if i % 2 == 0 else "code",
+             "when": t0 + i * 60, "rank": "S" if i == 10 else "B+", "xp": 999 * 10**303 if i == 10 else (i + 1) * 100, "treat": "🍕"}
+            for i in range(1250)
+        ]
+        # Duplicate of issue 11 without issue number (e.g. from pet.json state["recent"]) must merge into 1 entry
+        dup = ["dev-10", "feed", t0 + 10 * 60, None, 999 * 10**303, ""]
+        merged = pet.merge_visits(many, [dup])
+        self.assertEqual(len(merged), 1250)
+        dumped = pet.dump_leaderboard(board_map, t0 + 999_999, limit=1000, top_visits=merged, recent_visits=merged)
+        self.assertEqual(dumped["version"], 2)
+        self.assertEqual(len(dumped["recent_visits"]), 1000)
+        self.assertEqual(len(dumped["top_visits"]), 1000)
+        self.assertEqual(dumped["recent_visits"][0]["login"], "dev-1249")
+        self.assertEqual(dumped["top_visits"][0]["login"], "dev-10")
+        self.assertEqual(dumped["top_visits"][0]["xp_text"], "999 Centillion")
+        self.assertEqual(dumped["top_visits"][0]["rank"], "S")
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ web
 
 ## Users
 
-GitHub visitors discovering `@wikiepeidia`'s profile README who want to check their own README rank, preview how much XP their visit would give the README pet, inspect detailed public/private GitHub stats, or browse the 1,000-visitor pet leaderboard and Top 10 single visits.
+GitHub visitors discovering `@wikiepeidia`'s profile README who want to check their own README rank, preview how much XP their visit would give the README pet, inspect detailed public/private GitHub stats, or browse the Latest 1,000 pet visits and Top 1,000 Highest XP visits.
 
 ## Product Purpose
 
@@ -20,7 +20,7 @@ Runs the exact same Python generators (`profile_activity.py`, `rank_card.py`, `p
 
 ## Operating Context
 
-- Three static routes built by `.github/scripts/build_site.py` into `_site/` and deployed to GitHub Pages: `/` (rank & pet calculator), `/leaderboard/` (pet leaderboard + static Top 10 single visits), and `/details.html` (offline-capable private/public stats parser).
+- Three static routes built by `.github/scripts/build_site.py` into `_site/` and deployed to GitHub Pages: `/` (rank & pet calculator), `/leaderboard/` (Latest 1,000 visits + Top 1,000 Highest XP visits), and `/details.html` (offline-capable private/public stats parser).
 - Visitors arrive directly from GitHub README links in either light or dark OS color schemes on desktop (1000–1440px) and mobile (320–390px) viewports.
 - Browser language auto-selects from 5 locales (`en`, `vi`, `fr`, `zh`, `pt`) via `site/translations.json`.
 
@@ -36,7 +36,7 @@ Runs the exact same Python generators (`profile_activity.py`, `rank_card.py`, `p
 ## Evidence on Hand
 
 - Live published artifacts on orphan branches (`metrics-output`, `pet-output`): `metrics-activity.svg`, `pet.svg`, `pet.json`, `pet-leaderboard.json`.
-- 5-language translation table (`site/translations.json`, 778 keys).
+- 5-language translation table (`site/translations.json`, 799 keys).
 - Automated Playwright + unittest suite (`tests/test_site.py`, `tests/fast.py`).
 
 ## Product Principles

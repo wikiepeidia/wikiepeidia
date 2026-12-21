@@ -20,6 +20,8 @@ SCHEMA = [
          treat text NOT NULL DEFAULT '',
          rank text,
          visited_at timestamptz NOT NULL)""",
+    """CREATE INDEX IF NOT EXISTS pet_visits_visited_at_idx
+         ON pet_visits (visited_at DESC, issue_number DESC)""",
 ]
 UPSERT_VISITS = """INSERT INTO pet_visits (issue_number, login, action, xp, treat, rank, visited_at)
   SELECT (v->>'issue')::integer, v->>'login', v->>'action', v->>'xp',
@@ -55,6 +57,62 @@ def _parse_ts(text):
         return int(dt.timestamp())
     except ValueError:
         return 0
+
+
+def _rows_to_visits(rows):
+    out = []
+    for row in rows:
+        if len(row) < 7 or not row[1]:
+            continue
+        try:
+            issue = int(row[0]) if row[0] is not None else None
+            xp = int(row[3])
+        except (TypeError, ValueError):
+            continue
+        if xp <= 0:
+            continue
+        out.append({
+            "issue": issue,
+            "login": row[1],
+            "action": row[2] or "feed",
+            "xp": xp,
+            "treat": row[4] or "",
+            "rank": row[5] or None,
+            "when": _parse_ts(row[6]),
+        })
+    return out
+
+
+def load_recent_visits(limit=1000):
+    """Return up to `limit` newest archived visits from Neon, or None if Neon is unavailable."""
+    cap = max(1, int(limit))
+    results = wakatime_archive.query([
+        *((sql, []) for sql in SCHEMA),
+        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at
+            FROM pet_visits
+            WHERE xp ~ '^[1-9][0-9]*$'
+            ORDER BY visited_at DESC, issue_number DESC
+            LIMIT $1::integer""", [str(cap)]),
+    ])
+    if results is None:
+        return None
+    return _rows_to_visits(results[-1])
+
+
+def load_top_visits(limit=1000):
+    """Return up to `limit` highest-XP archived visits from Neon (exact decimal ordering), or None if unavailable."""
+    cap = max(1, int(limit))
+    results = wakatime_archive.query([
+        *((sql, []) for sql in SCHEMA),
+        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at
+            FROM pet_visits
+            WHERE xp ~ '^[1-9][0-9]*$'
+            ORDER BY length(xp) DESC, xp DESC, visited_at ASC, issue_number ASC
+            LIMIT $1::integer""", [str(cap)]),
+    ])
+    if results is None:
+        return None
+    return _rows_to_visits(results[-1])
 
 
 def load_all_visits():

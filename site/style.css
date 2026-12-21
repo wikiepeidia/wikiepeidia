@@ -189,8 +189,14 @@ dl.lb-stats dt { font: 700 11px/1 var(--font-display); letter-spacing: .08em; te
 dl.lb-stats dd { margin: 5px 0 0; font: 700 17px/1.15 var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 dl.lb-stats dd.lb-xp { color: var(--xp) }
 
-/* Flat ruled 3-column honor strip — zero rounded card boxes or drop shadows */
-.lb-podium { display: grid; grid-template-columns: 1fr; border-bottom: 2px solid var(--rule); background: var(--paper) }
+/* Flat ruled 3-column spotlight strip (Latest 3 visitors / Hall of Fame Top 3) — zero drop shadows */
+.lb-spotlight { border-bottom: 2px solid var(--rule); background: var(--paper) }
+.lb-spotlight-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+  padding: 9px 16px; background: var(--panel); border-bottom: 1.5px solid var(--rule) }
+.lb-spotlight-title { display: inline-flex; align-items: center; gap: 7px; font: 800 11.5px/1 var(--font-display);
+  letter-spacing: .08em; text-transform: uppercase; color: var(--text) }
+.lb-spotlight-note { font: 600 11.5px/1 var(--font-mono); color: var(--muted) }
+.lb-podium { display: grid; grid-template-columns: 1fr; background: var(--paper) }
 .lb-pod { padding: 16px 18px; border-bottom: 1.5px solid var(--line); min-width: 0 }
 .lb-pod:last-child { border-bottom: 0 }
 .lb-pod-1 { background: var(--panel) }
@@ -198,6 +204,8 @@ dl.lb-stats dd.lb-xp { color: var(--xp) }
 .lb-pod-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px }
 .lb-pod-medal { display: inline-flex; align-items: center; gap: 6px; font: 700 12px/1 var(--font-mono); letter-spacing: .06em; color: var(--muted) }
 .lb-pod-1 .lb-pod-medal { color: var(--text) }
+.lb-latest-tag { display: inline-flex; align-items: center; padding: 3px 6px; font: 800 11px/1 var(--font-display);
+  letter-spacing: .07em; text-transform: uppercase; color: #fff; background: var(--accent); border-radius: 2px }
 .lb-pod-who { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; min-width: 0 }
 .lb-avatar { position: relative; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 2px; overflow: hidden;
   display: inline-flex; align-items: center; justify-content: center; background: var(--bg); border: 1.5px solid var(--rule);
@@ -264,7 +272,7 @@ dl.lb-stats dd.lb-xp { color: var(--xp) }
 .lb-table thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); color: var(--muted);
   font: 700 11px/1 var(--font-display); letter-spacing: .07em; text-transform: uppercase;
   border-bottom: 1.5px solid var(--rule); text-align: right }
-.lb-table thead th.lb-pos, .lb-table thead th.lb-user, .lb-table thead th.lb-rank, .lb-table thead th.lb-xp { text-align: left }
+.lb-table thead th.lb-pos, .lb-table thead th.lb-user, .lb-table thead th.lb-rank, .lb-table thead th.lb-xp, .lb-table thead th.lb-action { text-align: left }
 .lb-table tbody td { text-align: right; font: 700 13px/1.2 var(--font-mono); padding-left: 7px }
 .lb-table tbody td.lb-pos { text-align: left; color: var(--muted); width: auto }
 .lb-pos-inner { display: inline-flex; align-items: center; gap: 5px }
@@ -273,6 +281,12 @@ dl.lb-stats dd.lb-xp { color: var(--xp) }
 .lb-table tbody th.lb-user a:hover { text-decoration: underline }
 .lb-table tbody td.lb-rank { text-align: left }
 .lb-table tbody td.lb-xp { text-align: left; color: var(--xp) }
+.lb-table tbody td.lb-action { text-align: left }
+.lb-act { display: inline-block; padding: 2px 7px; font: 700 11px/1.2 var(--font-display); letter-spacing: .04em;
+  text-transform: uppercase; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); color: var(--muted) }
+.lb-act-code { color: light-dark(#155e75, #67e8f9); border-color: light-dark(#a5cfd8, #274854) }
+.lb-act-play { color: light-dark(#5b21b6, #c4b5fd); border-color: light-dark(#cfc0ec, #3b2d59) }
+.lb-act-feed { color: light-dark(#854d0e, #fde047); border-color: light-dark(#dfd0a1, #4f4219) }
 .lb-table tbody td.lb-best, .lb-table tbody td.lb-visits, .lb-table tbody td.lb-date { font-weight: 500; color: var(--muted) }
 .lb-table tbody tr:last-child > * { border-bottom: 0 }
 .lb-table tbody tr:hover > * { background: var(--panel) }

@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https://raw.githubusercontent.com; img-src data: https://github.com https://avatars.githubusercontent.com; form-action 'none'; base-uri 'none'">
 <meta name="color-scheme" content="light dark">
 <title>Pet leaderboard</title>
-<meta name="description" content="Top visitors ranked by total XP given to the README pet, plus the Top 10 single visits.">
+<meta name="description" content="Latest 1,000 visits and Top 1,000 highest-XP visits to the README pet.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23191815'/><path d='M7.3 23.5a10.5 10.5 0 1 1 17.4 0' fill='none' stroke='%23f6f3eb' stroke-width='2.6' stroke-linecap='round'/><path d='M16 18.5l4.8-4.8' stroke='%23ff5744' stroke-width='2.6' stroke-linecap='round'/><circle cx='16' cy='18.5' r='2.1' fill='%23ff5744'/></svg>">
 <link rel="stylesheet" href="../style.css">
 <script type="module" src="../leaderboard.js"></script>
@@ -26,33 +26,32 @@
   <header class="lb-hero">
     <div>
       <h1>Pet leaderboard</h1>
-      <p>Top visitors ranked by total XP given to the pet (up to 1,000).</p>
+      <p>Latest 1,000 visits and Top 1,000 highest-XP visits to the pet.</p>
     </div>
     <dl id="lb-stats" class="lb-stats" hidden>
-      <div><dt>Visitors</dt><dd id="lb-stat-count">–</dd></div>
-      <div><dt>Top XP</dt><dd id="lb-stat-top" class="lb-xp">–</dd></div>
+      <div><dt>Recent visits</dt><dd id="lb-stat-count">–</dd></div>
+      <div><dt>Highest visit</dt><dd id="lb-stat-top" class="lb-xp">–</dd></div>
       <div><dt>Updated</dt><dd id="lb-stat-updated">–</dd></div>
     </dl>
   </header>
 
-  <section id="lb-podium" class="lb-podium" aria-label="Top 3 visitors" hidden></section>
+  <section id="lb-podium" class="lb-spotlight" aria-label="Top 3 spotlight" hidden></section>
 
   <section id="leaderboard" aria-label="Pet leaderboard">
     <div id="lb-toolbar" class="lb-toolbar" hidden>
       <div class="lb-toolbar-row">
-        <div id="lb-tabs" class="lb-tabs" role="tablist" aria-label="Leaderboard view" hidden>
-          <button id="lb-tab-visitors" type="button" role="tab" aria-selected="true" class="lb-tab">All-time visitors</button>
-          <button id="lb-tab-top" type="button" role="tab" aria-selected="false" class="lb-tab">Top 10 visits</button>
+        <div id="lb-tabs" class="lb-tabs" role="tablist" aria-label="Leaderboard view">
+          <button id="lb-tab-recent" type="button" role="tab" aria-selected="true" class="lb-tab">Latest 1,000</button>
+          <button id="lb-tab-top" type="button" role="tab" aria-selected="false" class="lb-tab">Highest XP</button>
         </div>
         <div id="lb-controls" class="lb-controls">
           <label for="lb-search" class="sr">Search visitors</label>
           <input id="lb-search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search visitors…">
           <label for="lb-sort" class="sr">Sort by</label>
           <select id="lb-sort" class="lb-sort">
-            <option value="total">Sort: Total XP</option>
-            <option value="best">Sort: Best visit</option>
-            <option value="visits">Sort: Visits</option>
-            <option value="recent">Sort: Last visit</option>
+            <option value="recent">Sort: Newest</option>
+            <option value="xp">Sort: Highest XP</option>
+            <option value="oldest">Sort: Oldest</option>
           </select>
         </div>
       </div>
@@ -69,20 +68,12 @@
     <div id="lb-scroll" class="lb-scroll" tabindex="0" hidden>
       <table class="lb-table">
         <thead>
-          <tr id="lb-cols-visitors">
-            <th scope="col" class="lb-pos">#</th>
-            <th scope="col" class="lb-user">Visitor</th>
-            <th scope="col" class="lb-rank">Rank</th>
-            <th scope="col" class="lb-xp">Total XP</th>
-            <th scope="col" class="lb-best">Best visit</th>
-            <th scope="col" class="lb-visits">Visits</th>
-            <th scope="col" class="lb-date">Last visit</th>
-          </tr>
-          <tr id="lb-cols-top" hidden>
+          <tr>
             <th scope="col" class="lb-pos">#</th>
             <th scope="col" class="lb-user">Visitor</th>
             <th scope="col" class="lb-rank">Rank</th>
             <th scope="col" class="lb-xp">Visit XP</th>
+            <th scope="col" class="lb-action">Action</th>
             <th scope="col" class="lb-date">Visit date</th>
           </tr>
         </thead>
