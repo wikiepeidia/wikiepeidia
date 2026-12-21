@@ -679,7 +679,9 @@ def board(rank, score, counts, xp, decay_pct=0, lines=None, *, owner_visit=False
     else:
         pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct, clean_lines))}" for base in rolls) + " XP"
                 for action, rolls in VISIT_ROLL.items()}
-        pays["code"] = f"Up to +{number(gain(1000 * CODE_ROLL[1], mult, lv, decay_pct, clean_lines))} XP / 1K lines"
+        code_max = gain(1000 * CODE_ROLL[1], mult, lv, decay_pct, clean_lines)
+        suffix = " (before crits)" if code_max > 0 else ""
+        pays["code"] = f"Up to +{number(code_max)} XP / 1K lines{suffix}"
     return {
         "rank": rank,
         "tier": pa.tier(rank, counts),

@@ -139,6 +139,8 @@ class TestPreview(unittest.TestCase):
                     self.assertGreaterEqual(float(estimate.replace(",", "")), 1)
                 names = {"": 1, "Million": 10**6, "Billion": 10**9, "Trillion": 10**12}
                 for part in ("feed", "play", "code"):
+                    self.assertTrue(result[part].startswith("at least +"), (part, result[part]))
+                    self.assertNotIn("Up to", result[part])
                     least, most = ([float(n.replace(",", "")) * names[name] for n, name in re.findall(r"\+([\d.,]+) ?(\w*illion)?", text)]
                                    for text in (result[part], real[part]))
                     self.assertTrue(all(a <= b for a, b in zip(least, most)), (least, most))
@@ -188,7 +190,8 @@ class TestPreview(unittest.TestCase):
         self.assertEqual(res_boost["decay"], "×1.22")
         self.assertEqual(res_dec["decay"], "×0.7")
         self.assertEqual(res_dorm["decay"], "×0.0")
-        self.assertEqual((res_dorm["feed"], res_dorm["play"]), ("+0 to +0 XP", "+0 to +0 XP"))
+        self.assertEqual((res_dorm["feed"], res_dorm["play"], res_dorm["code"]),
+                         ("+0 to +0 XP", "+0 to +0 XP", "Up to +0 XP / 1K lines"))
         self.assertTrue(any("streak boost" in note for note in res_boost["notes"]))
         self.assertTrue(any("activity decay" in note for note in res_dec["notes"]))
         self.assertTrue(any("idle for 10 days" in note for note in res_dorm["notes"]))
@@ -576,7 +579,7 @@ class TestPage(unittest.TestCase):
         expected_total = pet.total_multiplier_text(pa.rank_score(*COUNTS), COUNTS, pet.level(self.github.xp))
         expect(page.locator("#level-bonus")).to_have_text(pet.bonus_text(pet.level(self.github.xp)))
         expect(page.locator("#multiplier")).to_have_text(expected_total)
-        expect(page.locator("#code")).to_contain_text("Up to +")
+        expect(page.locator("#code")).to_contain_text("(before crits)")
         for picture in ("#card", "#pet"):
             self.assertTrue(page.locator(picture).evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
         self.assertTrue(page.url.endswith("?user=octocat"))

@@ -96,9 +96,11 @@ def preview(raw):
         notes.append("The XP only counts the known stats, so it's the least you'd give. The pet is shown as it is now, not fed.")
         # More of anything never lowers the rank or the multiplier, so with 0 for the missing ones they can't be too high
         known = pet.clean(counts)
-        least = pet.board(pa.readme_rank(*known), pa.rank_score(*known), known, state["xp"], decay_pct, lines)
+        known_score = pa.rank_score(*known)
+        least = pet.board(pa.readme_rank(*known), known_score, known, state["xp"], decay_pct, lines)
         board = {part: f"at least {least[part]}" for part in ("rank_part", "stats_part", "multiplier", "total_multiplier", "feed", "play")}
-        board["code"] = least["code"]
+        code_min = pet.gain(1000 * pet.CODE_ROLL[0], pet.multiplier(known_score, known), pet.level(state["xp"]), decay_pct, lines)
+        board["code"] = f"at least +{pet.number(code_min)} XP / 1K lines"
         board["level_bonus"] = least["level_bonus"]
         board["decay"] = least["decay"]
         board["lines_bonus"] = least["lines_bonus"]
