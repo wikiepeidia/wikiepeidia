@@ -560,14 +560,24 @@ def wait_text(seconds):
     return " ".join(f"{n} {unit}{'s' * (n != 1)}" for n, unit in ((hours, "hour"), (minutes, "minute")) if n)
 
 
-def _clean_xp(value):
+def _clean_xp(value, *, allow_zero=False):
     if isinstance(value, bool):
         return None
     try:
         parsed = int(value)
     except (TypeError, ValueError, OverflowError):
         return None
-    return parsed if parsed > 0 else None
+    return parsed if (parsed >= 0 if allow_zero else parsed > 0) else None
+
+
+def _is_fallback_snack(action, treat):
+    """True when `pet: code` fell back to a random food snack instead of spaghetti (🍝)."""
+    return action == "code" and isinstance(treat, str) and bool(treat) and treat != "🍝"
+
+
+def _is_top_eligible(visit):
+    """Only positive-XP non-snack visits belong in Highest XP."""
+    return visit["xp"] > 0 and not _is_fallback_snack(visit["action"], visit["treat"])
 
 
 def _valid_when(value):
@@ -582,14 +592,19 @@ def _seed_top(state):
         raw = state["top"]
     else:
         raw = state.get("recent") or []
-    valid = [list(r) for r in raw if isinstance(r, (list, tuple)) and len(r) >= 5 and _clean_xp(r[4]) is not None]
+    valid = [
+        list(r) for r in raw
+        if isinstance(r, (list, tuple)) and len(r) >= 5 and _clean_xp(r[4]) is not None
+        and not _is_fallback_snack(r[1], r[5] if len(r) > 5 else "")
+    ]
     valid.sort(key=lambda r: (-_clean_xp(r[4]), _valid_when(r[2])))
     return valid[:RECENT]
 
 
 def record_top(state, entry):
     """Keep the top RECENT highest-XP single visits; ties keep the earlier visit above."""
-    if not isinstance(entry, (list, tuple)) or len(entry) < 5 or _clean_xp(entry[4]) is None:
+    if (not isinstance(entry, (list, tuple)) or len(entry) < 5 or _clean_xp(entry[4]) is None
+            or _is_fallback_snack(entry[1], entry[5] if len(entry) > 5 else "")):
         return
     rows = _seed_top(state)
     rows.append(list(entry))
@@ -674,8 +689,119 @@ def record_leaderboard(board_map, login, gained, when, rank=None):
             cur["rank"] = valid_rank
 
 
-def dump_leaderboard(board_map, now, limit=LEADERBOARD_LIMIT, top_visits=None):
-    """Serialize visitors sorted by total XP (exact decimal strings + human-readable names); limit=None keeps all."""
+def _clean_visit(entry):
+    """Normalize a visit tuple/list or dict into a canonical dict, or None if invalid (allows 0 XP for Latest)."""
+    if isinstance(entry, dict):
+        login = entry.get("login")
+        action = entry.get("action")
+        when = entry.get("when")
+        rank = entry.get("rank")
+        xp = _clean_xp(entry.get("xp"), allow_zero=True)
+        treat = entry.get("treat")
+        issue = entry.get("issue")
+    elif isinstance(entry, (list, tuple)) and len(entry) >= 5:
+        login, action, when, rank, xp = entry[0], entry[1], entry[2], entry[3], _clean_xp(entry[4], allow_zero=True)
+        treat = entry[5] if len(entry) > 5 else ""
+        issue = None
+    else:
+        return None
+    if not isinstance(login, str) or not login.strip() or xp is None:
+        return None
+    when = int(when) if isinstance(when, (int, float)) and not isinstance(when, bool) and math.isfinite(when) else 0
+    action = action if isinstance(action, str) and action in ACTIONS else "feed"
+    rank = rank if isinstance(rank, str) and rank in pa.RANK_THEMES else None
+    treat = treat if isinstance(treat, str) else ""
+    issue = issue if isinstance(issue, int) and not isinstance(issue, bool) and issue > 0 else None
+    return {"login": login.strip(), "action": action, "when": when, "rank": rank, "xp": xp, "treat": treat, "issue": issue}
+
+
+def merge_visits(*sources):
+    """Merge and deduplicate visit records across git snapshots, state, Neon archive, and new visits."""
+    merged = []
+    by_issue = {}
+    by_sig = {}
+    for source in sources:
+        for raw in source or ():
+            visit = _clean_visit(raw)
+            if visit is None:
+                continue
+            sig = (visit["login"].lower(), visit["action"], visit["when"], visit["xp"])
+            existing = None
+            if visit["issue"] is not None and visit["issue"] in by_issue:
+                existing = by_issue[visit["issue"]]
+            elif sig in by_sig and (visit["issue"] is None or by_sig[sig]["issue"] is None):
+                existing = by_sig[sig]
+            if existing is None:
+                merged.append(visit)
+                by_sig[sig] = visit
+                if visit["issue"] is not None:
+                    by_issue[visit["issue"]] = visit
+            else:
+                if existing["issue"] is None and visit["issue"] is not None:
+                    existing["issue"] = visit["issue"]
+                    by_issue[visit["issue"]] = existing
+                if existing["rank"] is None and visit["rank"] is not None:
+                    existing["rank"] = visit["rank"]
+                if not existing["treat"] and visit["treat"]:
+                    existing["treat"] = visit["treat"]
+                existing["login"] = visit["login"]
+    return merged
+
+
+def sort_recent_visits(visits, limit=LEADERBOARD_LIMIT):
+    """Return visits sorted newest-first, capped at `limit` (or all when limit is None)."""
+    ordered = sorted(
+        merge_visits(visits),
+        key=lambda v: (-v["when"], -v["xp"], -(v["issue"] or 0), v["login"].lower()),
+    )
+    return ordered if limit is None else ordered[:limit]
+
+
+def sort_top_visits(visits, limit=LEADERBOARD_LIMIT):
+    """Return eligible (positive-XP, non-snack) visits sorted highest-XP-first (ties keep earlier visit above)."""
+    ordered = sorted(
+        (v for v in merge_visits(visits) if _is_top_eligible(v)),
+        key=lambda v: (-v["xp"], v["when"], v["issue"] or 0, v["login"].lower()),
+    )
+    return ordered if limit is None else ordered[:limit]
+
+
+def load_visit_lists(raw=None, fallback_recent=(), fallback_top=()):
+    """Load (recent_visits, top_visits) from pet-leaderboard*.json text, pooling saved and state fallbacks."""
+    saved_recent, saved_top = [], []
+    if raw:
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            payload = None
+        if isinstance(payload, dict):
+            if isinstance(payload.get("recent_visits"), list):
+                saved_recent = payload["recent_visits"]
+            if isinstance(payload.get("top_visits"), list):
+                saved_top = payload["top_visits"]
+    pooled = merge_visits(saved_recent, saved_top, fallback_recent, fallback_top)
+    recent_list = sort_recent_visits(pooled, limit=None)
+    top_list = sort_top_visits(pooled, limit=None)
+    return recent_list, top_list
+
+
+def _serialize_visit(v, include_issue=False):
+    row = {
+        "login": v["login"],
+        "action": v["action"],
+        "when": v["when"],
+        "rank": v["rank"],
+        "xp": str(v["xp"]),
+        "xp_text": number(v["xp"]),
+        "treat": v["treat"],
+    }
+    if include_issue and v.get("issue") is not None:
+        row["issue"] = v["issue"]
+    return row
+
+
+def dump_leaderboard(board_map, now, limit=LEADERBOARD_LIMIT, top_visits=None, recent_visits=None, include_issue=False):
+    """Serialize visitors sorted by total XP plus up to `limit` recent_visits and top_visits; limit=None keeps all."""
     ranked = sorted(
         board_map.values(),
         key=lambda r: (-r["total_xp"], -r["best_xp"], r["last_visit"], r["login"].lower()),
@@ -696,28 +822,13 @@ def dump_leaderboard(board_map, now, limit=LEADERBOARD_LIMIT, top_visits=None):
         for r in ranked
     ]
     stamp = time.strftime(STAMP, time.gmtime(int(now))) if isinstance(now, (int, float)) and math.isfinite(now) else ""
-    out = {"version": 1, "updated": stamp, "total_visitors": len(entries), "entries": entries}
+    out = {"version": 2 if recent_visits is not None else 1, "updated": stamp, "total_visitors": len(entries), "entries": entries}
+    if recent_visits is not None:
+        recent_clean = sort_recent_visits(recent_visits, limit=limit)
+        out["recent_visits"] = [_serialize_visit(v, include_issue=include_issue) for v in recent_clean]
     if top_visits is not None:
-        visits_out = []
-        for entry in top_visits[:RECENT]:
-            if not isinstance(entry, (list, tuple)) or len(entry) < 5 or not isinstance(entry[0], str):
-                continue
-            xp = _clean_xp(entry[4])
-            if xp is None:
-                continue
-            when = int(entry[2]) if isinstance(entry[2], (int, float)) and not isinstance(entry[2], bool) and math.isfinite(entry[2]) else 0
-            rank = entry[3] if isinstance(entry[3], str) and entry[3] in pa.RANK_THEMES else None
-            treat = entry[5] if len(entry) > 5 and isinstance(entry[5], str) else ""
-            visits_out.append({
-                "login": entry[0],
-                "action": entry[1],
-                "when": when,
-                "rank": rank,
-                "xp": str(xp),
-                "xp_text": number(xp),
-                "treat": treat,
-            })
-        out["top_visits"] = visits_out
+        top_clean = sort_top_visits(top_visits, limit=limit)
+        out["top_visits"] = [_serialize_visit(v, include_issue=include_issue) for v in top_clean]
     return out
 
 
@@ -877,6 +988,9 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         lb_blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{LEADERBOARD_PATH.as_posix()}"], capture_output=True)
         lb_raw = lb_blob.stdout.decode("utf8", "ignore") if lb_blob.returncode == 0 else None
     leaderboard = load_leaderboard(lb_raw, fallback_recent=state.get("recent"))
+    saved_recent_visits, saved_top_visits = load_visit_lists(lb_raw, fallback_recent=state.get("recent"), fallback_top=state.get("top"))
+    neon_recent_visits = pet_archive.load_recent_visits(LEADERBOARD_LIMIT) if pet_archive is not None else None
+    neon_top_visits = pet_archive.load_top_visits(LEADERBOARD_LIMIT) if pet_archive is not None else None
     # Smooth migration for a live pet saved before decay tracking existed: start healthy today.
     has_activity = any(state.get("seen") or ()) or state["last_fed"] is not None or state["plays"] or state["feeds"]
     if has_activity and _clean_day(state.get("active_day")) is None and not _clean_decay(state.get("decay")):
@@ -954,7 +1068,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             reviews.setdefault(today, 0)
         reviews[owner_day] = reviews.get(owner_day, 0) if reviews else new_reviews
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
-    replies, visitors, codes, answered, paid_visits = [], {}, {}, state.get("answered", []), []
+    replies, visitors, codes, answered, paid_visits, new_recent_visits, new_top_visits = [], {}, {}, state.get("answered", []), [], [], []
     # Merge delayed visits and owner/review days in chronological UTC day order.
     events = [(day, 0, None) for day in reviews]
     for issue in issues:
@@ -1012,13 +1126,27 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                 answered.append(issue["number"])
             if state["feeds"] + state["plays"] > visits_before and state.get("recent"):
                 entry = state["recent"][0]
-                if len(entry) >= 6 and _clean_xp(entry[4]) is not None:
-                    record_leaderboard(leaderboard, entry[0], entry[4], entry[2], entry[3])
+                xp = _clean_xp(entry[4], allow_zero=True) if len(entry) >= 6 else None
+                if xp is not None:
+                    if xp > 0:
+                        record_leaderboard(leaderboard, entry[0], xp, entry[2], entry[3])
+                    visit_rec = {
+                        "issue": issue["number"],
+                        "login": entry[0],
+                        "action": entry[1],
+                        "when": int(entry[2]),
+                        "rank": entry[3],
+                        "xp": xp,
+                        "treat": entry[5],
+                    }
+                    new_recent_visits.append(visit_rec)
+                    if _is_top_eligible(visit_rec) and not (action == "code" and codes.get(login) is None):
+                        new_top_visits.append(visit_rec)
                     paid_visits.append({
                         "issue": issue["number"],
                         "login": entry[0],
                         "action": entry[1],
-                        "xp": str(entry[4]),
+                        "xp": str(xp),
                         "treat": entry[5],
                         "rank": entry[3],
                         "visited_at": time.strftime(STAMP, time.gmtime(int(entry[2]))),
@@ -1046,10 +1174,24 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         state["archive_queue"] = pending_archive
     else:
         state.pop("archive_queue", None)
+    pooled_visits = merge_visits(
+        saved_recent_visits, saved_top_visits,
+        neon_recent_visits or (), neon_top_visits or (),
+        state.get("recent") or (), state.get("top") or (),
+        new_recent_visits, new_top_visits,
+    )
+    recent_visits = sort_recent_visits(pooled_visits, limit=LEADERBOARD_LIMIT)
+    top_visits = sort_top_visits(pooled_visits, limit=LEADERBOARD_LIMIT)
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
-    LEADERBOARD_ALL_PATH.write_text(json.dumps(dump_leaderboard(leaderboard, now, limit=None), separators=(",", ":")) + "\n", encoding="utf8")
-    LEADERBOARD_PATH.write_text(json.dumps(dump_leaderboard(leaderboard, now, limit=LEADERBOARD_LIMIT, top_visits=state["top"]), separators=(",", ":")) + "\n", encoding="utf8")
+    LEADERBOARD_ALL_PATH.write_text(
+        json.dumps(dump_leaderboard(leaderboard, now, limit=None, top_visits=top_visits, recent_visits=recent_visits, include_issue=True), separators=(",", ":")) + "\n",
+        encoding="utf8",
+    )
+    LEADERBOARD_PATH.write_text(
+        json.dumps(dump_leaderboard(leaderboard, now, limit=LEADERBOARD_LIMIT, top_visits=top_visits, recent_visits=recent_visits), separators=(",", ":")) + "\n",
+        encoding="utf8",
+    )
     if lines_cache is not None:
         LINES_CACHE_PATH.write_text(json.dumps(lines_cache, separators=(",", ":")) + "\n", encoding="utf8")
     SVG_PATH.write_text(pa.localize_svg_numbers(render(state, now)), encoding="utf8")

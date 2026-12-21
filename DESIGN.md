@@ -215,9 +215,9 @@ Every component feels stamped, crisp, and immediate — minimal transitions (`0.
 - **Segmented View Tabs (`.lb-tabs`):** Zero-radius `1.5px` ruled frame split by vertical `1.5px` dividers; active tab inverts to solid ink background (`--text`) with ground text (`--bg`).
 - **Rank Filter Pills (`.lb-pill`):** `2px` radius, `JetBrains Mono` 700 (`12px`), `1.5px` hairline border. Active named-rank pills keep their rank color on a `panel` fill with an inset `2.5px` bottom ink bar (`currentColor`); active "All ranks" fills vermilion. Buttons update `aria-pressed` in place without remounting DOM nodes so keyboard focus never drops.
 
-### Honor Strip & Ledger Table
-- **Honor Strip (`.lb-podium`):** Flat 3-column ruled strip (`0px` radius, `2px` bottom rule, `1.5px` vertical column dividers on `>= 720px`) seamlessly joined below the ledger header. Rank `#01` takes a subtle `panel` paper tone; a visitor's own row/slot highlights in `highlight-you`.
-- **Ledger Table (`.lb-scroll` / `.lb-table`):** `1.5px` ruled container (`max-height: 580px`) with sticky `panel`-backed uppercase headers, right-aligned `JetBrains Mono` figures, left-aligned rank-colored handles, and subtle CSS scroll-edge cues when horizontally scrollable.
+### Spotlight Strip & Visit Ledger Table
+- **Context-Aware Spotlight (`.lb-spotlight` / `.lb-podium`):** Flat 3-column ruled strip (`0px` radius, `2px` bottom rule, `1.5px` vertical column dividers on `>= 720px`) topped by an ink-ruled kicker bar (`.lb-spotlight-head`). On the default `Latest 1,000` tab it highlights the **Latest 3 distinct visitors** with a vermilion `LATEST` stamp on slot `#01`; on the `Highest XP` tab it switches to **Hall of Fame · Top 3** highest single visits with geometric crown/diamond/chevron medals.
+- **Visit Ledger Table (`.lb-scroll` / `.lb-table`):** `1.5px` ruled container (`max-height: 580px`) with sticky `panel`-backed uppercase headers, right-aligned `JetBrains Mono` figures (`Visit XP`, `Visit date`), bordered action tags (`Fed`, `Played`, `Code`), left-aligned rank-colored handles, 50/page pagination up to 1,000 visits on both tabs, and subtle CSS scroll-edge cues when horizontally scrollable.
 
 ### Inputs & Fields
 - **Style:** `44px` height (`38px` in compact toolbars), `2px` radius, `paper` fill, `1.5px` high-contrast field border, vermilion caret, and full-opacity muted placeholder text.

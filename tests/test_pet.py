@@ -2459,9 +2459,127 @@ class TestVisitDatesTopLeaderboardOwnerAndArchive(unittest.TestCase):
         self.assertIn(str(10**500), captured[0][-1][1][0])
 
         rows = [["alice", str(10**500), "2026-12-20 12:00:00+00", "S"], ["bad", "not-int", "2026-12-20 12:00:00+00", None]]
-        with patch.object(pet_archive.wakatime_archive, "query", return_value=[[], rows]):
+        with patch.object(pet_archive.wakatime_archive, "query", return_value=[[], [], rows]):
             loaded = pet_archive.load_all_visits()
         self.assertEqual(loaded, [("alice", 10**500, pet.stamp_time("2026-12-20T12:00:00Z"), "S")])
+
+        # load_recent_visits & load_top_visits query Neon with exact length-first decimal ordering,
+        # keep 0-XP and fallback-snack visits in Latest, and exclude both from Highest XP before LIMIT
+        visit_rows = [
+            ["41", "hinatanguyen", "feed", "989", "🍕", "C", "2026-12-19 13:12:09+00"],
+            ["14", "chuchoagaran", "play", "21", "🎾", "C", "2026-12-14 12:14:04+00"],
+            ["99", "giant", "code", str(999 * 10**15_003), "🍝", "S", "2026-12-20 10:00:00+00"],
+            ["100", "zero-coder", "code", "0", "🍝", "C", "2026-12-20 11:00:00+00"],
+            ["101", "snacker", "code", "5000", "🍕", "A", "2026-12-20 11:30:00+00"],
+        ]
+        sqls = []
+        with patch.object(pet_archive.wakatime_archive, "query", side_effect=lambda stmts: (sqls.append(stmts), [[], [], visit_rows])[1]):
+            recent = pet_archive.load_recent_visits(1000)
+            top = pet_archive.load_top_visits(1000)
+        self.assertIn("WHERE xp ~ '^(0|[1-9][0-9]*)$'", sqls[0][-1][0])
+        self.assertIn("ORDER BY visited_at DESC, issue_number DESC", sqls[0][-1][0])
+        self.assertEqual(sqls[0][-1][1], ["1000"])
+        self.assertIn("WHERE xp ~ '^[1-9][0-9]*$'", sqls[1][-1][0])
+        self.assertIn("AND NOT (action = 'code' AND treat <> '' AND treat <> '🍝')", sqls[1][-1][0])
+        self.assertIn("ORDER BY length(xp) DESC, xp DESC", sqls[1][-1][0])
+        self.assertEqual(sqls[1][-1][1], ["1000"])
+        self.assertEqual([v["login"] for v in recent], ["hinatanguyen", "chuchoagaran", "giant", "zero-coder", "snacker"])
+        self.assertEqual(recent[3]["xp"], 0)
+        self.assertEqual([v["login"] for v in top], ["hinatanguyen", "chuchoagaran", "giant"])
+        self.assertEqual(top[2]["xp"], 999 * 10**15_003)
+
+    def test_recent_and_top_visits_cap_at_1000_and_merge_neon_without_duplicates(self):
+        t0 = pet.stamp_time("2026-12-20T00:00:00Z")
+        board_map = pet.load_leaderboard()
+        many = [
+            {"issue": i + 1, "login": f"dev-{i}", "action": "feed" if i % 2 == 0 else "code",
+             "when": t0 + i * 60, "rank": "S" if i == 10 else "B+",
+             "xp": 999 * 10**303 if i == 10 else (i + 1) * 100,
+             "treat": "🍕" if i % 2 == 0 else "🍝"}
+            for i in range(1250)
+        ]
+        # Duplicate of issue 11 without issue number (e.g. from pet.json state["recent"]) must merge into 1 entry
+        dup = ["dev-10", "feed", t0 + 10 * 60, None, 999 * 10**303, ""]
+        merged = pet.merge_visits(many, [dup])
+        self.assertEqual(len(merged), 1250)
+        dumped = pet.dump_leaderboard(board_map, t0 + 999_999, limit=1000, top_visits=merged, recent_visits=merged)
+        self.assertEqual(dumped["version"], 2)
+        self.assertEqual(len(dumped["recent_visits"]), 1000)
+        self.assertEqual(len(dumped["top_visits"]), 1000)
+        self.assertEqual(dumped["recent_visits"][0]["login"], "dev-1249")
+        self.assertEqual(dumped["top_visits"][0]["login"], "dev-10")
+        self.assertEqual(dumped["top_visits"][0]["xp_text"], "999 Centillion")
+        self.assertEqual(dumped["top_visits"][0]["rank"], "S")
+
+    def test_fallback_snack_zero_xp_and_disjoint_migration_without_neon(self):
+        # Devin Review regressions:
+        # 1. Fallback snacks (pet: code with code=None) stay in Latest across publish+reload, never enter Highest XP.
+        # 2. Zero-XP visits (pet: code with 0 public lines) enter Latest + archive queue, never Highest XP or totals.
+        # 3. Disjoint legacy pet.json recent (10 low plays) + top (10 older high feeds) without Neon populate both lists.
+        t0 = pet.stamp_time("2026-12-20T12:00:00Z")
+        old_top = [[f"whale-{i}", "feed", t0 - 200_000 + i * 60, "A+", 50_000 + i * 100, "🍕"] for i in range(10)]
+        old_recent = [[f"player-{i}", "play", t0 - 10_000 + i * 60, "B", 10 + i, "🎾"] for i in range(10)]
+        # Also test that a fallback snack saved in legacy recent never leaks into top_visits on migration
+        old_state = dict(new_pet(), xp=1_000_000, feeds=10, plays=10, last_fed=t0 - 10_000, recent=old_recent, top=old_top)
+        saved = {"images/pet.json": json.dumps(old_state).encode("utf8")}
+
+        def fake_git(cmd, **kw):
+            if cmd[:2] == ["git", "show"]:
+                key = cmd[2].split(":", 1)[1]
+                if key in saved:
+                    return pet.subprocess.CompletedProcess(cmd, 0, saved[key], b"")
+            return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+
+        # Run 1: upgrade from legacy pet.json + process a fallback snack AND a 0-XP code visit
+        issues = [
+            {"number": 70, "title": "pet: code", "author": {"login": "snacker"}, "createdAt": "2026-12-20T11:50:00Z"},
+            {"number": 71, "title": "pet: code", "author": {"login": "newcomer"}, "createdAt": "2026-12-20T11:55:00Z"},
+        ]
+        codes = {"snacker": None, "newcomer": 0}
+        high_stats = ("S", 0.5, [1000, 100, 50, 50, 500, 100], "full")
+
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+                with patch.object(pet.subprocess, "run", fake_git), patch("builtins.print"), \
+                     patch.object(pet, "pet_archive", None), \
+                     patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "owner"}):
+                    pet.main(stats=lambda login, full=True: high_stats, code=lambda login: codes[login], since=lambda *a: 0, now=t0)
+                    st1 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    lb1 = json.loads(Path("images/pet-leaderboard.json").read_text(encoding="utf8"))
+                    for rel in ("images/pet.json", "images/pet-leaderboard.json", "images/pet-leaderboard-all.json"):
+                        saved[rel] = Path(rel).read_bytes()
+                    # Run 2: reload from published git snapshots with no new issues — both visits survive accurately
+                    Path("pet-issues.json").write_text("[]", encoding="utf8")
+                    pet.main(stats=lambda login, full=True: high_stats, code=lambda login: 0, since=lambda *a: 0, now=t0 + 600)
+                    lb2 = json.loads(Path("images/pet-leaderboard.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+
+        # Latest has all 22 visits: newcomer (0 XP) first, then snacker, then 10 recent plays, then 10 older high feeds!
+        recent_logins = [r["login"] for r in lb1["recent_visits"]]
+        self.assertEqual(len(recent_logins), 22)
+        self.assertEqual(recent_logins[0], "newcomer")
+        self.assertEqual(lb1["recent_visits"][0]["xp"], "0")
+        self.assertEqual(recent_logins[1], "snacker")
+        self.assertIn("whale-0", recent_logins)
+        self.assertIn("player-0", recent_logins)
+        # Highest XP has the 20 eligible visits (10 whales + 10 players), NEVER snacker or newcomer!
+        top_logins = [r["login"] for r in lb1["top_visits"]]
+        self.assertEqual(len(top_logins), 20)
+        self.assertEqual(top_logins[0], "whale-9")
+        self.assertIn("player-9", top_logins)
+        self.assertNotIn("snacker", top_logins)
+        self.assertNotIn("newcomer", top_logins)
+        # Zero-XP newcomer stays out of cumulative entries, but IS queued for Neon archive so Latest reloads it
+        self.assertNotIn("newcomer", [e["login"] for e in lb1["entries"]])
+        self.assertEqual([(q["issue"], q["login"], q["xp"]) for q in st1["archive_queue"]],
+                         [(70, "snacker", lb1["recent_visits"][1]["xp"]), (71, "newcomer", "0")])
+        # Reload preserves exact Latest and Highest XP lists
+        self.assertEqual([r["login"] for r in lb2["recent_visits"]], recent_logins)
+        self.assertEqual([r["login"] for r in lb2["top_visits"]], top_logins)
 
 
 if __name__ == "__main__":

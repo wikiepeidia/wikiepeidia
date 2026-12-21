@@ -329,8 +329,7 @@ class TestTranslations(unittest.TestCase):
     def test_the_whole_leaderboard_page_is_translated(self):
         page = (REPO_ROOT / "site" / "leaderboard" / "index.html").read_text(encoding="utf8")
         part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>", "", page, flags=re.S)
-        skip = {"#", "–", "← wikiepeidia.github.io", "Top 10 visits"}  # Top 10 uses the "Top {n} visits" template
-        self.assertIn("Top {n} visits", self.table)
+        skip = {"#", "–", "← wikiepeidia.github.io"}
         for text in filter(None, (" ".join(piece.split()) for piece in re.split(r"<[^>]+>", part))):
             if text in skip:
                 continue
@@ -1662,51 +1661,64 @@ class TestPage(unittest.TestCase):
     def test_leaderboard_paginates_searches_highlights_and_translates(self):
         t0 = pet.stamp_time("2026-10-25T12:00:00Z")
         board_map = pet.load_leaderboard()
+        visits = []
         for i in range(120):
-            login = "octocat" if i == 105 else f"visitor-{i:03d}"
+            login = "octocat" if i == 14 else f"visitor-{i:03d}"
             xp = 999 * 10**15_003 if i == 0 else (120 - i) * 10_000
             rank = "S" if i == 0 else "A+" if i == 1 else "B+"
-            pet.record_leaderboard(board_map, login, xp, t0 + i * 60, rank)
-        # Give visitor-002 extra visits so sorting by Visits puts them at #1
-        for k in range(5):
-            pet.record_leaderboard(board_map, "visitor-002", 10, t0 + 50_000 + k, "A")
-        top_visits = [
-            ["alice", "code", t0, "S", 999 * 10**15_003, "🍝"],
-            ["alice", "feed", t0 + 120, "S", 50_000_000, "🍕"],
-            ["octocat", "play", t0 + 240, "B+", 1_234_567, "🎾"],
-        ]
-        self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999, top_visits=top_visits)
+            action = ("feed", "play", "code")[i % 3]
+            treat = ("🍕", "🎾", "🍝")[i % 3]
+            when = t0 + i * 60
+            pet.record_leaderboard(board_map, login, xp, when, rank)
+            visits.append({"login": login, "action": action, "when": when, "rank": rank, "xp": xp, "treat": treat})
+        # Repeat latest visit from visitor-119 so Latest 3 spotlight proves it deduplicates distinct visitors
+        visits.append({"login": "visitor-119", "action": "play", "when": t0 + 9_000, "rank": "B+", "xp": 555, "treat": "🎾"})
+        self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999, top_visits=visits, recent_visits=visits)
 
-        # Main page does NOT fetch pet-leaderboard.json, and links to /leaderboard/ (and /leaderboard/?user= after lookup)
+        # Main page does NOT fetch pet-leaderboard.json, and links to /leaderboard/
         home = self.open(context=self.new_context("en-US"))
         expect(home.locator("#more-lb")).to_have_attribute("href", "leaderboard/")
         self.assertFalse(any("pet-leaderboard.json" in c for c in self.github.calls))
 
-        # Dedicated /leaderboard/ page loads ONLY pet-leaderboard.json (zero GitHub API calls, zero Pyodide)
+        # Dedicated /leaderboard/ page opens on Latest 1,000 tab with Latest 3 distinct visitors in spotlight (zero API calls)
         self.github.calls.clear()
         page = self.open("leaderboard/", context=self.new_context("en-US"))
         expect(page.locator("#lb-stats")).to_be_visible()
-        expect(page.locator("#lb-stat-count")).to_have_text("120")
+        expect(page.locator("#lb-stat-count")).to_have_text("121")
         expect(page.locator("#lb-stat-top")).to_have_text("+999 Quinmillillion XP")
         expect(page.locator("#lb-stat-updated")).to_have_text("25/10/2026")
+        expect(page.locator("#lb-tab-recent")).to_have_attribute("aria-selected", "true")
+        expect(page.locator("#lb-podium")).to_contain_text("Latest 3 visitors")
         expect(page.locator("#lb-podium .lb-pod")).to_have_count(3)
-        expect(page.locator("#lb-podium .lb-pod-1")).to_contain_text("@visitor-000")
+        expect(page.locator("#lb-podium .lb-pod-1")).to_contain_text("@visitor-119")
+        expect(page.locator("#lb-podium .lb-pod-1 .lb-latest-tag")).to_have_text("Latest")
+        # Distinct latest visitors: #2 is visitor-118 (not a duplicate of visitor-119)
+        expect(page.locator("#lb-podium .lb-pod-2")).to_contain_text("@visitor-118")
+        expect(page.locator("#lb-podium .lb-pod-3")).to_contain_text("@visitor-117")
         expect(page.locator("#lb-body tr")).to_have_count(50)
-        expect(page.locator("#lb-summary")).to_have_text("Showing 1–50 of 120 visitors")
+        expect(page.locator("#lb-summary")).to_have_text("Showing 1–50 of 121 visits")
         expect(page.locator("#lb-page")).to_have_text("Page 1 of 3")
         expect(page.locator("#lb-body tr").first).to_contain_text("#01")
+        expect(page.locator("#lb-body tr").first).to_contain_text("@visitor-119")
+        expect(page.locator("#lb-body tr").first).to_contain_text("Played")
+        self.assertEqual(self.github.github_calls(), [])
+
+        # Switching to Highest XP tab flips spotlight to Hall of Fame · Top 3 with geometric medals and 50/page pagination
+        page.locator("#lb-tab-top").click()
+        expect(page.locator("#lb-tab-top")).to_have_attribute("aria-selected", "true")
+        expect(page.locator("#lb-podium")).to_contain_text("Hall of Fame · Top 3")
+        expect(page.locator("#lb-podium .lb-pod-1")).to_contain_text("@visitor-000")
         expect(page.locator("#lb-body tr").first.locator("svg.medal-1")).to_be_visible()
         expect(page.locator("#lb-body tr").first.locator("th.lb-user a")).to_have_class("lb-user-link rank-S")
         expect(page.locator("#lb-body tr").first.locator("th.lb-user a")).to_have_attribute("href", "../?user=visitor-000")
         expect(page.locator("#lb-body tr").first).to_contain_text("+999 Quinmillillion XP")
-        expect(page.locator("#lb-body tr").first).to_contain_text("25/10/2026")
-        self.assertEqual(self.github.github_calls(), [])
+        expect(page.locator("#lb-page")).to_have_text("Page 1 of 3")
 
-        # Sort by Visits puts visitor-002 (6 visits) first, hiding podium while non-default sort is active
-        page.locator("#lb-sort").select_option("visits")
+        # Sort by Oldest hides spotlight and puts oldest visit first; returning to Highest XP restores Hall of Fame
+        page.locator("#lb-sort").select_option("oldest")
         expect(page.locator("#lb-podium")).to_be_hidden()
-        expect(page.locator("#lb-body tr").first).to_contain_text("@visitor-002")
-        page.locator("#lb-sort").select_option("total")
+        expect(page.locator("#lb-body tr").first).to_contain_text("@visitor-000")
+        page.locator("#lb-sort").select_option("xp")
         expect(page.locator("#lb-podium")).to_be_visible()
 
         # Rank filter pills keep keyboard focus when toggled twice with Space (Devin Review regression)
@@ -1725,40 +1737,30 @@ class TestPage(unittest.TestCase):
         # Next page & scrolling
         page.locator("#lb-next").click()
         expect(page.locator("#lb-page")).to_have_text("Page 2 of 3")
-        expect(page.locator("#lb-summary")).to_have_text("Showing 51–100 of 120 visitors")
+        expect(page.locator("#lb-summary")).to_have_text("Showing 51–100 of 121 visits")
         page.locator("#lb-scroll").evaluate("el => { el.scrollTop = 200; }")
         self.assertGreater(page.locator("#lb-scroll").evaluate("el => el.scrollTop"), 0)
 
-        # Search preserves original rank (#106 for octocat) and handles no-match cleanly
+        # Search preserves rank #15 for octocat in Highest XP and handles no-match cleanly
         page.locator("#lb-search").fill("octocat")
         expect(page.locator("#lb-body tr")).to_have_count(1)
-        expect(page.locator("#lb-body tr").first).to_contain_text("#106")
+        expect(page.locator("#lb-body tr").first).to_contain_text("#15")
         expect(page.locator("#lb-body tr").first).to_contain_text("@octocat")
         page.locator("#lb-search").fill("nobody-matches-xyz")
-        expect(page.locator("#lb-summary")).to_have_text("No matching visitors.")
+        expect(page.locator("#lb-summary")).to_have_text("No matching visits.")
 
-        # ?user=octocat deep-link jumps directly to page 3 and highlights @octocat
+        # ?user=octocat deep-link on Latest 1,000 jumps directly to page 3 (octocat is index 106 newest-first) and highlights it
         deep = self.open("leaderboard/?user=octocat", context=self.new_context("en-US"))
         expect(deep.locator("#lb-page")).to_have_text("Page 3 of 3")
         expect(deep.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
 
-        # Reduced-motion visitors can view every individual Top 10 visit (including repeat visitors) via static tab
+        # ?view=top / #top-visits under reduced-motion opens directly on Highest XP tab
         rm_ctx = self.new_context("en-US")
         rm_page = rm_ctx.new_page()
         rm_page.emulate_media(reduced_motion="reduce")
-        rm_page.goto(self.url + "leaderboard/?user=octocat")
-        expect(rm_page.locator("#lb-tabs")).to_be_visible()
-        rm_page.locator("#lb-tab-top").click()
+        rm_page.goto(self.url + "leaderboard/?user=octocat#top-visits")
         expect(rm_page.locator("#lb-tab-top")).to_have_attribute("aria-selected", "true")
-        expect(rm_page.locator("#lb-podium")).to_be_hidden()
-        expect(rm_page.locator("#lb-body tr")).to_have_count(3)
-        expect(rm_page.locator("#lb-body tr").nth(0)).to_contain_text("@alice")
-        expect(rm_page.locator("#lb-body tr").nth(0)).to_contain_text("+999 Quinmillillion XP")
-        expect(rm_page.locator("#lb-body tr").nth(1)).to_contain_text("@alice")
-        expect(rm_page.locator("#lb-body tr").nth(1)).to_contain_text("+50 Million XP")
-        expect(rm_page.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
-        rm_page.locator("#lb-tab-visitors").click()
-        expect(rm_page.locator("#lb-page")).to_have_text("Page 3 of 3")
+        expect(rm_page.locator("#lb-podium")).to_contain_text("Hall of Fame · Top 3")
         expect(rm_page.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
 
         # Vietnamese locale translates /leaderboard/ chrome & numbers cleanly with no mobile overflow
@@ -1766,20 +1768,36 @@ class TestPage(unittest.TestCase):
         vi_page = self.open("leaderboard/", context=vi_ctx)
         vi_page.set_viewport_size({"width": 390, "height": 844})
         expect(vi_page.locator("h1")).to_have_text("Bảng xếp hạng thú cưng")
-        expect(vi_page.locator("#lb-tab-visitors")).to_have_text("Tất cả khách")
+        expect(vi_page.locator("#lb-tab-recent")).to_have_text("1.000 mới nhất")
+        expect(vi_page.locator("#lb-tab-top")).to_have_text("XP cao nhất")
+        expect(vi_page.locator("#lb-podium")).to_contain_text("3 khách ghé gần nhất")
         expect(vi_page.locator("#lb-page")).to_have_text("Trang 1/3")
         self.assertLessEqual(vi_page.evaluate("document.documentElement.scrollWidth"), 390)
 
-        # Single named grade + unranked visitor still shows rank filter so the grade can be isolated (Devin Review regression)
+        # Legacy v1 JSON (entries + top_visits, no recent_visits) + single named grade + unranked still works and shows rank filter
         one_grade = pet.load_leaderboard()
-        pet.record_leaderboard(one_grade, "ranked-dev", 500, t0, "C")
+        pet.record_leaderboard(one_grade, "ranked-dev", 500, t0 + 120, "C")
         pet.record_leaderboard(one_grade, "unranked-dev", 300, t0 + 60, None)
-        self.github.leaderboard = pet.dump_leaderboard(one_grade, t0 + 120)
+        self.github.leaderboard = pet.dump_leaderboard(one_grade, t0 + 180)
         one_page = self.open("leaderboard/", context=self.new_context("en-US"))
         expect(one_page.locator("#lb-ranks")).to_be_visible()
         one_page.locator("#lb-ranks button.rank-C").click()
         expect(one_page.locator("#lb-body tr")).to_have_count(1)
         expect(one_page.locator("#lb-body tr").first).to_contain_text("@ranked-dev")
+
+        # Explicit empty top_visits (e.g. only fallback snacks or 0-XP visits so far) is authoritative in the browser
+        snack_only = pet.dump_leaderboard(
+            pet.load_leaderboard(), t0 + 200,
+            recent_visits=[{"login": "snacker", "action": "code", "when": t0 + 200, "rank": "A", "xp": 500, "treat": "🍕"}],
+            top_visits=[],
+        )
+        self.github.leaderboard = snack_only
+        snack_page = self.open("leaderboard/", context=self.new_context("en-US"))
+        expect(snack_page.locator("#lb-body tr")).to_have_count(1)
+        expect(snack_page.locator("#lb-stat-top")).to_have_text("–")
+        snack_page.locator("#lb-tab-top").click()
+        expect(snack_page.locator("#lb-podium")).to_be_hidden()
+        expect(snack_page.locator("#lb-body tr.empty")).to_have_count(1)
 
         # Error state when pet-leaderboard.json is unavailable
         self.github.leaderboard = None
@@ -1788,7 +1806,7 @@ class TestPage(unittest.TestCase):
         expect(err_page.locator("#lb-empty-text")).to_contain_text("Couldn't load the leaderboard")
 
         # Older browsers without Element.prototype.ariaLabel (e.g. Firefox 115-118 ESR) still boot cleanly (Devin Review regression)
-        self.github.leaderboard = pet.dump_leaderboard(one_grade, t0 + 120)
+        self.github.leaderboard = pet.dump_leaderboard(one_grade, t0 + 180)
         legacy_ctx = self.new_context("vi-VN")
         legacy_ctx.add_init_script("delete Element.prototype.ariaLabel;")
         legacy_lb = self.open("leaderboard/", context=legacy_ctx)
@@ -1796,7 +1814,7 @@ class TestPage(unittest.TestCase):
         expect(legacy_lb.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
         legacy_home = self.open("", context=legacy_ctx)
         expect(legacy_home.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
-        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
+        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + snack_page.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
 
     def test_mobile_ui_stress_across_widths_locales_and_routes(self):
         self.github.published = "all"
@@ -1805,11 +1823,12 @@ class TestPage(unittest.TestCase):
         pet.record_leaderboard(board, "the-longest-possible-github-username-39", 999 * 10**15_003, t0, "S")
         pet.record_leaderboard(board, "super-long-name-with-hyphens-and-999999", 999 * 10**303, t0 - 86400, "A+")
         pet.record_leaderboard(board, "octocat", 420_000, t0 - 172800, "B+")
-        top_visits = [
+        visits = [
             ["the-longest-possible-github-username-39", "code", t0, "S", 999 * 10**15_003, "🍝"],
+            ["super-long-name-with-hyphens-and-999999", "feed", t0 - 86400, "A+", 999 * 10**303, "🍕"],
             ["octocat", "play", t0 - 172800, "B+", 420_000, "🎾"],
         ]
-        self.github.leaderboard = pet.dump_leaderboard(board, t0, top_visits=top_visits)
+        self.github.leaderboard = pet.dump_leaderboard(board, t0, top_visits=visits, recent_visits=visits)
         audit = """(width) => {
             const issues = [];
             if (document.documentElement.scrollWidth > width) issues.push(`overflow:${document.documentElement.scrollWidth}>${width}`);
@@ -1860,7 +1879,7 @@ class TestPage(unittest.TestCase):
                 expect(page.locator("#lb-body tr.lb-you")).to_be_visible()
                 self.assertEqual(page.evaluate(audit, width), [])
                 page.locator("#lb-tab-top").click()
-                expect(page.locator("#lb-body tr")).to_have_count(2)
+                expect(page.locator("#lb-body tr")).to_have_count(3)
                 self.assertEqual(page.evaluate(audit, width), [])
                 page.goto(self.url + "details.html")
                 self.paste(MORE, page)
