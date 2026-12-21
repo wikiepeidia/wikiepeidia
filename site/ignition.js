@@ -64,11 +64,15 @@ export function ignite(image, svg, { cells = [], ladders, giants = [], delay = 0
     cancelAnimationFrame(frame);
     stage?.remove();
     image.style.opacity = "";
-    for (const cell of cells) cell.style.height = "";
+    for (const cell of cells) { cell.style.height = ""; cell.style.width = ""; }
   };
   shows.set(image, end);
 
-  for (const cell of cells) cell.style.height = `${cell.getBoundingClientRect().height}px`;  // room for the final text, which may wrap
+  for (const cell of cells) {  // room for the final text, which may wrap or widen the column
+    const box = cell.getBoundingClientRect();
+    cell.style.height = `${box.height}px`;
+    cell.style.width = `${box.width}px`;
+  }
   const rolls = cells.map((cell) => [cell.firstChild, NUMBERS, 0]);
   if (svg) {
     const card = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
@@ -114,7 +118,7 @@ export function ignite(image, svg, { cells = [], ladders, giants = [], delay = 0
   // Every stat maxed: its numbers never calm down. They take turns to jump while absurd numbers flash by, rest on one,
   // and go again. The page's own list keeps the real numbers, and the card stays still for anyone who prefers reduced motion.
   const party = (began) => {
-    for (const cell of cells) cell.style.height = "";
+    for (const cell of cells) { cell.style.height = ""; cell.style.width = ""; }
     const any = (names) => `${Math.ceil(Math.random() * 999)} ${names[Math.floor(Math.random() * names.length)]}`;
     const short = giants.filter((name) => name.length <= 30);  // it rests on one you can read
     const dancers = [...stage.shadowRoot.querySelectorAll(".dance")].map((row, i, { length }) => {

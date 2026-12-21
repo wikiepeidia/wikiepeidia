@@ -229,8 +229,13 @@
   "Last {n} visitors": ["{n} khách gần nhất", "{n} derniers visiteurs", "最近 {n} 位访客", "Últimos {n} visitantes"],
   "🏆 Top 1 visit": ["🏆 Top 1 lượt ghé", "🏆 Meilleure visite", "🏆 最高 1 次互动", "🏆 Melhor visita"],
   "🏆 Top {n} visits": ["🏆 Top {n} lượt ghé", "🏆 Top {n} visites", "🏆 最高 {n} 次互动", "🏆 Top {n} visitas"],
+  "Top 1 visit": ["Top 1 lượt ghé", "Meilleure visite", "最高 1 次互动", "Melhor visita"],
+  "Top {n} visits": ["Top {n} lượt ghé", "Top {n} visites", "最高 {n} 次互动", "Top {n} visitas"],
   "Top 10 on the website": ["Xem Top 10 trên web", "Top 10 sur le site", "网站查看前 10", "Top 10 no site"],
 
+  "Primary": ["Điều hướng chính", "Navigation principale", "主导航", "Navegação principal"],
+  "README rank": ["Hạng README", "Rang README", "README 等级", "Rank README"],
+  "Rank calculator": ["Tính hạng", "Calculateur de rang", "等级计算器", "Calculadora de rank"],
   "Pet leaderboard": ["Bảng xếp hạng thú cưng", "Classement de l'animal", "宠物排行榜", "Classificação do animal"],
   "🏆 Pet leaderboard": ["🏆 Bảng xếp hạng thú cưng", "🏆 Classement de l'animal", "🏆 宠物排行榜", "🏆 Classificação do animal"],
   "Top visitors ranked by total XP given to the pet (up to 1,000).": ["Xếp hạng khách theo tổng XP đã tặng thú cưng (tối đa 1.000 người).", "Meilleurs visiteurs classés par XP total offert à l'animal (jusqu'à 1 000).", "按送给宠物的总经验值排名的访客榜（最多 1,000 名）。", "Melhores visitantes ordenados pelo XP total dado ao animal (até 1000)."],

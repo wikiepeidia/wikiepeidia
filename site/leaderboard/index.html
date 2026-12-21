@@ -3,20 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://raw.githubusercontent.com; img-src data: https://github.com https://avatars.githubusercontent.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https://raw.githubusercontent.com; img-src data: https://github.com https://avatars.githubusercontent.com; form-action 'none'; base-uri 'none'">
 <meta name="color-scheme" content="light dark">
 <title>Pet leaderboard</title>
 <meta name="description" content="Top visitors ranked by total XP given to the README pet, plus the Top 10 single visits.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23191815'/><rect x='16' y='16' width='68' height='68' fill='none' stroke='%23f6f3eb' stroke-width='8'/><rect x='34' y='34' width='32' height='32' fill='%23c4281b'/></svg>">
 <link rel="stylesheet" href="../style.css">
 <script type="module" src="../leaderboard.js"></script>
 </head>
 <body>
+<nav class="site-nav" aria-label="Primary">
+  <div class="site-nav-inner">
+    <a class="site-brand" href="../"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" fill="currentColor" opacity=".18"/><rect x="1" y="1" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="4" y="4" width="6" height="6" fill="#c4281b"/></svg><span>README rank</span></a>
+    <div class="site-links">
+      <a href="../">Rank calculator</a>
+      <a href="./" aria-current="page">Pet leaderboard</a>
+      <a href="../details.html">Your detailed stats</a>
+    </div>
+  </div>
+</nav>
 <main id="leaderboard-page">
   <header class="lb-hero">
     <div>
-      <p class="lb-back"><a href="../">← What's your README rank?</a></p>
-      <h1>🏆 Pet leaderboard</h1>
+      <h1>Pet leaderboard</h1>
       <p>Top visitors ranked by total XP given to the pet (up to 1,000).</p>
     </div>
     <dl id="lb-stats" class="lb-stats" hidden>
@@ -33,7 +42,7 @@
       <div class="lb-toolbar-row">
         <div id="lb-tabs" class="lb-tabs" role="tablist" aria-label="Leaderboard view" hidden>
           <button id="lb-tab-visitors" type="button" role="tab" aria-selected="true" class="lb-tab">All-time visitors</button>
-          <button id="lb-tab-top" type="button" role="tab" aria-selected="false" class="lb-tab">🏆 Top 10 visits</button>
+          <button id="lb-tab-top" type="button" role="tab" aria-selected="false" class="lb-tab">Top 10 visits</button>
         </div>
         <div id="lb-controls" class="lb-controls">
           <label for="lb-search" class="sr">Search visitors</label>
@@ -54,7 +63,7 @@
 
     <div id="lb-empty" class="lb-empty" hidden>
       <p id="lb-empty-text"></p>
-      <p class="row"><a class="button" href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><span class="treat" aria-hidden="true">🍖</span> Feed the pet for real</a></p>
+      <p class="row"><a class="button" href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96">Feed the pet for real</a></p>
     </div>
 
     <div id="lb-scroll" class="lb-scroll" tabindex="0" hidden>

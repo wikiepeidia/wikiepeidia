@@ -1,13 +1,13 @@
-// Dedicated pet leaderboard page: Top 3 podium, sortable/filterable 1,000-visitor table, and static Top 10 visits tab.
+// Dedicated pet leaderboard page: ruled Top 3 honor strip, sortable/filterable 1,000-visitor ledger, and static Top 10 visits tab.
 // Fetches only pet-leaderboard.json (no GitHub API calls and no Pyodide download).
 import { tr, translate } from "./i18n.js";
 
 const PUBLISHED = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia";
 const PET_LEADERBOARD = `${PUBLISHED}/pet-output/images/pet-leaderboard.json`;
 const PAGE_SIZE = 50;
-const MEDALS = ["🥇", "🥈", "🥉"];
 const RANK_ORDER = ["S", "A+", "A", "A-", "B+", "B", "B-", "C+", "C"];
 const VALID_RANKS = new Set(RANK_ORDER);
+const SVG_NS = "http://www.w3.org/2000/svg";
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,6 +19,7 @@ let rankFilter = "";
 let page = 1;
 let query = "";
 let activeLogin = "";
+let renderedRanksKey = null;
 
 function parseBig(text) {
   try {
@@ -49,6 +50,45 @@ function gradeClass(rank) {
 
 function rankProfileUrl(login) {
   return `../?user=${encodeURIComponent(login)}`;
+}
+
+// Consistent geometric SVG emblem for #1 (crown), #2 (diamond), #3 (chevron) — replaces emoji chrome
+function makeMedalIcon(place) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("viewBox", "0 0 14 14");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", `medal-${place}`);
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "1.75");
+  path.setAttribute("stroke-linejoin", "miter");
+  if (place === 1) {
+    path.setAttribute("d", "M1.5 11.5h11v-7l-3 2.5L7 2.5 4.5 7l-3-2.5z");
+    path.setAttribute("fill", "currentColor");
+    path.setAttribute("fill-opacity", ".2");
+  } else if (place === 2) {
+    path.setAttribute("d", "M7 1.5l5.5 5.5L7 12.5 1.5 7z");
+  } else {
+    path.setAttribute("d", "M2 10.5L7 3l5 7.5z");
+  }
+  svg.append(path);
+  return svg;
+}
+
+function makePlaceCell(place) {
+  const posTd = document.createElement("td");
+  posTd.className = "lb-pos";
+  const wrap = document.createElement("span");
+  wrap.className = "lb-pos-inner";
+  if (place <= 3) wrap.append(makeMedalIcon(place));
+  const num = document.createElement("span");
+  num.textContent = place <= 9 ? `#0${place}` : `#${place}`;
+  wrap.append(num);
+  posTd.append(wrap);
+  return posTd;
 }
 
 function makeUserCell(login, rank) {
@@ -113,15 +153,16 @@ function renderPodium() {
 
   const frag = document.createDocumentFragment();
   allRows.slice(0, 3).forEach((row, idx) => {
+    const place = idx + 1;
     const card = document.createElement("article");
-    card.className = `lb-pod lb-pod-${idx + 1}`;
+    card.className = `lb-pod lb-pod-${place}`;
     if (activeLogin && row.login.toLowerCase() === activeLogin) card.classList.add("lb-you");
 
     const top = document.createElement("div");
     top.className = "lb-pod-top";
     const medal = document.createElement("span");
     medal.className = "lb-pod-medal";
-    medal.textContent = `${MEDALS[idx]} #${idx + 1}`;
+    medal.append(makeMedalIcon(place), document.createTextNode(`#0${place}`));
     top.append(medal);
     if (VALID_RANKS.has(row.rank)) {
       const badge = document.createElement("span");
@@ -141,8 +182,8 @@ function renderPodium() {
     const img = document.createElement("img");
     img.src = `https://github.com/${encodeURIComponent(row.login)}.png?size=96`;
     img.alt = "";
-    img.width = 44;
-    img.height = 44;
+    img.width = 36;
+    img.height = 36;
     img.loading = "lazy";
     img.decoding = "async";
     img.addEventListener("error", () => { img.remove(); });
@@ -174,29 +215,40 @@ function renderRankPills() {
   const host = $("lb-ranks");
   if (!host) return;
   const present = RANK_ORDER.filter((rank) => allRows.some((row) => row.rank === rank));
-  const show = view === "visitors" && present.length > 1;
+  // Show the rank filter whenever at least one named grade can isolate a subset (including one named grade + unranked visitors).
+  const show = view === "visitors" && present.length > 0 && allRows.some((row) => row.rank !== present[0]);
   host.hidden = !show;
   if (!show) return;
 
-  const frag = document.createDocumentFragment();
-  const makePill = (label, value, extraCls = "") => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `lb-pill ${extraCls}`.trim();
-    btn.setAttribute("aria-pressed", String(rankFilter === value));
-    btn.textContent = label;
-    btn.addEventListener("click", () => {
-      rankFilter = rankFilter === value ? "" : value;
-      page = 1;
-      renderAll();
-    });
-    return btn;
-  };
-  frag.append(makePill(tr("All ranks"), ""));
-  for (const rank of present) {
-    frag.append(makePill(rank, rank, gradeClass(rank)));
+  const key = present.join(",");
+  if (key !== renderedRanksKey) {
+    renderedRanksKey = key;
+    const frag = document.createDocumentFragment();
+    const makePill = (label, value, extraCls = "") => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `lb-pill ${extraCls}`.trim();
+      btn.dataset.rank = value;
+      btn.setAttribute("aria-pressed", String(rankFilter === value));
+      btn.textContent = label;
+      btn.addEventListener("click", () => {
+        rankFilter = rankFilter === value ? "" : value;
+        page = 1;
+        renderAll();
+      });
+      return btn;
+    };
+    frag.append(makePill(tr("All ranks"), ""));
+    for (const rank of present) {
+      frag.append(makePill(rank, rank, gradeClass(rank)));
+    }
+    host.replaceChildren(frag);
+  } else {
+    // Keep existing buttons mounted so keyboard focus never drops when toggling a filter with Space/Enter.
+    for (const btn of host.querySelectorAll("button.lb-pill")) {
+      btn.setAttribute("aria-pressed", String(rankFilter === (btn.dataset.rank ?? "")));
+    }
   }
-  host.replaceChildren(frag);
 }
 
 function renderTopVisits() {
@@ -211,10 +263,7 @@ function renderTopVisits() {
       trEl.classList.add("lb-you");
     }
 
-    const posTd = document.createElement("td");
-    posTd.className = "lb-pos";
-    posTd.textContent = idx < 3 ? MEDALS[idx] : `#${idx + 1}`;
-
+    const posTd = makePlaceCell(idx + 1);
     const userTh = makeUserCell(visit.login, visit.rank);
     const rankTd = makeRankCell(visit.rank);
 
@@ -268,10 +317,7 @@ function renderVisitors() {
       }
 
       const displayPlace = sortBy === "total" ? row.place : start + offset + 1;
-      const posTd = document.createElement("td");
-      posTd.className = "lb-pos";
-      posTd.textContent = displayPlace <= 3 ? MEDALS[displayPlace - 1] : `#${displayPlace}`;
-
+      const posTd = makePlaceCell(displayPlace);
       const userTh = makeUserCell(row.login, row.rank);
       const rankTd = makeRankCell(row.rank);
 
@@ -351,9 +397,8 @@ function showEmpty(message, failed = false) {
 async function boot() {
   translate(document.documentElement);
   document.title = tr(document.title);
-  for (const id of ["leaderboard", "lb-podium", "lb-tabs", "lb-ranks"]) {
-    const el = $(id);
-    if (el?.ariaLabel) el.ariaLabel = tr(el.ariaLabel);
+  for (const el of document.querySelectorAll("[aria-label]")) {
+    el.ariaLabel = tr(el.ariaLabel);
   }
   const search = $("lb-search");
   if (search) {
@@ -445,7 +490,7 @@ async function boot() {
     }
 
     if ($("lb-tab-top") && topVisits.length) {
-      $("lb-tab-top").textContent = tr(topVisits.length === 1 ? "🏆 Top 1 visit" : `🏆 Top ${topVisits.length} visits`);
+      $("lb-tab-top").textContent = tr(topVisits.length === 1 ? "Top 1 visit" : `Top ${topVisits.length} visits`);
     }
     $("lb-stat-count").textContent = tr(allRows.length.toLocaleString("en-US"));
     $("lb-stat-top").textContent = allRows[0] ? tr(`+${allRows[0].total_xp_text} XP`) : "–";

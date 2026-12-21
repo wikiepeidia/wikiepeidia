@@ -334,7 +334,9 @@ function show(result, isExample = false) {
   // Keep the activity rate in sync with the fixed label on the pet card during the count-up.
   ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "multiplier", "feed", "play", "code"].map($), ladders });
   ignite($("pet"), petCard, { ladders, delay: 600 });  // once its card has faded in
-  if ($("more-lb")) $("more-lb").href = example ? "leaderboard/" : `leaderboard/?user=${encodeURIComponent(result.login)}`;
+  const lbHref = example ? "leaderboard/" : `leaderboard/?user=${encodeURIComponent(result.login)}`;
+  if ($("more-lb")) $("more-lb").href = lbHref;
+  if ($("nav-lb")) $("nav-lb").href = lbHref;
 }
 
 let latest = 0;
@@ -416,7 +418,7 @@ $("lookup").addEventListener("submit", (event) => {
 $("user").addEventListener("input", showQuota);
 
 translate(document.documentElement);
-$("result").ariaLabel = tr($("result").ariaLabel);
+for (const el of document.querySelectorAll("[aria-label]")) el.ariaLabel = tr(el.ariaLabel);
 addEventListener("storage", ({ key }) => {  // another tab did a lookup
   if (key === "quota") spent = load(local, "quota") ?? {};
 });

@@ -1,7 +1,15 @@
 // Keeps the latest copy of the pages, so they open without internet: the detailed stats only need a saved line.
 // The network goes first, so nobody gets an old page unless it takes over 8 seconds to answer.
 const KEPT = "rank-preview";
-const FILES = ["./", "details.html", "leaderboard/", "style.css", "app.js", "details.js", "i18n.js", "counter.js", "ignition.js", "leaderboard.js", "translations.json"];
+const FILES = [
+  "./", "details.html", "leaderboard/", "style.css", "app.js", "details.js", "i18n.js", "counter.js", "ignition.js", "leaderboard.js", "translations.json",
+  "fonts/archivo-latin.woff2", "fonts/archivo-latin-ext.woff2", "fonts/archivo-vietnamese.woff2",
+  "fonts/be-vietnam-pro-400-latin.woff2", "fonts/be-vietnam-pro-400-latin-ext.woff2", "fonts/be-vietnam-pro-400-vietnamese.woff2",
+  "fonts/be-vietnam-pro-500-latin.woff2", "fonts/be-vietnam-pro-500-latin-ext.woff2", "fonts/be-vietnam-pro-500-vietnamese.woff2",
+  "fonts/be-vietnam-pro-600-latin.woff2", "fonts/be-vietnam-pro-600-latin-ext.woff2", "fonts/be-vietnam-pro-600-vietnamese.woff2",
+  "fonts/be-vietnam-pro-700-latin.woff2", "fonts/be-vietnam-pro-700-latin-ext.woff2", "fonts/be-vietnam-pro-700-vietnamese.woff2",
+  "fonts/jetbrains-mono-latin.woff2", "fonts/jetbrains-mono-latin-ext.woff2", "fonts/jetbrains-mono-vietnamese.woff2",
+];
 
 addEventListener("install", (event) => event.waitUntil(caches.open(KEPT).then((kept) => kept.addAll(FILES))));
 
@@ -15,6 +23,11 @@ addEventListener("fetch", (event) => {
     else if (response.status === 404) await kept.delete(address);  // the page was taken down
   }).catch(() => {}));  // offline, or no room to keep it: the answer itself still counts
   event.respondWith((async () => {
+    // Self-hosted fonts are immutable assets: serve from cache immediately so flaky networks never stall font loading
+    if (address.endsWith(".woff2")) {
+      const cached = await caches.open(KEPT).then((kept) => kept.match(address)).catch(() => {});
+      if (cached) return cached;
+    }
     // A phone with one bar is "online" but may wait forever
     const answer = await Promise.race([online.catch(() => {}), new Promise((late) => { setTimeout(late, 8000); })]);
     return answer ?? await caches.open(KEPT).then((kept) => kept.match(address)).catch(() => {}) ?? online;

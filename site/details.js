@@ -60,6 +60,7 @@ function show(stats) {
 }
 
 translate(document.documentElement);
+for (const box of document.querySelectorAll("[aria-label]")) box.setAttribute("aria-label", tr(box.getAttribute("aria-label")));
 clear();
 navigator.serviceWorker?.register("sw.js").catch(() => {});  // opens this page offline too
 

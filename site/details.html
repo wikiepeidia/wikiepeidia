@@ -4,14 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- A page of its own, so what people paste never meets outside code, and the browser refuses to send it anywhere -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src data:; form-action 'none'; base-uri 'none'">
 <meta name="color-scheme" content="light dark">
 <title>Your detailed stats</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23191815'/><rect x='16' y='16' width='68' height='68' fill='none' stroke='%23f6f3eb' stroke-width='8'/><rect x='34' y='34' width='32' height='32' fill='%23c4281b'/></svg>">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="details.js"></script>
 </head>
 <body>
+<nav class="site-nav" aria-label="Primary">
+  <div class="site-nav-inner">
+    <a class="site-brand" href="./"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" fill="currentColor" opacity=".18"/><rect x="1" y="1" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="4" y="4" width="6" height="6" fill="#c4281b"/></svg><span>README rank</span></a>
+    <div class="site-links">
+      <a href="./">Rank calculator</a>
+      <a href="leaderboard/">Pet leaderboard</a>
+      <a href="details.html" aria-current="page">Your detailed stats</a>
+    </div>
+  </div>
+</nav>
 <main id="details">
   <header class="columns">
     <div>

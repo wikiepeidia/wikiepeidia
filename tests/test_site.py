@@ -233,10 +233,12 @@ class TestBuild(unittest.TestCase):
             shipped = {path.name for path in Path(folder, "py").iterdir()}
             packed = json.loads(Path(folder, "py", "pet-stages.json").read_text(encoding="utf8"))
             script = Path(folder, "app.js").read_text(encoding="utf8")
-            kept = set(json.loads(re.search(r"const FILES = (\[.*?\])", Path(folder, "sw.js").read_text(encoding="utf8"))[1]))
+            kept = set(json.loads(re.search(r"const FILES = (\[.*?\]);", Path(folder, "sw.js").read_text(encoding="utf8"), re.S)[1].replace(",\n]", "\n]")))
             files = {path.name for path in Path(folder).iterdir() if path.is_file()}
             if (Path(folder) / "leaderboard" / "index.html").is_file():
                 files.add("leaderboard/")
+            for font in (Path(folder) / "fonts").glob("*.woff2"):
+                files.add(f"fonts/{font.name}")
         self.assertEqual(set(json.loads(re.search(r"const MODULES = (\[.*?\])", script)[1])), shipped)
         self.assertTrue(shipped.isdisjoint({"wakatime_archive.py", "wakatime_card.py", "pet_lines.py", "pet_archive.py"}))
         self.assertIn("streak-copy.json", shipped)
@@ -324,8 +326,8 @@ class TestTranslations(unittest.TestCase):
     def test_the_whole_leaderboard_page_is_translated(self):
         page = (REPO_ROOT / "site" / "leaderboard" / "index.html").read_text(encoding="utf8")
         part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>", "", page, flags=re.S)
-        skip = {"#", "–", "🍖", "← wikiepeidia.github.io", "🏆 Top 10 visits"}  # Top 10 uses the "🏆 Top {n} visits" template
-        self.assertIn("🏆 Top {n} visits", self.table)
+        skip = {"#", "–", "← wikiepeidia.github.io", "Top 10 visits"}  # Top 10 uses the "Top {n} visits" template
+        self.assertIn("Top {n} visits", self.table)
         for text in filter(None, (" ".join(piece.split()) for piece in re.split(r"<[^>]+>", part))):
             if text in skip:
                 continue
@@ -916,9 +918,12 @@ class TestPage(unittest.TestCase):
     def test_keyboard_only_on_a_phone(self):
         page = self.page
         page.set_viewport_size({"width": 320, "height": 640})
-        page.keyboard.press("Tab")  # the link in the intro
-        page.keyboard.press("Tab")
-        expect(page.get_by_label("GitHub username")).to_be_focused()
+        username = page.get_by_label("GitHub username")
+        for _ in range(6):  # brand + 3 primary nav links + intro link + username input
+            page.keyboard.press("Tab")
+            if username.evaluate("el => el === document.activeElement"):
+                break
+        expect(username).to_be_focused()
         page.keyboard.type("octocat")
         page.keyboard.press("Enter")
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
@@ -1673,7 +1678,8 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#lb-body tr")).to_have_count(50)
         expect(page.locator("#lb-summary")).to_have_text("Showing 1–50 of 120 visitors")
         expect(page.locator("#lb-page")).to_have_text("Page 1 of 3")
-        expect(page.locator("#lb-body tr").first).to_contain_text("🥇")
+        expect(page.locator("#lb-body tr").first).to_contain_text("#01")
+        expect(page.locator("#lb-body tr").first.locator("svg.medal-1")).to_be_visible()
         expect(page.locator("#lb-body tr").first.locator("th.lb-user a")).to_have_class("lb-user-link rank-S")
         expect(page.locator("#lb-body tr").first.locator("th.lb-user a")).to_have_attribute("href", "../?user=visitor-000")
         expect(page.locator("#lb-body tr").first).to_contain_text("+999 Quinmillillion XP")
@@ -1687,11 +1693,17 @@ class TestPage(unittest.TestCase):
         page.locator("#lb-sort").select_option("total")
         expect(page.locator("#lb-podium")).to_be_visible()
 
-        # Rank filter pills narrow rows to S rank and toggle cleanly back to all ranks
-        page.locator("#lb-ranks button.rank-S").click()
+        # Rank filter pills keep keyboard focus when toggled twice with Space (Devin Review regression)
+        s_pill = page.locator("#lb-ranks button.rank-S")
+        s_pill.focus()
+        page.keyboard.press("Space")
+        expect(s_pill).to_be_focused()
+        expect(s_pill).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#lb-body tr")).to_have_count(1)
         expect(page.locator("#lb-body tr").first).to_contain_text("@visitor-000")
-        page.locator("#lb-ranks button.rank-S").click()
+        page.keyboard.press("Space")
+        expect(s_pill).to_be_focused()
+        expect(s_pill).to_have_attribute("aria-pressed", "false")
         expect(page.locator("#lb-body tr")).to_have_count(50)
 
         # Next page & scrolling
@@ -1737,17 +1749,28 @@ class TestPage(unittest.TestCase):
         vi_ctx = self.new_context("vi-VN")
         vi_page = self.open("leaderboard/", context=vi_ctx)
         vi_page.set_viewport_size({"width": 390, "height": 844})
-        expect(vi_page.locator("h1")).to_have_text("🏆 Bảng xếp hạng thú cưng")
+        expect(vi_page.locator("h1")).to_have_text("Bảng xếp hạng thú cưng")
         expect(vi_page.locator("#lb-tab-visitors")).to_have_text("Tất cả khách")
         expect(vi_page.locator("#lb-page")).to_have_text("Trang 1/3")
         self.assertLessEqual(vi_page.evaluate("document.documentElement.scrollWidth"), 390)
+
+        # Single named grade + unranked visitor still shows rank filter so the grade can be isolated (Devin Review regression)
+        one_grade = pet.load_leaderboard()
+        pet.record_leaderboard(one_grade, "ranked-dev", 500, t0, "C")
+        pet.record_leaderboard(one_grade, "unranked-dev", 300, t0 + 60, None)
+        self.github.leaderboard = pet.dump_leaderboard(one_grade, t0 + 120)
+        one_page = self.open("leaderboard/", context=self.new_context("en-US"))
+        expect(one_page.locator("#lb-ranks")).to_be_visible()
+        one_page.locator("#lb-ranks button.rank-C").click()
+        expect(one_page.locator("#lb-body tr")).to_have_count(1)
+        expect(one_page.locator("#lb-body tr").first).to_contain_text("@ranked-dev")
 
         # Error state when pet-leaderboard.json is unavailable
         self.github.leaderboard = None
         err_page = self.open("leaderboard/", context=self.new_context("en-US"))
         expect(err_page.locator("#lb-empty")).to_be_visible()
         expect(err_page.locator("#lb-empty-text")).to_contain_text("Couldn't load the leaderboard")
-        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + err_page.errors, [])
+        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + err_page.errors, [])
 
 
 if __name__ == "__main__":
