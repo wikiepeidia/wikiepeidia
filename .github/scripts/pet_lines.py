@@ -425,12 +425,15 @@ def fetch_action_runs(login, since_iso, until_iso, *, repos=None, api=None, cloc
     if checkpoints is None and not all_ok:
         return None
     if isinstance(checkpoints, dict):
-        # Sparse retry map: clear caught-up repos, preserve oldest failed start for failed repos, drop >7d stale entries.
+        # Sparse retry map: clear caught-up repos, save each failed repo's effective (7d-clamped) start,
+        # and prune only abandoned repos not in this sweep that aged past 7 days.
         for key in succeeded_keys:
             checkpoints.pop(key, None)
         for key, start_iso in failed_starts.items():
-            checkpoints.setdefault(key, start_iso)
+            checkpoints[key] = start_iso
         for key in list(checkpoints):
+            if key in failed_starts:
+                continue
             ts = p.stamp_time(checkpoints[key])
             if not math.isfinite(ts) or end - ts > 7 * p.DAY:
                 checkpoints.pop(key, None)

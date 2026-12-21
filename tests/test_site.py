@@ -130,9 +130,10 @@ class TestPreview(unittest.TestCase):
             with self.subTest(gone=gone):
                 result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
                 self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts",
-                                                        "rank_part", "stats_part", "multiplier", "decay", "lines_bonus", "feed", "play", "code"})  # no rank, no tier
+                                                        "rank_part", "stats_part", "level_bonus", "multiplier", "total_multiplier",
+                                                        "decay", "lines_bonus", "feed", "play", "code"})  # no rank, no tier
                 real = self.preview()
-                for part in ("rank_part", "stats_part", "multiplier"):  # an estimate that's never too high
+                for part in ("rank_part", "stats_part", "multiplier", "total_multiplier"):  # an estimate that's never too high
                     estimate = re.fullmatch(r"at least ×([\d.,]+)", result[part])[1]
                     self.assertLessEqual(float(estimate.replace(",", "")), float(real[part][1:].replace(",", "")), part)
                     self.assertGreaterEqual(float(estimate.replace(",", "")), 1)
@@ -169,7 +170,7 @@ class TestPreview(unittest.TestCase):
         result = self.preview(login="wikiepeidia", pet=json.dumps(state))
         self.assertEqual(result["feed"], "+5 to +15 XP")
         self.assertEqual(result["play"], "+1 to +9 XP")
-        self.assertEqual(result["code"], "+1,000 to +3,000 XP per thousand lines")
+        self.assertEqual(result["code"], "Up to +3,000 XP / 1K lines")
         self.assertTrue(any("Owner visits pay the raw roll only" in note for note in result["notes"]))
 
     @patch("preview.time.time", return_value=PET_NOW)
@@ -572,7 +573,10 @@ class TestPage(unittest.TestCase):
         self.look_up(" @OctoCat ")
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
         expect(page.locator("#grade")).to_have_text(f"Rank {pa.readme_rank(*COUNTS)}, {pa.TIERS[pa.readme_rank(*COUNTS)]}")
-        expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
+        expected_total = pet.total_multiplier_text(pa.rank_score(*COUNTS), COUNTS, pet.level(self.github.xp))
+        expect(page.locator("#level-bonus")).to_have_text(pet.bonus_text(pet.level(self.github.xp)))
+        expect(page.locator("#multiplier")).to_have_text(expected_total)
+        expect(page.locator("#code")).to_contain_text("Up to +")
         for picture in ("#card", "#pet"):
             self.assertTrue(page.locator(picture).evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
         self.assertTrue(page.url.endswith("?user=octocat"))
@@ -610,7 +614,7 @@ class TestPage(unittest.TestCase):
         self.assertEqual(calm.evaluate(moving), 0)
         calm.wait_for_timeout(300)
         self.assertEqual(calm.locator(".dash > div").count(), 0)  # only the cards themselves, no show on top
-        self.assertEqual(calm.evaluate("[...shown]"), [pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS))])
+        self.assertEqual(calm.evaluate("[...shown]"), [pet.total_multiplier_text(pa.rank_score(*COUNTS), COUNTS, pet.level(self.github.xp))])
 
     def test_a_conquerors_numbers_dance_forever(self):
         self.github.search = {"commits": 239426, "prs": 2582, "issues": 4719, "reviews": 4539}
@@ -683,7 +687,8 @@ class TestPage(unittest.TestCase):
         self.assertEqual(len({day for day, _ in headlines}), 1)
         self.assertGreater(len({count for _, count in headlines}), 5)
         self.assertGreater(len({frame["multiplier"] for frame in seen}), 5)
-        expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
+        expected_total = pet.total_multiplier_text(pa.rank_score(*COUNTS), COUNTS, pet.level(self.github.xp))
+        expect(page.locator("#multiplier")).to_have_text(expected_total)
         self.assertEqual(page.locator("#card").evaluate("card => card.style.opacity"), "")
 
         rolled = "import('./ignition.js').then(({ roll }) => [%s])"
@@ -709,7 +714,7 @@ class TestPage(unittest.TestCase):
         stalled_turns = [frame["turn"] for frame in page.evaluate("seen")]
         self.assertGreater(len(stalled_turns), 3)
         self.assertAlmostEqual(stalled_turns[-1], 0, delta=1)
-        expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
+        expect(page.locator("#multiplier")).to_have_text(expected_total)
         self.assertEqual(page.errors, [])
 
     def test_giant_numbers_climb_through_the_names_and_stay_in_the_pet_card(self):
@@ -975,8 +980,10 @@ class TestPage(unittest.TestCase):
                 expect(page.locator("#grade")).to_have_text("Rank B, Emerald")
                 board = pet.board("B", 50.0, COUNTS, self.github.xp, owner_visit=True)
                 self.assertEqual(board["feed"], "+5 to +15 XP")
-                for cell, text in {"multiplier": board["multiplier"], "decay": board["decay"], "lines-bonus": board["lines_bonus"],
-                                   "feed": board["feed"], "play": board["play"],
+                self.assertEqual(board["code"], "Up to +3,000 XP / 1K lines")
+                for cell, text in {"level-bonus": board["level_bonus"], "multiplier": board["total_multiplier"],
+                                   "decay": board["decay"], "lines-bonus": board["lines_bonus"],
+                                   "feed": board["feed"], "play": board["play"], "code": board["code"],
                                    "n-commits": board["counts"][0], "n-followers": board["counts"][5]}.items():
                     expect(page.locator(f"#{cell}")).to_have_text(text)
                 expect(page.locator("#notes")).to_contain_text("Owner visits pay the raw roll only")
@@ -993,7 +1000,7 @@ class TestPage(unittest.TestCase):
         self.github.published = True  # the pet's bot hasn't saved a board yet
         page = self.open()
         expect(page.locator("img#card")).to_be_visible()
-        self.assertEqual([page.locator(cell).text_content() for cell in ("#grade", "#multiplier", "#decay", "#lines-bonus", "#feed", "#n-stars")], ["–"] * 6)
+        self.assertEqual([page.locator(cell).text_content() for cell in ("#grade", "#level-bonus", "#multiplier", "#decay", "#lines-bonus", "#feed", "#code", "#n-stars")], ["–"] * 8)
         self.assertEqual(page.errors, [])
 
     def test_failed_lookup_goes_back_to_the_owners_board(self):

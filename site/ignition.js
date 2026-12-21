@@ -6,8 +6,8 @@ import { lang } from "./i18n.js";
 
 const LENGTH = 1800;
 const DANCE = 2400, ROOM = 236;  // one round of the endless dance, and how wide its lines may get before they hit the dial
-// A count and maybe its name. A date that comes first (Chinese) is not a count
-const NUMBER = /(\d(?:[\d.,\u00a0\u202f]*\d)?)(?![\d年月日])(?: ([A-Z][a-z]+llion))?/;
+// A count and maybe its name. A date that comes first (Chinese) or a "1K" unit label is not a count
+const NUMBER = /(\d(?:[\d.,\u00a0\u202f]*\d)?)(?!K\b|[\d年月日])(?: ([A-Z][a-z]+llion))?/;
 const NUMBERS = new RegExp(NUMBER, "g");
 
 // Every digit keeps its place ("0,413" on the way to "2,752"), so this works in every language and nothing shifts
@@ -118,8 +118,8 @@ export function ignite(image, svg, { cells = [], ladders, giants = [], delay = 0
     const needleDone = !sweepAnim || sweepAnim.playState === "finished" || now - start >= LENGTH + 1500;
     if (t === 1 && needleDone) {
       if (giants.length) return party(now);
-      if (settled || !sweepAnim) return end();
-      settled = true;  // let one final painted frame land at 0 deg before removing the overlay
+      if (settled) return end();
+      settled = true;  // let one final painted frame land at t === 1 before removing the overlay
     }
     frame = requestAnimationFrame(draw);
   };

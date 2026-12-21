@@ -2716,6 +2716,37 @@ class TestLuckyCritsAndActionPassives(unittest.TestCase):
             budget=10.0,
             checkpoints=cp_budget,
         ))
+        # Devin Review regression: a repo failing past its 7-day checkpoint keeps its 7d-clamped retry window
+        # instead of getting dropped by cleanup, so recovery still pays eligible runs inside the last 7 days!
+        dec14_noon = "2026-12-14T12:00:00Z"
+        dec21_18 = "2026-12-21T18:00:00Z"
+        dec22_00 = "2026-12-22T00:00:00Z"
+        other_key = pet._cache_hash("wikiepeidia:actions:wikiepeidia/other-repo")
+        aged_cp = {other_key: dec14_noon}
+        aged_responses = {
+            "repos/wikiepeidia/wikiepeidia/actions/runs?status=completed&per_page=100&page=1": {"workflow_runs": []},
+            "repos/wikiepeidia/other-repo/actions/runs?status=completed&per_page=100&page=1": {
+                "workflow_runs": [
+                    {"id": 99, "path": ".github/workflows/ci.yml", "conclusion": "success", "updated_at": "2026-12-20T15:00:00Z"},
+                ]
+            },
+        }
+        r_fail = pet.fetch_action_runs(
+            "wikiepeidia", dec21_18, dec21_18,
+            repos=["wikiepeidia/other-repo"],
+            api=lambda path: (_ for _ in ()).throw(RuntimeError("502")) if "other-repo" in path else aged_responses[path],
+            checkpoints=aged_cp,
+        )
+        self.assertEqual(r_fail, 0)
+        self.assertEqual(aged_cp.get(other_key), "2026-12-14T18:00:00Z")  # clamped to 7d, NOT deleted!
+        r_rec = pet.fetch_action_runs(
+            "wikiepeidia", dec21_18, dec22_00,
+            repos=["wikiepeidia/other-repo"],
+            api=lambda path: aged_responses[path],
+            checkpoints=aged_cp,
+        )
+        self.assertEqual(r_rec, 1)  # recovers Dec 20 run #99 cleanly!
+        self.assertEqual(aged_cp, {})
         # Zero-width window returns 0 without API calls
         self.assertEqual(pet.fetch_action_runs("wikiepeidia", until, since, repos=[], api=lambda path: 1 / 0), 0)
 

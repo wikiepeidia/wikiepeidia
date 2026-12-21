@@ -97,7 +97,9 @@ def preview(raw):
         # More of anything never lowers the rank or the multiplier, so with 0 for the missing ones they can't be too high
         known = pet.clean(counts)
         least = pet.board(pa.readme_rank(*known), pa.rank_score(*known), known, state["xp"], decay_pct, lines)
-        board = {part: f"at least {least[part]}" for part in ("rank_part", "stats_part", "multiplier", "feed", "play", "code")}
+        board = {part: f"at least {least[part]}" for part in ("rank_part", "stats_part", "multiplier", "total_multiplier", "feed", "play")}
+        board["code"] = least["code"]
+        board["level_bonus"] = least["level_bonus"]
         board["decay"] = least["decay"]
         board["lines_bonus"] = least["lines_bonus"]
         board["counts"] = [None if count is None else f"{count:,}" for count in counts]

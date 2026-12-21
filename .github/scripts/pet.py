@@ -652,24 +652,47 @@ def gain(base, mult, lv, decay_pct=0, lines=None):
                // (BONUS_ONE * decay_den * LINES_ONE))
 
 
+def total_multiplier_text(score, counts, lv, decay_pct=0, lines=None):
+    """Combined effective multiplier across Rank × Contributions × Level bonus × Pet decay/boost × Code lines."""
+    decay_num, decay_den = decay_multiplier_pair(decay_pct)
+    if decay_num == 0:
+        return "×0.0"
+    mult = multiplier(score, counts)
+    total_num = int(mult * 1000) * level_bonus(lv) * decay_num * lines_bonus_num(lines)
+    total_den = 1000 * BONUS_ONE * decay_den * LINES_ONE
+    tenths = (total_num * 10 + total_den // 2) // total_den
+    if tenths < 10_000:
+        return f"×{tenths // 10}.{tenths % 10}"
+    whole = (total_num + total_den // 2) // total_den
+    return f"×{number(max(1000, whole))}"
+
+
 def board(rank, score, counts, xp, decay_pct=0, lines=None, *, owner_visit=False):
-    """What the rank page lists next to the cards, as text: for anyone it looks up, and for the owner from pet.json,
-    so the page opens filled in without spending one of the visitor's lookups."""
+    """What the rank page lists in the Multipliers + XP-per-visit tables: for anyone it looks up, and for the owner
+    from pet.json, so the page opens filled in without spending one of the visitor's lookups."""
     mult, lv, decay_pct, clean_lines = multiplier(score, counts), level(xp), _clean_decay(decay_pct), _clean_lines(lines)
     if owner_visit:
         dormant = decay_pct == DECAY_MAX
         pays = {action: "+0 to +0 XP" if dormant else " to ".join(f"+{number(base)}" for base in rolls) + " XP"
                 for action, rolls in VISIT_ROLL.items()}
-        pays["code"] = ("+0 to +0 XP per thousand lines" if dormant
-                        else " to ".join(f"+{number(1000 * n)}" for n in CODE_ROLL) + " XP per thousand lines")
+        pays["code"] = (f"Up to +{number(0 if dormant else 1000 * CODE_ROLL[1])} XP / 1K lines")
     else:
         pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct, clean_lines))}" for base in rolls) + " XP"
                 for action, rolls in VISIT_ROLL.items()}
-        pays["code"] = " to ".join(f"+{number(gain(1000 * n, mult, lv, decay_pct, clean_lines))}" for n in CODE_ROLL) + " XP per thousand lines"
-    return {"rank": rank, "tier": pa.tier(rank, counts), "multiplier": times(mult), "rank_part": times(rank_multiplier(score)),
-            "stats_part": times(stats_multiplier(counts)), "decay": decay_text(decay_pct),
-            "lines_bonus": lines_bonus_text(clean_lines),
-            "counts": [f"{count:,}" for count in counts], **pays}
+        pays["code"] = f"Up to +{number(gain(1000 * CODE_ROLL[1], mult, lv, decay_pct, clean_lines))} XP / 1K lines"
+    return {
+        "rank": rank,
+        "tier": pa.tier(rank, counts),
+        "multiplier": times(mult),
+        "total_multiplier": total_multiplier_text(score, counts, lv, decay_pct, clean_lines),
+        "rank_part": times(rank_multiplier(score)),
+        "stats_part": times(stats_multiplier(counts)),
+        "level_bonus": bonus_text(lv),
+        "decay": decay_text(decay_pct),
+        "lines_bonus": lines_bonus_text(clean_lines),
+        "counts": [f"{count:,}" for count in counts],
+        **pays,
+    }
 
 
 def cooldowns(state, now):
