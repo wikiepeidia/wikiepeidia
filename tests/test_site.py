@@ -1772,6 +1772,76 @@ class TestPage(unittest.TestCase):
         expect(err_page.locator("#lb-empty-text")).to_contain_text("Couldn't load the leaderboard")
         self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + err_page.errors, [])
 
+    def test_mobile_ui_stress_across_widths_locales_and_routes(self):
+        self.github.published = "all"
+        t0 = pet.stamp_time("2026-12-20T18:30:00Z")
+        board = pet.load_leaderboard()
+        pet.record_leaderboard(board, "the-longest-possible-github-username-39", 999 * 10**15_003, t0, "S")
+        pet.record_leaderboard(board, "super-long-name-with-hyphens-and-999999", 999 * 10**303, t0 - 86400, "A+")
+        pet.record_leaderboard(board, "octocat", 420_000, t0 - 172800, "B+")
+        top_visits = [
+            ["the-longest-possible-github-username-39", "code", t0, "S", 999 * 10**15_003, "🍝"],
+            ["octocat", "play", t0 - 172800, "B+", 420_000, "🎾"],
+        ]
+        self.github.leaderboard = pet.dump_leaderboard(board, t0, top_visits=top_visits)
+        audit = """(width) => {
+            const issues = [];
+            if (document.documentElement.scrollWidth > width) issues.push(`overflow:${document.documentElement.scrollWidth}>${width}`);
+            const links = [...document.querySelectorAll(".site-links a")];
+            if (links.length !== 3) issues.push(`nav-links:${links.length}`);
+            if (new Set(links.map(a => Math.round(a.getBoundingClientRect().top))).size > 1) issues.push("nav-wrapped");
+            for (const a of links) {
+                if (a.scrollWidth > a.clientWidth + 2) issues.push(`nav-clip:${a.textContent.trim()}`);
+            }
+            const scroll = document.querySelector("#lb-scroll");
+            if (scroll && !scroll.hidden) {
+                const sr = scroll.getBoundingClientRect();
+                const row = scroll.querySelector("tbody tr");
+                if (row) {
+                    for (const cls of ["td.lb-pos", "th.lb-user", "td.lb-rank", "td.lb-xp"]) {
+                        const cell = row.querySelector(cls);
+                        if (cell && cell.getBoundingClientRect().left >= sr.right - 20) issues.push(`hidden-col:${cls}`);
+                    }
+                }
+                const search = document.querySelector("#lb-search");
+                const tabs = document.querySelector("#lb-tabs");
+                if (search && search.offsetParent !== null && tabs && Math.abs(search.getBoundingClientRect().left - tabs.getBoundingClientRect().left) > 2) {
+                    issues.push("search-not-flush-left");
+                }
+            }
+            const ctaRow = document.querySelector("#pet-dash + .row");
+            if (ctaRow && ctaRow.offsetParent !== null && width < 560) {
+                const widths = [...ctaRow.querySelectorAll("a.button")].map(b => Math.round(b.getBoundingClientRect().width));
+                if (Math.max(...widths) - Math.min(...widths) > 2) issues.push(`uneven-cta:${widths}`);
+            }
+            return issues;
+        }"""
+        for width, scheme, locale in ((320, "light", "vi-VN"), (320, "dark", "fr-FR"), (390, "light", "en-US"), (390, "dark", "en-US")):
+            with self.subTest(width=width, scheme=scheme, locale=locale):
+                ctx = self.new_context(locale)
+                page = self.open(context=ctx)
+                page.emulate_media(color_scheme=scheme)
+                page.set_viewport_size({"width": width, "height": 844})
+                expect(page.locator("#result")).to_be_visible()
+                # Light-mode top nav uses light warm-paper background, never dark ink
+                nav_bg = page.locator(".site-nav").evaluate("el => getComputedStyle(el).backgroundColor")
+                if scheme == "light":
+                    self.assertEqual(nav_bg, "rgb(255, 253, 248)")
+                else:
+                    self.assertEqual(nav_bg, "rgb(10, 12, 16)")
+                self.assertEqual(page.evaluate(audit, width), [])
+                page.goto(self.url + "leaderboard/?user=octocat")
+                expect(page.locator("#lb-body tr.lb-you")).to_be_visible()
+                self.assertEqual(page.evaluate(audit, width), [])
+                page.locator("#lb-tab-top").click()
+                expect(page.locator("#lb-body tr")).to_have_count(2)
+                self.assertEqual(page.evaluate(audit, width), [])
+                page.goto(self.url + "details.html")
+                self.paste(MORE, page)
+                expect(page.locator("#more-result")).not_to_have_class("empty")
+                self.assertEqual(page.evaluate(audit, width), [])
+                self.assertEqual(page.errors, [])
+
 
 if __name__ == "__main__":
     unittest.main()

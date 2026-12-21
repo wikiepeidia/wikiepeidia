@@ -65,9 +65,11 @@
   --field: light-dark(#191815, #4b5060);
   --text: light-dark(#191815, #f1ede3);
   --muted: light-dark(#544f46, #a6a298);
-  --nav-bg: light-dark(#191815, #0a0c10);
-  --nav-text: #f1ede3;
-  --nav-muted: #c9c3b6;
+  --nav-bg: light-dark(#fffdf8, #0a0c10);
+  --nav-text: light-dark(#191815, #f1ede3);
+  --nav-muted: light-dark(#544f46, #c9c3b6);
+  --nav-hover: light-dark(#ece6d7, rgba(255, 255, 255, .08));
+  --nav-sep: light-dark(#cfc8b6, rgba(255, 255, 255, .12));
   --accent: light-dark(#c4281b, #c92d20);
   --accent-hover: light-dark(#a11f14, #b32418);
   --link: light-dark(#124999, #7cb4ff);
@@ -88,17 +90,18 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var
   -webkit-font-smoothing: antialiased }
 
 /* Unified top navigation bar uniting Rank Calculator, Pet Leaderboard, and Detailed Stats */
-.site-nav { background: var(--nav-bg); color: var(--nav-text); border-bottom: 3px solid var(--accent) }
+.site-nav { background: var(--nav-bg); color: var(--nav-text); border-bottom: 2px solid var(--rule) }
 .site-nav-inner { max-width: 1232px; margin: 0 auto; padding: 0; display: flex; flex-direction: column; align-items: stretch }
-.site-brand { display: inline-flex; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 1px solid rgba(255, 255, 255, .12);
+.site-brand { display: inline-flex; align-items: center; gap: 9px; padding: 11px 16px; border-bottom: 1px solid var(--nav-sep);
   color: var(--nav-text); text-decoration: none; font: 800 13.5px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase }
 .site-brand svg { flex: 0 0 auto }
 .site-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100% }
 .site-links a { display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px 6px; color: var(--nav-muted);
-  text-decoration: none; font: 700 11px/1.2 var(--font-display); letter-spacing: .03em; text-transform: uppercase }
-.site-links a + a { border-left: 1px solid rgba(255, 255, 255, .1) }
-.site-links a:hover { color: #fff; background: rgba(255, 255, 255, .07) }
+  text-decoration: none; font: 700 11px/1.2 var(--font-display); letter-spacing: .03em; text-transform: uppercase; overflow-wrap: break-word }
+.site-links a + a { border-left: 1px solid var(--nav-sep) }
+.site-links a:hover { color: var(--nav-text); background: var(--nav-hover) }
 .site-links a[aria-current="page"] { color: #fff; background: var(--accent) }
+.site-links a[aria-current="page"]:hover { color: #fff; background: var(--accent-hover) }
 
 main { max-width: 688px; margin: 0 auto; padding: 28px 16px 48px }
 h1 { margin: 0 0 8px; font: 800 32px/1.08 var(--font-display); letter-spacing: -.025em; text-wrap: balance }
@@ -138,7 +141,7 @@ button:disabled { opacity: .45; cursor: not-allowed }
 #paws svg { display: block }
 
 /* Mechanical odometer with vermilion last drum */
-#uses { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; font-size: 13.5px; color: var(--muted) }
+#uses { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 16px 0 0; font-size: 13.5px; color: var(--muted) }
 .odo { display: flex; overflow: hidden; border: 1.5px solid var(--rule); border-radius: 2px; color: var(--text);
   background: var(--paper); font: 700 14px/24px var(--font-mono) }
 .odo > span { height: 24px; padding: 0 5px; overflow: hidden }
@@ -158,7 +161,7 @@ tr:first-child > * { border-top: 1.5px solid var(--rule) }
 .treat { display: inline-flex; align-items: center; flex: 0 0 auto }
 .dash { display: grid; max-width: 480px }
 #pet-dash { max-width: 640px; margin-bottom: 20px }
-#pet-dash + .row { gap: 8px }
+#pet-dash + .row { display: grid; grid-template-columns: 1fr; gap: 8px }
 #pet-dash + .row .button { padding: 8px 13px; font-size: 13.5px; gap: 6px }
 .dash > * { grid-area: 1 / 1 }
 #notes { margin: 14px 0 0; padding-left: 20px; color: var(--muted); font-size: 13.5px }
@@ -207,9 +210,9 @@ dl.lb-stats dd.lb-xp { color: var(--xp) }
 
 .lb-toolbar { display: grid; gap: 12px; padding: 16px 0 14px; border-bottom: 1.5px solid var(--rule); margin-bottom: 12px }
 .lb-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px }
-.lb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 260px; justify-content: flex-end }
-.lb-controls input { flex: 1 1 180px; max-width: 260px; min-height: 38px; padding: 0 12px; font-size: 14px }
-.lb-sort { appearance: none; min-height: 38px; padding: 0 32px 0 11px; font: 600 13.5px/1 var(--font-body); color: var(--text);
+.lb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 100%; justify-content: flex-start }
+.lb-controls input { flex: 1 1 150px; max-width: none; min-height: 38px; padding: 0 12px; font-size: 14px }
+.lb-sort { appearance: none; flex: 1 1 130px; min-height: 38px; padding: 0 32px 0 11px; font: 600 13.5px/1 var(--font-body); color: var(--text);
   background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23544f46' stroke-width='1.75' stroke-linecap='square'%3E%3Cpath d='M2.5 4.25 6 7.75l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 10px center;
   border: 1.5px solid var(--field); border-radius: 2px; cursor: pointer }
 @media (prefers-color-scheme: dark) {
@@ -318,16 +321,29 @@ textarea { display: block; width: 100%; margin: 0 0 12px; padding: 10px 14px; re
 footer { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 40px; border-top: 2px solid var(--rule); padding-top: 4px }
 footer a { padding: 12px 0 }
 
-@media (min-width: 560px) { dl { grid-template-columns: repeat(3, 1fr) } }
+@media (max-width: 369px) {
+  .lb-table th, .lb-table td { padding: 8px 5px }
+  .lb-table th:first-child, .lb-table td:first-child { padding-left: 8px }
+  .lb-table th:last-child, .lb-table td:last-child { padding-right: 8px }
+  .lb-table tbody td { padding-left: 5px }
+  .lb-table tbody th.lb-user a { max-width: 5.2rem }
+}
+@media (min-width: 560px) {
+  dl { grid-template-columns: repeat(3, 1fr) }
+  #pet-dash + .row { display: flex; flex-wrap: wrap }
+}
 @media (min-width: 640px) {
-  .site-nav-inner { flex-direction: row; align-items: center; justify-content: space-between; padding: 0 24px; min-height: 52px; gap: 8px 20px }
+  .site-nav-inner { flex-direction: row; align-items: center; justify-content: space-between; padding: 0 24px; min-height: 54px; gap: 8px 20px }
   .site-brand { padding: 12px 0; border-bottom: 0; font-size: 14px }
-  .site-links { display: flex; width: auto; align-items: stretch; gap: 2px }
-  .site-links a { padding: 10px 12px; font-size: 12px; line-height: 1; letter-spacing: .04em }
+  .site-links { display: flex; width: auto; align-items: center; gap: 4px }
+  .site-links a { padding: 9px 13px; border-radius: 2px; font-size: 12px; line-height: 1; letter-spacing: .04em }
   .site-links a + a { border-left: 0 }
 }
 @media (min-width: 720px) {
   main { padding: 36px 24px 48px }
+  .lb-controls { flex: 1 1 260px; justify-content: flex-end }
+  .lb-controls input { flex: 1 1 180px; max-width: 260px }
+  .lb-sort { flex: 0 0 auto }
   dl.lb-stats { width: auto; grid-template-columns: repeat(3, minmax(0, auto)) }
   dl.lb-stats div:nth-child(2) { grid-column: auto; order: 0 }
   .lb-podium { grid-template-columns: repeat(3, minmax(0, 1fr)) }

@@ -101,16 +101,16 @@ components:
     padding: "0 14px"
     height: "44px"
   nav-bar:
-    backgroundColor: "{colors.ink-black}"
-    textColor: "{colors.chalk-white}"
+    backgroundColor: "{colors.warm-paper}"
+    textColor: "{colors.ink-black}"
     typography: "{typography.label}"
     rounded: "{rounded.none}"
-    height: "52px"
+    height: "54px"
   nav-active:
     backgroundColor: "{colors.vermilion-stamp}"
     textColor: "#ffffff"
-    rounded: "{rounded.none}"
-    padding: "10px 12px"
+    rounded: "{rounded.hairline}"
+    padding: "9px 13px"
   ledger-row:
     backgroundColor: "{colors.warm-paper}"
     textColor: "{colors.ink-black}"
@@ -141,7 +141,7 @@ Density is deliberate and functional. Every route is an Operate surface: visitor
 A restrained archival-print palette built on warm stone paper and deep inkwell neutrals, punctuated by signal vermilion for controls, emerald ink for XP totals, and the nine README rank colors for player identity.
 
 ### Primary
-- **Vermilion Stamp** (`vermilion-stamp` in light mode, `vermilion-dark` in dark mode): Reserved exclusively for primary submit buttons, the active navigation tab fill, the 3px masthead underline, input carets, `:focus-visible` rings, `::selection`, and the last rotating drum of the lookup odometer. Pressed/hover states deepen to `vermilion-stamp-hover` (light) and `vermilion-dark-hover` (dark), keeping `#ffffff` button text above 6.6:1 contrast in both themes.
+- **Vermilion Stamp** (`vermilion-stamp` in light mode, `vermilion-dark` in dark mode): Reserved exclusively for primary submit buttons, the active navigation tab fill, the gauge logo needle, input carets, `:focus-visible` rings, `::selection`, and the last rotating drum of the lookup odometer. Pressed/hover states deepen to `vermilion-stamp-hover` (light) and `vermilion-dark-hover` (dark), keeping `#ffffff` button text above 6.6:1 contrast in both themes.
 
 ### Secondary
 - **Emerald XP** (`emerald-xp` in light mode, `emerald-xp-dark` in dark mode): Dedicated semantic accent for XP payouts, total multipliers, and Top XP readouts so rewards read distinctly from actions without competing with vermilion.
@@ -151,7 +151,7 @@ A restrained archival-print palette built on warm stone paper and deep inkwell n
 ### Neutral
 - **Ground & Surfaces:** Light mode stacks `stone-ground` (page canvas), `warm-paper` (inputs, ledger table, podium), and `press-panel` (sticky table header, first-place honor strip, hover band). Dark mode mirrors this polarity with `inkwell-ground`, `inkwell-paper`, and `inkwell-panel`.
 - **Ink & Rules:** Primary copy uses `ink-black` (light) and `chalk-white` (dark); secondary metadata, table headers, and `::placeholder` text use `warm-slate` (light) and `chalk-muted` (dark) at `opacity: 1` (>= 6.9:1 on paper). Structural dividers use `ink-black`/`inkwell-rule`; interior row lines use `parchment-line`/`inkwell-line`.
-- **Navigation Masthead & Highlights:** The top bar stays anchored in dark ink (`ink-black` light / `nav-obsidian` dark) with `chalk-white` type. Self-lookup rows highlight in `highlight-you-light` / `highlight-you-dark`; errors use `error-light` / `error-dark`.
+- **Navigation Masthead & Highlights:** The top bar follows theme polarity cleanly — `warm-paper` with `ink-black` / `warm-slate` type in light mode, and `nav-obsidian` with `chalk-white` / `chalk-muted` type in dark mode — anchored by a `2px` structural rule. Self-lookup rows highlight in `highlight-you-light` / `highlight-you-dark`; errors use `error-light` / `error-dark`.
 
 ### Named Rules
 **The Rationed Vermilion Rule.** Vermilion belongs only to interactive controls, the active nav tab, focus rings, selection, and the odometer's last drum. Never tint headings, table chrome, or decorative backgrounds vermilion.
@@ -185,7 +185,7 @@ A single centered column (`max-width: 688px` on phones and tablets; `1232px` at 
 
 - **Card-Native Two-Column Split (`>= 1000px`):** The primary calculator grid uses `grid-template-columns: minmax(0, 480fr) minmax(0, 640fr)` with a `48px` gap so the 480px README rank card and 640px pet card sit side-by-side at exact 1:1 native pixel size at 1440px.
 - **Responsive Breakpoints:** `560px` switches the counted-stats definition list from 2 columns to 3; `640px` promotes the mobile 2-row masthead into a single horizontal top bar; `720px` expands leaderboard summary stats to 3 inline columns, turns the honor strip into a 3-column ruled band, and widens ledger cell padding; `1000px` unlocks the 1232px two-column workspace and 6-column counted-stats strip; `1280px` expands `details.html` AI verification buttons to 4 across.
-- **Mobile Ledger Priority (`< 720px`):** Compact table padding (`9px 7px`), auto position column width, `6.4rem` truncated handles, and left-aligned mobile `TOTAL XP` cells keep `#`, `VISITOR`, `RANK`, and `TOTAL XP` simultaneously readable on 390px screens while secondary columns scroll horizontally with subtle edge-shadow cues (restoring right-aligned `TOTAL XP` at `>= 720px`).
+- **Mobile Ledger Priority (`< 720px`):** Compact table padding (`9px 7px`, tightened to `8px 5px` below `370px`), auto position column width, `6.4rem` truncated handles (`5.2rem` below `370px`), full-width edge-aligned search/sort controls, and left-aligned mobile `TOTAL XP` cells keep `#`, `VISITOR`, `RANK`, and `TOTAL XP` simultaneously readable on 320px–390px screens while secondary columns scroll horizontally with subtle edge-shadow cues (restoring right-aligned `TOTAL XP` at `>= 720px`).
 
 ## Elevation & Depth
 
@@ -209,7 +209,7 @@ Every component feels stamped, crisp, and immediate — minimal transitions (`0.
 ### Buttons
 - **Shape:** Tight utilitarian corners (`2px` radius), `44px` minimum tap height, `Archivo` 700 (`14px`, `0.02em` tracking).
 - **Primary:** Solid vermilion fill (`vermilion-stamp` / `vermilion-dark`) with `#ffffff` text and matching `1.5px` border; deepens on hover to `vermilion-stamp-hover` / `vermilion-dark-hover`; `opacity: 0.45` when disabled.
-- **Quiet / Secondary:** `paper` background, `text` ink, `1.5px solid` structural rule; shifts to `panel` background on hover. Below the 640px pet card, all three pet CTAs use compact padding (`8px 13px`, `13.5px` text) so they sit cleanly on one line at desktop width.
+- **Quiet / Secondary:** `paper` background, `text` ink, `1.5px solid` structural rule; shifts to `panel` background on hover. Below the 640px pet card, all three pet CTAs stack as crisp full-width tap bars below `560px` and sit cleanly on one compact horizontal row (`8px 13px`, `13.5px` text) at `>= 560px`.
 
 ### Chips & Segmented Controls
 - **Segmented View Tabs (`.lb-tabs`):** Zero-radius `1.5px` ruled frame split by vertical `1.5px` dividers; active tab inverts to solid ink background (`--text`) with ground text (`--bg`).
@@ -224,8 +224,8 @@ Every component feels stamped, crisp, and immediate — minimal transitions (`0.
 - **Select Controls (`.lb-sort`):** Native chrome stripped (`appearance: none`) with `32px` right padding and a custom stroke-matched SVG chevron tuned for both light and dark schemes.
 
 ### Navigation
-- **Desktop (`>= 640px`):** Full-width dark-ink masthead (`52px` min-height) capped by a `3px` vermilion bottom rule; geometric SVG brand mark on the left, uppercase `Archivo` links on the right, active route stamped in solid vermilion.
-- **Mobile (`< 640px`):** Clean two-tier masthead — full-width brand strip separated by a `1px` hairline above a flush 3-column equal-width grid (`repeat(3, minmax(0, 1fr))`) so all three routes sit on one row directly along the vermilion bottom rule with zero ragged wrapping.
+- **Desktop (`>= 640px`):** Full-width theme-matched masthead (`54px` min-height, `warm-paper` in light mode / `nav-obsidian` in dark mode) anchored by a `2px` structural bottom rule; Lucide `gauge` SVG brand mark (with vermilion needle) on the left, uppercase `Archivo` links on the right, active route stamped in solid vermilion (`2px` radius).
+- **Mobile (`< 640px`):** Clean two-tier masthead — full-width brand strip separated by a `1px` hairline above a flush 3-column equal-width grid (`repeat(3, minmax(0, 1fr))`) so all three routes sit on one row directly along the bottom rule with zero ragged wrapping.
 
 ### Mechanical Odometer (`#uses`)
 - **Style:** `1.5px` ruled `JetBrains Mono` counter strip divided into individual digit drums; the final drum is stamped white-on-vermilion and smoothly rolls digits via CSS transform when reduced motion is not requested.
