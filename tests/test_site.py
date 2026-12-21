@@ -151,6 +151,52 @@ class TestPreview(unittest.TestCase):
                     "GitHub didn't answer for the counts shown as –, so the rank can't be calculated. Try again in a minute.",
                     "The XP only counts the known stats, so it's the least you'd give. The pet is shown as it is now, not fed."])
 
+    @patch("preview.time.time", return_value=PET_NOW)
+    def test_partial_preview_lower_bounds_never_round_upward(self, _clock):
+        today_day = pet.utc_day(PET_NOW)
+        # Level 4,141 with 6.79M pet code lines, neutral decay, and zero known counts:
+        # exact minimum code roll is ~1,157,520 XP, which must display as 1.1 Million, never rounded up to 1.2 Million.
+        high_pet = json.loads(json.dumps(pet.NEW_PET)) | {
+            "xp": 10 * 4141 * 4141,
+            "decay": 0,
+            "active_day": today_day,
+            "lines": [4_648_361, 2_138_018],
+        }
+        result = self.preview(counts=[None] * 6, pet=json.dumps(high_pet))
+        known = [0] * 6
+        known_mult = pet.multiplier(pa.rank_score(*known), known)
+        lv = pet.level(high_pet["xp"])
+        exact_code_min = pet.gain(1000 * pet.CODE_ROLL[0], known_mult, lv, 0, high_pet["lines"])
+        self.assertGreater(exact_code_min, 1_150_000)
+        self.assertLess(exact_code_min, 1_200_000)
+        self.assertEqual(result["code"], "at least +1.1 Million XP / 1K lines")
+
+        names = {"": 1, "Million": 10**6, "Billion": 10**9, "Trillion": 10**12}
+
+        def parse_amounts(text):
+            return [float(n.replace(",", "")) * names[unit] for n, unit in re.findall(r"\+([\d.,]+) ?(\w*illion)?", text)]
+
+        self.assertLessEqual(parse_amounts(result["code"])[0], exact_code_min)
+        for action, rolls in pet.VISIT_ROLL.items():
+            displayed = parse_amounts(result[action])
+            exact = [pet.gain(base, known_mult, lv, 0, high_pet["lines"]) for base in rolls]
+            self.assertEqual(len(displayed), len(exact))
+            for shown, real in zip(displayed, exact):
+                self.assertLessEqual(shown, real, (action, result[action], exact))
+
+        # Check rounding-cliff boundaries directly (including right below 1 Billion and 1 Trillion)
+        for raw, expected in (
+            (0, "0"),
+            (999_999, "999,999"),
+            (1_000_000, "1 Million"),
+            (1_157_520, "1.1 Million"),
+            (1_199_999, "1.1 Million"),
+            (999_999_999, "999.9 Million"),
+            (1_999_999_999, "1.9 Billion"),
+            (999_999_999_999, "999.9 Billion"),
+        ):
+            self.assertEqual(preview._floor_xp(raw), expected)
+
     def test_commits_are_only_worked_out_when_the_rest_is_known(self):
         refused = {"commits_refused": True, "pet": json.dumps(pet.NEW_PET)}
         result = self.preview(counts=[None, *COUNTS[1:]], **refused)

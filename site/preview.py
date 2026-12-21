@@ -38,6 +38,17 @@ def giants():
     return sorted(name for name in names if len(name) <= 60)
 
 
+def _floor_xp(value):
+    """Format a non-negative integer XP lower bound with pet.number's scale, never rounding upward."""
+    value = max(0, int(value))
+    if value < 1_000_000:
+        return pet.number(value)
+    exp = infinite_number._int_log10(value)
+    unit_exp = exp - 1 if exp > infinite_number.MAX_NAMED_EXPONENT else (exp // 3) * 3 - 1
+    unit = 10 ** unit_exp
+    return pet.number((value // unit) * unit)
+
+
 def preview(raw):
     data = json.loads(raw)
     login, notes = data["login"], []
@@ -97,10 +108,16 @@ def preview(raw):
         # More of anything never lowers the rank or the multiplier, so with 0 for the missing ones they can't be too high
         known = pet.clean(counts)
         known_score = pa.rank_score(*known)
+        known_mult = pet.multiplier(known_score, known)
+        lv = pet.level(state["xp"])
         least = pet.board(pa.readme_rank(*known), known_score, known, state["xp"], decay_pct, lines)
-        board = {part: f"at least {least[part]}" for part in ("rank_part", "stats_part", "multiplier", "total_multiplier", "feed", "play")}
-        code_min = pet.gain(1000 * pet.CODE_ROLL[0], pet.multiplier(known_score, known), pet.level(state["xp"]), decay_pct, lines)
-        board["code"] = f"at least +{pet.number(code_min)} XP / 1K lines"
+        board = {part: f"at least {least[part]}" for part in ("rank_part", "stats_part", "multiplier", "total_multiplier")}
+        for action, rolls in pet.VISIT_ROLL.items():
+            board[action] = "at least " + " to ".join(
+                f"+{_floor_xp(pet.gain(base, known_mult, lv, decay_pct, lines))}" for base in rolls
+            ) + " XP"
+        code_min = pet.gain(1000 * pet.CODE_ROLL[0], known_mult, lv, decay_pct, lines)
+        board["code"] = f"at least +{_floor_xp(code_min)} XP / 1K lines"
         board["level_bonus"] = least["level_bonus"]
         board["decay"] = least["decay"]
         board["lines_bonus"] = least["lines_bonus"]
