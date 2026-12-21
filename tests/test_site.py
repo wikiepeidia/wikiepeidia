@@ -94,8 +94,15 @@ class TestPreview(unittest.TestCase):
         low, high = (int(re.sub(r"\D", "", part)) for part in result["feed"].split(" to "))
         for _ in range(50):
             fed = json.loads(json.dumps(state))
-            pet.apply(fed, "octocat", "feed", time.time(), (pa.readme_rank(*COUNTS), score, COUNTS, "full"))
+            pet.apply(fed, "octocat", "feed", time.time(), (pa.readme_rank(*COUNTS), score, COUNTS, "full"), crit=False)
             self.assertTrue(low <= fed["xp"] - state["xp"] <= high, (low, fed["xp"] - state["xp"], high))
+        # With lucky crits enabled, every real feed lands in [low, high] × one of the crit multipliers (1, 5, 50, 1000)
+        crit_mults = (1, *(mult for _, _, mult in pet.CRIT_TIERS))
+        for _ in range(50):
+            fed = json.loads(json.dumps(state))
+            pet.apply(fed, "octocat", "feed", time.time(), (pa.readme_rank(*COUNTS), score, COUNTS, "full"))
+            gained = fed["xp"] - state["xp"]
+            self.assertTrue(any(low * m <= gained <= high * m for m in crit_mults), (low, gained, high))
 
     def test_pet_picture_shows_the_visitor(self):
         picture = self.preview()["pet"]
@@ -177,7 +184,7 @@ class TestPreview(unittest.TestCase):
         res_dec = self.preview(pet=json.dumps(decayed))
         res_dorm = self.preview(pet=json.dumps(dormant))
         self.assertEqual(res_ok["decay"], "×1.0")
-        self.assertEqual(res_boost["decay"], "×2.0")
+        self.assertEqual(res_boost["decay"], "×1.22")
         self.assertEqual(res_dec["decay"], "×0.7")
         self.assertEqual(res_dorm["decay"], "×0.0")
         self.assertEqual((res_dorm["feed"], res_dorm["play"]), ("+0 to +0 XP", "+0 to +0 XP"))
@@ -185,15 +192,15 @@ class TestPreview(unittest.TestCase):
         self.assertTrue(any("activity decay" in note for note in res_dec["notes"]))
         self.assertTrue(any("idle for 10 days" in note for note in res_dorm["notes"]))
         # The card previews the resulting XP, but its activity rate must explain the quoted payout.
-        self.assertIn("×2.0 · 1w Streak", res_boost["pet"])
+        self.assertIn("×1.22 · 1w Streak", res_boost["pet"])
         self.assertIn("×0.7 · 3 days to ×1.0", res_dec["pet"])
         self.assertIn("×0.0 · Dormant (feed to reopen)", res_dorm["pet"])
         # Unknown rank still shows the exact pet decay rate and code-lines bonus (not "at least")
         lined = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 4, "lines": [6_520_490, 2_179_800]}
         res_unknown = self.preview(counts=[None, *COUNTS[1:]], pet=json.dumps(lined))
         self.assertEqual(res_unknown["decay"], "×0.7")
-        self.assertEqual(res_unknown["lines_bonus"], "×9.70")
-        self.assertIn("×9.70 · Code bonus", res_unknown["pet"])
+        self.assertEqual(res_unknown["lines_bonus"], "×26.66")
+        self.assertIn("×26.66 · Code bonus", res_unknown["pet"])
         self.assertIn("+6,520,490 added", res_unknown["pet"])
         self.assertIn("−2,179,800 removed", res_unknown["pet"])
 
@@ -1617,14 +1624,14 @@ class TestPage(unittest.TestCase):
         boost_page = self.open("?user=octocat", boost_ctx)
         expect(boost_page.locator("#result")).to_be_visible(timeout=90_000)
         expect(boost_page.locator("#decay-label")).to_have_text("Pet boost")
-        expect(boost_page.locator("#decay")).to_have_text("×2.0")
-        expect(boost_page.locator("#lines-bonus")).to_have_text("×9.70")
+        expect(boost_page.locator("#decay")).to_have_text("×1.22")
+        expect(boost_page.locator("#lines-bonus")).to_have_text("×26.66")
         status = boost_page.locator("#pet").evaluate("""async image => {
             const svg = await (await fetch(image.src)).text();
             const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
             return [doc.querySelector(".decay-status").textContent, doc.querySelector(".lines-status").textContent];
         }""")
-        self.assertEqual(status, ["×2.0 · 1w Streak", "×9.70 · Code bonus"])
+        self.assertEqual(status, ["×1.22 · 1w Streak", "×26.66 · Code bonus"])
         expect(boost_page.locator("#notes")).to_contain_text("streak boost")
 
         self.github.pet_extra = {"decay": 0, "active_day": today_day - 11, "lines": [6_520_490, 2_179_800]}
@@ -1634,7 +1641,7 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
         expect(page.locator("#decay-label")).to_have_text("Suy giảm thú cưng")
         expect(page.locator("#decay")).to_have_text("×0,0")
-        expect(page.locator("#lines-bonus")).to_have_text("×9,70")
+        expect(page.locator("#lines-bonus")).to_have_text("×26,66")
         expect(page.locator("#feed")).to_have_text("+0 đến +0 XP")
         expect(page.locator("#play")).to_have_text("+0 đến +0 XP")
         expect(page.locator("#notes")).to_contain_text("10 ngày")
@@ -1645,12 +1652,12 @@ class TestPage(unittest.TestCase):
                                                         "seen": [3191, 72, 30, 65, 26, 2], "decay": -2, "lines": [6_541_174, 2_182_221]}
         published_pet = pa.localize_svg_numbers(pet.render(state, PET_NOW))
         self.assertIn("×2.801", published_pet)
-        self.assertIn("×1,2 · Boost", published_pet)
-        self.assertIn("×9,72 · Code bonus", published_pet)
+        self.assertIn("×1,04 · Boost", published_pet)
+        self.assertIn("×26,76 · Code bonus", published_pet)
         for locale, expected in (
-            ("en-US", ["×2,801", "×1.2 · Boost", "×9.72 · Code bonus", "+6,541,174 added"]),
-            ("vi-VN", ["×2.801", "×1,2 · Tăng tốc", "×9,72 · Thưởng mã", "+6.541.174 thêm"]),
-            ("zh-CN", ["×2,801", "×1.2 · 加成", "×9.72 · 代码加成", "+6,541,174 新增"]),
+            ("en-US", ["×2,801", "×1.04 · Boost", "×26.76 · Code bonus", "+6,541,174 added"]),
+            ("vi-VN", ["×2.801", "×1,04 · Tăng tốc", "×26,76 · Thưởng mã", "+6.541.174 thêm"]),
+            ("zh-CN", ["×2,801", "×1.04 · 加成", "×26.76 · 代码加成", "+6,541,174 新增"]),
         ):
             with self.subTest(locale=locale):
                 page = self.open(context=self.new_context(locale))

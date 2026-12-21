@@ -84,14 +84,14 @@ def preview(raw):
     elif decay_pct > 0:
         notes.append("The pet has activity decay right now: each idle day takes 0.1 off its XP multiplier, and each active day restores 0.1.")
     elif decay_pct < 0:
-        notes.append("The pet has an active streak boost right now: each active day adds +0.1 to its XP multiplier, and idle days reduce it by 0.1.")
+        notes.append("The pet has an active streak boost right now: each active day compounds ×1.02, and idle days step it back down toward ×1.0 (then decay down to ×0.0).")
     if rank:
         state.pop("cooldowns", None)  # show what a feed does even if this visitor just fed it
         is_owner = bool(state.get("owner")) and login.lower() == str(state["owner"]).lower()
         board = pet.board(rank, score, counts, state["xp"], decay_pct, lines, owner_visit=is_owner)
         if is_owner:
             notes.append("Owner visits pay the raw roll only (no multipliers), since the owner's GitHub activity already grows the pet.")
-        pet.apply(state, login, "feed", now, (rank, score, counts, "full"))
+        pet.apply(state, login, "feed", now, (rank, score, counts, "full"), crit=False)
     else:
         notes.append("The XP only counts the known stats, so it's the least you'd give. The pet is shown as it is now, not fed.")
         # More of anything never lowers the rank or the multiplier, so with 0 for the missing ones they can't be too high

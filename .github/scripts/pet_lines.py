@@ -2,6 +2,8 @@
 
 import concurrent.futures
 import hashlib
+import math
+import os
 import sys
 import time
 from contextvars import ContextVar
@@ -51,6 +53,9 @@ def bind_exports(namespace, names):
 
 LINES_BUDGET = 90  # seconds of GraphQL all-repo/all-branch code-line scanning per run
 LINES_STOP_AFTER = 20  # consecutive known commits before stopping incremental branch history walk
+ACTIONS_BUDGET = 25  # seconds of REST GitHub Actions workflow-run scanning per run
+ACTIONS_REPO_LIMIT = 15  # cap active repos queried for green workflow runs per sweep
+ACTIONS_MAX_PAGES = 3  # up to 300 completed runs per repo per sweep
 PUSH_PERMISSIONS = frozenset({"ADMIN", "MAINTAIN", "WRITE"})
 CACHE_VERSION = 2  # 2: merges have no lines of their own (version 1 counted the merged branch's changes again)
 
@@ -65,7 +70,7 @@ VIEWER_REPOS_QUERY = """query($cursor:String) { viewer {
   repositories(first:100, after:$cursor, affiliations:[OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) {
     pageInfo { hasNextPage endCursor }
     nodes {
-      nameWithOwner viewerPermission stargazerCount
+      nameWithOwner viewerPermission stargazerCount pushedAt
       refs(refPrefix:"refs/heads/", first:100) {
         pageInfo { hasNextPage endCursor }
         nodes { name target { ... on Commit { oid } } }
@@ -80,7 +85,7 @@ VIEWER_ORGS_QUERY = """query($cursor:String) { viewer {
     nodes {
       repositories(first:50) {
         nodes {
-          nameWithOwner viewerPermission stargazerCount
+          nameWithOwner viewerPermission stargazerCount pushedAt
           refs(refPrefix:"refs/heads/", first:100) {
             pageInfo { hasNextPage endCursor }
             nodes { name target { ... on Commit { oid } } }
@@ -114,7 +119,7 @@ BRANCH_HISTORY_QUERY = """query($owner:String!, $name:String!, $oid:GitObjectID!
 }"""
 
 
-def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, budget=LINES_BUDGET):
+def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, budget=LINES_BUDGET, repo_out=None):
     """Count total lines added & removed by `login` across every push-accessible repo (public, private, collaborator,
     org) and every branch, deduplicating commits by OID and caching privacy-safe SHA-256 hashes incrementally.
     Returns ([added, removed], updated_cache), or None if the token cannot read `login`'s viewer inventory.
@@ -274,6 +279,9 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
         return found_oids, completed_tips, whole
 
     repos = list(repos_by_name.values())
+    if isinstance(repo_out, list):
+        active = sorted(repos, key=lambda r: r.get("pushedAt") or "", reverse=True)
+        repo_out[:] = [r["nameWithOwner"] for r in active[:ACTIONS_REPO_LIMIT] if r.get("nameWithOwner")]
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, max(1, len(repos)))) as pool:
         for found_oids, completed_tips, whole in pool.map(scan_repo, repos):
             done = done and whole
@@ -296,3 +304,105 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
         "oids": sorted(seen_hashes),
     }
     return [added, removed], updated
+
+
+def _is_pet_workflow(path):
+    """Exclude pet.yml itself so the pet never farms its own workflow runs."""
+    clean = str(path or "").strip().lower()
+    return clean == "pet.yml" or clean.endswith("/pet.yml")
+
+
+def fetch_action_runs(login, since_iso, until_iso, *, repos=None, api=None, clock=time.monotonic,
+                      budget=ACTIONS_BUDGET, by_day=None):
+    """Count successful GitHub Actions workflow runs (excluding pet.yml) completed strictly inside
+    (since_iso, until_iso] across the owner's profile repo and recently active repos.
+    Returns int count (or None if every repo query failed so the caller can retry from the same checkpoint).
+    Never persists repo or workflow names."""
+    p = _pet()
+    start, end = p.stamp_time(since_iso), p.stamp_time(until_iso)
+    if start == float("-inf") or end == float("-inf"):
+        return None
+    if end <= start:
+        return 0
+    started = clock()
+    call_api = api or (lambda path: p.pa.gh(path, attempts=1))
+
+    targets = []
+    seen_targets = set()
+
+    def add_repo(full_name):
+        if isinstance(full_name, str) and "/" in full_name:
+            key = full_name.strip().lower()
+            if key and key not in seen_targets:
+                seen_targets.add(key)
+                targets.append(full_name.strip())
+
+    env_repo = os.environ.get("GITHUB_REPOSITORY") or ""
+    if env_repo.lower().startswith(f"{login.lower()}/"):
+        add_repo(env_repo)
+    add_repo(f"{login}/{login}")
+    if repos is not None:
+        for repo in repos:
+            if len(targets) >= ACTIONS_REPO_LIMIT:
+                break
+            add_repo(repo)
+    else:
+        try:
+            listed = call_api(f"users/{login}/repos?sort=pushed&per_page={ACTIONS_REPO_LIMIT}")
+            if isinstance(listed, list):
+                for item in listed:
+                    if len(targets) >= ACTIONS_REPO_LIMIT:
+                        break
+                    if isinstance(item, dict):
+                        add_repo(item.get("full_name"))
+        except Exception as error:
+            print(f"::warning::Couldn't list @{login}'s repos for Actions passives ({type(error).__name__}).")
+
+    def scan_repo_runs(full_name):
+        """Return (ok, {run_id: completed_ts}) for one repository."""
+        found = {}
+        for page in range(1, ACTIONS_MAX_PAGES + 1):
+            if clock() - started >= budget:
+                return bool(found), found
+            try:
+                data = call_api(f"repos/{full_name}/actions/runs?status=completed&per_page=100&page={page}")
+            except Exception as error:
+                print(f"::warning::Couldn't read Actions runs for a repository ({type(error).__name__}).")
+                return False, found
+            runs = (data or {}).get("workflow_runs") if isinstance(data, dict) else None
+            if not isinstance(runs, list) or not runs:
+                return True, found
+            oldest_ts = float("inf")
+            for run in runs:
+                if not isinstance(run, dict):
+                    continue
+                completed_ts = p.stamp_time(run.get("updated_at") or run.get("created_at"))
+                if math.isfinite(completed_ts) and completed_ts < oldest_ts:
+                    oldest_ts = completed_ts
+                if run.get("conclusion") != "success":
+                    continue
+                if _is_pet_workflow(run.get("path")):
+                    continue
+                if start < completed_ts <= end:
+                    run_id = run.get("id")
+                    if run_id is not None:
+                        found[run_id] = completed_ts
+            if len(runs) < 100 or oldest_ts <= start:
+                return True, found
+        return True, found
+
+    all_found = {}
+    primary_ok = False
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, max(1, len(targets)))) as pool:
+        for idx, (ok, repo_runs) in enumerate(pool.map(scan_repo_runs, targets)):
+            if idx == 0:
+                primary_ok = ok
+            all_found.update(repo_runs)
+
+    if not primary_ok:
+        return None
+    if by_day is not None:
+        for ts in all_found.values():
+            day = p.utc_day(ts)
+            by_day[day] = by_day.get(day, 0) + 1
+    return len(all_found)

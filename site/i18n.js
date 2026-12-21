@@ -30,9 +30,9 @@ function use(language, table) {
   for (const english of words.keys()) {
     if (!english.includes("{")) continue;
     const escaped = english.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
-    // {n}, {n1}, {n2} take a number ("1,234", "1.3 Million"), any other name takes any text
+    // {n}, {n1}, {n2} take a number ("1,234", "1.3 Million", "1e8.6 Millillion"), any other name takes any text
     const source = escaped.replace(/\{(\w+)\}/g, (_, name) =>
-      /^n\d?$/.test(name) ? `(?<${name}>[\\d.,]+(?: [A-Z][a-z]+)?)` : `(?<${name}>.+)`);
+      /^n\d?$/.test(name) ? `(?<${name}>[\\d.,]+(?:e[\\d.,]+)?(?: [A-Z][a-z]+)?)` : `(?<${name}>.+)`);
     patterns.push([new RegExp(`^${source}$`), words.get(english)]);
   }
   document.documentElement.lang = LOCALES[language];
