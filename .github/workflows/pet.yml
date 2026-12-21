@@ -9,9 +9,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    # pet.py imports its card renderer, CI code-lines scanner, rank math/themes, and number names
+    # pet.py imports its card renderer, CI code-lines scanner, Neon archive, rank math/themes, and number names
     paths: [.github/workflows/pet.yml, .github/scripts/pet.py, .github/scripts/pet_card.py,
-            .github/scripts/pet_lines.py, .github/scripts/profile_activity.py, .github/scripts/rank_card.py,
+            .github/scripts/pet_lines.py, .github/scripts/pet_archive.py, .github/scripts/wakatime_archive.py,
+            .github/scripts/profile_activity.py, .github/scripts/rank_card.py,
             .github/scripts/streak-copy.json, .github/scripts/infinite_number.py,
             .github/scripts/pet-stages.json, .github/scripts/devicons.json]
 
@@ -80,10 +81,14 @@ jobs:
         env:
           # Reads the owner's and each visitor's public stats the way the README rank card does
           GH_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
+          # Optional Neon Postgres archive of paid visits; without it, archiving is skipped.
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           python3 .github/scripts/pet.py
           mkdir -p publish/images
           cp images/pet.svg images/pet.json publish/images/
+          [ -f images/pet-leaderboard.json ] && cp images/pet-leaderboard.json publish/images/ || true
+          [ -f images/pet-leaderboard-all.json ] && cp images/pet-leaderboard-all.json publish/images/ || true
           [ -f images/pet-lines-cache.json ] && cp images/pet-lines-cache.json publish/images/ || true
 
       - name: Publish pet card
@@ -95,6 +100,12 @@ jobs:
           keep_history: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Archive pet visits to Neon
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python3 .github/scripts/pet_archive.py --flush images/pet.json
 
       - name: Reply to and close pet issues
         if: steps.gate.outputs.should_run == 'true'

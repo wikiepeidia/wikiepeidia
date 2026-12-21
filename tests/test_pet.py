@@ -409,7 +409,8 @@ class TestRankXP(unittest.TestCase):
                     + int(10 * pet.multiplier(10.0)) + 5 + 10)
         self.assertEqual(state["xp"], expected)
         self.assertEqual((state["owner"], state["rank"], state["seen"]), ("wikiepeidia", "B", [2453, 35, 21, 60, 17, 2]))
-        self.assertEqual(state["board"], pet.board("B", 53.3, state["seen"], expected))  # what the rank page opens with
+        self.assertEqual(state["board"], pet.board("B", 53.3, state["seen"], expected, owner_visit=True))  # what the rank page opens with
+        self.assertEqual(state["board"]["feed"], "+5 to +15 XP")
         self.assertEqual(state["board"]["counts"], ["2,453", "35", "21", "60", "17", "2"])
         self.assertIn("rank A+", replies[1])
         self.assertIn("couldn't read", replies[4])
@@ -548,23 +549,30 @@ class TestRankXP(unittest.TestCase):
                   for n, who in enumerate(logins, 1)]
         replies, state, svg = self.run_main(issues, lambda login, full=True: None)
         self.assertEqual(len(replies), 11)
-        self.assertEqual([r[0] for r in state["recent"]], logins[::-1][:10])  # dev0 dropped off
+        self.assertEqual([r[0] for r in state["recent"]], logins[::-1][:10])  # dev0 dropped off recent
         self.assertIn("Last 10 visitors</text>", svg)  # no legend: each tile shows what that visitor gave
-        self.assertNotIn("@dev0<", svg)
-        cells = re.findall(r'<text class="muted who" x="(\d+)" y="(\d+)">([^<]+)<tspan x="(\d+)">@([^<]+)</tspan>', svg)
-        self.assertEqual([c[4] for c in cells], ["late-comer", pet.short("@" + long_name, width=pet.BOARD_W - 48 - pet.GAVE_W)[1:]] + logins[8:0:-1])
+        self.assertIn("🏆 Top 10 visits</text>", svg)
+        recent_svg = re.search(r'<g class="board-page board-recent">(.*?)</g>\s*<g class="board-page board-top">', svg, re.S)[1]
+        self.assertNotIn("@dev0<", recent_svg)
+        cells = re.findall(r'<text class="muted who" x="(\d+)" y="(\d+)">([^<]+)<tspan x="(\d+)">@([^<]+)</tspan>', recent_svg)
+        self.assertTrue(cells[1][4].startswith("aaaa") and cells[1][4].endswith("…") and len(cells[1][4]) < len(long_name))
+        self.assertEqual([cells[0][4]] + [c[4] for c in cells[2:]], ["late-comer"] + logins[8:0:-1])
         # A board of five rows of two, newest first; each shows the food (odd issue numbers) or toy that visit gave
         self.assertEqual([(int(x), int(y)) for x, y, _, _, _ in cells],
-                         [(36 + (pet.BOARD_W + pet.TILE_GAP) * (i % 2), pet.VISITORS_Y + 27 + 30 * (i // 2)) for i in range(10)])
+                         [(35 + (pet.BOARD_W + pet.TILE_GAP) * (i % 2), pet.VISITORS_Y + 27 + 30 * (i // 2)) for i in range(10)])
         self.assertTrue(all(int(name_x) == int(x) + 20 for x, _, _, name_x, _ in cells))
-        # Each tile ends with the XP that visit gave, right-aligned in the same tile
-        self.assertEqual(re.findall(r'class="gave diff-add" x="\d+" y="\d+" text-anchor="end">\+([\d,]+) XP<', svg),
+        # Each tile ends with the XP that visit gave and its UTC visit date (DD/MM/YYYY)
+        self.assertEqual(re.findall(r'class="gave diff-add" x="\d+" y="\d+" text-anchor="end">\+([\d,]+) XP<', recent_svg),
                          [f"{entry[4]:,}" for entry in state["recent"]])
+        self.assertEqual(re.findall(r'class="muted visit-date" x="\d+" y="\d+" text-anchor="end">(\d{2}/\d{2}/\d{4})<', recent_svg),
+                         [pet.visit_date(entry[2]) for entry in state["recent"]])
         self.assertEqual([c[2] for c in cells], [entry[5] for entry in state["recent"]])
         self.assertTrue(all(c[2] in (pet.FOODS if n % 2 else pet.SPORTS) for c, n in zip(cells, range(11, 1, -1))))
         # Visits saved before the pet picked foods and toys, or with junk in that place, get the default icons
         old = [["a", "feed", 0, None, 5], ["b", "play", 0, None, 5], ["c", "code", 0, None, 5, "<b>"], ["d", "feed", 0, None, 5, "🍝"]]
-        icons = re.findall(r'<text class="muted who" x="\d+" y="\d+">([^<]+)<tspan', pet.render(dict(new_pet(), recent=old), 0))
+        old_svg = pet.render(dict(new_pet(), recent=old), 0)
+        old_recent = re.search(r'<g class="board-page board-recent">(.*?)</g>\s*<g class="board-page board-top">', old_svg, re.S)[1]
+        icons = re.findall(r'<text class="muted who" x="\d+" y="\d+">([^<]+)<tspan', old_recent)
         self.assertEqual(icons, ["🍖", "🎾", "🍝", "🍝"])
         # The 39-character login is cut short with "…" instead of running into its neighbour
         self.assertNotIn(long_name, svg)
@@ -614,7 +622,8 @@ class TestRankXP(unittest.TestCase):
             self.assertRegex(svg, rf'<tspan x="\d+">@{user}</tspan>')
         self.assertEqual([entry[3] for entry in state["recent"][:4]], [None, "C", "B+", "S"])
         # What each visit gave, after every multiplier; "–" for visits saved before that was kept
-        self.assertEqual(re.findall(r'class="gave diff-add"[^>]*>([^<]+)<', svg),
+        recent_svg = re.search(r'<g class="board-page board-recent">(.*?)</g>\s*<g class="board-page board-top">', svg, re.S)[1]
+        self.assertEqual(re.findall(r'class="gave diff-add"[^>]*>([^<]+)<', recent_svg),
                          [f"+{pet.number(entry[4])} XP" for entry in state["recent"][:4]] + ["–", "–"])
         self.assertTrue(all(entry[4] > 0 for entry in state["recent"][:4]))
         # Emerald (B) is green; every grade has its own colour, readable on the light and the dark card
@@ -782,7 +791,9 @@ class TestRankXP(unittest.TestCase):
             self.assertEqual((state["xp"], state["feeds"], state["plays"]), (expected, feeds, plays))
             self.assertEqual(len(replies), len(issues))
             self.assertEqual([r[0] for r in state["recent"]], [who for who, _ in valid][::-1][:10])
-            self.assertEqual(svg.count('<text class="muted who"'), min(10, len(valid)))
+            recent_match = re.search(r'<g class="board-page board-recent">(.*?)</g>\s*<g class="board-page board-top">', svg, re.S)
+            recent_svg = recent_match[1] if recent_match else svg
+            self.assertEqual(recent_svg.count('<text class="muted who"'), min(10, len(valid)))
 
     def test_every_stage_has_its_own_four_moods(self):
         self.assertEqual(set(pet.LOOKS), {name for _, _, name in pet.STAGES})
@@ -1206,8 +1217,9 @@ class TestLevelBonus(unittest.TestCase):
 
 
     def test_stress_giant_numbers_stay_inside_their_boxes(self):
-        # 100 Quintillion, 10^99,384 and 10^1,000,000 XP, with every count as silly, and ten long-named visitors
-        crowd = [[f"a-very-long-visitor-name-{i}", ("feed", "play")[i % 2], 0, 1 + i % 5, 7 * 10 ** (i * 700)] for i in range(10)]
+        # 100 Quintillion, 10^99,384 and 10^1,000,000 XP, with every count as silly, and ten long-named visitors (dated & undated)
+        dated_ts = pet.stamp_time("2026-10-25T12:00:00Z")
+        crowd = [[f"a-very-long-visitor-name-{i}", ("feed", "play")[i % 2], dated_ts if i % 2 else 0, "S", 7 * 10 ** (i * 700)] for i in range(10)]
         cases = [(0, 0, ()), (69, 1, crowd[:1]), (1_846_901, 1, crowd[:2]), (10**20, 10**9, crowd),
                  (10**99384, 10**30, crowd), (10**10**6, 10**10**6, crowd)]
         px = {38: 18, 62: 15, 106: 12, pet.TILES_Y + 17: 11, pet.TILES_Y + 37: 16,
@@ -1224,11 +1236,16 @@ class TestLevelBonus(unittest.TestCase):
                 tiles = [26 + 10 + i * (pet.TILE_W + pet.TILE_GAP) for i in range(5)]
                 for attrs, inner in re.findall(r'<text class="(?!pet|move)([^>]*)>(.*?)</text>', svg):
                     x, y = (int(re.search(rf'{a}="(\d+)"', attrs)[1]) for a in "xy")
-                    if "who" in attrs:  # visitor cell: the name starts at the tspan and stops before the next cell
-                        x, text, size = int(re.search(r'<tspan x="(\d+)"', inner)[1]), re.sub("<[^>]+>", "", inner)[1:], 12
-                        room = pet.BOARD_W - 48 - pet.GAVE_W
-                    elif "gave" in attrs:  # the XP at the right end of a visitor's tile
-                        text, size, room = re.sub("<[^>]+>", "", inner), 13, pet.GAVE_W
+                    if "who" in attrs:  # visitor cell: the name starts at the tspan and stops before the XP
+                        x = int(re.search(r'<tspan x="(\d+)"', inner)[1])
+                        text, size = re.sub(r'.*<tspan x="\d+"[^>]*>(.*)</tspan>.*', r'\1', inner), 12
+                        room = pet.BOARD_W - 29 - 4 - pet.GAVE_W - 10  # undated chips can use up to 110px
+                    elif "gave" in attrs:  # the XP at the right end of a visitor's tile (104px dated, 136px undated)
+                        text, size, room = re.sub("<[^>]+>", "", inner), 12, pet.GAVE_W + 32
+                    elif "visit-date" in attrs:
+                        text, size, room = re.sub("<[^>]+>", "", inner), 10, pet.DATE_W
+                    elif "board-hint" in attrs:
+                        text, size, room = re.sub("<[^>]+>", "", inner), 11, 160
                     else:
                         text, size = re.sub("<[^>]+>", "", inner), px.get(y, 13)
                         if y == pet.DECAY_Y + 19:
@@ -1246,7 +1263,7 @@ class TestLevelBonus(unittest.TestCase):
                             self.assertLessEqual(int(fit[1]), room)
                         else:
                             self.assertIsNone(pa._fit_width(text, size, room))
-                self.assertLess(len(re.sub('href="[^"]+"', '', svg)), 20_000)  # without the stage's icon
+                self.assertLess(len(re.sub('href="[^"]+"', '', svg)), 25_000)  # without the stage's icon (Recent + Top 10 boards)
 
     def test_stats_multiplier_survives_counts_past_decimal_range(self):
         # Decimal overflows at 10^1,000,000; past ~10^900 the log comes from the bit length instead
@@ -2156,6 +2173,295 @@ class TestPetEatsCode(unittest.TestCase):
         self.assertEqual((done["lines"], done["lines_version"]), ([4_654_833, 2_157_834], 2))  # merges gone, once
         again = run(done, [4_000_000, 2_000_000], done=True)
         self.assertEqual(again["lines"], [4_654_833, 2_157_834])  # then never lower again (a deleted branch keeps its lines)
+
+
+class TestVisitDatesTopLeaderboardOwnerAndArchive(unittest.TestCase):
+    DAY = pet.DAY
+
+    def test_owner_visits_pay_raw_roll_only_without_multipliers(self):
+        day0 = pet.stamp_time("2026-10-25T12:00:00Z")
+        owner_stats = ("S", 0.5, (50_000, 1_000, 500, 500, 10_000, 5_000), "full")
+        visitor_stats = ("B+", 45.0, (2_000, 50, 20, 40, 20, 5), "full")
+        state = dict(new_pet(), xp=10 * 2_000**2, owner="wikiepeidia", rank="S", score=0.5,
+                     decay=-10, active_day=pet.utc_day(day0), lines=[6_000_000, 2_000_000])
+        xp0 = state["xp"]
+
+        # Owner feed: raw feed roll (10 under average roll patch), ZERO multipliers!
+        r_feed = pet.apply(state, "wikiepeidia", "feed", day0, owner_stats)
+        self.assertEqual(state["xp"] - xp0, 10)
+        self.assertIn("Owner's own visit: raw roll only", r_feed)
+        self.assertIn("+10 XP", r_feed)
+
+        # Owner play: raw play roll (5 under average roll patch), ZERO multipliers!
+        xp1 = state["xp"]
+        r_play = pet.apply(state, "wikiepeidia", "play", day0 + 10, owner_stats)
+        self.assertEqual(state["xp"] - xp1, 5)
+        self.assertIn("+5 XP", r_play)
+
+        # Owner pet: code with 1,000,000 lines -> 2,000,000 XP (1-3 XP/line avg = 2), ZERO multipliers!
+        xp2 = state["xp"]
+        r_code = pet.apply(state, "wikiepeidia", "code", day0 + 20, owner_stats, code=1_000_000)
+        self.assertEqual(state["xp"] - xp2, 2_000_000)
+        self.assertIn("+2 Million XP", r_code)
+        self.assertIn("Owner's own visit: raw roll only", r_code)
+
+        # Owner still hits cooldown on repeat feed within 1 hour
+        r_cool = pet.apply(state, "wikiepeidia", "feed", day0 + 60, owner_stats)
+        self.assertIn("on cooldown", r_cool)
+        self.assertEqual(state["xp"] - xp2, 2_000_000)
+
+        # Normal visitor still receives every multiplier right after the owner!
+        xp3 = state["xp"]
+        r_vis = pet.apply(state, "alice", "feed", day0 + 30, visitor_stats)
+        self.assertGreater(state["xp"] - xp3, 10_000)
+        self.assertNotIn("Owner's own visit", r_vis)
+
+        # Dormant pet (×0.0): owner feed STILL pays 0 XP and reopens pet at ×0.1
+        dormant = dict(new_pet(), xp=10_000, owner="wikiepeidia", decay=0, active_day=pet.utc_day(day0) - 11)
+        r_dorm = pet.apply(dormant, "wikiepeidia", "feed", day0, owner_stats)
+        self.assertEqual(dormant["xp"], 10_000)
+        self.assertEqual(dormant["decay"], pet.DECAY_MAX - 1)
+        self.assertIn("Dormant", r_dorm)
+
+    def test_visit_dates_render_and_handle_invalid_timestamps(self):
+        ts = pet.stamp_time("2026-10-25T15:30:00Z")
+        self.assertEqual(pet.visit_date(ts), "25/10/2026")
+        for junk in (0, -100, None, "2026-10-25", True, float("nan"), float("inf"), 10**20):
+            self.assertEqual(pet.visit_date(junk), "", repr(junk))
+
+        # Widest chip: 39-char login + 999 Quinmillillion XP + DD/MM/YYYY date stays cleanly inside BOARD_W
+        long_login = "w" * 39
+        big_xp = 999 * 10**15_003
+        state = dict(new_pet(), xp=10_000,
+                     recent=[[long_login, "code", ts, "S", big_xp, "🍝"],
+                             ["legacy-junk", "feed", "not-a-timestamp", None, 42, "🍕"]])
+        svg = pet.render(state, ts)
+        ET.fromstring(svg)
+        self.assertIn(">25/10/2026<", svg)
+        self.assertNotIn("1970", svg)
+        self.assertIn("+999 Quinmillillion XP", svg)
+        self.assertNotIn(long_login, svg)
+
+    def test_top_ten_ties_eviction_giant_xp_and_exclusions(self):
+        t0 = pet.stamp_time("2026-10-25T12:00:00Z")
+        state = dict(new_pet(), xp=10_000, owner="wikiepeidia")
+        # Two tied visits: earlier visit stays above later visit
+        pet.apply(state, "early", "feed", t0)
+        pet.apply(state, "later", "feed", t0 + 10)
+        self.assertEqual([r[0] for r in state["top"]], ["early", "later"])
+        # Cooldown reply never enters top
+        pet.apply(state, "early", "feed", t0 + 60)
+        self.assertEqual(len(state["top"]), 2)
+        # Fallback snack (pet: code with code=None) pays XP into recent, but NEVER enters top
+        pet.apply(state, "snacker", "code", t0 + 20, ("S", 0.5, (1000, 100, 50, 50, 500, 100), "full"), code=None)
+        self.assertEqual(state["recent"][0][0], "snacker")
+        self.assertNotIn("snacker", [r[0] for r in state["top"]])
+        # Fill past 10 with ascending XP + giant Femtillion visit: 11th drops smallest, giant sorts first!
+        for i in range(12):
+            pet.apply(state, f"v{i}", "code", t0 + 100 + i, code=100 + i * 50)
+        pet.record_top(state, ["titan", "code", t0 + 500, "S", 999 * 10**15_003, "🍝"])
+        pet.record_top(state, ["micro", "code", t0 + 501, "S", 10**3003, "🍝"])
+        self.assertEqual(len(state["top"]), 10)
+        self.assertEqual([r[0] for r in state["top"][:2]], ["titan", "micro"])
+        xps = [r[4] for r in state["top"]]
+        self.assertEqual(xps, sorted(xps, reverse=True))
+        # Card renders both crossfading pages in the same height and includes reduced-motion fallback
+        svg = pet.render(state, t0 + 600)
+        ET.fromstring(svg)
+        self.assertIn("Last 10 visitors", svg)
+        self.assertIn("🏆 Top 10 visits", svg)
+        self.assertIn("Top 10 on the website", svg)
+        self.assertIn("🥇", svg)
+        self.assertIn("#10", svg)
+        self.assertEqual(int(ET.fromstring(svg).get("height")), pet.VISITORS_Y + pet.BOARD_ROW * 5 + 20)
+
+    def test_leaderboard_5000_visitors_caps_at_1000_and_reruns_never_double_count(self):
+        t0 = pet.stamp_time("2026-12-20T12:00:00Z")
+        board_map = pet.load_leaderboard()
+        # 5,000 unique visitors + giant XP + repeat visits
+        for i in range(5_000):
+            xp = (i + 1) * 100 if i < 4_998 else (10**500 if i == 4_998 else 999 * 10**15_003)
+            pet.record_leaderboard(board_map, f"dev{i}", xp, t0 + i, "S" if i >= 4_998 else "B")
+        pet.record_leaderboard(board_map, "dev0", 999_999_999, t0 + 9999, "A+")  # boosts dev0 into top 3!
+        dumped = pet.dump_leaderboard(board_map, t0 + 10_000)
+        self.assertEqual(len(dumped["entries"]), 1_000)
+        self.assertEqual(dumped["total_visitors"], 1_000)
+        self.assertEqual([e["login"] for e in dumped["entries"][:3]], ["dev4999", "dev4998", "dev0"])
+        self.assertEqual(dumped["entries"][0]["total_xp"], str(999 * 10**15_003))
+        self.assertEqual(dumped["entries"][0]["total_xp_text"], "999 Quinmillillion")
+        self.assertEqual(dumped["entries"][2]["visits"], 2)
+        self.assertEqual(dumped["entries"][2]["rank"], "A+")
+        # Round-trip through JSON text preserves exact huge ints and sort order
+        reloaded = pet.load_leaderboard(json.dumps(dumped))
+        self.assertEqual(pet.dump_leaderboard(reloaded, t0 + 10_000), dumped)
+
+        # End-to-end pet.main(): owner gets raw roll, visitor gets multipliers, rerun never double-counts
+        issues = [
+            {"number": 10, "title": "pet: feed", "author": {"login": "alice"}, "createdAt": "2026-12-20T10:00:00Z"},
+            {"number": 11, "title": "pet: feed", "author": {"login": "wikiepeidia"}, "createdAt": "2026-12-20T10:05:00Z"},
+            {"number": 12, "title": "pet: feed", "author": {"login": "alice"}, "createdAt": "2026-12-20T10:10:00Z"},  # cooldown!
+        ]
+        owner_s = ("B+", 45.0, [3000, 50, 20, 50, 20, 5], "full")
+        alice_s = ("A", 20.0, [5000, 100, 50, 80, 100, 50], "full")
+        fake_stats = lambda login, full=True: owner_s if login == "wikiepeidia" else alice_s  # noqa: E731
+        saved = {}
+
+        def fake_git(cmd, **kw):
+            if cmd[:2] == ["git", "show"]:
+                key = cmd[2].split(":", 1)[1]
+                if key in saved:
+                    return pet.subprocess.CompletedProcess(cmd, 0, saved[key], b"")
+            return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+                with patch.object(pet.subprocess, "run", fake_git), patch("builtins.print"), \
+                     patch.object(pet, "pet_archive", None), \
+                     patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}):
+                    pet.main(stats=fake_stats, since=lambda *a: 0, now=t0)
+                    st1 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    lb1 = json.loads(Path("images/pet-leaderboard.json").read_text(encoding="utf8"))
+                    saved["images/pet.json"] = Path("images/pet.json").read_bytes()
+                    saved["images/pet-leaderboard.json"] = Path("images/pet-leaderboard.json").read_bytes()
+                    # Re-run with the exact same open issues: answered list prevents double counting!
+                    pet.main(stats=fake_stats, since=lambda *a: 0, now=t0 + 120)
+                    lb2 = json.loads(Path("images/pet-leaderboard.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        by_user = {e["login"]: e for e in lb1["entries"]}
+        self.assertEqual(set(by_user), {"alice", "wikiepeidia"})
+        self.assertEqual(by_user["alice"]["visits"], 1)  # cooldown #12 excluded!
+        self.assertEqual(by_user["wikiepeidia"]["total_xp"], "10")  # owner raw roll only!
+        self.assertGreater(int(by_user["alice"]["total_xp"]), 10_000)
+        self.assertEqual(lb2["entries"], lb1["entries"])  # rerun did NOT double-count!
+        self.assertEqual(st1["top"][0][0], "alice")
+        self.assertEqual(st1["board"]["feed"], "+5 to +15 XP")  # owner board shows raw roll only
+        self.assertEqual(lb1["top_visits"][0]["login"], "alice")
+
+    def test_leaderboard_preserves_visitors_below_public_cutoff_across_runs(self):
+        # Regression test: visitors dropped from the capped public pet-leaderboard.json keep their history in
+        # pet-leaderboard-all.json and can climb back into the public snapshot on a later visit.
+        t0 = pet.stamp_time("2026-12-20T12:00:00Z")
+        saved = {}
+
+        def fake_git(cmd, **kw):
+            if cmd[:2] == ["git", "show"]:
+                key = cmd[2].split(":", 1)[1]
+                if key in saved:
+                    return pet.subprocess.CompletedProcess(cmd, 0, saved[key], b"")
+            return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+
+        run1_issues = [
+            {"number": 1, "title": "pet: code", "author": {"login": "bob"}, "createdAt": "2026-12-20T10:00:00Z"},
+            {"number": 2, "title": "pet: code", "author": {"login": "carol"}, "createdAt": "2026-12-20T10:05:00Z"},
+            {"number": 3, "title": "pet: code", "author": {"login": "alice"}, "createdAt": "2026-12-20T10:10:00Z"},
+        ]
+        run1_lines = {"bob": 500, "carol": 450, "alice": 250}  # avg 2 XP/line -> 1000, 900, 500 XP
+        run2_issues = [
+            {"number": 4, "title": "pet: code", "author": {"login": "alice"}, "createdAt": "2026-12-21T11:00:00Z"},
+        ]
+        run2_lines = {"alice": 300}  # +600 XP -> 500 + 600 = 1,100 XP (beats bob ONLY if run 1 history was kept!)
+
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with patch.object(pet, "LEADERBOARD_LIMIT", 2), patch.object(pet.subprocess, "run", fake_git), \
+                     patch("builtins.print"), patch.object(pet, "pet_archive", None), \
+                     patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "owner"}):
+                    Path("pet-issues.json").write_text(json.dumps(run1_issues), encoding="utf8")
+                    pet.main(stats=lambda login, full=True: None, code=lambda login: run1_lines[login], since=lambda *a: 0, now=t0)
+                    pub1 = json.loads(Path("images/pet-leaderboard.json").read_text(encoding="utf8"))
+                    all1 = json.loads(Path("images/pet-leaderboard-all.json").read_text(encoding="utf8"))
+                    self.assertEqual([e["login"] for e in pub1["entries"]], ["bob", "carol"])  # alice excluded from public cap
+                    self.assertEqual([e["login"] for e in all1["entries"]], ["bob", "carol", "alice"])
+                    for rel in ("images/pet.json", "images/pet-leaderboard.json", "images/pet-leaderboard-all.json"):
+                        saved[rel] = Path(rel).read_bytes()
+
+                    Path("pet-issues.json").write_text(json.dumps(run2_issues), encoding="utf8")
+                    pet.main(stats=lambda login, full=True: None, code=lambda login: run2_lines[login], since=lambda *a: 0, now=t0 + 90_000)
+                    pub2 = json.loads(Path("images/pet-leaderboard.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        self.assertEqual([e["login"] for e in pub2["entries"]], ["alice", "bob"])
+        self.assertEqual(int(pub2["entries"][0]["total_xp"]), 1100)
+        self.assertEqual(pub2["entries"][0]["visits"], 2)
+        self.assertEqual(int(pub2["entries"][0]["best_xp"]), 600)
+
+    def test_archive_outbox_never_writes_pre_publish_and_retries_after_neon_outage(self):
+        import pet_archive
+        t0 = pet.stamp_time("2026-12-20T12:00:00Z")
+        saved, sent_batches = {}, []
+        neon_up = [False]
+
+        def fake_record(batch):
+            sent_batches.append((neon_up[0], list(batch)))
+            return neon_up[0]
+
+        def fake_git(cmd, **kw):
+            if cmd[:2] == ["git", "show"]:
+                key = cmd[2].split(":", 1)[1]
+                if key in saved:
+                    return pet.subprocess.CompletedProcess(cmd, 0, saved[key], b"")
+            return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                Path("pet-issues.json").write_text(json.dumps([
+                    {"number": 42, "title": "pet: feed", "author": {"login": "alice"}, "createdAt": "2026-12-20T10:00:00Z"},
+                ]), encoding="utf8")
+                with patch.object(pet.subprocess, "run", fake_git), patch("builtins.print"), \
+                     patch.object(pet_archive, "record_visits", side_effect=fake_record), \
+                     patch.object(pet, "pet_archive", pet_archive), \
+                     patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "owner", "DATABASE_URL": "postgres://fake"}):
+                    # Run 1: pet.main() enqueues visit #42 in pet.json WITHOUT calling Neon pre-publish
+                    pet.main(stats=lambda login, full=True: None, since=lambda *a: 0, now=t0)
+                    self.assertEqual(sent_batches, [])
+                    st1 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                    self.assertEqual([v["issue"] for v in st1["archive_queue"]], [42])
+                    # Simulate Publish pet card succeeding, then post-publish flush failing (Neon down)
+                    saved["images/pet.json"] = Path("images/pet.json").read_bytes()
+                    self.assertFalse(pet_archive.flush_queue("images/pet.json"))
+                    self.assertEqual(len(sent_batches), 1)
+                    # Run 2: Neon recovers -> pet.main() replays committed queue from pet.json and clears it!
+                    neon_up[0] = True
+                    Path("pet-issues.json").write_text("[]", encoding="utf8")
+                    pet.main(stats=lambda login, full=True: None, since=lambda *a: 0, now=t0 + 600)
+                    st2 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(len(sent_batches), 2)
+        self.assertTrue(sent_batches[1][0])
+        self.assertEqual([v["issue"] for v in sent_batches[1][1]], [42])
+        self.assertNotIn("archive_queue", st2)
+
+    def test_pet_archive_records_and_rebuilds_safely(self):
+        import pet_archive
+        # No DATABASE_URL -> silent no-op
+        with patch.dict(os.environ, {"DATABASE_URL": ""}, clear=False):
+            self.assertFalse(pet_archive.record_visits([{"issue": 1, "login": "alice", "action": "feed",
+                                                         "xp": "999", "treat": "🍕", "rank": "B", "visited_at": "2026-12-20T12:00:00Z"}]))
+            self.assertIsNone(pet_archive.load_all_visits())
+        # With mocked wakatime_archive.query -> sends schema + upsert and parses load_all_visits
+        captured = []
+        with patch.object(pet_archive.wakatime_archive, "query", side_effect=lambda stmts: (captured.append(stmts), [[] for _ in stmts])[1]), \
+             patch("builtins.print"):
+            ok = pet_archive.record_visits([{"issue": 51, "login": "alice", "action": "code",
+                                             "xp": str(10**500), "treat": "🍝", "rank": "S", "visited_at": "2026-12-20T12:00:00Z"}])
+        self.assertTrue(ok)
+        self.assertEqual(len(captured), 1)
+        self.assertIn("ON CONFLICT (issue_number) DO NOTHING", captured[0][-1][0])
+        self.assertIn(str(10**500), captured[0][-1][1][0])
+
+        rows = [["alice", str(10**500), "2026-12-20 12:00:00+00", "S"], ["bad", "not-int", "2026-12-20 12:00:00+00", None]]
+        with patch.object(pet_archive.wakatime_archive, "query", return_value=[[], rows]):
+            loaded = pet_archive.load_all_visits()
+        self.assertEqual(loaded, [("alice", 10**500, pet.stamp_time("2026-12-20T12:00:00Z"), "S")])
 
 
 if __name__ == "__main__":

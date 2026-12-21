@@ -29,6 +29,10 @@ if hasattr(sys, "set_int_max_str_digits"):
 
 OUTPUT_REF = "refs/remotes/origin/pet-output"
 STATE_PATH = Path("images/pet.json")
+LEADERBOARD_PATH = Path("images/pet-leaderboard.json")
+LEADERBOARD_ALL_PATH = Path("images/pet-leaderboard-all.json")
+LEADERBOARD_LIMIT = 1000
+ARCHIVE_QUEUE_UNCONFIGURED_LIMIT = 200
 LINES_CACHE_PATH = Path("images/pet-lines-cache.json")
 SVG_PATH = Path("images/pet.svg")
 ISSUES_PATH = Path("pet-issues.json")
@@ -101,7 +105,7 @@ BOOST_MILESTONES = (
     (7,                 "boost-2",  "1w Streak",   ()),                                                # ×1.7 – ×2.3 (7d)
     (1,                 "boost-1",  "Boost",       ()),                                                # ×1.1 – ×1.6 (1d)
 )
-NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "decay": 0, "active_day": None, "lines": [0, 0]}
+NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "top": [], "decay": 0, "active_day": None, "lines": [0, 0]}
 
 
 def number(value):
@@ -520,13 +524,20 @@ def gain(base, mult, lv, decay_pct=0, lines=None):
                // (BONUS_ONE * DECAY_MAX * LINES_ONE))
 
 
-def board(rank, score, counts, xp, decay_pct=0, lines=None):
+def board(rank, score, counts, xp, decay_pct=0, lines=None, *, owner_visit=False):
     """What the rank page lists next to the cards, as text: for anyone it looks up, and for the owner from pet.json,
     so the page opens filled in without spending one of the visitor's lookups."""
     mult, lv, decay_pct, clean_lines = multiplier(score, counts), level(xp), _clean_decay(decay_pct), _clean_lines(lines)
-    pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct, clean_lines))}" for base in rolls) + " XP"
-            for action, rolls in VISIT_ROLL.items()}
-    pays["code"] = " to ".join(f"+{number(gain(1000 * n, mult, lv, decay_pct, clean_lines))}" for n in CODE_ROLL) + " XP per thousand lines"
+    if owner_visit:
+        dormant = decay_pct == DECAY_MAX
+        pays = {action: "+0 to +0 XP" if dormant else " to ".join(f"+{number(base)}" for base in rolls) + " XP"
+                for action, rolls in VISIT_ROLL.items()}
+        pays["code"] = ("+0 to +0 XP per thousand lines" if dormant
+                        else " to ".join(f"+{number(1000 * n)}" for n in CODE_ROLL) + " XP per thousand lines")
+    else:
+        pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct, clean_lines))}" for base in rolls) + " XP"
+                for action, rolls in VISIT_ROLL.items()}
+        pays["code"] = " to ".join(f"+{number(gain(1000 * n, mult, lv, decay_pct, clean_lines))}" for n in CODE_ROLL) + " XP per thousand lines"
     return {"rank": rank, "tier": pa.tier(rank, counts), "multiplier": times(mult), "rank_part": times(rank_multiplier(score)),
             "stats_part": times(stats_multiplier(counts)), "decay": decay_text(decay_pct),
             "lines_bonus": lines_bonus_text(clean_lines),
@@ -549,9 +560,171 @@ def wait_text(seconds):
     return " ".join(f"{n} {unit}{'s' * (n != 1)}" for n, unit in ((hours, "hour"), (minutes, "minute")) if n)
 
 
-def apply(state, user, action, now, stats=None, code=None):
+def _clean_xp(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return parsed if parsed > 0 else None
+
+
+def _valid_when(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return math.inf
+    return value
+
+
+def _seed_top(state):
+    """Return sanitized top visits list, seeding once from existing `recent` when migrating older pet.json files."""
+    if "top" in state and isinstance(state["top"], list):
+        raw = state["top"]
+    else:
+        raw = state.get("recent") or []
+    valid = [list(r) for r in raw if isinstance(r, (list, tuple)) and len(r) >= 5 and _clean_xp(r[4]) is not None]
+    valid.sort(key=lambda r: (-_clean_xp(r[4]), _valid_when(r[2])))
+    return valid[:RECENT]
+
+
+def record_top(state, entry):
+    """Keep the top RECENT highest-XP single visits; ties keep the earlier visit above."""
+    if not isinstance(entry, (list, tuple)) or len(entry) < 5 or _clean_xp(entry[4]) is None:
+        return
+    rows = _seed_top(state)
+    rows.append(list(entry))
+    rows.sort(key=lambda r: (-_clean_xp(r[4]), _valid_when(r[2])))
+    state["top"] = rows[:RECENT]
+
+
+def load_leaderboard(raw=None, fallback_recent=()):
+    """Load {login_lower: stats} from pet-leaderboard.json text, seeding from `fallback_recent` on first run."""
+    board_map = {}
+    if raw:
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            payload = None
+        entries = payload.get("entries") if isinstance(payload, dict) else None
+        if isinstance(entries, list):
+            for item in entries:
+                if not isinstance(item, dict) or not isinstance(item.get("login"), str) or not item["login"].strip():
+                    continue
+                total_xp = _clean_xp(item.get("total_xp"))
+                if total_xp is None:
+                    continue
+                best_xp = _clean_xp(item.get("best_xp")) or total_xp
+                try:
+                    visits = max(1, int(item.get("visits") or 1))
+                except (TypeError, ValueError, OverflowError):
+                    visits = 1
+                last_visit = item.get("last_visit")
+                last_visit = int(last_visit) if isinstance(last_visit, (int, float)) and not isinstance(last_visit, bool) and math.isfinite(last_visit) else 0
+                rank = item.get("rank") if isinstance(item.get("rank"), str) and item["rank"] in pa.RANK_THEMES else None
+                key = item["login"].strip().lower()
+                board_map[key] = {
+                    "login": item["login"].strip(),
+                    "total_xp": total_xp,
+                    "visits": visits,
+                    "best_xp": max(best_xp, 0),
+                    "last_visit": last_visit,
+                    "rank": rank,
+                }
+            return board_map
+    for entry in reversed(list(fallback_recent or ())):
+        if not isinstance(entry, (list, tuple)) or len(entry) < 5 or not isinstance(entry[0], str):
+            continue
+        xp = _clean_xp(entry[4])
+        if xp is None:
+            continue
+        when = entry[2] if isinstance(entry[2], (int, float)) and not isinstance(entry[2], bool) and math.isfinite(entry[2]) else 0
+        rank = entry[3] if isinstance(entry[3], str) and entry[3] in pa.RANK_THEMES else None
+        record_leaderboard(board_map, entry[0], xp, when, rank)
+    return board_map
+
+
+def record_leaderboard(board_map, login, gained, when, rank=None):
+    """Aggregate one paid visit into the per-visitor leaderboard map."""
+    xp = _clean_xp(gained)
+    if not isinstance(login, str) or not login.strip() or xp is None:
+        return
+    clean_login = login.strip()
+    key = clean_login.lower()
+    ts = int(when) if isinstance(when, (int, float)) and not isinstance(when, bool) and math.isfinite(when) else 0
+    valid_rank = rank if isinstance(rank, str) and rank in pa.RANK_THEMES else None
+    cur = board_map.get(key)
+    if cur is None:
+        board_map[key] = {
+            "login": clean_login,
+            "total_xp": xp,
+            "visits": 1,
+            "best_xp": xp,
+            "last_visit": ts,
+            "rank": valid_rank,
+        }
+    else:
+        cur["login"] = clean_login
+        cur["total_xp"] += xp
+        cur["visits"] += 1
+        if xp > cur["best_xp"]:
+            cur["best_xp"] = xp
+        if ts > cur["last_visit"]:
+            cur["last_visit"] = ts
+        if valid_rank is not None:
+            cur["rank"] = valid_rank
+
+
+def dump_leaderboard(board_map, now, limit=LEADERBOARD_LIMIT, top_visits=None):
+    """Serialize visitors sorted by total XP (exact decimal strings + human-readable names); limit=None keeps all."""
+    ranked = sorted(
+        board_map.values(),
+        key=lambda r: (-r["total_xp"], -r["best_xp"], r["last_visit"], r["login"].lower()),
+    )
+    if limit is not None:
+        ranked = ranked[:limit]
+    entries = [
+        {
+            "login": r["login"],
+            "total_xp": str(r["total_xp"]),
+            "total_xp_text": number(r["total_xp"]),
+            "visits": r["visits"],
+            "best_xp": str(r["best_xp"]),
+            "best_xp_text": number(r["best_xp"]),
+            "last_visit": r["last_visit"],
+            "rank": r["rank"],
+        }
+        for r in ranked
+    ]
+    stamp = time.strftime(STAMP, time.gmtime(int(now))) if isinstance(now, (int, float)) and math.isfinite(now) else ""
+    out = {"version": 1, "updated": stamp, "total_visitors": len(entries), "entries": entries}
+    if top_visits is not None:
+        visits_out = []
+        for entry in top_visits[:RECENT]:
+            if not isinstance(entry, (list, tuple)) or len(entry) < 5 or not isinstance(entry[0], str):
+                continue
+            xp = _clean_xp(entry[4])
+            if xp is None:
+                continue
+            when = int(entry[2]) if isinstance(entry[2], (int, float)) and not isinstance(entry[2], bool) and math.isfinite(entry[2]) else 0
+            rank = entry[3] if isinstance(entry[3], str) and entry[3] in pa.RANK_THEMES else None
+            treat = entry[5] if len(entry) > 5 and isinstance(entry[5], str) else ""
+            visits_out.append({
+                "login": entry[0],
+                "action": entry[1],
+                "when": when,
+                "rank": rank,
+                "xp": str(xp),
+                "xp_text": number(xp),
+                "treat": treat,
+            })
+        out["top_visits"] = visits_out
+    return out
+
+
+def apply(state, user, action, now, stats=None, code=None, owner=None):
     """Update the pet for one issue and return the reply to post on it. code is the visitor's lines of code, for
-    `pet: code`: 1–3 XP rolled for each line, all of them every time, then the same multipliers a roll gets."""
+    `pet: code`: 1–3 XP rolled for each line, all of them every time. Normal visitors get every multiplier; the
+    owner's own visits pay only the raw roll (no multipliers) so they can't self-farm levels."""
     if action not in ACTIONS:
         said = f"not `pet: {action}`" if action else "and your title had nothing it knows after `pet:`"
         return (f"{CONFUSED[sum(map(ord, action)) % len(CONFUSED)]} It only understands `pet: feed`, `pet: play` "
@@ -563,6 +736,8 @@ def apply(state, user, action, now, stats=None, code=None):
         verb = {"feed": "feed it", "play": "play with it", "code": "feed it your code"}[action]
         return (f"⏳ @{user}, you're on cooldown! You can {verb} again in {wait_text(last + COOLDOWNS[action] - now)}. "
                 "No XP this time: open a new issue then.")
+    pet_owner = owner if owner is not None else state.get("owner")
+    is_owner = bool(pet_owner) and user.lower() == str(pet_owner).lower()
     mult = multiplier(stats[1], stats[2]) if stats else 1
     snack = action == "code" and code is None  # GitHub didn't share the code: the pet has a snack instead
     if action == "code" and not snack:
@@ -585,41 +760,63 @@ def apply(state, user, action, now, stats=None, code=None):
         rows = [(what, f"{base} XP")]
     before = level(state["xp"])
     decay_before, decay_after = record_activity(state, now)
-    gained = gain(base, mult, before, decay_before, state.get("lines"))
+    if is_owner:
+        # Owner's own visits pay the raw roll only (still 0 XP when dormant so dormancy can't be bypassed).
+        gained = 0 if decay_before == DECAY_MAX or base <= 0 else int(base)
+    else:
+        gained = gain(base, mult, before, decay_before, state.get("lines"))
     state["xp"] += gained
     if not snack:  # a snack because GitHub didn't share the code: they can try the code again right away
         state["cooldowns"][user.lower()] = clocks | {action: max(int(now), last or 0)}  # the later visit starts the clock
     state["plays" if action == "play" else "feeds"] += 1  # code is food too
     if action != "play":
         state["last_fed"] = now
+    # Seed `top` before adding the new entry to `recent` so an unmigrated state doesn't record `entry` twice.
+    if "top" not in state:
+        state["top"] = _seed_top(state)
     # The visitor board shows what each visitor gave: the food, the toy, or 🍝 for code
-    state["recent"] = ([[user, action, now, stats[0] if stats else None, gained, treat]] + state["recent"])[:RECENT]
+    entry = [user, action, now, stats[0] if stats else None, gained, treat]
+    state["recent"] = ([entry] + state["recent"])[:RECENT]
+    if not snack:  # fallback snacks when GitHub didn't share code don't enter the Top 10 board
+        record_top(state, entry)
     lv = level(state["xp"])
     emoji, name = stage(lv)
     sounds = SOUNDS[action]
     # The reply is a receipt: what the visitor gave, one row per thing that multiplied it, and the XP it came to
-    if stats:
-        quick = ", estimated from a quick lookup" if stats[3:4] == ("estimate",) else ""
-        rows.append((f"🏅 Your multiplier: rank {stats[0]} (top {stats[1]:.2f}%) {times(rank_multiplier(stats[1]))}, "
-                     f"contributions {times(stats_multiplier(stats[2]))}{quick}", times(mult)))
+    if is_owner:
+        rows.append(("🏠 Owner's own visit: raw roll only (no multipliers applied)", "×1.0"))
+        if decay_before == DECAY_MAX:
+            rows.append((f"💤 Dormant after {DECAY_MAX} idle days, so this visit paid 0 XP, but you reopened it at "
+                         f"{decay_text(decay_after)} (+0.1 per active day back to ×1.0)!", decay_text(decay_before)))
+        elif decay_before > 0 and decay_after < decay_before:
+            rows.append((f"⏳ Activity decay restored +0.1 to {decay_text(decay_after)}", "—"))
+        elif decay_before == 0 and decay_after < 0:
+            rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)}", "—"))
+        elif decay_before < 0 and decay_after < decay_before:
+            rows.append((f"⚡ Pet boost raised +0.1 to {decay_text(decay_after)}!", "—"))
     else:
-        rows.append(("🤷 I couldn't read your GitHub stats, so no multiplier this time", "×1.0"))
-    rows.append((f"🐾 Pet level {number(before)} bonus", bonus_text(before)))
-    if decay_before == DECAY_MAX:
-        rows.append((f"💤 Dormant after {DECAY_MAX} idle days, so this visit paid 0 XP, but you reopened it at "
-                     f"{decay_text(decay_after)} (+0.1 per active day back to ×1.0)!", decay_text(decay_before)))
-    elif decay_before > 0:
-        rows.append(("⏳ Activity decay" + (f", and your visit restored +0.1 to {decay_text(decay_after)}"
-                     if decay_after < decay_before else " (already recovered +0.1 today)"), decay_text(decay_before)))
-    elif decay_before == 0 and decay_after < 0:
-        rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)} "
-                     f"(+0.1 per active day)", decay_text(decay_before)))
-    elif decay_before < 0:
-        rows.append(("⚡ Pet boost" + (f", and your visit raised it +0.1 to {decay_text(decay_after)}!"
-                     if decay_after < decay_before else " (already boosted +0.1 today)"), decay_text(decay_before)))
-    total_lines = lines_total(state.get("lines"))
-    if total_lines > 0:
-        rows.append((f"📝 Code lines ({number(total_lines)} changed)", lines_bonus_text(state.get("lines"))))
+        if stats:
+            quick = ", estimated from a quick lookup" if stats[3:4] == ("estimate",) else ""
+            rows.append((f"🏅 Your multiplier: rank {stats[0]} (top {stats[1]:.2f}%) {times(rank_multiplier(stats[1]))}, "
+                         f"contributions {times(stats_multiplier(stats[2]))}{quick}", times(mult)))
+        else:
+            rows.append(("🤷 I couldn't read your GitHub stats, so no multiplier this time", "×1.0"))
+        rows.append((f"🐾 Pet level {number(before)} bonus", bonus_text(before)))
+        if decay_before == DECAY_MAX:
+            rows.append((f"💤 Dormant after {DECAY_MAX} idle days, so this visit paid 0 XP, but you reopened it at "
+                         f"{decay_text(decay_after)} (+0.1 per active day back to ×1.0)!", decay_text(decay_before)))
+        elif decay_before > 0:
+            rows.append(("⏳ Activity decay" + (f", and your visit restored +0.1 to {decay_text(decay_after)}"
+                         if decay_after < decay_before else " (already recovered +0.1 today)"), decay_text(decay_before)))
+        elif decay_before == 0 and decay_after < 0:
+            rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)} "
+                         f"(+0.1 per active day)", decay_text(decay_before)))
+        elif decay_before < 0:
+            rows.append(("⚡ Pet boost" + (f", and your visit raised it +0.1 to {decay_text(decay_after)}!"
+                         if decay_after < decay_before else " (already boosted +0.1 today)"), decay_text(decay_before)))
+        total_lines = lines_total(state.get("lines"))
+        if total_lines > 0:
+            rows.append((f"📝 Code lines ({number(total_lines)} changed)", lines_bonus_text(state.get("lines"))))
     rows.append(("**Total**", f"**+{number(gained)} XP**"))
     table = "\n".join(["| 🧾 How your visit added up | |", "|:--|--:|", *(f"| {what} | {value} |" for what, value in rows)])
     after = f"The pet is now level {number(lv)} {emoji} {name}."
@@ -635,9 +832,9 @@ def apply(state, user, action, now, stats=None, code=None):
 import pet_card as _pet_card  # noqa: E402
 _pet_card.bind_exports(globals(), (
     "BAR_FX", "DECAY_WIDTH", "DECAY_Y", "GROWS_Y", "LINES_H", "LINES_RATIOS", "LINES_Y", "PET_X", "PET_Y",
-    "BOARD_ROW", "BOARD_W", "GAVE_W", "RAINBOW", "RANK_CSS", "STYLE", "TILE_GAP", "TILE_W", "TILES_X", "TILES_Y", "VISITORS_Y",
+    "BOARD_ROW", "BOARD_W", "DATE_W", "GAVE_W", "RAINBOW", "RANK_CSS", "STYLE", "TILE_GAP", "TILE_W", "TILES_X", "TILES_Y", "VISITORS_Y",
     "decay_meter", "grade_class", "icon", "line", "lines_meter", "lines_ratio_class", "meter", "portrait",
-    "rank_ring", "render", "short",
+    "rank_ring", "render", "short", "visit_date",
 ))
 
 try:
@@ -650,14 +847,36 @@ try:
 except ImportError:  # browser preview (Pyodide) doesn't ship CI-only GraphQL scanning
     fetch_code_lines = None
 
+try:
+    import pet_archive  # noqa: E402
+except ImportError:  # browser preview (Pyodide) doesn't ship CI-only Neon archiving
+    pet_archive = None
+
 
 def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=None, code=None):
     now, started = int(time.time()) if now is None else int(now), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
     state = json.loads(json.dumps(NEW_PET))
     if blob.returncode == 0:
-        state.update(json.loads(blob.stdout))
+        loaded_state = json.loads(blob.stdout)
+        state.update(loaded_state)
+        if "top" not in loaded_state:
+            state["top"] = _seed_top(loaded_state)
+    state["top"] = _seed_top(state)
     state["lines"] = _clean_lines(state.get("lines"))
+    # Flush already-committed pending archive entries from the previous pet-output state before rolling new visits.
+    # Anything acknowledged by Neon is cleared; if Neon is unavailable, entries stay queued for the next run.
+    pending_archive = [v for v in (state.get("archive_queue") or []) if isinstance(v, dict) and v.get("issue") is not None]
+    if pending_archive and pet_archive is not None and pet_archive.record_visits(pending_archive):
+        pending_archive = []
+    # Load full uncapped cumulative totals from pet-leaderboard-all.json so visitors past rank 1,000 never lose history.
+    lb_all_blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{LEADERBOARD_ALL_PATH.as_posix()}"], capture_output=True)
+    if lb_all_blob.returncode == 0:
+        lb_raw = lb_all_blob.stdout.decode("utf8", "ignore")
+    else:
+        lb_blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{LEADERBOARD_PATH.as_posix()}"], capture_output=True)
+        lb_raw = lb_blob.stdout.decode("utf8", "ignore") if lb_blob.returncode == 0 else None
+    leaderboard = load_leaderboard(lb_raw, fallback_recent=state.get("recent"))
     # Smooth migration for a live pet saved before decay tracking existed: start healthy today.
     has_activity = any(state.get("seen") or ()) or state["last_fed"] is not None or state["plays"] or state["feeds"]
     if has_activity and _clean_day(state.get("active_day")) is None and not _clean_decay(state.get("decay")):
@@ -735,7 +954,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             reviews.setdefault(today, 0)
         reviews[owner_day] = reviews.get(owner_day, 0) if reviews else new_reviews
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
-    replies, visitors, codes, answered = [], {}, {}, state.get("answered", [])
+    replies, visitors, codes, answered, paid_visits = [], {}, {}, state.get("answered", []), []
     # Merge delayed visits and owner/review days in chronological UTC day order.
     events = [(day, 0, None) for day in reviews]
     for issue in issues:
@@ -768,24 +987,42 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             # The owner's own note about the pet ("pet: card overflows", "pet: code bonus looks wrong"): leave it open
             if not action and closed or login == owner and (len(command[1].split()) > 3 or not action and len(word.split()) > 2):
                 continue
-            # Each lookup costs several API calls, so only valid commands get one, once per visitor
+            # Each lookup costs several API calls, so only valid commands get one, once per visitor.
+            # Owner's own visits already have `mine` (and pay raw rolls with no multipliers), so no extra lookup.
             if action in ACTIONS and login not in visitors:
-                spent = clock() - started
-                # A big sweep must finish inside the job timeout: full lookups first, then one-call estimates,
-                # then base XP. Anyone skipped still gets fed and told why.
-                if spent < QUICK_BUDGET:
-                    visitors[login] = stats(login, full=spent < FULL_BUDGET)
+                if login.lower() == owner.lower():
+                    visitors[login] = mine
                 else:
-                    print(f"::warning::Out of lookup time ({spent:.0f}s); @{login} gets base XP.")
-                    visitors[login] = None
+                    spent = clock() - started
+                    # A big sweep must finish inside the job timeout: full lookups first, then one-call estimates,
+                    # then base XP. Anyone skipped still gets fed and told why.
+                    if spent < QUICK_BUDGET:
+                        visitors[login] = stats(login, full=spent < FULL_BUDGET)
+                    else:
+                        print(f"::warning::Out of lookup time ({spent:.0f}s); @{login} gets base XP.")
+                        visitors[login] = None
             # Reading someone's code takes a few more seconds: only for `pet: code`, once per visitor
             if action == "code" and login not in codes:
                 codes[login] = eat(login) if eat and clock() - started < QUICK_BUDGET else None
-            reply = apply(state, login, action or word, visited, visitors.get(login), codes.get(login))
+            visits_before = state["feeds"] + state["plays"]
+            reply = apply(state, login, action or word, visited, visitors.get(login), codes.get(login), owner=owner)
             # A close typo still counts: say how it was read, so nobody wonders why "fed" fed the pet
             replies.append([issue["number"], f"🤭 Reading `pet: {word}` as `pet: {action}`. {reply}" if action and word else reply])
             if action:  # only a paid visit must never be paid twice; a no is simply said again
                 answered.append(issue["number"])
+            if state["feeds"] + state["plays"] > visits_before and state.get("recent"):
+                entry = state["recent"][0]
+                if len(entry) >= 6 and _clean_xp(entry[4]) is not None:
+                    record_leaderboard(leaderboard, entry[0], entry[4], entry[2], entry[3])
+                    paid_visits.append({
+                        "issue": issue["number"],
+                        "login": entry[0],
+                        "action": entry[1],
+                        "xp": str(entry[4]),
+                        "treat": entry[5],
+                        "rank": entry[3],
+                        "visited_at": time.strftime(STAMP, time.gmtime(int(entry[2]))),
+                    })
     if lines_grew:
         # Pushing new lines to a private repo or non-default branch also keeps the activity streak alive.
         record_activity(state, today * DAY)
@@ -795,9 +1032,24 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     state["answered"] = [n for n in answered[:-200] if n in still_open] + answered[-200:]
     if state.get("seen"):
         state["board"] = board(state["rank"], state["score"], state["seen"], state["xp"],
-                               current_decay(state, now), state.get("lines"))
+                               current_decay(state, now), state.get("lines"), owner_visit=True)
+    # Persist newly paid visits into the durable outbox; pet.yml flushes them to Neon AFTER publishing pet-output,
+    # so a failed publish never writes stale XP to Neon and a Neon outage retries cleanly on the next run.
+    seen_issues = {v["issue"] for v in pending_archive}
+    for visit in paid_visits:
+        if visit["issue"] not in seen_issues:
+            pending_archive.append(visit)
+            seen_issues.add(visit["issue"])
+    if not os.environ.get("DATABASE_URL") and len(pending_archive) > ARCHIVE_QUEUE_UNCONFIGURED_LIMIT:
+        pending_archive = pending_archive[-ARCHIVE_QUEUE_UNCONFIGURED_LIMIT:]
+    if pending_archive:
+        state["archive_queue"] = pending_archive
+    else:
+        state.pop("archive_queue", None)
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
+    LEADERBOARD_ALL_PATH.write_text(json.dumps(dump_leaderboard(leaderboard, now, limit=None), separators=(",", ":")) + "\n", encoding="utf8")
+    LEADERBOARD_PATH.write_text(json.dumps(dump_leaderboard(leaderboard, now, limit=LEADERBOARD_LIMIT, top_visits=state["top"]), separators=(",", ":")) + "\n", encoding="utf8")
     if lines_cache is not None:
         LINES_CACHE_PATH.write_text(json.dumps(lines_cache, separators=(",", ":")) + "\n", encoding="utf8")
     SVG_PATH.write_text(pa.localize_svg_numbers(render(state, now)), encoding="utf8")

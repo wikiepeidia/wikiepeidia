@@ -81,6 +81,51 @@ dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular
 
 #more { margin: 40px 0 0 }
 
+/* Scrollable pet visitor leaderboard */
+#leaderboard { margin-top: 48px }
+.lb-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin-bottom: 10px }
+.lb-head h2 { margin-bottom: 4px }
+.lb-head p { margin: 0 }
+.lb-controls { flex: 1 1 220px; max-width: 300px }
+.lb-controls input { width: 100%; min-height: 40px }
+.lb-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px }
+.lb-tab { min-width: 0; min-height: 36px; padding: 6px 14px; font-size: 14px; color: var(--text);
+  background: var(--panel); border: 1px solid var(--line); transition: none }
+.lb-tab:hover { background: var(--line) }
+.lb-tab[aria-selected="true"] { color: #fff; background: #0969da; border-color: #0969da }
+.lb-tab[aria-selected="true"]:hover { background: #0757b5 }
+#lb-summary { margin: 0 0 10px; font-variant-numeric: tabular-nums }
+.lb-scroll { max-height: 440px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg) }
+.lb-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-size: 14px }
+.lb-table th, .lb-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap }
+#leaderboard .lb-table tr { animation: none }
+.lb-table tr:first-child > * { border-top: 0 }
+.lb-table thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); color: var(--muted);
+  font-size: 12px; font-weight: 600; text-align: right }
+.lb-table thead th.lb-pos, .lb-table thead th.lb-user, .lb-table thead th.lb-rank { text-align: left }
+.lb-table tbody td { text-align: right; font-weight: 600; padding-left: 10px }
+.lb-table tbody td.lb-pos { text-align: left; color: var(--muted); font-weight: 600; width: 44px }
+.lb-table tbody th.lb-user { text-align: left; font-weight: 600 }
+.lb-table tbody th.lb-user a { display: inline-block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; text-decoration: none }
+.lb-table tbody th.lb-user a:hover { text-decoration: underline }
+.lb-table tbody td.lb-rank { text-align: left; font-weight: 600 }
+.lb-table tbody td.lb-xp { color: light-dark(#1a7f37, #3fb950) }
+.lb-table tbody td.lb-best, .lb-table tbody td.lb-visits, .lb-table tbody td.lb-date { font-weight: 500; color: var(--muted) }
+.lb-table tbody tr:last-child > * { border-bottom: 0 }
+.lb-table tbody tr.lb-you > * { background: light-dark(#ddf4ff, #13233a) }
+.lb-badge { font-weight: 700 }
+.lb-badge.rank-C,  .lb-user-link.rank-C  { color: light-dark(#9a3412, #fdba74) }
+.lb-badge.rank-Cp, .lb-user-link.rank-Cp { color: light-dark(#854d0e, #fde047) }
+.lb-badge.rank-Bm, .lb-user-link.rank-Bm { color: light-dark(#3f6212, #bef264) }
+.lb-badge.rank-B,  .lb-user-link.rank-B  { color: light-dark(#166534, #86efac) }
+.lb-badge.rank-Bp, .lb-user-link.rank-Bp { color: light-dark(#155e75, #67e8f9) }
+.lb-badge.rank-Am, .lb-user-link.rank-Am { color: light-dark(#1e40af, #93c5fd) }
+.lb-badge.rank-A,  .lb-user-link.rank-A  { color: light-dark(#5b21b6, #c4b5fd) }
+.lb-badge.rank-Ap, .lb-user-link.rank-Ap { color: light-dark(#86198f, #f0abfc) }
+.lb-badge.rank-S,  .lb-user-link.rank-S  { color: light-dark(#9d174d, #f9a8d4) }
+.lb-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px }
+.lb-pager button { min-width: 96px; min-height: 38px; padding: 6px 14px }
+
 /* The page with more stats. Everything hangs from the same left edge, and both columns are filled from the start */
 #details > section, #details > div { margin-top: 40px }
 #more-form { margin-top: 0 }

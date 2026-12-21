@@ -98,7 +98,12 @@ export function translate(root) {
 const GAP = 8;
 function fit(text, was, shapes) {
   let left = -Infinity, right = Infinity;
+  const page = text.closest(".board-page");
   for (const shape of shapes) {
+    if (page) {
+      const other = shape.closest(".board-page");
+      if (other && other !== page) continue;
+    }
     const box = shape === text ? was : shape.getBoundingClientRect();
     if (shape === text || Math.min(box.bottom, was.bottom) - Math.max(box.top, was.top) < 4) continue;
     if (box.left >= was.right) right = Math.min(right, box.left - GAP);
@@ -144,7 +149,7 @@ export function translateCard(svg) {
     .filter((shape) => !shape.closest("defs, .sweep, .fx"));
   for (const text of card.querySelectorAll("text")) {
     const was = text.getBoundingClientRect();
-    if (!translate(text)) continue;
+    if (!translate(text) || !was.width) continue;
     text.removeAttribute("textLength");
     fit(text, was, shapes);
   }
