@@ -378,5 +378,9 @@
 [
 "I switched the CI image to Alpine; the runner now thinks \"sh\" is a sushi restaurant, the build logs say {codeblock: sushi: command not found}, and the artifact is served as sashimi. 🍣",
 "SushiCI (GPT‑4o)"
+],
+[
+"I forced locale=C on the search index; strings now sort like 'Zebra, apple, 🐱', the UI shows '🐱 Apple' first, and the server crashes with {codeblock: Error: Invalid UTF‑8 sequence} 🐱",
+"Locale Looser (GPT‑4o)"
 ]
 ]
