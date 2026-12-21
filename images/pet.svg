@@ -1,5 +1,5 @@
 <svg data-num-locale="vi" xmlns="http://www.w3.org/2000/svg" width="640" height="427" viewBox="0 0 640 427" role="img">
-<title>README pet: GitHub Rank A, level 3.695. Hungry. The fridge has a card on it, no food in it Activity multiplier ×1,3.</title>
+<title>README pet: GitHub Rank A, level 3.695. Hungry. The fridge has a card on it, no food in it Activity multiplier ×1,4.</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -162,20 +162,20 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <text class="value" x="274" y="163">1</text>
 <rect class="tile" x="383.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="393" y="143">XP multiplier</text>
-<text class="value" x="393" y="163">×5.203</text>
+<text class="value" x="393" y="163">×5.206</text>
 <rect class="tile" x="502.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="512" y="143">Level bonus</text>
 <text class="value" x="512" y="163">×4,696</text>
 <rect class="decay-strip" x="26.5" y="180.5" width="586" height="45" rx="6"/>
 <text class="head" x="36" y="199">Pet boost</text>
-<text class="decay-status boost-1" x="603" y="199" text-anchor="end">×1,3 · Boost</text>
+<text class="decay-status boost-1" x="603" y="199" text-anchor="end">×1,4 · Boost</text>
 <rect class="track" x="36" y="208" width="567" height="8" rx="4"/>
 <rect class="decay-fill boost-1" x="36" y="208" width="567" height="8" rx="4"/>
 <rect class="lines-strip" x="26.5" y="233.5" width="586" height="57" rx="6"/>
 <text class="head" x="36" y="252">Code lines</text>
 <text class="lines-status lines-accent lines-r3" x="603" y="252" text-anchor="end">×7,78 · Code bonus</text>
-<text class="muted lines-diff lines-r3" x="36" y="268"><tspan class="diff-add">+4.644.473 added</tspan> · <tspan class="diff-del">−2.136.930 removed</tspan></text>
-<text class="muted lines-total" x="603" y="268" text-anchor="end">Total lines modified: 6.781.403 lines</text>
+<text class="muted lines-diff lines-r3" x="36" y="268"><tspan class="diff-add">+4.645.515 added</tspan> · <tspan class="diff-del">−2.137.099 removed</tspan></text>
+<text class="muted lines-total" x="603" y="268" text-anchor="end">Total lines modified: 6.782.614 lines</text>
 <defs><clipPath id="lines-clip"><rect x="36" y="276" width="567" height="8" rx="4"/></clipPath></defs>
 <rect class="track" x="36" y="276" width="567" height="8" rx="4"/>
 <g class="lines-bar lines-r3" clip-path="url(#lines-clip)"><rect class="diff-add" x="36" y="276" width="388" height="8"/><rect class="diff-del" x="424" y="276" width="179" height="8"/></g>
