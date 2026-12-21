@@ -1,7 +1,7 @@
 // Keeps the latest copy of the pages, so they open without internet: the detailed stats only need a saved line.
 // The network goes first, so nobody gets an old page unless it takes over 8 seconds to answer.
 const KEPT = "rank-preview";
-const FILES = ["./", "details.html", "style.css", "app.js", "details.js", "i18n.js", "counter.js", "ignition.js", "leaderboard.js", "translations.json"];
+const FILES = ["./", "details.html", "leaderboard/", "style.css", "app.js", "details.js", "i18n.js", "counter.js", "ignition.js", "leaderboard.js", "translations.json"];
 
 addEventListener("install", (event) => event.waitUntil(caches.open(KEPT).then((kept) => kept.addAll(FILES))));
 

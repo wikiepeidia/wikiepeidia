@@ -30,5 +30,5 @@ See `AGENTS.md` for the full table; quick pointers for common edits:
 - **Pet stages, icons & moods:** `.github/scripts/pet-stages.json` (+ `site/translations.json`)
 - **Rank math / shared SVG helpers:** `.github/scripts/profile_activity.py`; **Rank & Streak SVG:** `.github/scripts/rank_card.py`; **WakaTime SVG (CI-only):** `.github/scripts/wakatime_card.py`
 - **Pet rules & CLI:** `.github/scripts/pet.py`; **Pet SVG:** `.github/scripts/pet_card.py`; **All-repo code-lines scanner (CI-only):** `.github/scripts/pet_lines.py`; **Neon visit archive (CI-only):** `.github/scripts/pet_archive.py`
-- **Browser preview bundle:** `.github/scripts/build_site.py` + `site/app.js` + `site/leaderboard.js` (ships only browser-safe modules — never `wakatime_*`, `pet_lines.py`, or `pet_archive.py`)
+- **Browser preview bundle:** `.github/scripts/build_site.py` + `site/app.js` + `site/leaderboard/index.html` + `site/leaderboard.js` (ships only browser-safe modules — never `wakatime_*`, `pet_lines.py`, or `pet_archive.py`)
 

@@ -29,7 +29,7 @@ Here are some ideas to get you started
 
 [🍖 Feed it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&body=Just+press+Create+%F0%9F%8D%96), [🎾 play with it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&body=Just+press+Create+%F0%9F%8E%BE) or [🍝 feed it your code](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+code&body=Just+press+Create+%F0%9F%8D%9D) (1–3 XP for every line you changed): this opens an issue, and a bot updates the pet and closes it. You can feed and play once an hour each, and feed your code once a day (the owner's own visits pay the raw roll only, with no multipliers).
 
-🧮 Wanna check the pet leaderboard or calculate how much XP `@wikiepeidia`'s pet will gain from your GitHub account? Test it out on [wikiepeidia.github.io/wikiepeidia](https://wikiepeidia.github.io/wikiepeidia/)!
+🧮 Wanna check the [🏆 pet leaderboard](https://wikiepeidia.github.io/wikiepeidia/leaderboard/) or calculate how much XP `@wikiepeidia`'s pet will gain from your GitHub account? Test it out on [wikiepeidia.github.io/wikiepeidia](https://wikiepeidia.github.io/wikiepeidia/)!
 
 ## GitHub Stats
 

@@ -235,6 +235,8 @@ class TestBuild(unittest.TestCase):
             script = Path(folder, "app.js").read_text(encoding="utf8")
             kept = set(json.loads(re.search(r"const FILES = (\[.*?\])", Path(folder, "sw.js").read_text(encoding="utf8"))[1]))
             files = {path.name for path in Path(folder).iterdir() if path.is_file()}
+            if (Path(folder) / "leaderboard" / "index.html").is_file():
+                files.add("leaderboard/")
         self.assertEqual(set(json.loads(re.search(r"const MODULES = (\[.*?\])", script)[1])), shipped)
         self.assertTrue(shipped.isdisjoint({"wakatime_archive.py", "wakatime_card.py", "pet_lines.py", "pet_archive.py"}))
         self.assertIn("streak-copy.json", shipped)
@@ -319,6 +321,16 @@ class TestTranslations(unittest.TestCase):
         for text in filter(None, (" ".join(piece.split()) for piece in re.split(r"<[^>]+>", part))):
             self.assertIn(text, self.table)
 
+    def test_the_whole_leaderboard_page_is_translated(self):
+        page = (REPO_ROOT / "site" / "leaderboard" / "index.html").read_text(encoding="utf8")
+        part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>", "", page, flags=re.S)
+        skip = {"#", "–", "🍖", "← wikiepeidia.github.io", "🏆 Top 10 visits"}  # Top 10 uses the "🏆 Top {n} visits" template
+        self.assertIn("🏆 Top {n} visits", self.table)
+        for text in filter(None, (" ".join(piece.split()) for piece in re.split(r"<[^>]+>", part))):
+            if text in skip:
+                continue
+            self.assertIn(text, self.table)
+
 
 class TestCommand(unittest.TestCase):
     """The command people run for more stats: it has to be safe to run, and the same in every terminal."""
@@ -390,7 +402,12 @@ class FakeGitHub:
         if url.startswith(("http://127.0.0.1", "blob:", "data:")):
             return route.continue_()
         if url.startswith("https://wikiepeidia.github.io/wikiepeidia/"):  # the real address, served from the build
-            return route.fulfill(path=Path(self.site, url.split("?")[0].removeprefix("https://wikiepeidia.github.io/wikiepeidia/") or "index.html"))
+            rel = url.split("?")[0].removeprefix("https://wikiepeidia.github.io/wikiepeidia/") or "index.html"
+            if rel.endswith("/"):
+                rel += "index.html"
+            return route.fulfill(path=Path(self.site, rel))
+        if url.startswith("https://github.com/") and ".png" in url:
+            return route.fulfill(status=404, body="")
         self.calls.append(url)
         if self.lossy and self.calls.count(url) == 1:
             return route.abort()
@@ -1627,7 +1644,11 @@ class TestPage(unittest.TestCase):
         for i in range(120):
             login = "octocat" if i == 105 else f"visitor-{i:03d}"
             xp = 999 * 10**15_003 if i == 0 else (120 - i) * 10_000
-            pet.record_leaderboard(board_map, login, xp, t0 + i * 60, "S" if i == 0 else "B+")
+            rank = "S" if i == 0 else "A+" if i == 1 else "B+"
+            pet.record_leaderboard(board_map, login, xp, t0 + i * 60, rank)
+        # Give visitor-002 extra visits so sorting by Visits puts them at #1
+        for k in range(5):
+            pet.record_leaderboard(board_map, "visitor-002", 10, t0 + 50_000 + k, "A")
         top_visits = [
             ["alice", "code", t0, "S", 999 * 10**15_003, "🍝"],
             ["alice", "feed", t0 + 120, "S", 50_000_000, "🍕"],
@@ -1635,15 +1656,43 @@ class TestPage(unittest.TestCase):
         ]
         self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999, top_visits=top_visits)
 
-        page = self.open(context=self.new_context("en-US"))
-        expect(page.locator("#leaderboard")).to_be_visible()
+        # Main page does NOT fetch pet-leaderboard.json, and links to /leaderboard/ (and /leaderboard/?user= after lookup)
+        home = self.open(context=self.new_context("en-US"))
+        expect(home.locator("#more-lb")).to_have_attribute("href", "leaderboard/")
+        self.assertFalse(any("pet-leaderboard.json" in c for c in self.github.calls))
+
+        # Dedicated /leaderboard/ page loads ONLY pet-leaderboard.json (zero GitHub API calls, zero Pyodide)
+        self.github.calls.clear()
+        page = self.open("leaderboard/", context=self.new_context("en-US"))
+        expect(page.locator("#lb-stats")).to_be_visible()
+        expect(page.locator("#lb-stat-count")).to_have_text("120")
+        expect(page.locator("#lb-stat-top")).to_have_text("+999 Quinmillillion XP")
+        expect(page.locator("#lb-stat-updated")).to_have_text("25/10/2026")
+        expect(page.locator("#lb-podium .lb-pod")).to_have_count(3)
+        expect(page.locator("#lb-podium .lb-pod-1")).to_contain_text("@visitor-000")
         expect(page.locator("#lb-body tr")).to_have_count(50)
         expect(page.locator("#lb-summary")).to_have_text("Showing 1–50 of 120 visitors")
         expect(page.locator("#lb-page")).to_have_text("Page 1 of 3")
         expect(page.locator("#lb-body tr").first).to_contain_text("🥇")
         expect(page.locator("#lb-body tr").first.locator("th.lb-user a")).to_have_class("lb-user-link rank-S")
+        expect(page.locator("#lb-body tr").first.locator("th.lb-user a")).to_have_attribute("href", "../?user=visitor-000")
         expect(page.locator("#lb-body tr").first).to_contain_text("+999 Quinmillillion XP")
         expect(page.locator("#lb-body tr").first).to_contain_text("25/10/2026")
+        self.assertEqual(self.github.github_calls(), [])
+
+        # Sort by Visits puts visitor-002 (6 visits) first, hiding podium while non-default sort is active
+        page.locator("#lb-sort").select_option("visits")
+        expect(page.locator("#lb-podium")).to_be_hidden()
+        expect(page.locator("#lb-body tr").first).to_contain_text("@visitor-002")
+        page.locator("#lb-sort").select_option("total")
+        expect(page.locator("#lb-podium")).to_be_visible()
+
+        # Rank filter pills narrow rows to S rank and toggle cleanly back to all ranks
+        page.locator("#lb-ranks button.rank-S").click()
+        expect(page.locator("#lb-body tr")).to_have_count(1)
+        expect(page.locator("#lb-body tr").first).to_contain_text("@visitor-000")
+        page.locator("#lb-ranks button.rank-S").click()
+        expect(page.locator("#lb-body tr")).to_have_count(50)
 
         # Next page & scrolling
         page.locator("#lb-next").click()
@@ -1660,44 +1709,45 @@ class TestPage(unittest.TestCase):
         page.locator("#lb-search").fill("nobody-matches-xyz")
         expect(page.locator("#lb-summary")).to_have_text("No matching visitors.")
 
-        # Looking up octocat clears search, auto-jumps to page 3, and highlights their row
-        page.locator("#lb-search").fill("")
-        page.locator("#user").fill("octocat")
-        page.locator("#go").click()
-        expect(page.locator("#result")).to_be_visible(timeout=90_000)
-        expect(page.locator("#lb-page")).to_have_text("Page 3 of 3")
-        expect(page.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
+        # ?user=octocat deep-link jumps directly to page 3 and highlights @octocat
+        deep = self.open("leaderboard/?user=octocat", context=self.new_context("en-US"))
+        expect(deep.locator("#lb-page")).to_have_text("Page 3 of 3")
+        expect(deep.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
 
-        # Reduced-motion visitors can still view every individual Top 10 visit (including repeat visitors) via static tab
+        # Reduced-motion visitors can view every individual Top 10 visit (including repeat visitors) via static tab
         rm_ctx = self.new_context("en-US")
         rm_page = rm_ctx.new_page()
         rm_page.emulate_media(reduced_motion="reduce")
-        rm_page.goto(self.url)
+        rm_page.goto(self.url + "leaderboard/?user=octocat")
         expect(rm_page.locator("#lb-tabs")).to_be_visible()
         rm_page.locator("#lb-tab-top").click()
         expect(rm_page.locator("#lb-tab-top")).to_have_attribute("aria-selected", "true")
+        expect(rm_page.locator("#lb-podium")).to_be_hidden()
         expect(rm_page.locator("#lb-body tr")).to_have_count(3)
         expect(rm_page.locator("#lb-body tr").nth(0)).to_contain_text("@alice")
         expect(rm_page.locator("#lb-body tr").nth(0)).to_contain_text("+999 Quinmillillion XP")
         expect(rm_page.locator("#lb-body tr").nth(1)).to_contain_text("@alice")
         expect(rm_page.locator("#lb-body tr").nth(1)).to_contain_text("+50 Million XP")
-        # Looking up @octocat (rank #106) while on Top Visits still lands on page 3 when switching back to Visitors
-        rm_page.locator("#lb-body tr").nth(2).locator("th.lb-user a").click()
-        expect(rm_page.locator("#result")).to_be_visible(timeout=90_000)
         expect(rm_page.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
         rm_page.locator("#lb-tab-visitors").click()
         expect(rm_page.locator("#lb-page")).to_have_text("Page 3 of 3")
         expect(rm_page.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
 
-        # Vietnamese locale translates leaderboard chrome & numbers cleanly with no mobile overflow
+        # Vietnamese locale translates /leaderboard/ chrome & numbers cleanly with no mobile overflow
         vi_ctx = self.new_context("vi-VN")
-        vi_page = self.open(context=vi_ctx)
+        vi_page = self.open("leaderboard/", context=vi_ctx)
         vi_page.set_viewport_size({"width": 390, "height": 844})
-        expect(vi_page.locator("#leaderboard h2")).to_have_text("Bảng xếp hạng thú cưng")
+        expect(vi_page.locator("h1")).to_have_text("🏆 Bảng xếp hạng thú cưng")
         expect(vi_page.locator("#lb-tab-visitors")).to_have_text("Tất cả khách")
         expect(vi_page.locator("#lb-page")).to_have_text("Trang 1/3")
         self.assertLessEqual(vi_page.evaluate("document.documentElement.scrollWidth"), 390)
-        self.assertEqual(page.errors + vi_page.errors, [])
+
+        # Error state when pet-leaderboard.json is unavailable
+        self.github.leaderboard = None
+        err_page = self.open("leaderboard/", context=self.new_context("en-US"))
+        expect(err_page.locator("#lb-empty")).to_be_visible()
+        expect(err_page.locator("#lb-empty-text")).to_contain_text("Couldn't load the leaderboard")
+        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + err_page.errors, [])
 
 
 if __name__ == "__main__":

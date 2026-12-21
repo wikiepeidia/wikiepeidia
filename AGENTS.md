@@ -113,5 +113,5 @@ Open only the module or JSON file you need instead of scanning everything:
 | `.github/scripts/infinite_number.py` | Roblox / idle-game readable large-number naming engine (`chuchoagaran`) | Yes |
 | `.github/scripts/ai_quote.py` | Hourly AI quote generator & SVG card (`ai-quote.yml`) | No (CI only) |
 | `.github/scripts/build_site.py` | Assembles `_site/` for GitHub Pages (`site/` + browser-safe `py/` modules) | Build tool |
-| `site/` | Interactive rank & pet calculator + visitor leaderboard (`app.js`, `leaderboard.js`, `preview.py`, `i18n.js`, `translations.json`) | Pages frontend |
+| `site/` | Interactive rank & pet calculator + dedicated `/leaderboard/` page (`app.js`, `leaderboard/index.html`, `leaderboard.js`, `preview.py`, `i18n.js`, `translations.json`) | Pages frontend |
 
