@@ -94,6 +94,9 @@ class TestWorkflows(unittest.TestCase):
         self.assertIn("line-height: 17px !important;", raw)
         # Only one contribution calendar on the profile: the streak card's ember heatmap
         self.assertIn(".field.calendar { display: none !important; }", raw)
+        # Group over-limit languages into an 8th "Other" slot with readable gray on GitHub Light
+        self.assertIn("plugin_languages_other: 'yes'", raw)
+        self.assertIn('[fill="#ededed"] { fill: #8b949e !important; }', raw)
         # Both repository stats and activity steps should fall back to github.token when METRICS_TOKEN is unset
         wf = _load_workflow("metrics.yml")
         by_id = {s["id"]: s for s in wf["jobs"]["render"]["steps"] if "id" in s}

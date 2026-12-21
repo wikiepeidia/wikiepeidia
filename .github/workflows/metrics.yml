@@ -81,6 +81,8 @@ jobs:
             .followup.legend .field { line-height: 15px !important; }
             /* The streak card has its own 30-day heatmap; drop the duplicate green calendar under "Followed by" */
             .field.calendar { display: none !important; }
+            /* lowlighter/metrics draws "Other" in #ededed, which nearly disappears on GitHub Light */
+            [fill="#ededed"] { fill: #8b949e !important; }
           extras_js: |
             const stats = ${{ steps.repositories.outputs.stats }}
             for (const field of document.querySelectorAll("div.field")) {
@@ -102,6 +104,7 @@ jobs:
           plugin_followup_sections: repositories, user
           plugin_languages: 'yes'
           plugin_languages_ignored: Jupyter Notebook
+          plugin_languages_other: 'yes'
           plugin_languages_details: percentage
 
       - name: Collect rendered cards
