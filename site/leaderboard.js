@@ -197,7 +197,7 @@ function renderTable() {
 export function highlightVisitor(login) {
   activeLogin = (login || "").trim().replace(/^@/, "").toLowerCase();
   if (!allRows.length && !topVisits.length) return;
-  if (activeLogin && view === "visitors" && !query.trim()) {
+  if (activeLogin && !query.trim()) {
     const idx = allRows.findIndex((row) => row.login.toLowerCase() === activeLogin);
     if (idx >= 0) page = Math.floor(idx / PAGE_SIZE) + 1;
   }
@@ -276,7 +276,7 @@ export async function initLeaderboard(url, { onSelect } = {}) {
       $("lb-tab-top").textContent = tr(topVisits.length === 1 ? "🏆 Top 1 visit" : `🏆 Top ${topVisits.length} visits`);
     }
     if (allRows.length || topVisits.length) {
-      if (activeLogin && view === "visitors") {
+      if (activeLogin && !query.trim()) {
         const idx = allRows.findIndex((row) => row.login.toLowerCase() === activeLogin);
         if (idx >= 0) page = Math.floor(idx / PAGE_SIZE) + 1;
       }

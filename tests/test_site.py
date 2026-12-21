@@ -1681,8 +1681,13 @@ class TestPage(unittest.TestCase):
         expect(rm_page.locator("#lb-body tr").nth(0)).to_contain_text("+999 Quinmillillion XP")
         expect(rm_page.locator("#lb-body tr").nth(1)).to_contain_text("@alice")
         expect(rm_page.locator("#lb-body tr").nth(1)).to_contain_text("+50 Million XP")
+        # Looking up @octocat (rank #106) while on Top Visits still lands on page 3 when switching back to Visitors
+        rm_page.locator("#lb-body tr").nth(2).locator("th.lb-user a").click()
+        expect(rm_page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(rm_page.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
         rm_page.locator("#lb-tab-visitors").click()
-        expect(rm_page.locator("#lb-body tr")).to_have_count(50)
+        expect(rm_page.locator("#lb-page")).to_have_text("Page 3 of 3")
+        expect(rm_page.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
 
         # Vietnamese locale translates leaderboard chrome & numbers cleanly with no mobile overflow
         vi_ctx = self.new_context("vi-VN")
