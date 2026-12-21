@@ -108,9 +108,10 @@ Open only the module or JSON file you need instead of scanning everything:
 | `.github/scripts/pet.py` | Pet XP/multiplier/decay/boost/lines rules, command parser, visit replies, and `pet.yml` entrypoint (re-exports `pet_card` & `pet_lines`) | Yes |
 | `.github/scripts/pet_card.py` | Pet SVG card renderer (`pet.svg`), portrait/rank rings, XP/decay/code-lines meters | Yes |
 | `.github/scripts/pet_lines.py` | All-repo, all-branch GraphQL code-lines scanner and SHA-256 incremental cache | No (CI only) |
+| `.github/scripts/pet_archive.py` | Optional Neon Postgres archive of every paid pet visit (reuses `wakatime_archive.py`) | No (CI only) |
 | `.github/scripts/pet-stages.json` | Pet evolution levels, icons, colours, and hunger moods — edit here + `site/translations.json` | Yes (icons inlined by `build_site.py`) |
 | `.github/scripts/infinite_number.py` | Roblox / idle-game readable large-number naming engine (`chuchoagaran`) | Yes |
 | `.github/scripts/ai_quote.py` | Hourly AI quote generator & SVG card (`ai-quote.yml`) | No (CI only) |
 | `.github/scripts/build_site.py` | Assembles `_site/` for GitHub Pages (`site/` + browser-safe `py/` modules) | Build tool |
-| `site/` | Interactive rank & pet calculator (`app.js`, `preview.py`, `i18n.js`, `translations.json`) | Pages frontend |
+| `site/` | Interactive rank & pet calculator + visitor leaderboard (`app.js`, `leaderboard.js`, `preview.py`, `i18n.js`, `translations.json`) | Pages frontend |
 

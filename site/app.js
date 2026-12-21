@@ -2,6 +2,7 @@
 import { countLookup } from "./counter.js";
 import { tr, translate, translateCard } from "./i18n.js";
 import { ignite } from "./ignition.js";
+import { highlightVisitor, initLeaderboard } from "./leaderboard.js";
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 // SHA-256 of its files in the npm package, so nothing else can ever run here, even if the CDN gets hacked
@@ -18,6 +19,7 @@ const API = "https://api.github.com";
 const DAYS_API = "https://github-contributions-api.jogruber.de/v4/";  // GitHub itself only gives daily counts to logged-in apps
 const PUBLISHED = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia";  // what the README itself shows
 const PET_STATE = `${PUBLISHED}/pet-output/images/pet.json`;
+const PET_LEADERBOARD = `${PUBLISHED}/pet-output/images/pet-leaderboard.json`;
 const REPO_PAGES = 10;
 const KEEP = 10 * 60 * 1000;  // reuse an answer this long instead of spending another lookup
 const HISTORY_WAIT = 60_000;  // how long to keep asking for the years of a very busy account
@@ -334,6 +336,7 @@ function show(result, isExample = false) {
   // Keep the activity rate in sync with the fixed label on the pet card during the count-up.
   ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "multiplier", "feed", "play", "code"].map($), ladders });
   ignite($("pet"), petCard, { ladders, delay: 600 });  // once its card has faded in
+  highlightVisitor(example ? "" : result.login);
 }
 
 let latest = 0;
@@ -415,6 +418,14 @@ $("user").addEventListener("input", showQuota);
 
 translate(document.documentElement);
 $("result").ariaLabel = tr($("result").ariaLabel);
+if ($("leaderboard")) $("leaderboard").ariaLabel = tr($("leaderboard").ariaLabel);
+initLeaderboard(PET_LEADERBOARD, {
+  onSelect: (login) => {
+    $("user").value = login;
+    $("lookup").requestSubmit();
+    $("lookup").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  },
+});
 addEventListener("storage", ({ key }) => {  // another tab did a lookup
   if (key === "quota") spent = load(local, "quota") ?? {};
 });

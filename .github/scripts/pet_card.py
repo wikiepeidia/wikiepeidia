@@ -4,6 +4,7 @@ import base64
 import json
 import math
 import sys
+import time
 from contextvars import ContextVar
 from functools import wraps
 from html import escape
@@ -77,7 +78,16 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .muted { fill: #59636e; font-size: 13px }
 .owner { fill: #0969da; font-weight: 600 }
 .who { font-size: 12px }
-.gave { font-weight: 600; font-size: 13px }
+.rank-num { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums }
+.gave { font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums }
+.visit-date { font-size: 10px; font-variant-numeric: tabular-nums }
+.board-hint { display: none; font-size: 11px }
+.board-dot { fill: #d1d9e0 }
+.board-dot-on { fill: #0969da }
+.board-recent { animation: board-a 12s ease-in-out infinite }
+.board-top { opacity: 0; animation: board-b 12s ease-in-out infinite }
+@keyframes board-a { 0%, 45% { opacity: 1 } 50%, 95% { opacity: 0 } 100% { opacity: 1 } }
+@keyframes board-b { 0%, 45% { opacity: 0 } 50%, 95% { opacity: 1 } 100% { opacity: 0 } }
 .pet { font-size: 64px }
 .pet-grade { font-size: 28px }
 .pet-star { font-size: 18px; fill: #f59e0b }
@@ -140,11 +150,19 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 @keyframes boost-sweep { 70%, 100% { transform: translateX(700px) } }
 @keyframes twinkle { 50% { opacity: .15 } }
 @media (prefers-reduced-motion: reduce) { .move { animation: none } }
+@media (prefers-reduced-motion: reduce) {
+  .board-recent, .board-top { animation: none }
+  .board-recent { opacity: 1 }
+  .board-top, .board-dots { display: none }
+  .board-hint { display: inline }
+}
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3 }
   .surface { fill: #0d1117; stroke: #30363d }
   .muted { fill: #9198a1 }
   .owner { fill: #4493f8 }
+  .board-dot { fill: #30363d }
+  .board-dot-on { fill: #4493f8 }
   .track { fill: #30363d }
   .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
   .decay-0 { fill: #3fb950 }
@@ -200,8 +218,22 @@ LINES_Y = DECAY_Y + 45 + TILE_GAP
 LINES_H = 58
 GROWS_Y = LINES_Y + LINES_H + 20  # 20px below the code-lines strip
 VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the board starts 10px below
-BOARD_W, BOARD_ROW, GAVE_W = (DECAY_WIDTH - TILE_GAP) // 2, 30, 140  # visitor board: two tiles a row, XP gets 140px
+BOARD_W, BOARD_ROW, GAVE_W, DATE_W = (DECAY_WIDTH - TILE_GAP) // 2, 30, 100, 54  # two tiles/row: login + XP + DD/MM/YYYY
 VISIT_ICONS = {"feed": "🍖", "play": "🎾", "code": "🍝"}
+MEDALS = ("🥇", "🥈", "🥉")
+
+
+def visit_date(when):
+    """Format a visit's UTC Unix timestamp as DD/MM/YYYY, or '' for missing/invalid/pre-2000 values."""
+    if isinstance(when, bool) or not isinstance(when, (int, float)) or not math.isfinite(when):
+        return ""
+    if when < 946_684_800 or when > 253_402_300_799:
+        return ""
+    try:
+        t = time.gmtime(when)
+    except (OverflowError, OSError, ValueError):
+        return ""
+    return f"{t.tm_mday:02d}/{t.tm_mon:02d}/{t.tm_year:04d}"
 
 
 def line(x, y, text, cls="", width=490, px=13, lead="", lead_cls=""):
@@ -472,30 +504,84 @@ def render(state, now, *, payout_decay=None):
     glow = (1, .85, .6, .4)[tier] if tier is not None else .6
     owner = state.get("owner")
     # The multiplier moves with every stat, not just the grade, so the card shows the number, not the rank
-    mult = p.times(p.multiplier(state["score"], state.get("seen", ()))) if owner else "×1.0"
+    mult = p.times(p.multiplier(state.get("score", 100.0), state.get("seen", ()))) if owner else "×1.0"
     grows = ("'s GitHub activity sets the multiplier; visitors bring their own rank" if owner
              else "Grows when it's fed; visitors' rank and contributions multiply their XP")
-    # Last visitors as a board, two tiles a row, newest first: 🍖 or 🎾, the login in its rank's colour (cut short
-    # with "…"), and the XP the visit gave after every multiplier. Visits saved before ranks were kept have no colour,
-    # except the owner's, whose rank we know; those saved before the XP was kept show "–".
-    def visitor(i, entry):
-        user, action, grade = entry[0], entry[1], entry[3] if len(entry) > 3 else None
+    # Visitor board: two tiles a row. Each tile shows its icon (or rank medal on Top 10), @login in its rank colour,
+    # +XP earned, and the visit date (DD/MM/YYYY) small and dim on the right. When paid top visits exist, the same
+    # box crossfades between "Last N visitors" and "Top N visits" (zero added card height).
+    def visitor(i, entry, *, ranked=False):
+        user, action = entry[0], entry[1]
+        when = entry[2] if len(entry) > 2 else None
+        grade = entry[3] if len(entry) > 3 else None
         grade = grade or (state.get("rank") if user == owner else None)
         tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
         given = entry[4] if len(entry) > 4 and type(entry[4]) is int and entry[4] >= 0 else None
         # What they gave (saved since the pet started handing out random food and toys); older visits get the default
-        icon = entry[5] if len(entry) > 5 and entry[5] in {*p.FOODS, *p.SPORTS, *VISIT_ICONS.values()} else VISIT_ICONS.get(action, "🍖")
+        if ranked:
+            lead_mark = MEDALS[i] if i < len(MEDALS) else f'<tspan class="rank-num">#{i + 1}</tspan>'
+        else:
+            lead_mark = entry[5] if len(entry) > 5 and entry[5] in {*p.FOODS, *p.SPORTS, *VISIT_ICONS.values()} else VISIT_ICONS.get(action, "🍖")
         gave = "–" if given is None else f"+{p.number(given)} XP"
-        fit = pa._fit_width(gave, 13, GAVE_W)
-        fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
+        when_txt = visit_date(when)
         x, top = TILES_X + (BOARD_W + TILE_GAP) * (i % 2), VISITORS_Y + 10 + BOARD_ROW * (i // 2)
-        return [f'<rect class="tile" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/>',
-                f'<text class="muted who" x="{x + 10}" y="{top + 17}">{icon}'
-                f'<tspan x="{x + 30}"{tint}>{escape(short("@" + user, width=BOARD_W - 48 - GAVE_W))}</tspan></text>',
-                f'<text class="gave diff-add" x="{x + BOARD_W - 10}" y="{top + 17}" text-anchor="end"'
-                f'{fit}>{escape(gave)}</text>']
+        if when_txt:
+            xp_x = x + BOARD_W - 8 - DATE_W - 6
+            xp_room = GAVE_W
+        else:
+            xp_x = x + BOARD_W - 10
+            xp_room = GAVE_W + 32
+        fit = pa._fit_width(gave, 12, xp_room)
+        # Estimate how wide the XP label actually draws (600-weight tabular numerals) so short payouts leave
+        # room for longer logins, while bold .rank-* logins keep a 0.82 safety margin and never touch giant XP.
+        gave_used = xp_room if fit else min(xp_room, sum((13.0 if c in "MWmw" else 10.2 if "A" <= c <= "Z" else 4.8 if c in pa._NARROW else 8.4) * (12.0 / 16.0) for c in gave) * 1.08 + 4)
+        name_room = max(44, int((xp_x - gave_used - (x + 29) - 8) * 0.82))
+        fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
+        parts = [
+            f'<rect class="tile" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/>',
+            f'<text class="muted who" x="{x + 9}" y="{top + 17}">{lead_mark}'
+            f'<tspan x="{x + 29}"{tint}>{escape(short("@" + user, width=name_room))}</tspan></text>',
+            f'<text class="gave diff-add" x="{xp_x}" y="{top + 17}" text-anchor="end"{fit}>{escape(gave)}</text>',
+        ]
+        if when_txt:
+            parts.append(f'<text class="muted visit-date" x="{x + BOARD_W - 8}" y="{top + 17}" text-anchor="end">{when_txt}</text>')
+        return parts
+
     shown = state["recent"][:p.RECENT]
-    visitors = [part for i, entry in enumerate(shown) for part in visitor(i, entry)]
+    top_shown = p._seed_top(state)[:p.RECENT]
+    has_top = bool(shown and top_shown)
+    recent_heading = (f"Last {len(shown)} visitor{'s' * (len(shown) > 1)}" if shown
+                      else "Nobody has visited yet. Open an issue titled pet: feed")
+    if has_top:
+        recent_items = [part for i, entry in enumerate(shown) for part in visitor(i, entry, ranked=False)]
+        top_items = [part for i, entry in enumerate(top_shown) for part in visitor(i, entry, ranked=True)]
+        top_heading = f"🏆 Top {len(top_shown)} visit{'s' * (len(top_shown) > 1)}"
+        dots_recent = (f'<g class="board-dots" aria-hidden="true">'
+                       f'<circle class="board-dot-on" cx="602" cy="{VISITORS_Y - 5}" r="2.5"/>'
+                       f'<circle class="board-dot" cx="611" cy="{VISITORS_Y - 5}" r="2.5"/></g>')
+        dots_top = (f'<g class="board-dots" aria-hidden="true">'
+                    f'<circle class="board-dot" cx="602" cy="{VISITORS_Y - 5}" r="2.5"/>'
+                    f'<circle class="board-dot-on" cx="611" cy="{VISITORS_Y - 5}" r="2.5"/></g>')
+        hint = f'<text class="muted board-hint" x="614" y="{VISITORS_Y}" text-anchor="end">Top 10 on the website</text>'
+        board_section = [
+            '<g class="board-page board-recent">',
+            line(26, VISITORS_Y, recent_heading, "head", width=440, px=14),
+            dots_recent,
+            hint,
+            *recent_items,
+            '</g>',
+            '<g class="board-page board-top">',
+            line(26, VISITORS_Y, top_heading, "head", width=550, px=14),
+            dots_top,
+            *top_items,
+            '</g>',
+        ]
+    else:
+        recent_items = [part for i, entry in enumerate(shown) for part in visitor(i, entry, ranked=False)]
+        board_section = [
+            line(26, VISITORS_Y, recent_heading, "head", width=588, px=14),
+            *recent_items,
+        ]
     # Total XP (everything ever farmed) and level XP (progress inside this level, which is what the bar shows)
     # are kept apart, so 1,846,901 / 1,849,000 can't read as "almost there" next to a 75% bar.
     exact = lambda value: infinite_number.format_readable(value, threshold=10**12)  # noqa: E731
@@ -509,8 +595,9 @@ def render(state, now, *, payout_decay=None):
         tiles += [f'<rect class="tile" x="{x + .5}" y="{TILES_Y + .5}" width="{TILE_W - 1}" height="45" rx="6"/>',
                   line(x + 10, TILES_Y + 17, key, "key", width=TILE_W - 20, px=11),
                   line(x + 10, TILES_Y + 37, value, "value", width=TILE_W - 20, px=16)]
-    # The card ends just under the board's last row, never a blank strip
-    height = VISITORS_Y + BOARD_ROW * ((len(shown) + 1) // 2) + 20 if shown else VISITORS_Y + 20
+    # The card ends just under the board's last row, never a blank strip (Top 10 shares the exact same height)
+    board_rows = max((len(shown) + 1) // 2, (len(top_shown) + 1) // 2 if has_top else 0)
+    height = VISITORS_Y + BOARD_ROW * board_rows + 20 if shown else VISITORS_Y + 20
     decay_note = f" Activity multiplier {p.decay_text(dec)}." if dec else ""
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
@@ -529,8 +616,6 @@ def render(state, now, *, payout_decay=None):
         *lines_meter(state.get("lines")),
         line(26, GROWS_Y, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
         f'<rect class="track" x="26" y="{VISITORS_Y - 20}" width="588" height="1"/>',
-        line(26, VISITORS_Y, f"Last {len(shown)} visitor{'s' * (len(shown) > 1)}" if shown
-             else "Nobody has visited yet. Open an issue titled pet: feed", "head", width=588, px=14),
-        *visitors,
+        *board_section,
         "</svg>",
     ]) + "\n"

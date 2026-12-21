@@ -79,6 +79,41 @@
     <p class="small">Only public activity counts, so your rank can differ a little from a card made with your own login. Reviews are the pull requests you reviewed that changed in the past year. Daily contributions come from <a href="https://github.com/grubersjoe/github-contributions-api">github-contributions-api</a>, which receives the username you type.</p>
   </section>
 
+  <section id="leaderboard" aria-label="Pet leaderboard" hidden>
+    <div class="lb-head">
+      <div>
+        <h2>Pet leaderboard</h2>
+        <p class="small">Top visitors ranked by total XP given to the pet (up to 1,000).</p>
+      </div>
+      <div class="lb-controls">
+        <label for="lb-search" class="sr">Search visitors</label>
+        <input id="lb-search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search visitors…">
+      </div>
+    </div>
+    <p id="lb-summary" class="small"></p>
+    <div id="lb-scroll" class="lb-scroll" tabindex="0">
+      <table class="lb-table">
+        <thead>
+          <tr>
+            <th scope="col" class="lb-pos">#</th>
+            <th scope="col" class="lb-user">Visitor</th>
+            <th scope="col" class="lb-rank">Rank</th>
+            <th scope="col" class="lb-xp">Total XP</th>
+            <th scope="col" class="lb-best">Best visit</th>
+            <th scope="col" class="lb-visits">Visits</th>
+            <th scope="col" class="lb-date">Last visit</th>
+          </tr>
+        </thead>
+        <tbody id="lb-body"></tbody>
+      </table>
+    </div>
+    <div id="lb-pager" class="lb-pager" hidden>
+      <button id="lb-prev" type="button" class="quiet">Previous</button>
+      <span id="lb-page" class="small"></span>
+      <button id="lb-next" type="button" class="quiet">Next</button>
+    </div>
+  </section>
+
   <p id="more"><a href="details.html">Want more detailed stats about yourself? (optional)</a></p>
 
   <footer class="small">

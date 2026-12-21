@@ -156,6 +156,16 @@ class TestPreview(unittest.TestCase):
         self.assertEqual(result["rank"], "C")
 
     @patch("preview.time.time", return_value=PET_NOW)
+    def test_owner_preview_shows_raw_roll_only(self, _clock):
+        state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 100_000_000, "owner": "wikiepeidia", "rank": "B+", "score": 45.0,
+                                                        "lines": [6_000_000, 2_000_000], "decay": -5, "active_day": pet.utc_day(PET_NOW)}
+        result = self.preview(login="wikiepeidia", pet=json.dumps(state))
+        self.assertEqual(result["feed"], "+5 to +15 XP")
+        self.assertEqual(result["play"], "+1 to +9 XP")
+        self.assertEqual(result["code"], "+1,000 to +3,000 XP per thousand lines")
+        self.assertTrue(any("Owner visits pay the raw roll only" in note for note in result["notes"]))
+
+    @patch("preview.time.time", return_value=PET_NOW)
     def test_preview_shows_pet_decay_and_reopens_dormant_pet(self, _clock):
         today_day = pet.utc_day(PET_NOW)
         healthy = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day}
@@ -226,7 +236,7 @@ class TestBuild(unittest.TestCase):
             kept = set(json.loads(re.search(r"const FILES = (\[.*?\])", Path(folder, "sw.js").read_text(encoding="utf8"))[1]))
             files = {path.name for path in Path(folder).iterdir() if path.is_file()}
         self.assertEqual(set(json.loads(re.search(r"const MODULES = (\[.*?\])", script)[1])), shipped)
-        self.assertTrue(shipped.isdisjoint({"wakatime_archive.py", "wakatime_card.py", "pet_lines.py"}))
+        self.assertTrue(shipped.isdisjoint({"wakatime_archive.py", "wakatime_card.py", "pet_lines.py", "pet_archive.py"}))
         self.assertIn("streak-copy.json", shipped)
         self.assertIn("MIT License", packed["license"])
         self.assertEqual([stage["name"] for stage in packed["stages"]], [name for _, _, name in pet.STAGES])
@@ -338,6 +348,7 @@ class FakeGitHub:
         self.left = {"core": 58, "commits": 9, "issues": 7}
         self.xp = 5000
         self.pet_extra = {}
+        self.leaderboard = None
         self.search, self.stars = None, [5, 7]
         self.calendar, self.pet, self.commits = True, True, {"total_count": COUNTS[0], "incomplete_results": False}
         self.uses, self.published = None, False  # no counter yet, and none of the README's own cards
@@ -409,6 +420,8 @@ class FakeGitHub:
             days = [{"date": str(today - timedelta(n)), "count": n % 7, "level": 1} for n in range(400)]
             days = [day for day in days if asked in ("all", day["date"][:4])]
             return self.reply(route, {"contributions": days}) if self.calendar else route.abort()
+        if "pet-leaderboard.json" in url:
+            return self.reply(route, self.leaderboard) if self.leaderboard is not None else route.abort()
         if "pet.json" in url:
             state = pet.NEW_PET | {"xp": self.xp} | self.pet_extra
             board = {"board": pet.board("B", 50.0, COUNTS, self.xp, pet.current_decay(state, time.time()))} if self.published == "all" else {}
@@ -1114,7 +1127,7 @@ class TestPage(unittest.TestCase):
         texts = """[...document.querySelectorAll("main *")].flatMap((e) => [...e.childNodes])
                    .filter((n) => n.nodeType === 3 && !n.parentElement.closest("noscript, code")).map((n) => n.data.trim()).filter(Boolean)"""
         english = set(self.page.evaluate(texts))
-        same = {"Contributions", "Public", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🎾", "🍝", "🐾", "·"}
+        same = {"#", "Rank", "Contributions", "Public", "\n".join("01234567890123456789"), "Commits", "Pull requests", "Issues", "@wikiepeidia", "github-contributions-api", "← wikiepeidia.github.io", "🍖", "🎾", "🍝", "🐾", "·"}
         for locale, button, number in (("vi-VN", "Xem hạng", "2.560"), ("fr-CA", "Voir mon rang", "2\u202f560"),
                                        ("zh-TW", "查看等级", "2,560"), ("pt-BR", "Ver o meu rank", "2560")):
             with self.subTest(locale=locale):
@@ -1182,6 +1195,11 @@ class TestPage(unittest.TestCase):
             pet.apply(state, "octocat", "feed", now, ("B", 50.0, COUNTS, "full"))
             cards += [pet.render(state, now + hours * 3600) for hours in (0, 10, 30, 100)]  # full to starving
         cards.append(pet.render(json.loads(json.dumps(pet.NEW_PET)), now))  # nobody has fed it yet
+        # Full 10-visitor Recent + Top 10 crossfade board with dates must translate and fit too
+        board_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0}
+        for i in range(10):
+            pet.apply(board_state, f"dev{i}", "code", now - (10 - i) * 60, ("S" if i == 0 else "B+", 10.0, COUNTS, "full"), code=100 + i * 50)
+        cards.append(pet.render(board_state, now))
         # Every decay & boost meter label must translate and fit too
         for idle_days in (0, 1, 3, 5, 10):
             dec_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
@@ -1246,7 +1264,7 @@ class TestPage(unittest.TestCase):
             return [texts.filter((text) => tr(text) === text), tight];
         }"""
         # The same in that language on purpose: "+12 commits", "999 Millillion", "Top 5.0%", "Bronze", "Bug"…
-        same = re.compile(r"[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?|XP))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
+        same = re.compile(r"\d{2}/\d{2}/\d{4}|[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?|XP))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
                           + "|".join(rf"{re.escape(name)}( · level .+)?" for name in pet.ICONS))
         for locale in ("vi-VN", "fr-FR", "zh-CN", "pt-PT"):
             with self.subTest(locale=locale):
@@ -1600,6 +1618,56 @@ class TestPage(unittest.TestCase):
                 out = page.evaluate("async (svg) => { const { translateCard } = await import('./i18n.js'); return translateCard(svg); }", published_pet)
                 for piece in expected:
                     self.assertIn(piece, out)
+
+    def test_leaderboard_paginates_searches_highlights_and_translates(self):
+        t0 = pet.stamp_time("2026-10-25T12:00:00Z")
+        board_map = pet.load_leaderboard()
+        for i in range(120):
+            login = "octocat" if i == 105 else f"visitor-{i:03d}"
+            xp = 999 * 10**15_003 if i == 0 else (120 - i) * 10_000
+            pet.record_leaderboard(board_map, login, xp, t0 + i * 60, "S" if i == 0 else "B+")
+        self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999)
+
+        page = self.open(context=self.new_context("en-US"))
+        expect(page.locator("#leaderboard")).to_be_visible()
+        expect(page.locator("#lb-body tr")).to_have_count(50)
+        expect(page.locator("#lb-summary")).to_have_text("Showing 1–50 of 120 visitors")
+        expect(page.locator("#lb-page")).to_have_text("Page 1 of 3")
+        expect(page.locator("#lb-body tr").first).to_contain_text("🥇")
+        expect(page.locator("#lb-body tr").first).to_contain_text("+999 Quinmillillion XP")
+        expect(page.locator("#lb-body tr").first).to_contain_text("25/10/2026")
+
+        # Next page & scrolling
+        page.locator("#lb-next").click()
+        expect(page.locator("#lb-page")).to_have_text("Page 2 of 3")
+        expect(page.locator("#lb-summary")).to_have_text("Showing 51–100 of 120 visitors")
+        page.locator("#lb-scroll").evaluate("el => { el.scrollTop = 200; }")
+        self.assertGreater(page.locator("#lb-scroll").evaluate("el => el.scrollTop"), 0)
+
+        # Search preserves original rank (#106 for octocat) and handles no-match cleanly
+        page.locator("#lb-search").fill("octocat")
+        expect(page.locator("#lb-body tr")).to_have_count(1)
+        expect(page.locator("#lb-body tr").first).to_contain_text("#106")
+        expect(page.locator("#lb-body tr").first).to_contain_text("@octocat")
+        page.locator("#lb-search").fill("nobody-matches-xyz")
+        expect(page.locator("#lb-summary")).to_have_text("No matching visitors.")
+
+        # Looking up octocat clears search, auto-jumps to page 3, and highlights their row
+        page.locator("#lb-search").fill("")
+        page.locator("#user").fill("octocat")
+        page.locator("#go").click()
+        expect(page.locator("#result")).to_be_visible(timeout=90_000)
+        expect(page.locator("#lb-page")).to_have_text("Page 3 of 3")
+        expect(page.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
+
+        # Vietnamese locale translates leaderboard chrome & numbers cleanly with no mobile overflow
+        vi_ctx = self.new_context("vi-VN")
+        vi_page = self.open(context=vi_ctx)
+        vi_page.set_viewport_size({"width": 390, "height": 844})
+        expect(vi_page.locator("#leaderboard h2")).to_have_text("Bảng xếp hạng thú cưng")
+        expect(vi_page.locator("#lb-page")).to_have_text("Trang 1/3")
+        self.assertLessEqual(vi_page.evaluate("document.documentElement.scrollWidth"), 390)
+        self.assertEqual(page.errors + vi_page.errors, [])
 
 
 if __name__ == "__main__":
