@@ -1785,6 +1785,20 @@ class TestPage(unittest.TestCase):
         expect(one_page.locator("#lb-body tr")).to_have_count(1)
         expect(one_page.locator("#lb-body tr").first).to_contain_text("@ranked-dev")
 
+        # Explicit empty top_visits (e.g. only fallback snacks or 0-XP visits so far) is authoritative in the browser
+        snack_only = pet.dump_leaderboard(
+            pet.load_leaderboard(), t0 + 200,
+            recent_visits=[{"login": "snacker", "action": "code", "when": t0 + 200, "rank": "A", "xp": 500, "treat": "🍕"}],
+            top_visits=[],
+        )
+        self.github.leaderboard = snack_only
+        snack_page = self.open("leaderboard/", context=self.new_context("en-US"))
+        expect(snack_page.locator("#lb-body tr")).to_have_count(1)
+        expect(snack_page.locator("#lb-stat-top")).to_have_text("–")
+        snack_page.locator("#lb-tab-top").click()
+        expect(snack_page.locator("#lb-podium")).to_be_hidden()
+        expect(snack_page.locator("#lb-body tr.empty")).to_have_count(1)
+
         # Error state when pet-leaderboard.json is unavailable
         self.github.leaderboard = None
         err_page = self.open("leaderboard/", context=self.new_context("en-US"))
@@ -1800,7 +1814,7 @@ class TestPage(unittest.TestCase):
         expect(legacy_lb.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
         legacy_home = self.open("", context=legacy_ctx)
         expect(legacy_home.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
-        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
+        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + snack_page.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
 
     def test_mobile_ui_stress_across_widths_locales_and_routes(self):
         self.github.published = "all"

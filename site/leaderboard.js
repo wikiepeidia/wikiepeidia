@@ -500,14 +500,14 @@ async function boot() {
     const payload = await response.json();
 
     const rawRecent = Array.isArray(payload?.recent_visits) ? payload.recent_visits : null;
-    const rawTop = Array.isArray(payload?.top_visits) ? payload.top_visits : [];
+    const rawTop = Array.isArray(payload?.top_visits) ? payload.top_visits : null;
     const rawEntries = Array.isArray(payload?.entries) ? payload.entries : [];
 
-    topVisits = rawTop
+    topVisits = (rawTop ?? [])
       .filter((item) => item && typeof item.login === "string" && item.login.trim())
       .map(normalizeVisit);
 
-    if (rawRecent) {
+    if (rawRecent !== null) {
       recentVisits = rawRecent
         .filter((item) => item && typeof item.login === "string" && item.login.trim())
         .map(normalizeVisit);
@@ -532,8 +532,11 @@ async function boot() {
         .map((row, idx) => ({ ...row, place: idx + 1 }));
     }
 
-    if (!topVisits.length && recentVisits.length) {
-      topVisits = [...recentVisits]
+    // Only synthesize topVisits from recentVisits for v1 payloads that omitted `top_visits`;
+    // an explicit `top_visits: []` from the server is authoritative (e.g. only fallback snacks or 0-XP visits so far).
+    if (rawTop === null && recentVisits.length) {
+      topVisits = recentVisits
+        .filter((row) => row.xp > 0n && !(row.action === "code" && row.treat && row.treat !== "🍝"))
         .sort((a, b) => compareBigDesc(a.xp, b.xp) || (a.when - b.when))
         .map((row, idx) => ({ ...row, place: idx + 1 }));
     }

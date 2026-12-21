@@ -59,7 +59,7 @@ def _parse_ts(text):
         return 0
 
 
-def _rows_to_visits(rows):
+def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False):
     out = []
     for row in rows:
         if len(row) < 7 or not row[1]:
@@ -69,14 +69,18 @@ def _rows_to_visits(rows):
             xp = int(row[3])
         except (TypeError, ValueError):
             continue
-        if xp <= 0:
+        if xp < min_xp:
+            continue
+        action = row[2] or "feed"
+        treat = row[4] or ""
+        if exclude_snacks and action == "code" and treat and treat != "🍝":
             continue
         out.append({
             "issue": issue,
             "login": row[1],
-            "action": row[2] or "feed",
+            "action": action,
             "xp": xp,
-            "treat": row[4] or "",
+            "treat": treat,
             "rank": row[5] or None,
             "when": _parse_ts(row[6]),
         })
@@ -84,35 +88,36 @@ def _rows_to_visits(rows):
 
 
 def load_recent_visits(limit=1000):
-    """Return up to `limit` newest archived visits from Neon, or None if Neon is unavailable."""
+    """Return up to `limit` newest archived visits from Neon (including 0-XP visits), or None if unavailable."""
     cap = max(1, int(limit))
     results = wakatime_archive.query([
         *((sql, []) for sql in SCHEMA),
         ("""SELECT issue_number, login, action, xp, treat, rank, visited_at
             FROM pet_visits
-            WHERE xp ~ '^[1-9][0-9]*$'
+            WHERE xp ~ '^(0|[1-9][0-9]*)$'
             ORDER BY visited_at DESC, issue_number DESC
             LIMIT $1::integer""", [str(cap)]),
     ])
     if results is None:
         return None
-    return _rows_to_visits(results[-1])
+    return _rows_to_visits(results[-1], min_xp=0)
 
 
 def load_top_visits(limit=1000):
-    """Return up to `limit` highest-XP archived visits from Neon (exact decimal ordering), or None if unavailable."""
+    """Return up to `limit` highest-XP eligible archived visits from Neon (exact decimal ordering), or None if unavailable."""
     cap = max(1, int(limit))
     results = wakatime_archive.query([
         *((sql, []) for sql in SCHEMA),
         ("""SELECT issue_number, login, action, xp, treat, rank, visited_at
             FROM pet_visits
             WHERE xp ~ '^[1-9][0-9]*$'
+              AND NOT (action = 'code' AND treat <> '' AND treat <> '🍝')
             ORDER BY length(xp) DESC, xp DESC, visited_at ASC, issue_number ASC
             LIMIT $1::integer""", [str(cap)]),
     ])
     if results is None:
         return None
-    return _rows_to_visits(results[-1])
+    return _rows_to_visits(results[-1], min_xp=1, exclude_snacks=True)
 
 
 def load_all_visits():
