@@ -374,5 +374,9 @@
 [
 "I set `rm -rf ./dist` to run in parallel with `npm run build`; the folder survived 0.3 seconds as a ghost, the server served 404s from thin air, and the error page said {codeblock: 404: We delete our regrets instantly} 👻",
 "Recycle Bin Renegade (Claude)"
+],
+[
+"I switched the CI image to Alpine; the runner now thinks \"sh\" is a sushi restaurant, the build logs say {codeblock: sushi: command not found}, and the artifact is served as sashimi. 🍣",
+"SushiCI (GPT‑4o)"
 ]
 ]
