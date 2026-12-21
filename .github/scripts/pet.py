@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 import unicodedata
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from difflib import get_close_matches
 from pathlib import Path
 
@@ -48,6 +48,13 @@ VISIT_XP = {action: (lo + hi) // 2 for action, (lo, hi) in VISIT_ROLL.items()}
 BOT = "github-actions"  # who posts the pet's replies (pet.yml's GITHUB_TOKEN)
 ACTIONS = (*VISIT_ROLL, "code")  # "pet: code" feeds the pet the visitor's lines of code, each line rolling CODE_ROLL XP
 CODE_ROLL = (1, 3)
+ACTION_RUN_ROLL = (1, 3)  # passive XP rolled per green GitHub Actions workflow run on other workflows
+# Lucky crit tiers rolled per sweep / visitor feed: (chance, label, multiplier)
+CRIT_TIERS = (
+    (0.001, "🌈 Mythic Jackpot!", 1000),
+    (0.01,  "💥 Mega Crit!", 50),
+    (0.10,  "⚡ Lucky Crit!", 5),
+)
 ACTIVITY_XP = tuple((lo + hi) // 2 for lo, hi in ACTIVITY_ROLL)
 ROLLS = 1000  # dice rolled per input per check; units past that pay the average
 # A bug grows into a feature, then legacy code, then something cosmology has opinions about. Stages sit close
@@ -88,22 +95,26 @@ FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the 
 LINES_ONE = 1_000_000  # +1× XP multiplier per 1,000,000 lines changed (additions + deletions), uncapped
 DAY = 86400
 COOLDOWNS = {"feed": 3600, "play": 3600, "code": DAY}  # each visitor feeds and plays once an hour, and feeds code once a day
-DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0), +0.1 per active UTC day (×1.1+ boost, uncapped)
+DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0); active streak compounds ×1.02^days
+BOOST_BASE = Decimal("1.02")  # +2% compounding multiplier per consecutive active UTC day past ×1.0
+BOOST_SCALE = 10**6  # fixed-point precision for compounding Pet Boost
+MAX_BOOST_XP_EXP = 15_003  # exact 1.02^days XP scaling up to Femtillion (~4,778 years); text formats any exponent in O(1)
+EVO_NUM, EVO_DEN = 105, 100  # Evolution Mastery: ×1.05 compounding bonus per unlocked evolution stage
 # Boost milestones aligned with contribution-streak milestones & idle-game tiers:
 # (min active boost days, CSS class, short badge label, bar effects)
 BOOST_MILESTONES = (
-    (10**7 - DECAY_MAX, "boost-12", "Cosmic",      ("rainbow", "gloss", "shimmer", "glow", "pulse")),  # ×1 Million+
-    (10_000,            "boost-11", "Legend",      ("rainbow", "gloss", "shimmer", "glow")),           # ×1,001 – ×999,999
-    (1_000,             "boost-10", "Touch grass", ("rainbow", "gloss")),                              # ×101.0 – ×1,000.9 (1,000d)
-    (365,               "boost-9",  "Orbit",       ("gradient", "gloss", "shimmer", "glow")),          # ×37.5 – ×100.9 (1 year)
-    (200,               "boost-8",  "Inferno",     ("gradient", "gloss", "shimmer")),                  # ×21.0 – ×37.4 (200d)
-    (100,               "boost-7",  "Century",     ("gradient", "gloss", "shimmer")),                  # ×11.0 – ×20.9 (100d)
-    (69,                "boost-6",  "Nice",        ("gradient", "gloss")),                             # ×7.9 – ×10.9 (69d)
-    (50,                "boost-5",  "Unstoppable", ("gradient",)),                                     # ×6.0 – ×7.8 (50d)
-    (30,                "boost-4",  "Habit",       ("gradient",)),                                     # ×4.0 – ×5.9 (30d)
-    (14,                "boost-3",  "2w Streak",   ()),                                                # ×2.4 – ×3.9 (14d)
-    (7,                 "boost-2",  "1w Streak",   ()),                                                # ×1.7 – ×2.3 (7d)
-    (1,                 "boost-1",  "Boost",       ()),                                                # ×1.1 – ×1.6 (1d)
+    (10**7 - DECAY_MAX, "boost-12", "Cosmic",      ("rainbow", "gloss", "shimmer", "glow", "pulse")),  # 10M-day cosmic tier
+    (10_000,            "boost-11", "Legend",      ("rainbow", "gloss", "shimmer", "glow")),           # 10,000d
+    (1_000,             "boost-10", "Touch grass", ("rainbow", "gloss")),                              # 1,000d (×398M)
+    (365,               "boost-9",  "Orbit",       ("gradient", "gloss", "shimmer", "glow")),          # 1 year (×1,377)
+    (200,               "boost-8",  "Inferno",     ("gradient", "gloss", "shimmer")),                  # 200d (×52.48)
+    (100,               "boost-7",  "Century",     ("gradient", "gloss", "shimmer")),                  # 100d (×7.24)
+    (69,                "boost-6",  "Nice",        ("gradient", "gloss")),                             # 69d (×3.92)
+    (50,                "boost-5",  "Unstoppable", ("gradient",)),                                     # 50d (×2.69)
+    (30,                "boost-4",  "Habit",       ("gradient",)),                                     # 30d (×1.81)
+    (14,                "boost-3",  "2w Streak",   ()),                                                # 14d (×1.32)
+    (7,                 "boost-2",  "1w Streak",   ()),                                                # 7d (×1.15)
+    (1,                 "boost-1",  "Boost",       ()),                                                # 1d (×1.02)
 )
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "top": [], "decay": 0, "active_day": None, "lines": [0, 0]}
 
@@ -150,24 +161,45 @@ def roll(lo, hi, n=1):
     return sum(random.randint(lo, hi) for _ in range(rolled)) + (n - rolled) * (lo + hi) // 2
 
 
+def roll_crit():
+    """Roll for a lucky crit/jackpot multiplier: 0.1% Mythic (×1,000), 1% Mega (×50), 10% Crit (×5)."""
+    r = random.random()
+    cutoff = 0.0
+    for chance, label, mult in CRIT_TIERS:
+        cutoff += chance
+        if r < cutoff:
+            return label, mult
+    return None, 1
+
+
 BONUS_ONE = 10**10
 
 
+def stage_index(lv):
+    """0-based index of the highest evolution stage unlocked at level `lv` (0..len(STAGES)-1)."""
+    return max(0, sum(1 for s in STAGES if s[0] <= lv) - 1)
+
+
 def level_bonus(lv):
-    """The level's XP bonus, in 1/10^10ths: 1 + lv/1,000 + lv²/10^10. ×1.429 at level 429, ×2 at 1,000,
-    ×1,101 at a million, ×101 Million at a billion, so XP keeps pace with ever-wider levels. Ints, so it stays
-    exact at astronomic levels where Decimal would overflow."""
-    return BONUS_ONE + 10**7 * lv + lv * lv
+    """Level + Evolution Mastery XP bonus in 1/10^10ths: (1 + lv/1,000 + lv²/10^10) × 1.05^stage_index(lv).
+    Each unlocked evolution adds a permanent +5% compounding mastery multiplier, eliminating the mid-game stall
+    while staying exact integer arithmetic even at astronomic levels."""
+    s = stage_index(lv)
+    base = BONUS_ONE + 10**7 * lv + lv * lv
+    return base * (EVO_NUM ** s) // (EVO_DEN ** s)
 
 
 def bonus_text(lv):
-    """The bonus with just enough decimals that one more level always shows a bigger number (it grows by at
-    least 0.001 a level). Past ×10^12 it takes a readable name, like the level itself does."""
+    """The bonus with just enough decimals that one more level always shows a bigger number (at least 0.001/level).
+    Past ×10^12 it takes a readable name, like the level itself does."""
     bonus = level_bonus(lv)
     if bonus >= 10**12 * BONUS_ONE:
         return f"×{number(bonus // BONUS_ONE)}"
-    step, places = level_bonus(lv + 1) - bonus, 0
-    while places < 3 and step * 10**places < BONUS_ONE:  # a level adds at least 0.001, so 3 is always enough
+    s = stage_index(lv)
+    # Use the intra-stage step so places transitions monotonically (3->2->1->0) and never drops at a stage boundary.
+    step = (10**7 + 2 * lv + 1) * (EVO_NUM ** s) // (EVO_DEN ** s)
+    places = 0
+    while places < 3 and step * 10**places < BONUS_ONE:
         places += 1
     whole, part = divmod((bonus * 10**places + BONUS_ONE // 2) // BONUS_ONE, 10**places)
     return f"×{whole:,}" + (f".{part:0{places}d}" if places else "")
@@ -236,19 +268,91 @@ def current_decay(state, now=None):
     return min(DECAY_MAX, base + max(0, today - last - 1))
 
 
+with localcontext() as _ctx:
+    _ctx.prec = 60
+    _LOG10_BOOST = BOOST_BASE.ln() / Decimal(10).ln()
+
+
+def _boost_sci(days):
+    """Return (mantissa_in_1_to_10, exp10_int) for 1.02**days in O(1) without float or Decimal overflow."""
+    if days <= 500:
+        with localcontext() as ctx:
+            ctx.prec = 50
+            val = BOOST_BASE ** days
+            exp10 = val.adjusted()
+            mantissa = val.scaleb(-exp10)
+        return mantissa, exp10
+    if days <= 10**18:
+        with localcontext() as ctx:
+            ctx.prec = 60
+            log10_val = Decimal(days) * _LOG10_BOOST
+            exp10 = int(log10_val)
+            mantissa = Decimal(10) ** (log10_val - exp10)
+            if mantissa >= 10:
+                mantissa /= 10
+                exp10 += 1
+        return mantissa, exp10
+    # Past 10^18 days the exponent itself exceeds MAX_NAMED_EXPONENT; compute leading exp10 in O(1) microseconds.
+    with localcontext() as ctx:
+        ctx.prec = 60
+        exp10 = int(Decimal(days) * _LOG10_BOOST)
+    return Decimal(1), exp10
+
+
+def decay_multiplier_pair(decay_pct):
+    """Return exact integer (numerator, denominator) for Pet Decay (0..10 -> 1.0..0.0) and compounding Pet Boost
+    (<0 -> 1.02**days, capped at 10^15,003 for synthetic cosmic stress inputs)."""
+    dec = _clean_decay(decay_pct)
+    if dec >= 0:
+        return DECAY_MAX - dec, DECAY_MAX
+    days = -dec
+    if days <= 500:
+        with localcontext() as ctx:
+            ctx.prec = 50
+            scaled = int((BOOST_BASE ** days * BOOST_SCALE).to_integral_value())
+        return scaled, BOOST_SCALE
+    mantissa, exp10 = _boost_sci(days)
+    capped_exp = min(exp10, MAX_BOOST_XP_EXP)
+    m_scaled = int((mantissa * BOOST_SCALE).to_integral_value())
+    return m_scaled * (10 ** capped_exp), BOOST_SCALE
+
+
 def decay_text(decay_pct):
-    """Exact activity multiplier text: ×0.0..×1.0 (decay) and ×1.1+ (boost), stepping by 0.1 per UTC day."""
-    factor = DECAY_MAX - _clean_decay(decay_pct)
-    whole, frac = divmod(factor, DECAY_MAX)
-    if whole >= 1_000_000:
-        return f"×{number(whole)}"
-    return f"×{whole:,}.{frac}"
+    """Exact activity multiplier text: ×1.0 down to ×0.0 (decay), and ×1.02^days compounding boost."""
+    dec = _clean_decay(decay_pct)
+    if dec >= 0:
+        whole, frac = divmod(DECAY_MAX - dec, DECAY_MAX)
+        return f"×{whole}.{frac}"
+    days = -dec
+    mantissa, exp10 = _boost_sci(days)
+    if exp10 < 6:
+        val = mantissa.scaleb(exp10)
+        if exp10 < 2:
+            rounded = val.quantize(Decimal("0.01"))
+            if rounded < 100:
+                return f"×{rounded:.2f}"
+            return f"×{int(rounded):,}"
+        whole = int(val.quantize(Decimal("1")))
+        if whole >= 1_000_000:
+            return f"×{number(whole)}"
+        return f"×{whole:,}"
+    if exp10 > infinite_number.MAX_NAMED_EXPONENT:
+        return f"×1e{infinite_number.format_readable(exp10, threshold=1_000_000)}"
+    named = infinite_number.format_readable_sci(mantissa, exp10)
+    if len(named) > 36:
+        m_round = mantissa.quantize(Decimal("0.1"))
+        if m_round >= 10:
+            m_round = Decimal(1)
+            exp10 += 1
+        m_txt = f"{m_round}".rstrip("0").rstrip(".")
+        return f"×{m_txt}e{infinite_number.format_readable(exp10, threshold=1_000_000)}"
+    return f"×{named}"
 
 
 def record_activity(state, now):
-    """Settle completed idle days up to `now`, then step +0.1 (recovering decay and continuing into Pet Boost ×1.1+,
-    at most once per UTC day). A brand-new pet's first active day establishes the ×1.0 baseline.
-    Returns (decay_before, decay_after)."""
+    """Settle completed idle days up to `now`, then step 1 active day (recovering +0.1 decay up to ×1.0, then
+    compounding ×1.02/day into Pet Boost, at most once per UTC day). A brand-new pet's first active day establishes
+    the ×1.0 baseline. Returns (decay_before, decay_after)."""
     before = current_decay(state, now)
     if now is None:
         return before, before
@@ -288,13 +392,14 @@ def lines_total(lines):
 
 
 def lines_bonus_num(lines):
-    """Code-lines multiplier numerator in 1/LINES_ONE units: 1 + (added + removed) / 1,000,000.
-    Exact integer arithmetic so quadrillion/Millillion line totals never overflow."""
-    return LINES_ONE + lines_total(lines)
+    """Super-linear code-lines multiplier numerator in 1/LINES_ONE units: 1 + (total / 1,000,000)^1.5.
+    Exact integer math (isqrt(total^3) // 1,000) so quadrillion/Millillion line totals never overflow."""
+    total = lines_total(lines)
+    return LINES_ONE + math.isqrt(total ** 3) // 1000
 
 
 def lines_bonus_text(lines):
-    """Exact code-lines bonus text: ×1.00 at 0 lines, ×2.00 at 1M, ×9.72 at 8.72M, readable names past ×1M."""
+    """Exact code-lines bonus text: ×1.00 at 0 lines, ×2.00 at 1M, ×18.68 at 6.79M, readable names past ×1M."""
     num = lines_bonus_num(lines)
     if num >= 1_000_000 * LINES_ONE:
         return f"×{number(num // LINES_ONE)}"
@@ -479,8 +584,31 @@ def grow(state, counts, score, new_reviews=None, now=None):
         return 0
     decay_before, _ = record_activity(state, now)
     gained = gain(units, multiplier(score, state["seen"]), level(state["xp"]), decay_before, state.get("lines"))
+    if gained > 0:
+        _, crit_mult = roll_crit()
+        gained *= crit_mult
     state["xp"] += gained
     return gained
+
+
+def grow_actions(state, run_count, score, now=None):
+    """Passive XP from green GitHub Actions workflow runs on other workflows (excluding pet.yml).
+    Scales with current_decay without calling record_activity, so automated cron runs never prevent Pet Decay.
+    Does not persist a public run counter so private repository workflow counts are never exposed."""
+    runs = max(0, int(run_count or 0))
+    if runs == 0:
+        return 0, None, 1
+    units = roll(*ACTION_RUN_ROLL, runs)
+    if units <= 0:
+        return 0, None, 1
+    decay_now = current_decay(state, now)
+    gained = gain(units, multiplier(score, state.get("seen") or ()), level(state["xp"]), decay_now, state.get("lines"))
+    if gained <= 0:
+        return 0, None, 1
+    crit_label, crit_mult = roll_crit()
+    gained *= crit_mult
+    state["xp"] += gained
+    return gained, crit_label, crit_mult
 
 
 def read_command(text):
@@ -516,32 +644,57 @@ def read_command(text):
 
 
 def gain(base, mult, lv, decay_pct=0, lines=None):
-    """XP one visit pays: roll × visitor multiplier × pet level bonus × decay/boost × code-lines bonus."""
-    factor = DECAY_MAX - _clean_decay(decay_pct)
-    if factor == 0 or base <= 0:
+    """XP one visit pays: roll × visitor multiplier × (level + evolution bonus) × decay/boost × code-lines bonus."""
+    decay_num, decay_den = decay_multiplier_pair(decay_pct)
+    if decay_num == 0 or base <= 0:
         return 0
-    return max(1, int(base * mult) * level_bonus(lv) * factor * lines_bonus_num(lines)
-               // (BONUS_ONE * DECAY_MAX * LINES_ONE))
+    return max(1, int(base * mult) * level_bonus(lv) * decay_num * lines_bonus_num(lines)
+               // (BONUS_ONE * decay_den * LINES_ONE))
+
+
+def total_multiplier_text(score, counts, lv, decay_pct=0, lines=None):
+    """Combined effective multiplier across Rank × Contributions × Level bonus × Pet decay/boost × Code lines."""
+    decay_num, decay_den = decay_multiplier_pair(decay_pct)
+    if decay_num == 0:
+        return "×0.0"
+    mult = multiplier(score, counts)
+    total_num = int(mult * 1000) * level_bonus(lv) * decay_num * lines_bonus_num(lines)
+    total_den = 1000 * BONUS_ONE * decay_den * LINES_ONE
+    tenths = (total_num * 10 + total_den // 2) // total_den
+    if tenths < 10_000:
+        return f"×{tenths // 10}.{tenths % 10}"
+    whole = (total_num + total_den // 2) // total_den
+    return f"×{number(max(1000, whole))}"
 
 
 def board(rank, score, counts, xp, decay_pct=0, lines=None, *, owner_visit=False):
-    """What the rank page lists next to the cards, as text: for anyone it looks up, and for the owner from pet.json,
-    so the page opens filled in without spending one of the visitor's lookups."""
+    """What the rank page lists in the Multipliers + XP-per-visit tables: for anyone it looks up, and for the owner
+    from pet.json, so the page opens filled in without spending one of the visitor's lookups."""
     mult, lv, decay_pct, clean_lines = multiplier(score, counts), level(xp), _clean_decay(decay_pct), _clean_lines(lines)
     if owner_visit:
         dormant = decay_pct == DECAY_MAX
         pays = {action: "+0 to +0 XP" if dormant else " to ".join(f"+{number(base)}" for base in rolls) + " XP"
                 for action, rolls in VISIT_ROLL.items()}
-        pays["code"] = ("+0 to +0 XP per thousand lines" if dormant
-                        else " to ".join(f"+{number(1000 * n)}" for n in CODE_ROLL) + " XP per thousand lines")
+        pays["code"] = (f"Up to +{number(0 if dormant else 1000 * CODE_ROLL[1])} XP / 1K lines")
     else:
         pays = {action: " to ".join(f"+{number(gain(base, mult, lv, decay_pct, clean_lines))}" for base in rolls) + " XP"
                 for action, rolls in VISIT_ROLL.items()}
-        pays["code"] = " to ".join(f"+{number(gain(1000 * n, mult, lv, decay_pct, clean_lines))}" for n in CODE_ROLL) + " XP per thousand lines"
-    return {"rank": rank, "tier": pa.tier(rank, counts), "multiplier": times(mult), "rank_part": times(rank_multiplier(score)),
-            "stats_part": times(stats_multiplier(counts)), "decay": decay_text(decay_pct),
-            "lines_bonus": lines_bonus_text(clean_lines),
-            "counts": [f"{count:,}" for count in counts], **pays}
+        code_max = gain(1000 * CODE_ROLL[1], mult, lv, decay_pct, clean_lines)
+        suffix = " (before crits)" if code_max > 0 else ""
+        pays["code"] = f"Up to +{number(code_max)} XP / 1K lines{suffix}"
+    return {
+        "rank": rank,
+        "tier": pa.tier(rank, counts),
+        "multiplier": times(mult),
+        "total_multiplier": total_multiplier_text(score, counts, lv, decay_pct, clean_lines),
+        "rank_part": times(rank_multiplier(score)),
+        "stats_part": times(stats_multiplier(counts)),
+        "level_bonus": bonus_text(lv),
+        "decay": decay_text(decay_pct),
+        "lines_bonus": lines_bonus_text(clean_lines),
+        "counts": [f"{count:,}" for count in counts],
+        **pays,
+    }
 
 
 def cooldowns(state, now):
@@ -832,7 +985,7 @@ def dump_leaderboard(board_map, now, limit=LEADERBOARD_LIMIT, top_visits=None, r
     return out
 
 
-def apply(state, user, action, now, stats=None, code=None, owner=None):
+def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=True):
     """Update the pet for one issue and return the reply to post on it. code is the visitor's lines of code, for
     `pet: code`: 1–3 XP rolled for each line, all of them every time. Normal visitors get every multiplier; the
     owner's own visits pay only the raw roll (no multipliers) so they can't self-farm levels."""
@@ -871,11 +1024,15 @@ def apply(state, user, action, now, stats=None, code=None, owner=None):
         rows = [(what, f"{base} XP")]
     before = level(state["xp"])
     decay_before, decay_after = record_activity(state, now)
+    crit_label, crit_mult = None, 1
     if is_owner:
         # Owner's own visits pay the raw roll only (still 0 XP when dormant so dormancy can't be bypassed).
         gained = 0 if decay_before == DECAY_MAX or base <= 0 else int(base)
     else:
         gained = gain(base, mult, before, decay_before, state.get("lines"))
+        if gained > 0 and crit:
+            crit_label, crit_mult = roll_crit()
+            gained *= crit_mult
     state["xp"] += gained
     if not snack:  # a snack because GitHub didn't share the code: they can try the code again right away
         state["cooldowns"][user.lower()] = clocks | {action: max(int(now), last or 0)}  # the later visit starts the clock
@@ -902,9 +1059,9 @@ def apply(state, user, action, now, stats=None, code=None, owner=None):
         elif decay_before > 0 and decay_after < decay_before:
             rows.append((f"⏳ Activity decay restored +0.1 to {decay_text(decay_after)}", "—"))
         elif decay_before == 0 and decay_after < 0:
-            rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)}", "—"))
+            rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)} (×1.02/day)", "—"))
         elif decay_before < 0 and decay_after < decay_before:
-            rows.append((f"⚡ Pet boost raised +0.1 to {decay_text(decay_after)}!", "—"))
+            rows.append((f"⚡ Pet boost compounded ×1.02 to {decay_text(decay_after)}!", "—"))
     else:
         if stats:
             quick = ", estimated from a quick lookup" if stats[3:4] == ("estimate",) else ""
@@ -921,13 +1078,15 @@ def apply(state, user, action, now, stats=None, code=None, owner=None):
                          if decay_after < decay_before else " (already recovered +0.1 today)"), decay_text(decay_before)))
         elif decay_before == 0 and decay_after < 0:
             rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)} "
-                         f"(+0.1 per active day)", decay_text(decay_before)))
+                         f"(×1.02/day compounding)", decay_text(decay_before)))
         elif decay_before < 0:
-            rows.append(("⚡ Pet boost" + (f", and your visit raised it +0.1 to {decay_text(decay_after)}!"
-                         if decay_after < decay_before else " (already boosted +0.1 today)"), decay_text(decay_before)))
+            rows.append(("⚡ Pet boost" + (f", and your visit compounded ×1.02 to {decay_text(decay_after)}!"
+                         if decay_after < decay_before else " (already compounded today)"), decay_text(decay_before)))
         total_lines = lines_total(state.get("lines"))
         if total_lines > 0:
             rows.append((f"📝 Code lines ({number(total_lines)} changed)", lines_bonus_text(state.get("lines"))))
+        if crit_mult > 1 and crit_label:
+            rows.append((f"{crit_label} Lucky roll!", f"×{crit_mult:,}"))
     rows.append(("**Total**", f"**+{number(gained)} XP**"))
     table = "\n".join(["| 🧾 How your visit added up | |", "|:--|--:|", *(f"| {what} | {value} |" for what, value in rows)])
     after = f"The pet is now level {number(lv)} {emoji} {name}."
@@ -936,7 +1095,8 @@ def apply(state, user, action, now, stats=None, code=None, owner=None):
     if stage(before) != (emoji, name):
         after += f" New evolution: {name}!"
     count = state["plays" if action == "play" else "feeds"]
-    return f"{sounds[(count - 1) % len(sounds)]}! +{number(gained)} XP.\n\n{table}\n\n{after} The card on the profile updates in a minute."
+    crit_shout = f" {crit_label}" if crit_mult > 1 and crit_label else ""
+    return f"{sounds[(count - 1) % len(sounds)]}!{crit_shout} +{number(gained)} XP.\n\n{table}\n\n{after} The card on the profile updates in a minute."
 
 
 # Bind sibling modules to this module instance's live dict so mocks, module_from_spec, and __main__ stay isolated.
@@ -951,12 +1111,14 @@ _pet_card.bind_exports(globals(), (
 try:
     import pet_lines as _pet_lines  # noqa: E402
     _pet_lines.bind_exports(globals(), (
+        "ACTIONS_BUDGET", "ACTIONS_MAX_PAGES", "ACTIONS_REPO_LIMIT",
         "BRANCH_HISTORY_QUERY", "LINES_BUDGET", "LINES_STOP_AFTER", "PUSH_PERMISSIONS",
         "REPO_REFS_QUERY", "VIEWER_ORGS_QUERY", "VIEWER_REPOS_QUERY", "_cache_hash",
-        "fetch_code_lines",
+        "fetch_action_runs", "fetch_code_lines",
     ))
-except ImportError:  # browser preview (Pyodide) doesn't ship CI-only GraphQL scanning
+except ImportError:  # browser preview (Pyodide) doesn't ship CI-only GraphQL/REST scanning
     fetch_code_lines = None
+    fetch_action_runs = None
 
 try:
     import pet_archive  # noqa: E402
@@ -964,7 +1126,7 @@ except ImportError:  # browser preview (Pyodide) doesn't ship CI-only Neon archi
     pet_archive = None
 
 
-def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=None, code=None):
+def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=None, code=None, actions=None):
     now, started = int(time.time()) if now is None else int(now), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
     state = json.loads(json.dumps(NEW_PET))
@@ -996,8 +1158,9 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     if has_activity and _clean_day(state.get("active_day")) is None and not _clean_decay(state.get("decay")):
         state["active_day"] = utc_day(now)
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
-    lines_cache, lines_grew = None, False
+    lines_cache, lines_grew, active_repos = None, False, []
     lines_reader = lines if lines is not None else (fetch_code_lines if stats is fetch_stats else None)
+    actions_reader = actions if actions is not None else (fetch_action_runs if stats is fetch_stats else None)
     eat = code if code is not None else (code_lines if stats is fetch_stats else None)
     if lines_reader is not None:
         cache_blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{LINES_CACHE_PATH.as_posix()}"], capture_output=True)
@@ -1007,7 +1170,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                 prev_cache = json.loads(cache_blob.stdout)
             except ValueError:
                 prev_cache = None
-        scanned = lines_reader(owner, prev_cache)
+        scanned = lines_reader(owner, prev_cache, repo_out=active_repos) if lines_reader is fetch_code_lines else lines_reader(owner, prev_cache)
         if scanned is not None:
             new_lines, lines_cache = scanned
             new_add, new_del = _clean_lines(new_lines)
@@ -1037,6 +1200,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     today = utc_day(now)
     reviews, owner_days = {}, set()
     owner_day = today
+    prev_checked = state.get("checked")
     if mine:
         checked = state.get("checked")
         stamp = time.strftime(STAMP, time.gmtime(now))
@@ -1154,6 +1318,40 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     if lines_grew:
         # Pushing new lines to a private repo or non-default branch also keeps the activity streak alive.
         record_activity(state, today * DAY)
+    # Multi-workflow passive XP from green GitHub Actions runs (excluding pet.yml).
+    # Runs AFTER owner/visit activity settles so it pays at today's multiplier without ever preventing Pet Decay.
+    action_xp, action_crit = 0, None
+    if mine and actions_reader is not None:
+        now_stamp = time.strftime(STAMP, time.gmtime(now))
+        actions_since = state.get("actions_checked") or prev_checked
+        if actions_since:
+            # Persist the inherited checkpoint immediately so a failed first rollout never skips ahead on retry.
+            state["actions_checked"] = actions_since
+            since_ts = stamp_time(actions_since)
+            if since_ts <= now:
+                window_since = time.strftime(STAMP, time.gmtime(now - 7 * DAY)) if now - since_ts > 7 * DAY else actions_since
+                if actions_reader is fetch_action_runs:
+                    raw_cp = state.get("actions_checkpoints")
+                    cp_map = {str(k): str(v) for k, v in raw_cp.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(raw_cp, dict) else {}
+                    found_runs = actions_reader(owner, window_since, now_stamp, repos=active_repos or None, checkpoints=cp_map)
+                    if found_runs is not None:
+                        if cp_map:
+                            trimmed = sorted(cp_map.items(), key=lambda kv: stamp_time(kv[1]), reverse=True)[:30]
+                            state["actions_checkpoints"] = dict(trimmed)
+                        else:
+                            state.pop("actions_checkpoints", None)
+                else:
+                    found_runs = actions_reader(owner, window_since, now_stamp)
+                if found_runs is not None:
+                    paid = max(0, int(found_runs))
+                    if paid > 0:
+                        action_xp, action_crit, _ = grow_actions(state, paid, mine[1], now=now)
+                    state["actions_checked"] = now_stamp
+                elif now - since_ts >= 7 * DAY:
+                    state["actions_checked"] = now_stamp
+                    state.pop("actions_checkpoints", None)
+        else:
+            state["actions_checked"] = now_stamp
     # Forget a paid visit only once its issue is closed: one left open (reply or close failed) is never paid twice.
     # A full list may leave older open issues out, so then forget nothing.
     still_open = {issue["number"] for issue in issues} if len(issues) < ISSUE_LIMIT else set(answered)
@@ -1196,9 +1394,10 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         LINES_CACHE_PATH.write_text(json.dumps(lines_cache, separators=(",", ":")) + "\n", encoding="utf8")
     SVG_PATH.write_text(pa.localize_svg_numbers(render(state, now)), encoding="utf8")
     REPLIES_PATH.write_text(json.dumps(replies, ensure_ascii=False) + "\n", encoding="utf8")
-    print(f"::notice::Pet: +{number(grown)} XP from activity, {len(replies)} visit(s), "
-          f"level {number(level(state['xp']))}, {mood(state, now)}, decay {decay_text(current_decay(state, now))}, "
-          f"lines {lines_bonus_text(state.get('lines'))}.")
+    crit_note = f" ({action_crit})" if action_crit else ""
+    print(f"::notice::Pet: +{number(grown)} XP from activity, +{number(action_xp)} XP from Actions passives{crit_note}, "
+          f"{len(replies)} visit(s), level {number(level(state['xp']))}, {mood(state, now)}, "
+          f"decay {decay_text(current_decay(state, now))}, lines {lines_bonus_text(state.get('lines'))}.")
 
 
 if __name__ == "__main__":

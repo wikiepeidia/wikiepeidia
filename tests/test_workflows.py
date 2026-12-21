@@ -94,6 +94,11 @@ class TestWorkflows(unittest.TestCase):
         self.assertIn("line-height: 17px !important;", raw)
         # Only one contribution calendar on the profile: the streak card's ember heatmap
         self.assertIn(".field.calendar { display: none !important; }", raw)
+        # Both repository stats and activity steps should fall back to github.token when METRICS_TOKEN is unset
+        wf = _load_workflow("metrics.yml")
+        by_id = {s["id"]: s for s in wf["jobs"]["render"]["steps"] if "id" in s}
+        self.assertIn("github.token", by_id["repositories"]["env"]["GH_TOKEN"])
+        self.assertIn("github.token", by_id["activity"]["env"]["GH_TOKEN"])
 
     def test_dependabot_leaves_the_metrics_action_and_image_pair_alone(self):
         config = yaml.safe_load((REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf8"))

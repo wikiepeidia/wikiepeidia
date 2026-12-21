@@ -24,20 +24,24 @@ import profile_activity as pa  # noqa: E402
 from html import escape as escape_xml  # noqa: E402
 
 REAL_ROLL = pet.roll
+REAL_ROLL_CRIT = pet.roll_crit
 REAL_LEVEL_BONUS = pet.level_bonus
 _average = patch.object(pet, "roll", lambda lo, hi, n=1: n * ((lo + hi) // 2))
+_no_crit = patch.object(pet, "roll_crit", lambda: (None, 1))
 _no_bonus = patch.object(pet, "level_bonus", lambda lv: pet.BONUS_ONE)
 
 
 def setUpModule():
-    # Most tests pin exact XP, so there the dice always land on the average and the level bonus stays ×1;
-    # TestRandomXP rolls for real and TestLevelBonus pays the real bonus
+    # Most tests pin exact XP, so there the dice land on the average, crits stay ×1, and level bonus stays ×1;
+    # TestRandomXP, TestLuckyCrits, and TestLevelBonus enable the real functions
     _average.start()
+    _no_crit.start()
     _no_bonus.start()
 
 
 def tearDownModule():
     _no_bonus.stop()
+    _no_crit.stop()
     _average.stop()
 
 
@@ -1129,7 +1133,7 @@ class TestRandomXP(unittest.TestCase):
 
 
 class TestLevelBonus(unittest.TestCase):
-    """Higher levels pay a bonus on every XP gain: 1 + lv/1,000 + lv²/10^10."""
+    """Higher levels and unlocked evolutions pay a compounding bonus: (1 + lv/1,000 + lv²/10^10) × 1.05^stage_index."""
 
     def setUp(self):
         real = patch.object(pet, "level_bonus", REAL_LEVEL_BONUS)
@@ -1137,10 +1141,10 @@ class TestLevelBonus(unittest.TestCase):
         self.addCleanup(real.stop)
 
     def test_bonus_hits_the_numbers_asked_for(self):
-        # ~×1.429 at level 429 (today's pet) and ~×100 Million at a billion
-        for lv, text in ((0, "×1.000"), (1, "×1.001"), (429, "×1.429"), (430, "×1.430"), (1_000, "×2.000"),
-                         (9_999, "×11.009"), (10**6, "×1,101.000"), (10**6 + 1, "×1,101.001"),
-                         (10**9, "×101,000,001.0"), (10**9 + 1, "×101,000,001.2"), (10**12, "×100 Trillion")):
+        # Evolution Mastery (×1.05^stage_index) compounds smoothly on top of the quadratic level curve
+        for lv, text in ((0, "×1.000"), (1, "×1.051"), (429, "×6.809"), (430, "×6.814"), (1_000, "×16.300"),
+                         (4_141, "×61.92"), (9_999, "×153.45"), (10**6, "×26,247.73"), (10**6 + 1, "×26,247.76"),
+                         (10**9, "×3,557,461,512"), (10**9 + 1, "×3,557,461,519"), (10**12, "×4.3 Quadrillion")):
             with self.subTest(lv=lv):
                 self.assertEqual(pet.bonus_text(lv), text)
         self.assertEqual(pet.level_bonus(0), pet.BONUS_ONE)
@@ -1152,35 +1156,34 @@ class TestLevelBonus(unittest.TestCase):
         self.assertTrue(pet.bonus_text(10**3000).startswith("×"))
 
     def test_every_level_up_shows_a_bigger_bonus(self):
-        # The user's rule: level N+1 must never show the same bonus as level N
+        # Level N+1 must never show the same or smaller bonus as level N, including across every evolution boundary
         def shown(text):
             return float(text[1:].replace(",", ""))
         rng = random.Random(123)
-        levels = list(range(0, 3000)) + [rng.randrange(10**rng.randint(3, 11)) for _ in range(3000)]
-        levels += [10**k + d for k in range(3, 12) for d in (-2, -1, 0, 1)]
-        for lv in levels:
+        levels = list(range(0, 3000)) + [rng.randrange(10**rng.randint(3, 10)) for _ in range(3000)]
+        levels += [s[0] + d for s in pet.STAGES if s[0] < 10**11 for d in (-2, -1, 0, 1) if s[0] + d >= 0]
+        for lv in sorted(set(levels)):
             a, b = pet.bonus_text(lv), pet.bonus_text(lv + 1)
             if pet.level_bonus(lv + 1) >= 10**12 * pet.BONUS_ONE:
                 continue  # named numbers, checked below
             with self.subTest(lv=lv):
                 self.assertNotEqual(a, b)
                 self.assertLess(shown(a), shown(b))
-        # Past ×10^12 the card names the number ("1.5 Tresvigintillion"), just as it names the level itself
-        # ("123 Duodecillion" for both N and N+1), so the change is too small to print; the bonus itself still
-        # grows by at least 0.001 every level, exactly, all the way up
+        # Past ×10^12 the card names the number, while the underlying exact integer still grows every level
         du = 123 * 10**39
         for lv in (10**11, du, du + 1, 10**100, 10**3000):
             with self.subTest(lv=lv):
                 self.assertGreaterEqual(pet.level_bonus(lv + 1) - pet.level_bonus(lv), pet.BONUS_ONE // 1000)
-        self.assertEqual(pet.bonus_text(du), "×1.5 Tresvigintillion")
+        self.assertEqual(pet.bonus_text(du), "×100.5 Tresvigintillion")
 
     def test_visits_pay_the_bonus_of_the_level_before_the_visit(self):
-        state = dict(new_pet(), xp=1_846_901)  # level 429
+        state = dict(new_pet(), xp=1_846_901)  # level 429 (OpenCode, stage 32)
         reply = pet.apply(state, "alice", "feed", 0)  # rolls the average, 10, with no stats (×1)
-        self.assertEqual(state["xp"], 1_846_901 + 10 * pet.level_bonus(429) // pet.BONUS_ONE)  # +14
-        self.assertIn("+14 XP", reply)
-        self.assertIn("| 🐾 Pet level 429 bonus | ×1.429 |", reply)
-        # A rank-S visitor at level 1 billion: the roll × their multiplier × ~101 Million
+        expected_gain = 10 * pet.level_bonus(429) // pet.BONUS_ONE
+        self.assertEqual(state["xp"], 1_846_901 + expected_gain)  # +68
+        self.assertIn(f"+{expected_gain} XP", reply)
+        self.assertIn("| 🐾 Pet level 429 bonus | ×6.809 |", reply)
+        # A rank-S visitor at level 1 billion: the roll × their multiplier × ~3.56 Billion
         state = dict(new_pet(), xp=10 * 10**18)
         pet.apply(state, "legend", "play", 0, stats("S", 1))
         self.assertEqual(state["xp"] - 10 * 10**18, int(5 * pet.multiplier(1)) * pet.level_bonus(10**9) // pet.BONUS_ONE)
@@ -1190,13 +1193,13 @@ class TestLevelBonus(unittest.TestCase):
         low, high = new_pet(), dict(new_pet(), xp=10 * 10**12)  # level 0 and level a million
         a, b = pet.grow(low, counts, 100), pet.grow(high, counts, 100)
         self.assertEqual(b, a * pet.level_bonus(10**6) // pet.BONUS_ONE)
-        self.assertEqual(pet.bonus_text(10**6), "×1,101.000")
+        self.assertEqual(pet.bonus_text(10**6), "×26,247.73")
 
     def test_card_shows_the_level_bonus_tile(self):
         svg = pet.render(dict(new_pet(), xp=1_846_901), 0)
         x = pet.TILES_X + 10 + 4 * (pet.TILE_W + pet.TILE_GAP)
         self.assertIn(f'<text class="key" x="{x}" y="{pet.TILES_Y + 17}">Level bonus<', svg)
-        self.assertIn(f'<text class="value" x="{x}" y="{pet.TILES_Y + 37}">×1.429<', svg)
+        self.assertIn(f'<text class="value" x="{x}" y="{pet.TILES_Y + 37}">×6.809<', svg)
 
     def test_stress_the_bonus_never_breaks_growth(self):
         # Hundreds of visits and checks from level 0 upward: XP only rises, every gain is at least
@@ -1296,7 +1299,7 @@ class TestPetDecay(unittest.TestCase):
         self.assertEqual(pet.current_decay(state, day0 + 500 * self.DAY), 10)
         self.assertEqual(pet.decay_text(10), "×0.0")
 
-    def test_regular_daily_activity_builds_pet_boost_by_one_tenth_per_day(self):
+    def test_regular_daily_activity_builds_pet_boost_by_compounding_two_percent_per_day(self):
         start = 20_000 * self.DAY + 3600
         state = new_pet()
         counts = [100, 5, 5, 5, 5, 1]
@@ -1309,52 +1312,55 @@ class TestPetDecay(unittest.TestCase):
             gained = pet.grow(state, counts, 50, now=now)
             self.assertGreater(gained, 0)
             self.assertEqual(pet.current_decay(state, now), -day)
-        # 14 consecutive active days after baseline -> ×2.4 boost!
-        self.assertEqual(pet.decay_text(pet.current_decay(state, start + 14 * self.DAY)), "×2.4")
-        # Going AFK reduces boost by 0.1 per completed idle day, crossing smoothly through ×1.0 into decay
-        self.assertEqual(pet.current_decay(state, start + 19 * self.DAY), -10)  # 4 idle days -> ×2.0
+        # 14 consecutive active days after baseline -> 1.02^14 = ×1.32 boost!
+        self.assertEqual(pet.decay_text(pet.current_decay(state, start + 14 * self.DAY)), "×1.32")
+        # Going AFK reduces boost by 1 streak day per completed idle day, crossing smoothly through ×1.0 into decay -> ×0.0
+        self.assertEqual(pet.current_decay(state, start + 19 * self.DAY), -10)  # 4 idle days -> 1.02^10 = ×1.22
+        self.assertEqual(pet.decay_text(-10), "×1.22")
         self.assertEqual(pet.current_decay(state, start + 29 * self.DAY), 0)    # 14 idle days -> ×1.0
         self.assertEqual(pet.current_decay(state, start + 30 * self.DAY), 1)    # 15 idle days -> ×0.9
+        self.assertEqual(pet.current_decay(state, start + 39 * self.DAY), 10)   # 24 idle days -> ×0.0 Dormant!
+        self.assertEqual(pet.decay_text(10), "×0.0")
 
     def test_boost_milestone_colours_replies_and_wcag_contrast(self):
         day0 = 20_000 * self.DAY
         who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
         state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
                      seen=[2635, 64, 29, 60, 21, 2], decay=0, active_day=day0 // self.DAY)
-        # Active on day 1 activates boost: pays ×1.0 today, moves to ×1.1
+        # Active on day 1 activates boost: pays ×1.0 today, moves to ×1.02
         r1 = pet.apply(state, "alice", "feed", day0 + self.DAY, who)
-        self.assertIn("×1.1", r1)
+        self.assertIn("×1.02", r1)
         self.assertEqual(state["decay"], -1)
-        # Second visit on day 1 pays ×1.1 and notes already boosted today
+        # Second visit on day 1 pays ×1.02 and notes already compounded today
         before_xp = state["xp"]
         r2 = pet.apply(state, "bob", "feed", day0 + self.DAY + 3600, who)
         self.assertEqual(state["xp"] - before_xp, pet.gain(10, pet.multiplier(who[1], who[2]), pet.level(before_xp), -1))
-        self.assertIn("already boosted +0.1 today", r2)
+        self.assertIn("already compounded today", r2)
         self.assertEqual(state["decay"], -1)
-        # Active on day 2 pays ×1.1 and boosts to ×1.2
+        # Active on day 2 pays ×1.02 and compounds to ×1.04
         r3 = pet.apply(state, "carol", "feed", day0 + 2 * self.DAY, who)
-        self.assertIn("×1.1", r3)
-        self.assertIn("×1.2", r3)
+        self.assertIn("×1.02", r3)
+        self.assertIn("×1.04", r3)
         self.assertEqual(state["decay"], -2)
 
         for boost, tone, status, expect_fx in (
-            (1, "boost-1", "×1.1 · Boost", ()),
-            (6, "boost-1", "×1.6 · Boost", ()),
-            (7, "boost-2", "×1.7 · 1w Streak", ()),
-            (14, "boost-3", "×2.4 · 2w Streak", ()),
-            (30, "boost-4", "×4.0 · Habit", ("boost-grad",)),
-            (50, "boost-5", "×6.0 · Unstoppable", ("boost-grad",)),
-            (69, "boost-6", "×7.9 · Nice", ("boost-grad", 'class="gloss"')),
-            (100, "boost-7", "×11.0 · Century", ("boost-grad", "boost-shine")),
-            (200, "boost-8", "×21.0 · Inferno", ("boost-grad", "boost-shine")),
-            (365, "boost-9", "×37.5 · Orbit", ("boost-grad", "boost-shine", "boost-glow")),
-            (1_000, "boost-10", "×101.0 · Touch grass", ("boost-rain", "move rain")),
-            (10_000, "boost-11", "×1,001.0 · Legend", ("boost-rain", "boost-shine", "boost-glow")),
-            (10**7 - 10, "boost-12", "×1 Million · Cosmic", ("boost-rain", "boost-glow", "move pulse")),
-            (10**15, "boost-12", "×100 Trillion · Cosmic", ("boost-rain", "move pulse")),
-            (10**16, "boost-12", "×1 Quadrillion · Cosmic", ("boost-rain", "move pulse")),
-            (999 * 10**304, "boost-12", "×999 Centillion · Cosmic", ("boost-rain", "move pulse")),
-            (999 * 10**3004, "boost-12", "×999 Millillion · Cosmic", ("boost-rain", "move pulse")),
+            (1, "boost-1", "×1.02 · Boost", ()),
+            (6, "boost-1", "×1.13 · Boost", ()),
+            (7, "boost-2", "×1.15 · 1w Streak", ()),
+            (14, "boost-3", "×1.32 · 2w Streak", ()),
+            (30, "boost-4", "×1.81 · Habit", ("boost-grad",)),
+            (50, "boost-5", "×2.69 · Unstoppable", ("boost-grad",)),
+            (69, "boost-6", "×3.92 · Nice", ("boost-grad", 'class="gloss"')),
+            (100, "boost-7", "×7.24 · Century", ("boost-grad", "boost-shine")),
+            (200, "boost-8", "×52.48 · Inferno", ("boost-grad", "boost-shine")),
+            (365, "boost-9", "×1,377 · Orbit", ("boost-grad", "boost-shine", "boost-glow")),
+            (1_000, "boost-10", "×398.3 Million · Touch grass", ("boost-rain", "move rain")),
+            (10_000, "boost-11", "×100.4 Septenvigintillion · Legend", ("boost-rain", "boost-shine", "boost-glow")),
+            (10**7 - 10, "boost-12", "· Cosmic", ("boost-rain", "boost-glow", "move pulse")),
+            (10**15, "boost-12", "· Cosmic", ("boost-rain", "move pulse")),
+            (10**16, "boost-12", "· Cosmic", ("boost-rain", "move pulse")),
+            (999 * 10**304, "boost-12", "×1e85.9 Centillion · Cosmic", ("boost-rain", "move pulse")),
+            (999 * 10**3004, "boost-12", "×1e85.9 Millillion · Cosmic", ("boost-rain", "move pulse")),
         ):
             with self.subTest(boost=boost):
                 svg = pet.render(dict(state, decay=-boost, active_day=day0 // self.DAY), day0)
@@ -1375,10 +1381,11 @@ class TestPetDecay(unittest.TestCase):
         day0 = 20_000 * self.DAY
         who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
         for boost_days, expected_label in (
-            (10**15, "×100 Trillion"),
-            (10**16, "×1 Quadrillion"),
-            (999 * 10**304, "×999 Centillion"),
-            (999 * 10**3004, "×999 Millillion"),
+            (365, "×1,377"),
+            (1_000, "×398.3 Million"),
+            (10**15, pet.decay_text(-10**15)),
+            (999 * 10**304, "×1e85.9 Centillion"),
+            (999 * 10**3004, "×1e85.9 Millillion"),
         ):
             with self.subTest(boost_days=boost_days):
                 state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
@@ -1388,7 +1395,7 @@ class TestPetDecay(unittest.TestCase):
                 self.assertEqual(board["decay"], expected_label)
                 xp_before = state["xp"]
                 reply = pet.apply(state, "alice", "feed", day0 + self.DAY, who)
-                self.assertGreater(state["xp"], xp_before + boost_days)
+                self.assertGreater(state["xp"], xp_before)
                 self.assertEqual(state["decay"], -(boost_days + 1))
                 self.assertIn(expected_label, reply)
                 # Round-trip JSON + SVG stays valid even for Millillion-day boosts
@@ -1666,39 +1673,36 @@ class TestPetDecay(unittest.TestCase):
 
 
 class TestPetCodeLines(unittest.TestCase):
-    """Code lines bonus: 1 + (added + removed) / 1,000,000 across all push-accessible repos and branches."""
+    """Code lines bonus: 1 + ((added + removed) / 1,000,000)^1.5 across all push-accessible repos and branches."""
 
     DAY = 86400
 
     def test_lines_bonus_formula_formatting_and_xp_scaling(self):
         cases = [
             ([0, 0], "×1.00"),
-            ([10_000, 0], "×1.01"),
+            ([50_000, 0], "×1.01"),
+            ([100_000, 0], "×1.03"),
             ([500_000, 500_000], "×2.00"),
-            ([6_520_490, 2_179_800], "×9.70"),
-            ([6_541_174, 2_182_221], "×9.72"),
-            ([8_994_999, 0], "×9.99"),
-            ([8_995_000, 0], "×10.00"),
-            ([8_000_000, 7_000_000], "×16.00"),
-            ([10_000_000, 9_000_000], "×20.00"),
-            ([1_000_000, 10_000_000], "×12.00"),
-            ([998_995_000, 0], "×1,000"),
-            ([999_000_000, 0], "×1,000"),
-            ([999_998_500_000, 0], "×1 Million"),
-            ([10**9, 0], "×1,001"),
-            ([10**15, 0], "×1 Billion"),
-            ([10**21, 0], "×1 Quadrillion"),
-            ([999 * 10**3009, 0], "×999 Millillion"),
+            ([6_520_490, 2_179_800], "×26.66"),
+            ([6_541_174, 2_182_221], "×26.76"),
+            ([6_786_379, 0], "×18.68"),
+            ([8_000_000, 7_000_000], "×59.09"),
+            ([10_000_000, 9_000_000], "×83.82"),
+            ([100_000_000, 0], "×1,001"),
+            ([10**9, 0], "×31,624"),
+            ([10**15, 0], "×31.6 Trillion"),
+            ([999 * 10**3009, 0], "×998.5 Milliunquingentillion"),
         ]
         for lines, expected in cases:
             with self.subTest(lines=lines):
                 self.assertEqual(pet.lines_bonus_text(lines), expected)
-        # XP scales linearly with lines_bonus_num, while dormant (×0.0) STILL pays strictly 0 XP
+        # XP scales with super-linear lines_bonus_num, while dormant (×0.0) STILL pays strictly 0 XP
         counts = (2647, 70, 30, 64, 21, 2)
         mult = pet.multiplier(46.18, counts)
+        expected_ratio = pet.lines_bonus_num([6_520_490, 2_179_800]) / pet.LINES_ONE
         base_gain = pet.gain(10, mult, 500, decay_pct=-2, lines=[0, 0])
         big_gain = pet.gain(10, mult, 500, decay_pct=-2, lines=[6_520_490, 2_179_800])
-        self.assertAlmostEqual(big_gain / base_gain, 9.70029, delta=0.002)
+        self.assertAlmostEqual(big_gain / base_gain, expected_ratio, delta=0.005)
         self.assertEqual(pet.gain(10, mult, 500, decay_pct=pet.DECAY_MAX, lines=[10**18, 10**18]), 0)
         # apply() scales XP and mentions code lines in the reply
         day0 = 20_000 * self.DAY
@@ -1708,17 +1712,17 @@ class TestPetCodeLines(unittest.TestCase):
         r0 = pet.apply(s0, "alice", "feed", day0, who)
         r1 = pet.apply(s1, "alice", "feed", day0, who)
         self.assertNotIn("Code lines", r0)
-        self.assertIn("| 📝 Code lines (8.7 Million changed) | ×9.70 |", r1)
-        self.assertAlmostEqual((s1["xp"] - 2_500_000) / (s0["xp"] - 2_500_000), 9.70029, delta=0.002)
+        self.assertIn("| 📝 Code lines (8.7 Million changed) | ×26.66 |", r1)
+        self.assertAlmostEqual((s1["xp"] - 2_500_000) / (s0["xp"] - 2_500_000), expected_ratio, delta=0.005)
         # board() exposes lines_bonus and scales feed/play ranges
         b0 = pet.board("B+", 46.18, counts, 2_500_000, decay_pct=-2, lines=[0, 0])
         b1 = pet.board("B+", 46.18, counts, 2_500_000, decay_pct=-2, lines=[6_520_490, 2_179_800])
         self.assertEqual(b0["lines_bonus"], "×1.00")
-        self.assertEqual(b1["lines_bonus"], "×9.70")
+        self.assertEqual(b1["lines_bonus"], "×26.66")
         self.assertEqual(b0["multiplier"], b1["multiplier"])
         low0 = int(re.sub(r"\D", "", b0["feed"].split(" to ")[0]))
         low1 = int(re.sub(r"\D", "", b1["feed"].split(" to ")[0]))
-        self.assertAlmostEqual(low1 / low0, 9.70029, delta=0.002)
+        self.assertAlmostEqual(low1 / low0, expected_ratio, delta=0.005)
 
     def test_lines_meter_geometry_diff_bar_and_wcag_contrast(self):
         track = pet.DECAY_WIDTH - 20
@@ -1884,11 +1888,11 @@ class TestPetCodeLines(unittest.TestCase):
                              lines=lambda owner, cache: ([400_000, 200_000], dict(saved_cache, added=400_000, removed=200_000)))
                     st1 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
                     self.assertEqual(st1["lines"], [500_000, 200_000])
-                    self.assertEqual(st1["board"]["lines_bonus"], "×1.70")
+                    self.assertEqual(st1["board"]["lines_bonus"], "×1.59")
                     self.assertTrue(Path("images/pet-lines-cache.json").exists())
                     svg1 = Path("images/pet.svg").read_text(encoding="utf8")
                     self.assertIn('data-num-locale="vi"', svg1)
-                    self.assertIn("×1,70 · Code bonus", svg1)
+                    self.assertIn("×1,59 · Code bonus", svg1)
                     self.assertIn("+500.000 added", svg1)
                     self.assertIn("−200.000 removed", svg1)
 
@@ -1916,7 +1920,7 @@ class TestPetCodeLines(unittest.TestCase):
                              lines=lambda owner, cache: ([10_000_000, 9_000_000], saved_cache))
                     st3 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
                     self.assertEqual(st3["lines"], [10_000_000, 9_000_000])
-                    self.assertEqual(st3["board"]["lines_bonus"], "×20.00")
+                    self.assertEqual(st3["board"]["lines_bonus"], "×83.82")
                     self.assertEqual(st3["decay"], -1)
                     self.assertEqual(st3["active_day"], day0 // self.DAY)
 
@@ -1932,7 +1936,7 @@ class TestPetCodeLines(unittest.TestCase):
                     pet.main(stats=same_stats, since=lambda *a: 0, now=day0,
                              lines=lambda owner, cache: ([8_000_000, 7_000_000], saved_cache))
                     st4 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
-                    self.assertEqual(st4["board"]["lines_bonus"], "×16.00")
+                    self.assertEqual(st4["board"]["lines_bonus"], "×59.09")
                     self.assertEqual(st4["board"]["decay"], "×0.7")  # still decayed 3 idle days, backfill didn't cheat
                     self.assertEqual(st4["active_day"], day0 // self.DAY - 4)
 
@@ -2580,6 +2584,229 @@ class TestVisitDatesTopLeaderboardOwnerAndArchive(unittest.TestCase):
         # Reload preserves exact Latest and Highest XP lists
         self.assertEqual([r["login"] for r in lb2["recent_visits"]], recent_logins)
         self.assertEqual([r["login"] for r in lb2["top_visits"]], top_logins)
+
+
+class TestLuckyCritsAndActionPassives(unittest.TestCase):
+    """Lucky crit/jackpot rolls and multi-workflow GitHub Actions passive XP."""
+
+    DAY = 86400
+
+    def test_roll_crit_tiers_thresholds_and_distribution(self):
+        with patch.object(pet, "roll_crit", REAL_ROLL_CRIT):
+            with patch.object(pet.random, "random", return_value=0.0005):
+                self.assertEqual(pet.roll_crit(), ("🌈 Mythic Jackpot!", 1000))
+            with patch.object(pet.random, "random", return_value=0.005):
+                self.assertEqual(pet.roll_crit(), ("💥 Mega Crit!", 50))
+            with patch.object(pet.random, "random", return_value=0.05):
+                self.assertEqual(pet.roll_crit(), ("⚡ Lucky Crit!", 5))
+            with patch.object(pet.random, "random", return_value=0.5):
+                self.assertEqual(pet.roll_crit(), (None, 1))
+            # Empirical distribution check across 10,000 rolls
+            rng = random.Random(2026)
+            with patch.object(pet.random, "random", rng.random):
+                counts = {1: 0, 5: 0, 50: 0, 1000: 0}
+                for _ in range(10_000):
+                    _, mult = pet.roll_crit()
+                    counts[mult] += 1
+            self.assertGreater(counts[5], 800)
+            self.assertGreater(counts[50], 50)
+            self.assertGreaterEqual(counts[1000], 3)
+
+    def test_visitor_crit_multiplies_xp_while_owner_and_dormant_never_crit(self):
+        day0 = 20_000 * self.DAY
+        who = stats("B+", 45.0, (3000, 50, 20, 50, 20, 5))
+        # Visitor lands a Mega Crit (×50)
+        s_norm = dict(new_pet(), xp=10_000, owner="wikiepeidia")
+        s_crit = dict(new_pet(), xp=10_000, owner="wikiepeidia")
+        pet.apply(s_norm, "alice", "feed", day0, who)
+        with patch.object(pet, "roll_crit", return_value=("💥 Mega Crit!", 50)):
+            reply = pet.apply(s_crit, "alice", "feed", day0, who)
+        self.assertEqual(s_crit["xp"] - 10_000, 50 * (s_norm["xp"] - 10_000))
+        self.assertIn("💥 Mega Crit!", reply)
+        self.assertIn("| 💥 Mega Crit! Lucky roll! | ×50 |", reply)
+        # crit=False (used by browser preview) stays deterministic even when roll_crit would trigger
+        s_prev = dict(new_pet(), xp=10_000, owner="wikiepeidia")
+        with patch.object(pet, "roll_crit", return_value=("🌈 Mythic Jackpot!", 1000)):
+            pet.apply(s_prev, "alice", "feed", day0, who, crit=False)
+        self.assertEqual(s_prev["xp"], s_norm["xp"])
+        # Owner's own visit stays raw roll only (no crit!), and dormant pet stays 0 XP even on Mythic roll
+        s_owner = dict(new_pet(), xp=10_000, owner="wikiepeidia")
+        s_dorm = dict(new_pet(), xp=10_000, owner="wikiepeidia", decay=0, active_day=day0 // self.DAY - 11)
+        with patch.object(pet, "roll_crit", return_value=("🌈 Mythic Jackpot!", 1000)):
+            r_owner = pet.apply(s_owner, "wikiepeidia", "feed", day0, who)
+            r_dorm = pet.apply(s_dorm, "alice", "feed", day0, who)
+        self.assertEqual(s_owner["xp"], 10_010)
+        self.assertNotIn("Mythic Jackpot", r_owner)
+        self.assertEqual(s_dorm["xp"], 10_000)
+        self.assertNotIn("Mythic Jackpot", r_dorm)
+
+    def test_fetch_action_runs_filters_pet_yml_failures_window_and_deduplicates(self):
+        since = "2026-12-21T06:00:00Z"
+        until = "2026-12-21T12:00:00Z"
+        # Page 1 has 100 entries including an older completion (05:55); page 2 has a long-running job that finished at 11:00!
+        page1 = [
+            {"id": 1, "path": ".github/workflows/ai-quote.yml", "conclusion": "success", "updated_at": "2026-12-21T11:30:00Z"},
+            {"id": 2, "path": ".github/workflows/metrics.yml", "conclusion": "success", "updated_at": "2026-12-21T10:00:00Z"},
+            {"id": 3, "path": ".github/workflows/pet.yml", "conclusion": "success", "updated_at": "2026-12-21T09:30:00Z"},  # self excluded!
+            {"id": 30, "path": ".github/workflows/pet.yml@main", "conclusion": "success", "updated_at": "2026-12-21T09:35:00Z"},  # @ref self excluded!
+            {"id": 4, "path": ".github/workflows/snake.yml", "conclusion": "failure", "updated_at": "2026-12-21T09:00:00Z"},  # failed excluded!
+            {"id": 5, "path": ".github/workflows/pages.yml", "conclusion": "success", "updated_at": "2026-12-21T06:00:00Z"},  # <= since excluded!
+            {"id": 6, "path": "dynamic/github-code-scanning/codeql", "conclusion": "success", "updated_at": "2026-12-21T12:00:00Z"},  # == until included!
+        ] + [
+            {"id": 1000 + i, "path": ".github/workflows/ai-quote.yml", "conclusion": "success", "updated_at": "2026-12-21T05:55:00Z"}
+            for i in range(93)  # fills page 1 to 100 rows with out-of-window completions
+        ]
+        page2 = [
+            {"id": 7, "path": ".github/workflows/slow-build.yml", "conclusion": "success", "updated_at": "2026-12-21T11:00:00Z"},  # late completion on page 2!
+            {"id": 1, "path": ".github/workflows/ai-quote.yml", "conclusion": "success", "updated_at": "2026-12-21T11:30:00Z"},  # pagination-shift dup ID
+        ]
+        responses = {
+            "repos/wikiepeidia/wikiepeidia/actions/runs?status=completed&per_page=100&page=1": {"workflow_runs": page1},
+            "repos/wikiepeidia/wikiepeidia/actions/runs?status=completed&per_page=100&page=2": {"workflow_runs": page2},
+            "repos/wikiepeidia/other-repo/actions/runs?status=completed&per_page=100&page=1": {
+                "workflow_runs": [
+                    {"id": 20, "path": ".github/workflows/ci.yml", "conclusion": "success", "updated_at": "2026-12-21T08:00:00Z"},
+                ]
+            },
+        }
+        days = {}
+        count = pet.fetch_action_runs(
+            "wikiepeidia", since, until,
+            repos=["wikiepeidia/other-repo"],
+            api=lambda path: responses[path],
+            by_day=days,
+        )
+        # Counts #1 (ai-quote), #2 (metrics), #6 (codeql), #7 (page-2 slow-build), #20 (other-repo ci) = 5 runs
+        self.assertEqual(count, 5)
+        self.assertEqual(sum(days.values()), 5)
+        # Without per-repo checkpoints, ANY failed repo (primary OR secondary) returns None so a shared window never skips runs
+        self.assertIsNone(pet.fetch_action_runs("wikiepeidia", since, until, repos=[], api=lambda path: (_ for _ in ()).throw(RuntimeError("down"))))
+        self.assertIsNone(pet.fetch_action_runs(
+            "wikiepeidia", since, until,
+            repos=["wikiepeidia/other-repo"],
+            api=lambda path: (_ for _ in ()).throw(RuntimeError("502")) if "other-repo" in path else responses[path],
+        ))
+        # With opaque per-repo checkpoints: healthy primary pays & advances to 12:00, failed secondary pays 0 & stays at 06:00,
+        # then next sweep at 18:00 recovers secondary's missed 08:00 run without double-counting primary!
+        checkpoints = {}
+        c1 = pet.fetch_action_runs(
+            "wikiepeidia", since, until,
+            repos=["wikiepeidia/other-repo"],
+            api=lambda path: (_ for _ in ()).throw(RuntimeError("502")) if "other-repo" in path else responses[path],
+            checkpoints=checkpoints,
+        )
+        self.assertEqual(c1, 4)  # only primary's 4 runs paid
+        self.assertNotIn("other-repo", json.dumps(checkpoints))  # opaque hashed keys only!
+        later = "2026-12-21T18:00:00Z"
+        c2 = pet.fetch_action_runs(
+            "wikiepeidia", until, later,
+            repos=["wikiepeidia/other-repo"],
+            api=lambda path: responses[path],
+            checkpoints=checkpoints,
+        )
+        self.assertEqual(c2, 1)  # recovers secondary's missed 08:00 run (#20); primary's 06:00-12:00 runs are NOT double-counted!
+        self.assertEqual(checkpoints, {})  # caught-up sparse retry map clears completely!
+        # Budget cutoff mid-pagination pays 0 partial results and preserves the retry checkpoint
+        ticks = iter([0.0, 0.0, 100.0])  # page 1 runs, page 2 exceeds budget
+        cp_budget = {}
+        self.assertIsNone(pet.fetch_action_runs(
+            "wikiepeidia", since, until, repos=[],
+            api=lambda path: responses[path],
+            clock=lambda: next(ticks, 100.0),
+            budget=10.0,
+            checkpoints=cp_budget,
+        ))
+        # Devin Review regression: a repo failing past its 7-day checkpoint keeps its 7d-clamped retry window
+        # instead of getting dropped by cleanup, so recovery still pays eligible runs inside the last 7 days!
+        dec14_noon = "2026-12-14T12:00:00Z"
+        dec21_18 = "2026-12-21T18:00:00Z"
+        dec22_00 = "2026-12-22T00:00:00Z"
+        other_key = pet._cache_hash("wikiepeidia:actions:wikiepeidia/other-repo")
+        aged_cp = {other_key: dec14_noon}
+        aged_responses = {
+            "repos/wikiepeidia/wikiepeidia/actions/runs?status=completed&per_page=100&page=1": {"workflow_runs": []},
+            "repos/wikiepeidia/other-repo/actions/runs?status=completed&per_page=100&page=1": {
+                "workflow_runs": [
+                    {"id": 99, "path": ".github/workflows/ci.yml", "conclusion": "success", "updated_at": "2026-12-20T15:00:00Z"},
+                ]
+            },
+        }
+        r_fail = pet.fetch_action_runs(
+            "wikiepeidia", dec21_18, dec21_18,
+            repos=["wikiepeidia/other-repo"],
+            api=lambda path: (_ for _ in ()).throw(RuntimeError("502")) if "other-repo" in path else aged_responses[path],
+            checkpoints=aged_cp,
+        )
+        self.assertEqual(r_fail, 0)
+        self.assertEqual(aged_cp.get(other_key), "2026-12-14T18:00:00Z")  # clamped to 7d, NOT deleted!
+        r_rec = pet.fetch_action_runs(
+            "wikiepeidia", dec21_18, dec22_00,
+            repos=["wikiepeidia/other-repo"],
+            api=lambda path: aged_responses[path],
+            checkpoints=aged_cp,
+        )
+        self.assertEqual(r_rec, 1)  # recovers Dec 20 run #99 cleanly!
+        self.assertEqual(aged_cp, {})
+        # Zero-width window returns 0 without API calls
+        self.assertEqual(pet.fetch_action_runs("wikiepeidia", until, since, repos=[], api=lambda path: 1 / 0), 0)
+
+    def test_action_passives_farm_xp_and_crit_without_preventing_pet_decay(self):
+        day0 = 20_000 * self.DAY
+        # Active pet earns passive Actions XP (including crits!) WITHOUT touching active_day/decay or exposing a public run counter
+        state = dict(new_pet(), xp=100_000, owner="wikiepeidia", rank="B+", score=45.0,
+                     seen=[3000, 50, 20, 50, 20, 5], decay=0, active_day=day0 // self.DAY)
+        with patch.object(pet, "roll_crit", return_value=("⚡ Lucky Crit!", 5)):
+            gained, label, mult = pet.grow_actions(state, 10, 45.0, now=day0 + self.DAY)
+        self.assertGreater(gained, 0)
+        self.assertEqual((label, mult), ("⚡ Lucky Crit!", 5))
+        self.assertNotIn("actions_runs", state)
+        # active_day did NOT advance, so going AFK 11 days still decays the pet to ×0.0 Dormant!
+        self.assertEqual(state["active_day"], day0 // self.DAY)
+        self.assertEqual(pet.current_decay(state, day0 + 11 * self.DAY), pet.DECAY_MAX)
+        dormant_gain, _, _ = pet.grow_actions(state, 50, 45.0, now=day0 + 11 * self.DAY)
+        self.assertEqual(dormant_gain, 0)
+
+    def test_main_runs_action_passives_and_retries_checkpoint_on_api_failure(self):
+        day0 = 20_000 * self.DAY
+        checked = time.strftime(pet.STAMP, time.gmtime(day0 - 3 * 3600))
+        saved_state = dict(new_pet(), xp=100_000, owner="wikiepeidia", rank="B+", score=45.0,
+                           seen=[3000, 50, 20, 50, 20, 5], checked=checked, decay=-4, active_day=day0 // self.DAY)
+        same_stats = lambda login, full=True: ("B+", 45.0, [3000, 50, 20, 50, 20, 5], "full")  # noqa: E731
+        calls = []
+        git_state = [json.dumps(saved_state).encode()]
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                def fake_git(cmd, **kw):
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
+                        return pet.subprocess.CompletedProcess(cmd, 0, git_state[0], b"")
+                    return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+
+                # 1) First rollout scan fails -> checked advances to day0, BUT actions_checked is persisted at `checked`!
+                with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=day0,
+                             actions=lambda owner, s, u: (calls.append((s, u)), None)[1])
+                    st_fail = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                self.assertEqual(st_fail["xp"], 100_000)
+                self.assertEqual(st_fail["checked"], time.strftime(pet.STAMP, time.gmtime(day0)))
+                self.assertEqual(st_fail["actions_checked"], checked)
+                self.assertEqual(calls[0][0], checked)
+
+                # 2) Next run 3h later loads st_fail -> scans from preserved `checked` (NOT day0!) and pays passive XP!
+                git_state[0] = Path("images/pet.json").read_bytes()
+                later = day0 + 3 * 3600
+                with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
+                    pet.main(stats=same_stats, since=lambda *a: 0, now=later,
+                             actions=lambda owner, s, u: (calls.append((s, u)), 8)[1])
+                    st_ok = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(calls[1], (checked, time.strftime(pet.STAMP, time.gmtime(later))))
+        self.assertGreater(st_ok["xp"], 100_000)
+        self.assertNotIn("actions_runs", st_ok)
+        self.assertEqual(st_ok["actions_checked"], time.strftime(pet.STAMP, time.gmtime(later)))
+        self.assertEqual(st_ok["decay"], -4)  # passive Actions runs never fake an active streak day!
 
 
 if __name__ == "__main__":

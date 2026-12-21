@@ -2,18 +2,22 @@
 
 import colorsys
 import contextlib
+import http.server
 import io
 import json
 import math
 import os
 import random
 import re
+import shutil
 import sys
 import tempfile
+import threading
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from email.message import Message
+from email.utils import format_datetime
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
@@ -1573,6 +1577,26 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         _parse_svg(Path("images/metrics-wakatime.svg"))
         self.assertIn("Go", svg_text)
 
+    def test_render_wakatime_and_archive_history_degrade_when_archive_unavailable(self):
+        stats_payload = {
+            "total_seconds": 7200,
+            "languages": [{"name": "Python", "percent": 100.0}],
+        }
+        responses = [
+            _json_response({"data": {"total_seconds": 7200}}),
+            _json_response({"data": stats_payload}),
+            _json_response({"data": []}),
+        ]
+        with patch.dict(os.environ, {"WAKATIME_TOKEN": "tok"}), \
+             patch.object(pa, "wakatime_archive", None), \
+             patch.object(pa, "urlopen", side_effect=responses), \
+             contextlib.redirect_stdout(io.StringIO()):
+            pa.render_wakatime()
+            pa.archive_history("tok", date(2026, 12, 2))
+        svg_text = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
+        _parse_svg(Path("images/metrics-wakatime.svg"))
+        self.assertIn("Python", svg_text)
+
 
 class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
     def setUp(self):
@@ -1854,16 +1878,207 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
         self.assertNotEqual(rank, "S")
 
     def test_gh_retries_api_timeouts_then_gives_up(self):
-        timeout = pa.subprocess.CalledProcessError(1, ["gh", "api"])  # e.g. "gh: HTTP 504"
+        timeout = pa.subprocess.CalledProcessError(1, ["gh", "api"], stderr=b"gh: HTTP 504: Gateway Timeout\n")
         with patch.object(pa.subprocess, "check_output", side_effect=[timeout, b'{"ok": 1}']) as call, \
-             patch.object(pa.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+             patch.object(pa.time, "sleep") as sleep, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(pa.gh("graphql"), {"ok": 1})
         self.assertEqual(call.call_count, 2)
+        sleep.assert_called_once_with(10)
         with patch.object(pa.subprocess, "check_output", side_effect=[timeout] * 3) as call, \
-             patch.object(pa.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+             patch.object(pa.time, "sleep") as sleep, contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(pa.subprocess.CalledProcessError):
                 pa.gh("graphql")
         self.assertEqual(call.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_gh_fails_fast_on_non_retryable_errors_without_leaking_stderr(self):
+        cases = (
+            b"gh: Bad credentials (HTTP 401)\n",
+            b"gh: Resource not accessible (HTTP 403)\n",
+            b"gh: API rate limit exceeded (HTTP 403)\n",
+            b"gh: Not Found (HTTP 404) https://api.github.com/repos/owner/secret-private-repo\n",
+            b"gh: Validation Failed (HTTP 422)\n",
+            b"gh: Too Many Requests (HTTP 429)\n",
+            b"gh: Too Many Requests (HTTP 429)\nRetry-After: 300\n",
+            b"gh: Please retry after 2 minutes (HTTP 429)\n",
+            b"gh: API rate limit already exceeded for user ID 123\n",
+        )
+        for stderr in cases:
+            err = pa.subprocess.CalledProcessError(1, ["gh", "api"], stderr=stderr)
+            buf = io.StringIO()
+            with self.subTest(stderr=stderr), \
+                 patch.object(pa.subprocess, "check_output", side_effect=[err, b'{"ok": 1}']) as call, \
+                 patch.object(pa.time, "sleep") as sleep, contextlib.redirect_stdout(buf):
+                with self.assertRaises(pa.subprocess.CalledProcessError):
+                    pa.gh("graphql", attempts=3)
+            self.assertEqual(call.call_count, 1)
+            sleep.assert_not_called()
+            self.assertNotIn("secret-private-repo", buf.getvalue())
+            self.assertIn("not retrying", buf.getvalue())
+
+    def test_gh_honors_header_only_retry_after_on_429_403_and_503(self):
+        future_http_date = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=12), usegmt=True)
+        header_cases = (
+            (
+                b"HTTP/2.0 429 Too Many Requests\nRetry-After: 7\n\n{\"message\":\"Too Many Requests\"}",
+                b"gh: Too Many Requests (HTTP 429)\n",
+                7,
+            ),
+            (
+                b"HTTP/2.0 403 Forbidden\nRetry-After: 5\n\n{\"message\":\"You have exceeded a secondary rate limit\"}",
+                b"gh: You have exceeded a secondary rate limit (HTTP 403)\n",
+                5,
+            ),
+            (
+                b"HTTP/2.0 503 Service Unavailable\nRetry-After: 4\n\n{\"message\":\"Service Unavailable\"}",
+                b"gh: Service Unavailable (HTTP 503)\n",
+                4,
+            ),
+            (
+                f"HTTP/2.0 429 Too Many Requests\nRetry-After: {future_http_date}\n\n{{\"message\":\"Too Many Requests\"}}".encode(),
+                b"gh: Too Many Requests (HTTP 429)\n",
+                None,  # dynamic delta <= 15s
+            ),
+            # Page 1 body contains misleading "Retry-After: 999"; failing page 2 has the real Retry-After: 3 header.
+            (
+                b"HTTP/2.0 200 OK\n\n[{\"desc\":\"Retry-After: 999\"}]\n"
+                b"HTTP/2.0 429 Too Many Requests\nRetry-After: 3\n\n{\"message\":\"Too Many Requests\"}",
+                b"gh: Too Many Requests (HTTP 429)\n",
+                3,
+            ),
+        )
+        ok_resp = b"HTTP/2.0 200 OK\nContent-Type: application/json\n\n{\"ok\": 1}"
+        for output, stderr, expected_delay in header_cases:
+            err = pa.subprocess.CalledProcessError(1, ["gh", "api"], output=output, stderr=stderr)
+            with self.subTest(stderr=stderr, expected_delay=expected_delay), \
+                 patch.object(pa.subprocess, "check_output", side_effect=[err, ok_resp]) as call, \
+                 patch.object(pa.time, "sleep") as sleep, contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(pa.gh("graphql", attempts=2), {"ok": 1})
+            self.assertEqual(call.call_count, 2)
+            self.assertEqual(sleep.call_count, 1)
+            actual = sleep.call_args.args[0]
+            if expected_delay is not None:
+                self.assertEqual(actual, expected_delay)
+            else:
+                self.assertTrue(1 <= actual <= 15, actual)
+
+        # 503 with Retry-After > 60s fails fast instead of retrying in 10s
+        long_503 = pa.subprocess.CalledProcessError(
+            1, ["gh", "api"],
+            output=b"HTTP/2.0 503 Service Unavailable\nRetry-After: 120\n\n{\"message\":\"Maintenance\"}",
+            stderr=b"gh: Maintenance (HTTP 503)\n",
+        )
+        with patch.object(pa.subprocess, "check_output", side_effect=[long_503, ok_resp]) as call, \
+             patch.object(pa.time, "sleep") as sleep, contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(pa.subprocess.CalledProcessError):
+                pa.gh("graphql", attempts=3)
+        self.assertEqual(call.call_count, 1)
+        sleep.assert_not_called()
+
+    def test_gh_parses_included_headers_and_preserves_slurp_pagination(self):
+        multi = (
+            b"HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n"
+            b"[{\"note\": \"HTTP/1.1 200 OK\\n\\ninside json\"}]\n"
+            b"HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n"
+            b"[{\"note\": \"page2\"}]\n"
+        )
+        with patch.object(pa.subprocess, "check_output", return_value=multi) as call:
+            pages = pa.gh("--paginate", "--slurp", "users/wikiepeidia/repos?per_page=100")
+        cmd = call.call_args.args[0]
+        self.assertIn("--include", cmd)
+        self.assertNotIn("--slurp", cmd)
+        self.assertEqual(pages, [[{"note": "HTTP/1.1 200 OK\n\ninside json"}], [{"note": "page2"}]])
+
+    @unittest.skipUnless(shutil.which("gh"), "gh CLI required to verify real header-only HTTP responses")
+    def test_gh_cli_real_http_headers_and_pagination(self):
+        hits = {}
+
+        class FixtureHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def _send(self, code, payload, extra_headers=()):
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                for k, v in extra_headers:
+                    self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(json.dumps(payload).encode())
+
+            def do_GET(self):
+                path = self.path.split("?")[0]
+                hits[path] = hits.get(path, 0) + 1
+                n = hits[path]
+                if path == "/429":
+                    if n == 1:
+                        self._send(429, {"message": "Too Many Requests"}, [("Retry-After", "7")])
+                    else:
+                        self._send(200, {"recovered": "429"})
+                elif path == "/403-rl":
+                    if n == 1:
+                        self._send(403, {"message": "You have exceeded a secondary rate limit"}, [("Retry-After", "5")])
+                    else:
+                        self._send(200, {"recovered": "403"})
+                elif path == "/503":
+                    if n == 1:
+                        self._send(503, {"message": "Service Unavailable"}, [("Retry-After", "4")])
+                    else:
+                        self._send(200, {"recovered": "503"})
+                elif path == "/403-perm":
+                    self._send(403, {"message": "Resource not accessible by integration"})
+                elif path == "/page1":
+                    self._send(
+                        200,
+                        [{"page": 1, "note": "Retry-After: 999"}],
+                        [("Link", f'<http://127.0.0.1:{self.server.server_port}/page2>; rel="next"')],
+                    )
+                elif path == "/page2":
+                    if n == 1:
+                        self._send(429, {"message": "Too Many Requests"}, [("Retry-After", "3")])
+                    else:
+                        self._send(200, [{"page": 2}])
+                else:
+                    self._send(404, {"message": "Not Found"})
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), FixtureHandler)
+        port = server.server_port
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with patch.dict(os.environ, {"GH_TOKEN": "test-token"}), \
+                 patch.object(pa.time, "sleep") as sleep, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                for route, expected_delay, expected in (
+                    ("/429", 7, {"recovered": "429"}),
+                    ("/403-rl", 5, {"recovered": "403"}),
+                    ("/503", 4, {"recovered": "503"}),
+                ):
+                    sleep.reset_mock()
+                    self.assertEqual(pa.gh(f"http://127.0.0.1:{port}{route}", attempts=2), expected)
+                    sleep.assert_called_once_with(expected_delay)
+
+                sleep.reset_mock()
+                with self.assertRaises(pa.subprocess.CalledProcessError):
+                    pa.gh(f"http://127.0.0.1:{port}/403-perm", attempts=3)
+                self.assertEqual(hits["/403-perm"], 1)
+                sleep.assert_not_called()
+
+                sleep.reset_mock()
+                pages = pa.gh("--paginate", "--slurp", f"http://127.0.0.1:{port}/page1", attempts=2)
+                self.assertEqual(pages, [[{"page": 1, "note": "Retry-After: 999"}], [{"page": 2}]])
+                sleep.assert_called_once_with(3)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_null_user_payloads_fail_cleanly_in_profile_rank_and_daily_history(self):
+        with patch.object(pa.subprocess, "check_output", return_value=b'{"data": null}'):
+            self.assertIsNone(pa.graphql_user("ghost", "query{}"))
+        with patch.object(pa, "graphql_user", return_value=None):
+            with self.assertRaises(RuntimeError):
+                pa.profile_rank("ghost")
+            with self.assertRaises(RuntimeError):
+                pa.daily_history("ghost", date(2026, 1, 1), date(2026, 1, 2))
 
     def test_profile_rank_retries_incomplete_commit_search(self):
         user_payload = {

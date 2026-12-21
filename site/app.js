@@ -320,7 +320,8 @@ function show(result, isExample = false) {
   const texts = {
     who: example ? `For example, ${who} right now` : who, grade: result.rank ? `Rank ${result.rank}, ${result.tier}` : example ? null : NO_RANK,
     "pet-title": example || result.rank ? "The pet, if you interact with it" : "Estimate from the known stats",
-    "rank-part": result.rank_part, "stats-part": result.stats_part, multiplier: result.multiplier,
+    "rank-part": result.rank_part, "stats-part": result.stats_part, "level-bonus": result.level_bonus,
+    multiplier: result.total_multiplier ?? result.multiplier,
     "decay-label": result.decay && !/^×[01]\.0+$|^×0\./.test(result.decay) ? "Pet boost" : "Pet decay",
     decay: result.decay, "lines-bonus": result.lines_bonus, feed: result.feed, play: result.play, code: result.code,
   };
@@ -332,7 +333,7 @@ function show(result, isExample = false) {
   $("result").hidden = false;
   const { ladders, giants } = result;
   // Keep the activity rate in sync with the fixed label on the pet card during the count-up.
-  ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "multiplier", "feed", "play", "code"].map($), ladders });
+  ignite($("card"), card, { giants, cells: ["rank-part", "stats-part", "level-bonus", "multiplier", "feed", "play", "code"].map($), ladders });
   ignite($("pet"), petCard, { ladders, delay: 600 });  // once its card has faded in
   const lbHref = example ? "leaderboard/" : `leaderboard/?user=${encodeURIComponent(result.login)}`;
   if ($("more-lb")) $("more-lb").href = lbHref;

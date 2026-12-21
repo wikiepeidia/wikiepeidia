@@ -62,27 +62,37 @@ class TestScheduleGate(unittest.TestCase):
 
     def test_schedule_runs_when_branch_missing_or_git_fails(self):
         # Fetch fails (first-ever run)
-        self.assertTrue(
-            sg.should_run_workflow("ai-quote-output", 3000, event_name="schedule", run_fn=lambda *a, **k: _proc(1))
-        )
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertTrue(
+                sg.should_run_workflow("ai-quote-output", 3000, event_name="schedule", run_fn=lambda *a, **k: _proc(1))
+            )
+        self.assertIn("::warning::", buf.getvalue())
+        self.assertIn("origin/ai-quote-output", buf.getvalue())
         # Log fails
-        self.assertTrue(
-            sg.should_run_workflow(
-                "ai-quote-output",
-                3000,
-                event_name="schedule",
-                run_fn=lambda cmd, **kw: _proc(1) if "log" in cmd else _proc(0),
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertTrue(
+                sg.should_run_workflow(
+                    "ai-quote-output",
+                    3000,
+                    event_name="schedule",
+                    run_fn=lambda cmd, **kw: _proc(1) if "log" in cmd else _proc(0),
+                )
             )
-        )
+        self.assertIn("::warning::", buf.getvalue())
         # Non-integer timestamp
-        self.assertTrue(
-            sg.should_run_workflow(
-                "ai-quote-output",
-                3000,
-                event_name="schedule",
-                run_fn=lambda cmd, **kw: _proc(0, "not-a-ts") if "log" in cmd else _proc(0),
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertTrue(
+                sg.should_run_workflow(
+                    "ai-quote-output",
+                    3000,
+                    event_name="schedule",
+                    run_fn=lambda cmd, **kw: _proc(0, "not-a-ts") if "log" in cmd else _proc(0),
+                )
             )
-        )
+        self.assertIn("::warning::", buf.getvalue())
 
     def test_main_writes_github_output_and_validates_args(self):
         with self.assertRaises(SystemExit):

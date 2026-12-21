@@ -94,8 +94,15 @@ class TestPreview(unittest.TestCase):
         low, high = (int(re.sub(r"\D", "", part)) for part in result["feed"].split(" to "))
         for _ in range(50):
             fed = json.loads(json.dumps(state))
-            pet.apply(fed, "octocat", "feed", time.time(), (pa.readme_rank(*COUNTS), score, COUNTS, "full"))
+            pet.apply(fed, "octocat", "feed", time.time(), (pa.readme_rank(*COUNTS), score, COUNTS, "full"), crit=False)
             self.assertTrue(low <= fed["xp"] - state["xp"] <= high, (low, fed["xp"] - state["xp"], high))
+        # With lucky crits enabled, every real feed lands in [low, high] × one of the crit multipliers (1, 5, 50, 1000)
+        crit_mults = (1, *(mult for _, _, mult in pet.CRIT_TIERS))
+        for _ in range(50):
+            fed = json.loads(json.dumps(state))
+            pet.apply(fed, "octocat", "feed", time.time(), (pa.readme_rank(*COUNTS), score, COUNTS, "full"))
+            gained = fed["xp"] - state["xp"]
+            self.assertTrue(any(low * m <= gained <= high * m for m in crit_mults), (low, gained, high))
 
     def test_pet_picture_shows_the_visitor(self):
         picture = self.preview()["pet"]
@@ -123,14 +130,17 @@ class TestPreview(unittest.TestCase):
             with self.subTest(gone=gone):
                 result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
                 self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts",
-                                                        "rank_part", "stats_part", "multiplier", "decay", "lines_bonus", "feed", "play", "code"})  # no rank, no tier
+                                                        "rank_part", "stats_part", "level_bonus", "multiplier", "total_multiplier",
+                                                        "decay", "lines_bonus", "feed", "play", "code"})  # no rank, no tier
                 real = self.preview()
-                for part in ("rank_part", "stats_part", "multiplier"):  # an estimate that's never too high
+                for part in ("rank_part", "stats_part", "multiplier", "total_multiplier"):  # an estimate that's never too high
                     estimate = re.fullmatch(r"at least ×([\d.,]+)", result[part])[1]
                     self.assertLessEqual(float(estimate.replace(",", "")), float(real[part][1:].replace(",", "")), part)
                     self.assertGreaterEqual(float(estimate.replace(",", "")), 1)
                 names = {"": 1, "Million": 10**6, "Billion": 10**9, "Trillion": 10**12}
                 for part in ("feed", "play", "code"):
+                    self.assertTrue(result[part].startswith("at least +"), (part, result[part]))
+                    self.assertNotIn("Up to", result[part])
                     least, most = ([float(n.replace(",", "")) * names[name] for n, name in re.findall(r"\+([\d.,]+) ?(\w*illion)?", text)]
                                    for text in (result[part], real[part]))
                     self.assertTrue(all(a <= b for a, b in zip(least, most)), (least, most))
@@ -140,6 +150,52 @@ class TestPreview(unittest.TestCase):
                 self.assertEqual([note for note in result["notes"] if "rank" in note or "least" in note], [
                     "GitHub didn't answer for the counts shown as –, so the rank can't be calculated. Try again in a minute.",
                     "The XP only counts the known stats, so it's the least you'd give. The pet is shown as it is now, not fed."])
+
+    @patch("preview.time.time", return_value=PET_NOW)
+    def test_partial_preview_lower_bounds_never_round_upward(self, _clock):
+        today_day = pet.utc_day(PET_NOW)
+        # Level 4,141 with 6.79M pet code lines, neutral decay, and zero known counts:
+        # exact minimum code roll is ~1,157,520 XP, which must display as 1.1 Million, never rounded up to 1.2 Million.
+        high_pet = json.loads(json.dumps(pet.NEW_PET)) | {
+            "xp": 10 * 4141 * 4141,
+            "decay": 0,
+            "active_day": today_day,
+            "lines": [4_648_361, 2_138_018],
+        }
+        result = self.preview(counts=[None] * 6, pet=json.dumps(high_pet))
+        known = [0] * 6
+        known_mult = pet.multiplier(pa.rank_score(*known), known)
+        lv = pet.level(high_pet["xp"])
+        exact_code_min = pet.gain(1000 * pet.CODE_ROLL[0], known_mult, lv, 0, high_pet["lines"])
+        self.assertGreater(exact_code_min, 1_150_000)
+        self.assertLess(exact_code_min, 1_200_000)
+        self.assertEqual(result["code"], "at least +1.1 Million XP / 1K lines")
+
+        names = {"": 1, "Million": 10**6, "Billion": 10**9, "Trillion": 10**12}
+
+        def parse_amounts(text):
+            return [float(n.replace(",", "")) * names[unit] for n, unit in re.findall(r"\+([\d.,]+) ?(\w*illion)?", text)]
+
+        self.assertLessEqual(parse_amounts(result["code"])[0], exact_code_min)
+        for action, rolls in pet.VISIT_ROLL.items():
+            displayed = parse_amounts(result[action])
+            exact = [pet.gain(base, known_mult, lv, 0, high_pet["lines"]) for base in rolls]
+            self.assertEqual(len(displayed), len(exact))
+            for shown, real in zip(displayed, exact):
+                self.assertLessEqual(shown, real, (action, result[action], exact))
+
+        # Check rounding-cliff boundaries directly (including right below 1 Billion and 1 Trillion)
+        for raw, expected in (
+            (0, "0"),
+            (999_999, "999,999"),
+            (1_000_000, "1 Million"),
+            (1_157_520, "1.1 Million"),
+            (1_199_999, "1.1 Million"),
+            (999_999_999, "999.9 Million"),
+            (1_999_999_999, "1.9 Billion"),
+            (999_999_999_999, "999.9 Billion"),
+        ):
+            self.assertEqual(preview._floor_xp(raw), expected)
 
     def test_commits_are_only_worked_out_when_the_rest_is_known(self):
         refused = {"commits_refused": True, "pet": json.dumps(pet.NEW_PET)}
@@ -162,7 +218,7 @@ class TestPreview(unittest.TestCase):
         result = self.preview(login="wikiepeidia", pet=json.dumps(state))
         self.assertEqual(result["feed"], "+5 to +15 XP")
         self.assertEqual(result["play"], "+1 to +9 XP")
-        self.assertEqual(result["code"], "+1,000 to +3,000 XP per thousand lines")
+        self.assertEqual(result["code"], "Up to +3,000 XP / 1K lines")
         self.assertTrue(any("Owner visits pay the raw roll only" in note for note in result["notes"]))
 
     @patch("preview.time.time", return_value=PET_NOW)
@@ -177,23 +233,24 @@ class TestPreview(unittest.TestCase):
         res_dec = self.preview(pet=json.dumps(decayed))
         res_dorm = self.preview(pet=json.dumps(dormant))
         self.assertEqual(res_ok["decay"], "×1.0")
-        self.assertEqual(res_boost["decay"], "×2.0")
+        self.assertEqual(res_boost["decay"], "×1.22")
         self.assertEqual(res_dec["decay"], "×0.7")
         self.assertEqual(res_dorm["decay"], "×0.0")
-        self.assertEqual((res_dorm["feed"], res_dorm["play"]), ("+0 to +0 XP", "+0 to +0 XP"))
+        self.assertEqual((res_dorm["feed"], res_dorm["play"], res_dorm["code"]),
+                         ("+0 to +0 XP", "+0 to +0 XP", "Up to +0 XP / 1K lines"))
         self.assertTrue(any("streak boost" in note for note in res_boost["notes"]))
         self.assertTrue(any("activity decay" in note for note in res_dec["notes"]))
         self.assertTrue(any("idle for 10 days" in note for note in res_dorm["notes"]))
         # The card previews the resulting XP, but its activity rate must explain the quoted payout.
-        self.assertIn("×2.0 · 1w Streak", res_boost["pet"])
+        self.assertIn("×1.22 · 1w Streak", res_boost["pet"])
         self.assertIn("×0.7 · 3 days to ×1.0", res_dec["pet"])
         self.assertIn("×0.0 · Dormant (feed to reopen)", res_dorm["pet"])
         # Unknown rank still shows the exact pet decay rate and code-lines bonus (not "at least")
         lined = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 4, "lines": [6_520_490, 2_179_800]}
         res_unknown = self.preview(counts=[None, *COUNTS[1:]], pet=json.dumps(lined))
         self.assertEqual(res_unknown["decay"], "×0.7")
-        self.assertEqual(res_unknown["lines_bonus"], "×9.70")
-        self.assertIn("×9.70 · Code bonus", res_unknown["pet"])
+        self.assertEqual(res_unknown["lines_bonus"], "×26.66")
+        self.assertIn("×26.66 · Code bonus", res_unknown["pet"])
         self.assertIn("+6,520,490 added", res_unknown["pet"])
         self.assertIn("−2,179,800 removed", res_unknown["pet"])
 
@@ -565,7 +622,10 @@ class TestPage(unittest.TestCase):
         self.look_up(" @OctoCat ")
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
         expect(page.locator("#grade")).to_have_text(f"Rank {pa.readme_rank(*COUNTS)}, {pa.TIERS[pa.readme_rank(*COUNTS)]}")
-        expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
+        expected_total = pet.total_multiplier_text(pa.rank_score(*COUNTS), COUNTS, pet.level(self.github.xp))
+        expect(page.locator("#level-bonus")).to_have_text(pet.bonus_text(pet.level(self.github.xp)))
+        expect(page.locator("#multiplier")).to_have_text(expected_total)
+        expect(page.locator("#code")).to_contain_text("(before crits)")
         for picture in ("#card", "#pet"):
             self.assertTrue(page.locator(picture).evaluate("image => image.decode().then(() => image.naturalWidth > 0)"))
         self.assertTrue(page.url.endswith("?user=octocat"))
@@ -603,7 +663,7 @@ class TestPage(unittest.TestCase):
         self.assertEqual(calm.evaluate(moving), 0)
         calm.wait_for_timeout(300)
         self.assertEqual(calm.locator(".dash > div").count(), 0)  # only the cards themselves, no show on top
-        self.assertEqual(calm.evaluate("[...shown]"), [pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS))])
+        self.assertEqual(calm.evaluate("[...shown]"), [pet.total_multiplier_text(pa.rank_score(*COUNTS), COUNTS, pet.level(self.github.xp))])
 
     def test_a_conquerors_numbers_dance_forever(self):
         self.github.search = {"commits": 239426, "prs": 2582, "issues": 4719, "reviews": 4539}
@@ -676,7 +736,8 @@ class TestPage(unittest.TestCase):
         self.assertEqual(len({day for day, _ in headlines}), 1)
         self.assertGreater(len({count for _, count in headlines}), 5)
         self.assertGreater(len({frame["multiplier"] for frame in seen}), 5)
-        expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
+        expected_total = pet.total_multiplier_text(pa.rank_score(*COUNTS), COUNTS, pet.level(self.github.xp))
+        expect(page.locator("#multiplier")).to_have_text(expected_total)
         self.assertEqual(page.locator("#card").evaluate("card => card.style.opacity"), "")
 
         rolled = "import('./ignition.js').then(({ roll }) => [%s])"
@@ -702,7 +763,7 @@ class TestPage(unittest.TestCase):
         stalled_turns = [frame["turn"] for frame in page.evaluate("seen")]
         self.assertGreater(len(stalled_turns), 3)
         self.assertAlmostEqual(stalled_turns[-1], 0, delta=1)
-        expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
+        expect(page.locator("#multiplier")).to_have_text(expected_total)
         self.assertEqual(page.errors, [])
 
     def test_giant_numbers_climb_through_the_names_and_stay_in_the_pet_card(self):
@@ -968,8 +1029,10 @@ class TestPage(unittest.TestCase):
                 expect(page.locator("#grade")).to_have_text("Rank B, Emerald")
                 board = pet.board("B", 50.0, COUNTS, self.github.xp, owner_visit=True)
                 self.assertEqual(board["feed"], "+5 to +15 XP")
-                for cell, text in {"multiplier": board["multiplier"], "decay": board["decay"], "lines-bonus": board["lines_bonus"],
-                                   "feed": board["feed"], "play": board["play"],
+                self.assertEqual(board["code"], "Up to +3,000 XP / 1K lines")
+                for cell, text in {"level-bonus": board["level_bonus"], "multiplier": board["total_multiplier"],
+                                   "decay": board["decay"], "lines-bonus": board["lines_bonus"],
+                                   "feed": board["feed"], "play": board["play"], "code": board["code"],
                                    "n-commits": board["counts"][0], "n-followers": board["counts"][5]}.items():
                     expect(page.locator(f"#{cell}")).to_have_text(text)
                 expect(page.locator("#notes")).to_contain_text("Owner visits pay the raw roll only")
@@ -986,7 +1049,7 @@ class TestPage(unittest.TestCase):
         self.github.published = True  # the pet's bot hasn't saved a board yet
         page = self.open()
         expect(page.locator("img#card")).to_be_visible()
-        self.assertEqual([page.locator(cell).text_content() for cell in ("#grade", "#multiplier", "#decay", "#lines-bonus", "#feed", "#n-stars")], ["–"] * 6)
+        self.assertEqual([page.locator(cell).text_content() for cell in ("#grade", "#level-bonus", "#multiplier", "#decay", "#lines-bonus", "#feed", "#code", "#n-stars")], ["–"] * 8)
         self.assertEqual(page.errors, [])
 
     def test_failed_lookup_goes_back_to_the_owners_board(self):
@@ -1617,14 +1680,14 @@ class TestPage(unittest.TestCase):
         boost_page = self.open("?user=octocat", boost_ctx)
         expect(boost_page.locator("#result")).to_be_visible(timeout=90_000)
         expect(boost_page.locator("#decay-label")).to_have_text("Pet boost")
-        expect(boost_page.locator("#decay")).to_have_text("×2.0")
-        expect(boost_page.locator("#lines-bonus")).to_have_text("×9.70")
+        expect(boost_page.locator("#decay")).to_have_text("×1.22")
+        expect(boost_page.locator("#lines-bonus")).to_have_text("×26.66")
         status = boost_page.locator("#pet").evaluate("""async image => {
             const svg = await (await fetch(image.src)).text();
             const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
             return [doc.querySelector(".decay-status").textContent, doc.querySelector(".lines-status").textContent];
         }""")
-        self.assertEqual(status, ["×2.0 · 1w Streak", "×9.70 · Code bonus"])
+        self.assertEqual(status, ["×1.22 · 1w Streak", "×26.66 · Code bonus"])
         expect(boost_page.locator("#notes")).to_contain_text("streak boost")
 
         self.github.pet_extra = {"decay": 0, "active_day": today_day - 11, "lines": [6_520_490, 2_179_800]}
@@ -1634,7 +1697,7 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#result")).to_be_visible(timeout=90_000)
         expect(page.locator("#decay-label")).to_have_text("Suy giảm thú cưng")
         expect(page.locator("#decay")).to_have_text("×0,0")
-        expect(page.locator("#lines-bonus")).to_have_text("×9,70")
+        expect(page.locator("#lines-bonus")).to_have_text("×26,66")
         expect(page.locator("#feed")).to_have_text("+0 đến +0 XP")
         expect(page.locator("#play")).to_have_text("+0 đến +0 XP")
         expect(page.locator("#notes")).to_contain_text("10 ngày")
@@ -1645,12 +1708,12 @@ class TestPage(unittest.TestCase):
                                                         "seen": [3191, 72, 30, 65, 26, 2], "decay": -2, "lines": [6_541_174, 2_182_221]}
         published_pet = pa.localize_svg_numbers(pet.render(state, PET_NOW))
         self.assertIn("×2.801", published_pet)
-        self.assertIn("×1,2 · Boost", published_pet)
-        self.assertIn("×9,72 · Code bonus", published_pet)
+        self.assertIn("×1,04 · Boost", published_pet)
+        self.assertIn("×26,76 · Code bonus", published_pet)
         for locale, expected in (
-            ("en-US", ["×2,801", "×1.2 · Boost", "×9.72 · Code bonus", "+6,541,174 added"]),
-            ("vi-VN", ["×2.801", "×1,2 · Tăng tốc", "×9,72 · Thưởng mã", "+6.541.174 thêm"]),
-            ("zh-CN", ["×2,801", "×1.2 · 加成", "×9.72 · 代码加成", "+6,541,174 新增"]),
+            ("en-US", ["×2,801", "×1.04 · Boost", "×26.76 · Code bonus", "+6,541,174 added"]),
+            ("vi-VN", ["×2.801", "×1,04 · Tăng tốc", "×26,76 · Thưởng mã", "+6.541.174 thêm"]),
+            ("zh-CN", ["×2,801", "×1.04 · 加成", "×26.76 · 代码加成", "+6,541,174 新增"]),
         ):
             with self.subTest(locale=locale):
                 page = self.open(context=self.new_context(locale))

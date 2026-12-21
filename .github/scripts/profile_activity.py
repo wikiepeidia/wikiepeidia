@@ -13,6 +13,7 @@ import subprocess
 import time
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, localcontext
+from email.utils import parsedate_to_datetime
 from html import escape
 from pathlib import Path
 from urllib.request import urlopen
@@ -155,9 +156,11 @@ def profile_rank(owner):
       contributionsCollection { totalPullRequestReviewContributions }
     } }"""
     user = graphql_user(owner, query)
+    if not user:
+        raise RuntimeError(f"GitHub user {owner!r} not found.")
     commits = commit_count(owner)
     repos = gh("--paginate", "--slurp", f"users/{owner}/repos?type=owner&per_page=100")
-    stars = sum(repo["stargazers_count"] for page in repos for repo in page if not repo["private"])
+    stars = sum(repo["stargazers_count"] for page in repos for repo in page if isinstance(repo, dict) and not repo["private"])
     counts = (commits, user["pullRequests"]["totalCount"], user["issues"]["totalCount"],
               user["contributionsCollection"]["totalPullRequestReviewContributions"], stars, user["followers"]["totalCount"])
     return date.fromisoformat(user["createdAt"][:10]), readme_rank(*counts), counts
@@ -177,21 +180,187 @@ def commit_count(owner, attempts=3):
     return best
 
 
+_GH_HTTP_STATUS = re.compile(r"\bHTTP\s+(\d{3})\b", re.IGNORECASE)
+_GH_STATUS_LINE = re.compile(r"^HTTP/\S+\s+(\d{3})\b", re.IGNORECASE | re.MULTILINE)
+_GH_HEADER_RETRY_AFTER = re.compile(r"^retry-after\s*:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+_GH_RETRY_AFTER = re.compile(
+    r"\bretry[- ]after[:\s]+(\d+)(?:\s*s(?:ec(?:ond)?s?)?)?\b(?!\s*(?:min|hour|hr|day))",
+    re.IGNORECASE,
+)
+_GH_NO_RETRY_STATUSES = frozenset({400, 401, 403, 404, 405, 410, 422})
+
+
+def _decode_bytes(raw):
+    if not raw:
+        return ""
+    return raw.decode("utf8", "replace") if isinstance(raw, bytes) else str(raw)
+
+
+def _split_http_headers(text, pos):
+    """If text[pos:] starts with HTTP response headers, return (headers_text, body_start), else (None, pos)."""
+    headers = []
+    while text.startswith("HTTP/", pos):
+        sep = text.find("\r\n\r\n", pos)
+        sep_len = 4
+        lf = text.find("\n\n", pos)
+        if lf != -1 and (sep == -1 or lf < sep):
+            sep, sep_len = lf, 2
+        if sep == -1:
+            return "\n".join([*headers, text[pos:]]), len(text)
+        headers.append(text[pos:sep])
+        pos = sep + sep_len
+    return ("\n\n".join(headers) if headers else None), pos
+
+
+def _parse_gh_output(raw, slurp=False):
+    """Parse JSON from `gh api --include` output (single or multi-page) as well as plain JSON mocks."""
+    text = _decode_bytes(raw)
+    pos, n = 0, len(text)
+    while pos < n and text[pos].isspace():
+        pos += 1
+    if not text.startswith("HTTP/", pos):
+        return json.loads(text)
+    decoder = json.JSONDecoder()
+    pages = []
+    while pos < n:
+        _, pos = _split_http_headers(text, pos)
+        while pos < n and text[pos].isspace():
+            pos += 1
+        if pos >= n:
+            break
+        page, pos = decoder.raw_decode(text, pos)
+        pages.append(page)
+        while pos < n and text[pos].isspace():
+            pos += 1
+    if slurp:
+        return pages
+    if not pages:
+        raise ValueError("gh api returned no JSON payload.")
+    return pages[0] if len(pages) == 1 else pages
+
+
+def _last_http_response(text):
+    """Return (headers_text, body_text) of the final HTTP response in `gh api --include` output, or ('', text)."""
+    pos, n = 0, len(text)
+    while pos < n and text[pos].isspace():
+        pos += 1
+    if not text.startswith("HTTP/", pos):
+        return "", text
+    decoder = json.JSONDecoder()
+    last_headers, last_body = "", ""
+    while pos < n:
+        headers, body_start = _split_http_headers(text, pos)
+        if headers is None:
+            break
+        last_headers = headers
+        pos = body_start
+        while pos < n and text[pos].isspace():
+            pos += 1
+        if pos >= n:
+            last_body = ""
+            break
+        try:
+            _, next_pos = decoder.raw_decode(text, pos)
+        except ValueError:
+            last_body = text[pos:]
+            break
+        last_body = text[pos:next_pos]
+        pos = next_pos
+        while pos < n and text[pos].isspace():
+            pos += 1
+    return last_headers, last_body
+
+
+def _parse_retry_after_value(raw_value):
+    """Parse an HTTP Retry-After header value (delta-seconds or HTTP-date) into non-negative whole seconds."""
+    val = str(raw_value or "").strip()
+    if not val:
+        return None
+    if val.isdigit():
+        return int(val)
+    try:
+        when = parsedate_to_datetime(val)
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return max(0, math.ceil((when - datetime.now(timezone.utc)).total_seconds()))
+
+
+def _gh_failure_info(error):
+    """Classify a `gh api` error from HTTP headers/stderr without logging private repo names or URLs."""
+    output_text = _decode_bytes(error.output)
+    stderr_text = _decode_bytes(error.stderr)
+    last_headers, last_body = _last_http_response(output_text)
+
+    header_statuses = _GH_STATUS_LINE.findall(last_headers)
+    stderr_statuses = _GH_HTTP_STATUS.findall(stderr_text)
+    status = int(header_statuses[-1]) if header_statuses else (int(stderr_statuses[-1]) if stderr_statuses else None)
+
+    retry_after = None
+    header_ra = _GH_HEADER_RETRY_AFTER.findall(last_headers)
+    if header_ra:
+        retry_after = _parse_retry_after_value(header_ra[-1])
+    if retry_after is None:
+        stderr_ra = _GH_RETRY_AFTER.search(stderr_text)
+        if stderr_ra:
+            retry_after = int(stderr_ra.group(1))
+
+    diag_lower = f"{stderr_text}\n{last_body}".lower()
+    if error.returncode == 4 or "gh auth login" in diag_lower:
+        return status, False, None, False
+    rate_limited = (
+        status == 429
+        or "rate limit" in diag_lower
+        or "rate_limited" in diag_lower
+        or (status == 403 and retry_after is not None)
+    )
+    # Check rate limits before generic 4xx so rate-limited 403s with a short Retry-After still wait and retry.
+    if rate_limited:
+        if retry_after is not None and 0 <= retry_after <= 60:
+            return status, True, max(1, retry_after), True
+        return status, False, None, True
+    if status in _GH_NO_RETRY_STATUSES or (status is not None and 400 <= status < 500 and status != 408):
+        return status, False, None, False
+    if retry_after is not None:
+        if retry_after > 60:
+            return status, False, None, False
+        return status, True, max(1, retry_after), False
+    return status, True, 10, False
+
+
 def gh(*args, attempts=3):
-    """Run `gh api`; GitHub's API times out now and then (HTTP 502/504), so retry before failing the render."""
+    """Run `gh api --include`; retry transient timeouts/5xx and short Retry-After delays, fail fast on auth/4xx."""
+    attempts = max(1, int(attempts))
+    slurp = "--slurp" in args
+    # `--include` combined with `--slurp` wraps raw HTTP headers in `[...,...]`, breaking JSON;
+    # instead strip `--slurp` and collect each response page cleanly after skipping its headers.
+    api_args = [arg for arg in args if arg != "--slurp"]
+    if "--include" not in api_args and "-i" not in api_args:
+        api_args = ["--include", *api_args]
     for attempt in range(attempts):
         try:
-            return json.loads(subprocess.check_output(["gh", "api", *args]))
-        except subprocess.CalledProcessError:
-            if attempt + 1 == attempts:
+            raw = subprocess.check_output(["gh", "api", *api_args], stderr=subprocess.PIPE)
+            return _parse_gh_output(raw, slurp=slurp)
+        except subprocess.CalledProcessError as error:
+            status, retryable, delay, rate_limited = _gh_failure_info(error)
+            reason = " ".join(part for part in (
+                f"HTTP {status}" if status is not None and status != 200 else "",
+                "rate limit" if rate_limited else "",
+            ) if part)
+            if not retryable or attempt + 1 == attempts:
+                if not retryable and attempts > 1:
+                    print(f"::warning::gh api failed ({reason or 'non-retryable error'}, not retrying).")
                 raise
-            print(f"::warning::gh api failed (attempt {attempt + 1}/{attempts}); retrying.")
-            time.sleep(10)
+            detail = f"{reason}, " if reason else ""
+            print(f"::warning::gh api failed ({detail}attempt {attempt + 1}/{attempts}); retrying in {delay}s.")
+            time.sleep(delay)
 
 
 def graphql_user(owner, query, *variables):
     fields = [arg for variable in variables for arg in ("-f", variable)]
-    return gh("graphql", "-f", f"query={query}", "-f", f"login={owner}", *fields)["data"]["user"]
+    payload = gh("graphql", "-f", f"query={query}", "-f", f"login={owner}", *fields)
+    return (payload.get("data") or {}).get("user") if isinstance(payload, dict) else None
 
 
 RANK_LEVELS = [(1, "S"), (12.5, "A+"), (25, "A"), (37.5, "A-"), (50, "B+"),
@@ -334,7 +503,9 @@ def daily_history(owner, joined, today):
         start = max(joined, date(year, 1, 1))
         end = min(today, date(year, 12, 31))
         user = graphql_user(owner, query, f"from={start}T00:00:00Z", f"to={end}T23:59:59Z")
-        collection = user["contributionsCollection"]
+        collection = user.get("contributionsCollection") if isinstance(user, dict) else None
+        if not isinstance(collection, dict):
+            raise RuntimeError(f"GitHub user {owner!r} returned no contribution data for {year}.")
         groups = [collection[key] for key in ("commits", "issues", "prs", "reviews")]
         capped |= any(len(group) == 100 for group in groups) or collection["created"]["pageInfo"]["hasNextPage"]
         for group in [*groups, collection["created"]["nodes"]]:
@@ -363,14 +534,19 @@ _rank_card.bind_exports(globals(), (
 
 try:
     import wakatime_archive  # noqa: E402
+except ImportError:  # browser preview (Pyodide) doesn't ship Neon archive code
+    wakatime_archive = None
+
+try:
     import wakatime_card as _wakatime_card  # noqa: E402
+except ImportError:  # browser preview (Pyodide) doesn't ship WakaTime card rendering
+    pass
+else:
     _wakatime_card.bind_exports(globals(), (
         "archive_history", "cached_tokens", "duration", "public_projects",
         "render_wakatime", "spend_vnd", "summary_stats", "waka_bars", "waka_breakdown",
         "waka_data", "waka_optional", "waka_today_gauge",
     ))
-except ImportError:  # browser preview (Pyodide) doesn't ship WakaTime or Neon archive code
-    wakatime_archive = None
 
 
 def main():

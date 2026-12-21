@@ -99,7 +99,7 @@ Open only the module or JSON file you need instead of scanning everything:
 | `.github/scripts/wakatime_archive.py` | Neon Postgres archival for WakaTime history | No (CI only) |
 | `.github/scripts/pet.py` | Pet XP/multiplier/decay/boost/lines rules, command parser, visit replies, and `pet.yml` entrypoint (re-exports `pet_card` & `pet_lines`) | Yes |
 | `.github/scripts/pet_card.py` | Pet SVG card renderer (`pet.svg`), portrait/rank rings, XP/decay/code-lines meters | Yes |
-| `.github/scripts/pet_lines.py` | All-repo, all-branch GraphQL code-lines scanner and SHA-256 incremental cache | No (CI only) |
+| `.github/scripts/pet_lines.py` | All-repo, all-branch GraphQL code-lines scanner, SHA-256 incremental cache, and GitHub Actions workflow-run passive scanner | No (CI only) |
 | `.github/scripts/pet_archive.py` | Optional Neon Postgres archive of every paid pet visit (reuses `wakatime_archive.py`) | No (CI only) |
 | `.github/scripts/pet-stages.json` | Pet evolution levels, icons, colours, and hunger moods — edit here + `site/translations.json` | Yes (icons inlined by `build_site.py`) |
 | `.github/scripts/infinite_number.py` | Roblox / idle-game readable large-number naming engine (`chuchoagaran`) | Yes |

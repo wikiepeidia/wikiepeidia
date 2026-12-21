@@ -31,7 +31,7 @@ jobs:
         id: repositories
         if: steps.gate.outputs.should_run == 'true'
         env:
-          GH_TOKEN: ${{ secrets.METRICS_TOKEN }}
+          GH_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
         run: python3 .github/scripts/repository_stats.py
 
       - name: Render rank, streak, and WakaTime
