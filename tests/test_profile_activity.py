@@ -1573,6 +1573,26 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         _parse_svg(Path("images/metrics-wakatime.svg"))
         self.assertIn("Go", svg_text)
 
+    def test_render_wakatime_and_archive_history_degrade_when_archive_unavailable(self):
+        stats_payload = {
+            "total_seconds": 7200,
+            "languages": [{"name": "Python", "percent": 100.0}],
+        }
+        responses = [
+            _json_response({"data": {"total_seconds": 7200}}),
+            _json_response({"data": stats_payload}),
+            _json_response({"data": []}),
+        ]
+        with patch.dict(os.environ, {"WAKATIME_TOKEN": "tok"}), \
+             patch.object(pa, "wakatime_archive", None), \
+             patch.object(pa, "urlopen", side_effect=responses), \
+             contextlib.redirect_stdout(io.StringIO()):
+            pa.render_wakatime()
+            pa.archive_history("tok", date(2026, 12, 2))
+        svg_text = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
+        _parse_svg(Path("images/metrics-wakatime.svg"))
+        self.assertIn("Python", svg_text)
+
 
 class TestSummaryStatsAndBreakdownEdgeCases(unittest.TestCase):
     def setUp(self):
@@ -1854,16 +1874,65 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
         self.assertNotEqual(rank, "S")
 
     def test_gh_retries_api_timeouts_then_gives_up(self):
-        timeout = pa.subprocess.CalledProcessError(1, ["gh", "api"])  # e.g. "gh: HTTP 504"
+        timeout = pa.subprocess.CalledProcessError(1, ["gh", "api"], stderr=b"gh: HTTP 504: Gateway Timeout\n")
         with patch.object(pa.subprocess, "check_output", side_effect=[timeout, b'{"ok": 1}']) as call, \
-             patch.object(pa.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+             patch.object(pa.time, "sleep") as sleep, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(pa.gh("graphql"), {"ok": 1})
         self.assertEqual(call.call_count, 2)
+        sleep.assert_called_once_with(10)
         with patch.object(pa.subprocess, "check_output", side_effect=[timeout] * 3) as call, \
-             patch.object(pa.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+             patch.object(pa.time, "sleep") as sleep, contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(pa.subprocess.CalledProcessError):
                 pa.gh("graphql")
         self.assertEqual(call.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_gh_fails_fast_on_non_retryable_errors_without_leaking_stderr(self):
+        cases = (
+            b"gh: Bad credentials (HTTP 401)\n",
+            b"gh: Resource not accessible (HTTP 403)\n",
+            b"gh: API rate limit exceeded (HTTP 403)\n",
+            b"gh: Not Found (HTTP 404) https://api.github.com/repos/owner/secret-private-repo\n",
+            b"gh: Validation Failed (HTTP 422)\n",
+            b"gh: Too Many Requests (HTTP 429)\n",
+            b"gh: Too Many Requests (HTTP 429)\nRetry-After: 300\n",
+            b"gh: Please retry after 2 minutes (HTTP 429)\n",
+            b"gh: API rate limit already exceeded for user ID 123\n",
+        )
+        for stderr in cases:
+            err = pa.subprocess.CalledProcessError(1, ["gh", "api"], stderr=stderr)
+            buf = io.StringIO()
+            with self.subTest(stderr=stderr), \
+                 patch.object(pa.subprocess, "check_output", side_effect=[err, b'{"ok": 1}']) as call, \
+                 patch.object(pa.time, "sleep") as sleep, contextlib.redirect_stdout(buf):
+                with self.assertRaises(pa.subprocess.CalledProcessError):
+                    pa.gh("graphql", attempts=3)
+            self.assertEqual(call.call_count, 1)
+            sleep.assert_not_called()
+            self.assertNotIn("secret-private-repo", buf.getvalue())
+            self.assertIn("not retrying", buf.getvalue())
+
+    def test_gh_honors_short_retry_after_on_429_and_503(self):
+        for stderr, expected_delay in (
+            (b"gh: Too Many Requests (HTTP 429)\nRetry-After: 7\n", 7),
+            (b"gh: Service Unavailable (HTTP 503)\nRetry-After: 4\n", 4),
+        ):
+            err = pa.subprocess.CalledProcessError(1, ["gh", "api"], stderr=stderr)
+            with self.subTest(stderr=stderr), \
+                 patch.object(pa.subprocess, "check_output", side_effect=[err, b'{"ok": 1}']) as call, \
+                 patch.object(pa.time, "sleep") as sleep, contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(pa.gh("graphql", attempts=2), {"ok": 1})
+            self.assertEqual(call.call_count, 2)
+            sleep.assert_called_once_with(expected_delay)
+
+    def test_null_user_payloads_fail_cleanly_in_profile_rank_and_daily_history(self):
+        with patch.object(pa.subprocess, "check_output", return_value=b'{"data": null}'):
+            self.assertIsNone(pa.graphql_user("ghost", "query{}"))
+        with patch.object(pa, "graphql_user", return_value=None):
+            with self.assertRaises(RuntimeError):
+                pa.profile_rank("ghost")
+            with self.assertRaises(RuntimeError):
+                pa.daily_history("ghost", date(2026, 1, 1), date(2026, 1, 2))
 
     def test_profile_rank_retries_incomplete_commit_search(self):
         user_payload = {

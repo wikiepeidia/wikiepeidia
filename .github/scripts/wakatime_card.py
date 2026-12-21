@@ -167,8 +167,9 @@ def render_wakatime(public_repos=frozenset()):
         days = [day for day in days if isinstance(day, dict) and isinstance(day.get("grand_total"), dict)]
         observed = sum((day["grand_total"].get("total_seconds") or 0) for day in days)
         # Archive everything in Neon (when DATABASE_URL is set); a half-calculated all-time falls back to the last good one.
-        lifetime, stats = pa.wakatime_archive.remember(lifetime, stats, days, observed)
-        archive_history(token, today)
+        if pa.wakatime_archive is not None:
+            lifetime, stats = pa.wakatime_archive.remember(lifetime, stats, days, observed)
+            archive_history(token, today)
         aggregate = stats.get("total_seconds_including_other_language") or stats.get("total_seconds") or 0
         lifetime_seconds = max(lifetime.get("total_seconds") or 0, aggregate)
         # WakaTime recalculates all-time stats in the background; log its state so a drop can be explained.
@@ -209,6 +210,8 @@ def render_wakatime(public_repos=frozenset()):
 def archive_history(token, today):
     """Copy older days into the archive while the API still returns them, a few months per run."""
     pa = _pa()
+    if pa.wakatime_archive is None:
+        return
     for start, end in pa.wakatime_archive.missing_ranges(today - timedelta(days=365), today - timedelta(days=7)):
         days = waka_optional(f"summaries?start={start}&end={end}&timezone=Asia%2FHo_Chi_Minh", token, [])
         pa.wakatime_archive.store_days([day for day in days if isinstance(day, dict)], start, end)

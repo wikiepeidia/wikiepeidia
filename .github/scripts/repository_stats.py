@@ -8,13 +8,24 @@ from profile_activity import gh
 
 
 def compute_stats(pages):
-    repos = [repo for page in pages for repo in page["data"]["user"]["repositories"]["nodes"]]
-    licenses = Counter((repo["licenseInfo"] or {}).get("spdxId") for repo in repos)
+    if isinstance(pages, dict):
+        pages = [pages]
+    if not isinstance(pages, list) or not pages:
+        raise RuntimeError("GraphQL repository query returned no pages.")
+    repos = []
+    for page in pages:
+        user = (page.get("data") or {}).get("user") if isinstance(page, dict) else None
+        repositories = user.get("repositories") if isinstance(user, dict) else None
+        nodes = repositories.get("nodes") if isinstance(repositories, dict) else None
+        if not isinstance(nodes, list):
+            raise RuntimeError("GraphQL repository query returned missing user or repositories data.")
+        repos.extend(repo for repo in nodes if isinstance(repo, dict))
+    licenses = Counter((repo.get("licenseInfo") or {}).get("spdxId") for repo in repos)
     for unknown in (None, "", "Other", "NOASSERTION", "NONE"):
         licenses.pop(unknown, None)
     favorite = min(licenses, key=lambda name: (-licenses[name], name)) if licenses else None
-    return {"releases": sum(repo["releases"]["totalCount"] for repo in repos),
-            "deployments": sum(repo["deployments"]["totalCount"] for repo in repos),
+    return {"releases": sum((repo.get("releases") or {}).get("totalCount") or 0 for repo in repos),
+            "deployments": sum((repo.get("deployments") or {}).get("totalCount") or 0 for repo in repos),
             "license": favorite}
 
 

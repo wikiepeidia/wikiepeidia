@@ -42,6 +42,10 @@ def should_run_workflow(branch, min_age_seconds, event_name=None, now=None, run_
         return True
     last_ts = last_branch_commit_ts(branch, run_fn=run_fn)
     if last_ts is None:
+        print(
+            f"::warning::Schedule gate could not read latest commit on origin/{branch}; "
+            f"running fallback workflow."
+        )
         return True
     current_ts = time.time() if now is None else now
     age = max(0, int(current_ts - last_ts))
