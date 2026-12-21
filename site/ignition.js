@@ -24,12 +24,12 @@ function sweep(needle) {
   const turned = 180 - Math.atan2(y1 - y2, x2 - x1) * 180 / Math.PI;  // degrees past the zero on the left
   const at = (degrees) => `rotate(${degrees - turned}deg)`;
   needle.style.transformOrigin = `${x1}px ${y1}px`;
-  needle.animate([
+  return needle.animate([
     { transform: at(0), easing: "cubic-bezier(.5, 0, .3, 1)" },
     { transform: at(180), offset: .42, easing: "cubic-bezier(.5, 0, .3, 1)" },
     { transform: at(Math.max(0, turned - 5)), offset: .8, easing: "ease-in-out" },  // a real needle swings past
     { transform: at(turned) },
-  ], LENGTH);
+  ], { duration: LENGTH, fill: "forwards" });
 }
 
 // "1.3 Centillion" passes 9.9 Million, 9.9 Billion and so on first. preview.py picks the names on the way; each one
@@ -59,9 +59,10 @@ export function ignite(image, svg, { cells = [], ladders, giants = [], delay = 0
   shows.get(image)?.();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-  let frame, stage;
+  let frame, stage, sweepAnim = null;
   const end = () => {
     cancelAnimationFrame(frame);
+    sweepAnim?.cancel();
     stage?.remove();
     image.style.opacity = "";
     for (const cell of cells) { cell.style.height = ""; cell.style.width = ""; }
@@ -91,11 +92,11 @@ export function ignite(image, svg, { cells = [], ladders, giants = [], delay = 0
     const top = card.querySelector('.meta[text-anchor="middle"]');
     if (top) rolls.push([top.firstChild, NUMBER, 1]);  // "Top 49.5%" runs down, because lower is better
     const needle = card.querySelector(".pointer");
-    if (needle) sweep(needle);
+    if (needle) sweepAnim = sweep(needle);
     for (const bar of card.querySelectorAll('.bar-fill, .track + rect[fill]:not([fill="none"]), .meter, .decay-fill, .lines-bar')) {
       // From the bar's own left end: the pet's is a group, and its shimmer reaches further left
       bar.style.transformOrigin = `${(bar.querySelector("rect") ?? bar).getAttribute("x")}px 0`;
-      bar.animate({ transform: ["scaleX(0)", "none"] }, { duration: LENGTH, delay, fill: "backwards", easing: "cubic-bezier(.2, .8, .2, 1)" });
+      bar.animate({ transform: ["scaleX(0)", "none"] }, { duration: LENGTH, delay, fill: "both", easing: "cubic-bezier(.2, .8, .2, 1)" });
     }
   }
   const final = rolls.map(([node]) => node.data);
@@ -105,14 +106,21 @@ export function ignite(image, svg, { cells = [], ladders, giants = [], delay = 0
     .map(([node]) => node.parentElement.closest("text")).filter(Boolean));
   const squeezes = [...rooms].map(keepRoom);
   const start = performance.now() + delay;
+  let settled = false;
   const draw = (now) => {
     const t = Math.min(1, Math.max(0, now - start) / LENGTH), eased = 1 - (1 - t) ** 3;
     rolls.forEach(([node, numbers, from], i) => {
       node.data = t === 1 ? final[i] : final[i].replace(numbers, (all, number, name) =>
         ladders[name] ? climb(number, path(node, ladders[name]), eased) : roll(number, from, eased) + (name ? ` ${name}` : ""));
     });
-    if (t === 1) return giants.length ? party(now) : end();
     squeezes.forEach((squeeze) => squeeze());
+    // Wait for the needle's Web Animation to settle at 0 deg before removing the overlay (avoids early snap on busy CPUs)
+    const needleDone = !sweepAnim || sweepAnim.playState === "finished" || now - start >= LENGTH + 1500;
+    if (t === 1 && needleDone) {
+      if (giants.length) return party(now);
+      if (settled || !sweepAnim) return end();
+      settled = true;  // let one final painted frame land at 0 deg before removing the overlay
+    }
     frame = requestAnimationFrame(draw);
   };
   // Every stat maxed: its numbers never calm down. They take turns to jump while absurd numbers flash by, rest on one,

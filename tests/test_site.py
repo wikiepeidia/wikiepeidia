@@ -690,6 +690,19 @@ class TestPage(unittest.TestCase):
         page.wait_for_timeout(900)
         self.wait_until(page, over)
         self.assertEqual({frame["stages"] for frame in page.evaluate("seen")}, {1})
+
+        # Simulated busy-CPU stalls (issue #54 CI flake): the needle still settles at 0 deg before the overlay disappears
+        page.evaluate("""() => {
+            seen.length = 0;
+            const stall = (ms) => { const until = performance.now() + ms; while (performance.now() < until) {} };
+            document.getElementById("lookup").requestSubmit();
+            setTimeout(() => stall(220), 50);
+            setTimeout(() => stall(220), 1580);
+        }""")
+        self.wait_until(page, over)
+        stalled_turns = [frame["turn"] for frame in page.evaluate("seen")]
+        self.assertGreater(len(stalled_turns), 3)
+        self.assertAlmostEqual(stalled_turns[-1], 0, delta=1)
         expect(page.locator("#multiplier")).to_have_text(pet.times(pet.multiplier(pa.rank_score(*COUNTS), COUNTS)))
         self.assertEqual(page.errors, [])
 
