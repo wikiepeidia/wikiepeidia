@@ -23,7 +23,7 @@ Leave a blank line before the trailers, place `chuchoagaran` above all AI co-aut
 
 When adding features or non-trivial fixes in this repository (and the user asks to commit/ship), prefer creating a topic branch and opening a Pull Request into `main` (via `gh pr create`) rather than pushing directly to `main`, unless the user explicitly asks for a direct push to `main`. Run `python tests/fast.py` (the whole suite on every core) before opening the PR; while working, run only what you touch, like `python tests/fast.py gauge pet`.
 
-**Always check open PR comments and reviews first:** Before implementing a new feature or pushing follow-up changes to an open PR, check for any unread comments, `CHANGES_REQUESTED` reviews, or unresolved review threads on open PRs (`gh pr list --state open`, `gh pr view <n> --json reviews,comments`, and GraphQL `reviewThreads`). Address feedback from **every** reviewer — whether a human (owner or collaborator) or **any** review bot (ChatGPT Codex, CodeRabbit, Devin Review, or any other bot commenting on the PR) — batch all valid fixes together, add regression tests, push once, reply on every thread with the commit SHA and what changed (or why not), and resolve the threads so PRs stay clean and merge-ready fast.
+**Always check open PR comments and Devin Review threads first:** Before implementing a new feature or pushing follow-up changes to an open PR, check for any unread human comments, `CHANGES_REQUESTED` reviews, or unresolved GraphQL `reviewThreads` from **Devin Review (`devin-ai-integration[bot]`)** (`gh pr list --state open`, `gh pr view <n> --json reviews,comments`, and GraphQL `reviewThreads`). Batch all valid fixes together, add regression tests, push once, reply on every thread with the commit SHA and what changed (or why not), and resolve the threads so PRs stay clean and merge-ready fast.
 
 ## Mock renders in Pull Requests
 
@@ -34,59 +34,48 @@ When a PR changes anything the profile shows as an image (the SVG cards from `.g
 
 ## AI reviewers and credit in Pull Requests
 
-AI bots review the PRs here, but both have usage limits that all PRs share, and PR #22 alone used 12 Codex requests. Treat every review as something you pay for: **one bot, one review per PR, two at most**. Codex is the default. CodeRabbit is for large or risky changes (security, money, data loss), for when the user asks, or as the stand-in when Codex is out of quota and the change needs a second look.
+**Devin Review (`devin-ai-integration[bot]`) is the primary and default review bot for this public repository.** Devin Review is free on public GitHub repositories, runs automatically on PR open and on every new push like a CI check, reads the first **16 KiB** of `AGENTS.md` automatically, and consistently flags real bugs and security/privacy issues without quota walls.
 
-| Reviewer | How to summon it | Co-author email |
+**Do NOT summon ChatGPT Codex or CodeRabbit:**
+- **Ignore ChatGPT Codex (`chatgpt-codex-connector[bot]`):** never comment `@codex review` (tight paid ChatGPT quotas, frequent limit errors, unnecessary noise). Ignore its failure/quota comments.
+- **Ignore CodeRabbit (`coderabbitai[bot]`) by default:** auto-reviews are disabled and public rate limits are tight (1/hr). Never summon `@coderabbitai review` unless the user **explicitly asks** for a CodeRabbit second opinion on a high-risk PR.
+
+| Reviewer | Role & trigger | Co-author email |
 |---|---|---|
-| ChatGPT Codex (`chatgpt-codex-connector[bot]`, installed) | Reviews automatically on open, which is usually the only review a PR needs; `@codex review` asks for another | `199175422+chatgpt-codex-connector[bot]@users.noreply.github.com` |
-| CodeRabbit (`coderabbitai[bot]`) | Only when the rules below say so: comment `@coderabbitai review` on a line by itself | `136622811+coderabbitai[bot]@users.noreply.github.com` |
-| Devin Review (`devin-ai-integration[bot]`, installed) | Reviews automatically on open and on new pushes — do not summon manually; check its unresolved threads after every push | `158243242+devin-ai-integration[bot]@users.noreply.github.com` |
+| **Devin Review** (`devin-ai-integration[bot]`, default) | Runs automatically on PR open and every push (free on public repos); `/devin review` re-runs manually if ever needed (never `/devin fix`). View in browser at `https://devinreview.com/wikiepeidia/wikiepeidia/pull/<n>` | `158243242+devin-ai-integration[bot]@users.noreply.github.com` |
+| CodeRabbit (`coderabbitai[bot]`, opt-in only) | Disabled by default — only comment `@coderabbitai review` on its own line when the user explicitly requests it | `136622811+coderabbitai[bot]@users.noreply.github.com` |
 
-The limits, from the official docs in December 2026: CodeRabbit gives public repositories 1 to 10 reviews per hour depending on stars (assume 1 here), and every re-review counts. Codex reviews need a paid ChatGPT plan; Plus has five-hour and weekly limits with no published number of reviews.
+Before opening or pushing to a PR:
 
-Before spending a review:
+1. **Finish first.** Open the PR only when the work is done, `python tests/fast.py` passes, and any mock renders are ready — avoid opening half-baked PRs and drip-pushing commits.
+2. **Review your own diff first** (`git diff main...HEAD`): edge cases, odd input, failing or slow network, privacy leaks, leftovers. Catch the obvious stuff yourself before Devin Review runs.
+3. **Skip review bots for tiny docs/typos/config tweaks** (commit trivial edits directly to `main` instead of opening noisy PRs).
 
-1. **Finish first.** Opening the PR starts Codex's review, so open it only when the work is done, the full test suite passes and any mock renders are ready. Don't open it early and keep pushing.
-2. **Review your own diff first** (`git diff main...HEAD`): edge cases, odd input, failing or slow network, leftovers. A bot shouldn't be the first one to look.
-3. **Check the quota.** If Codex's latest comment on any recent PR says "You have reached your Codex usage limits", don't comment `@codex review` again until the limit has reset; each try only adds another error comment. If CodeRabbit says it's rate-limited, wait as long as it says.
-4. **Pick one bot, never both for the same commit:**
+After Devin Review runs:
 
-   | Change | Review |
-   |---|---|
-   | Docs, typos, config, translations, small styling | None needed. Don't summon anything |
-   | Normal feature or fix | Codex's automatic one |
-   | Security, money, data loss, or a large change | CodeRabbit once, when the PR is finished |
-   | Codex out of quota, normal change | Your own review, and say so in the PR |
-
-After a review:
-
-- Collect **all** findings, fix them together, run the tests and push **once**. Never one push or one summon per finding.
-- Ask for a second review only if the fixes changed risky or substantial code. For small fixes, reply with the commit and the test that proves it, then resolve the thread.
-- Stop after the second review. Check anything later yourself, and tell the user what no bot has looked at.
-- Don't hold up a routine PR for a bot. If CI passes and the bot is slow or out of quota, say so and let the user decide.
-
-Then:
-
-- Read every review and unresolved thread from **all** reviewers — humans (`CHANGES_REQUESTED` or comments) and **every** bot (Codex, CodeRabbit, Devin Review, or any other review bot) (`gh pr view <n> --json reviews,comments`, `gh api repos/wikiepeidia/wikiepeidia/pulls/<n>/comments`, and GraphQL `reviewThreads`). Always check again before pushing follow-up work or starting a new feature on an open PR. Fix the findings that are right, reply on each thread with the commit SHA and what changed (or why not), and resolve it (`resolveReviewThread`).
-- Credit the reviewers. A commit that fixes a bot's finding gets that bot as a `Co-authored-by:` trailer (after any human co-authors such as `chuchoagaran`, after the primary AI). The PR description ends with one line per AI, primary author first, then one `Reviewed by` line per bot that reviewed, for example:
+- Inspect every review and unresolved thread from humans (`CHANGES_REQUESTED` or comments) and **Devin Review** (`gh pr view <n> --json reviews,comments` and GraphQL `reviewThreads`). Also check again after follow-up pushes, since Devin re-reviews new commits automatically.
+- Collect **all** valid findings, fix them together, add regression tests, run `python tests/fast.py`, and push **once**. Never push one commit per finding.
+- Reply on every thread with the commit SHA and what changed (or why not), and resolve it (`resolveReviewThread`).
+- Don't hold up a routine PR indefinitely if Devin Review is slow or temporarily unavailable — if CI is green, tell the user and let them decide.
+- **Credit Devin Review** (and any other bot only if it actually reviewed):
+  - Any commit that fixes a bot's finding gets its `Co-authored-by:` trailer (after any human co-authors such as `chuchoagaran` and after the primary AI trailer).
+  - End the PR description with one line per authoring AI, followed by one `Reviewed by` line per bot that actually reviewed, with a concise summary of what it caught:
 
   ```markdown
-  🔥 Generated with [CLAUDECODE AI (Flame-Polishing Claude Opus 5.5)](https://claude.com/product/claude-code)
+  🎲 Generated with [GOOGLE GEMINI AI (Idler-Balancing Gemini 4 Neon)](https://gemini.google.com)
 
-  🧐 Reviewed by [CHATGPT CODEX](https://chatgpt.com/codex) (caught the tied-record bug)
-
-  🐇 Reviewed by [CODERABBIT](https://github.com/apps/coderabbitai) (nitpicked a comment nobody will ever read)
+  🤖 Reviewed by [DEVIN REVIEW](https://app.devin.ai/review) (caught the expired retry checkpoint and private counter leak)
   ```
 
-  Give each reviewer a one-line roast or compliment about what it actually found. Never credit a bot that did not review.
+  Never credit a bot that did not review.
 
 ## Code Review Rules
 
-For Codex and any other reviewer:
+For **Devin Review** (and any other reviewer reading `AGENTS.md` — keep this file under Devin's 16 KiB auto-load limit):
 
-- Report bugs a visitor or the owner would really hit, with the input that triggers them. Put everything in one review.
-- Don't report missing `Co-authored-by` trailers unless the commit exists in this PR and changes the infinite-number code. Earlier reports named commits that didn't exist.
-- Don't report style, wording, or suggestions without a failing case.
+- Report bugs, security/privacy leaks, or regressions a visitor or the owner would really hit, with the concrete input or flow that triggers them. Put everything in one review.
+- Don't report missing `Co-authored-by` trailers unless a commit in this PR actually adds or modifies infinite-number code (`.github/scripts/infinite_number.py`, `tests/test_infinite_number.py`, or infinite-number formatting).
+- Don't report pure style, wording, or speculative suggestions without a failing case.
 
 ## Delete branches after merge
 
