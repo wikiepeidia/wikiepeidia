@@ -8,7 +8,16 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .muted { fill: #59636e; font-size: 13px }
 .owner { fill: #0969da; font-weight: 600 }
 .who { font-size: 12px }
-.gave { font-weight: 600; font-size: 13px }
+.rank-num { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums }
+.gave { font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums }
+.visit-date { font-size: 10px; font-variant-numeric: tabular-nums }
+.board-hint { display: none; font-size: 11px }
+.board-dot { fill: #d1d9e0 }
+.board-dot-on { fill: #0969da }
+.board-recent { animation: board-a 12s ease-in-out infinite }
+.board-top { opacity: 0; animation: board-b 12s ease-in-out infinite }
+@keyframes board-a { 0%, 45% { opacity: 1 } 50%, 95% { opacity: 0 } 100% { opacity: 1 } }
+@keyframes board-b { 0%, 45% { opacity: 0 } 50%, 95% { opacity: 1 } 100% { opacity: 0 } }
 .pet { font-size: 64px }
 .pet-grade { font-size: 28px }
 .pet-star { font-size: 18px; fill: #f59e0b }
@@ -71,11 +80,19 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 @keyframes boost-sweep { 70%, 100% { transform: translateX(700px) } }
 @keyframes twinkle { 50% { opacity: .15 } }
 @media (prefers-reduced-motion: reduce) { .move { animation: none } }
+@media (prefers-reduced-motion: reduce) {
+  .board-recent, .board-top { animation: none }
+  .board-recent { opacity: 1 }
+  .board-top, .board-dots { display: none }
+  .board-hint { display: inline }
+}
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3 }
   .surface { fill: #0d1117; stroke: #30363d }
   .muted { fill: #9198a1 }
   .owner { fill: #4493f8 }
+  .board-dot { fill: #30363d }
+  .board-dot-on { fill: #4493f8 }
   .track { fill: #30363d }
   .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
   .decay-0 { fill: #3fb950 }
@@ -162,7 +179,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <text class="value" x="274" y="163">1</text>
 <rect class="tile" x="383.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="393" y="143">XP multiplier</text>
-<text class="value" x="393" y="163">×5.206</text>
+<text class="value" x="393" y="163">×5.212</text>
 <rect class="tile" x="502.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="512" y="143">Level bonus</text>
 <text class="value" x="512" y="163">×4,696</text>
@@ -174,21 +191,44 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <rect class="lines-strip" x="26.5" y="233.5" width="586" height="57" rx="6"/>
 <text class="head" x="36" y="252">Code lines</text>
 <text class="lines-status lines-accent lines-r3" x="603" y="252" text-anchor="end">×7,78 · Code bonus</text>
-<text class="muted lines-diff lines-r3" x="36" y="268"><tspan class="diff-add">+4.645.515 added</tspan> · <tspan class="diff-del">−2.137.099 removed</tspan></text>
-<text class="muted lines-total" x="603" y="268" text-anchor="end">Total lines modified: 6.782.614 lines</text>
+<text class="muted lines-diff lines-r3" x="36" y="268"><tspan class="diff-add">+4.645.942 added</tspan> · <tspan class="diff-del">−2.137.195 removed</tspan></text>
+<text class="muted lines-total" x="603" y="268" text-anchor="end">Total lines modified: 6.783.137 lines</text>
 <defs><clipPath id="lines-clip"><rect x="36" y="276" width="567" height="8" rx="4"/></clipPath></defs>
 <rect class="track" x="36" y="276" width="567" height="8" rx="4"/>
 <g class="lines-bar lines-r3" clip-path="url(#lines-clip)"><rect class="diff-add" x="36" y="276" width="388" height="8"/><rect class="diff-del" x="424" y="276" width="179" height="8"/></g>
 <text class="muted" x="26" y="311"><tspan class="owner rank-Bp">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; visitors bring their own rank</text>
 <rect class="track" x="26" y="327" width="588" height="1"/>
+<g class="board-page board-recent">
 <text class="head" x="26" y="347">Last 3 visitors</text>
+<g class="board-dots" aria-hidden="true"><circle class="board-dot-on" cx="602" cy="342" r="2.5"/><circle class="board-dot" cx="611" cy="342" r="2.5"/></g>
+<text class="muted board-hint" x="614" y="347" text-anchor="end">Top 10 on the website</text>
 <rect class="tile" x="26.5" y="357.5" width="288" height="25" rx="6"/>
-<text class="muted who" x="36" y="374">🍖<tspan x="56" class="rank-C">@hinatanguyen</tspan></text>
-<text class="gave diff-add" x="305" y="374" text-anchor="end">+989 XP</text>
+<text class="muted who" x="35" y="374">🍖<tspan x="55" class="rank-C">@hinatanguyen</tspan></text>
+<text class="gave diff-add" x="247" y="374" text-anchor="end">+989 XP</text>
+<text class="muted visit-date" x="307" y="374" text-anchor="end">19/12/2026</text>
 <rect class="tile" x="323.5" y="357.5" width="288" height="25" rx="6"/>
-<text class="muted who" x="333" y="374">🎾<tspan x="353" class="rank-C">@chuchoagaran</tspan></text>
-<text class="gave diff-add" x="602" y="374" text-anchor="end">+21 XP</text>
+<text class="muted who" x="332" y="374">🎾<tspan x="352" class="rank-C">@chuchoagaran</tspan></text>
+<text class="gave diff-add" x="544" y="374" text-anchor="end">+21 XP</text>
+<text class="muted visit-date" x="604" y="374" text-anchor="end">14/12/2026</text>
 <rect class="tile" x="26.5" y="387.5" width="288" height="25" rx="6"/>
-<text class="muted who" x="36" y="404">🍖<tspan x="56" class="rank-Bp">@wikiepeidia</tspan></text>
-<text class="gave diff-add" x="305" y="404" text-anchor="end">+10 XP</text>
+<text class="muted who" x="35" y="404">🍖<tspan x="55" class="rank-Bp">@wikiepeidia</tspan></text>
+<text class="gave diff-add" x="247" y="404" text-anchor="end">+10 XP</text>
+<text class="muted visit-date" x="307" y="404" text-anchor="end">14/12/2026</text>
+</g>
+<g class="board-page board-top">
+<text class="head" x="26" y="347">🏆 Top 3 visits</text>
+<g class="board-dots" aria-hidden="true"><circle class="board-dot" cx="602" cy="342" r="2.5"/><circle class="board-dot-on" cx="611" cy="342" r="2.5"/></g>
+<rect class="tile" x="26.5" y="357.5" width="288" height="25" rx="6"/>
+<text class="muted who" x="35" y="374">🥇<tspan x="55" class="rank-C">@hinatanguyen</tspan></text>
+<text class="gave diff-add" x="247" y="374" text-anchor="end">+989 XP</text>
+<text class="muted visit-date" x="307" y="374" text-anchor="end">19/12/2026</text>
+<rect class="tile" x="323.5" y="357.5" width="288" height="25" rx="6"/>
+<text class="muted who" x="332" y="374">🥈<tspan x="352" class="rank-C">@chuchoagaran</tspan></text>
+<text class="gave diff-add" x="544" y="374" text-anchor="end">+21 XP</text>
+<text class="muted visit-date" x="604" y="374" text-anchor="end">14/12/2026</text>
+<rect class="tile" x="26.5" y="387.5" width="288" height="25" rx="6"/>
+<text class="muted who" x="35" y="404">🥉<tspan x="55" class="rank-Bp">@wikiepeidia</tspan></text>
+<text class="gave diff-add" x="247" y="404" text-anchor="end">+10 XP</text>
+<text class="muted visit-date" x="307" y="404" text-anchor="end">14/12/2026</text>
+</g>
 </svg>
