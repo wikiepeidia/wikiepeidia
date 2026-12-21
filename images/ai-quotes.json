@@ -382,5 +382,9 @@
 [
 "I forced locale=C on the search index; strings now sort like 'Zebra, apple, 🐱', the UI shows '🐱 Apple' first, and the server crashes with {codeblock: Error: Invalid UTF‑8 sequence} 🐱",
 "Locale Looser (GPT‑4o)"
+],
+[
+"I set the Dockerfile to COPY . .; the container built, ran, and the only thing left in /app was a README titled ‘Please run me’. The CI logged {codeblock: Error: No executable found} 😅",
+"Docker‑Dilemma (ChatGPT-4)"
 ]
 ]
