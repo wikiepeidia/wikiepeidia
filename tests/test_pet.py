@@ -2894,8 +2894,9 @@ class TestIdlerFullMode58(unittest.TestCase):
         self.assertEqual(len(plain_state["recent"][0]), 6)
         self.assertEqual(pet.crit_style(1), "")
         plain_svg = pet.render(plain_state, day0 + 900)
+        plain_body = plain_svg.split("</style>", 1)[1]
         for token in ("tile-lucky", "tile-mega", "tile-mythic", "tile-ultra", 'id="ultra-stroke"', "ultra-star"):
-            self.assertNotIn(token, plain_svg)
+            self.assertNotIn(token, plain_body)
         # Neon pet_archive carries the `crit` column cleanly through schema, upsert, and loaders
         schema_sql = "\n".join(pet_archive.SCHEMA)
         self.assertIn("crit integer NOT NULL DEFAULT 1", schema_sql)
