@@ -52,7 +52,21 @@ GONNA는 너무 사악하고, GAME도 너무 사악해!
 
 유렌트러(HURT) 안고 룩시오 열(LIE) 啊ホルビー(TELL)
 
-# 龙儿
+UP가 재결성되었습니다: GONNA NEVER (Gonna's NEVER)
+
+마리에카(다운)가 그를 가졌어: 절대 안 돼(절대 안 돼)
+
+일부  (DESERT)  (AROUND) 润: 公那女儿 (GONNA NEVER)!
+
+패트리샤(CRY)는 '절대 안 할 거야'라는 표시를 가지고 있습니다.
+
+GooDbye(에몬가): Gonna Never(에몬가)
+
+아라토라 지바 코일(HURT) 안고 에몽가열(LIE) 啊パチリス(TELL)！
+
+# 普
+
+
 
 
 
