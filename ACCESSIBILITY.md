@@ -12,7 +12,7 @@
 
 UNDERSTAND는 MaKE GOTTA！
 
-#普
+# 普
 
 보유 绿萼(GIVE): 포켓몬스터 이오(GONNA NEVER)
 
@@ -42,7 +42,7 @@ GONNA는 너무 사악하고, GAME도 너무 사악해!
 
 额疼哦ゲ（BLIND）疼哦偶然，么他피카츄우（TELL）但哦尼特!
 
-#普普
+# 普普
 
 普르체불(YOU) 기반: 公那女儿(GONNA NEVER)
 
