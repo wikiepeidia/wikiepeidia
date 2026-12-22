@@ -1,5 +1,5 @@
 <svg data-num-locale="vi" xmlns="http://www.w3.org/2000/svg" width="640" height="427" viewBox="0 0 640 427" role="img">
-<title>README pet: Sweaty Challenger, level 24.499. Hungry. Calls hunger a skill issue Activity multiplier ×1,10.</title>
+<title>README pet: Hugging Face, level 523.739. Hungry. Needs more RAM and more ramen Activity multiplier ×1,61.</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -10,7 +10,9 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .who { font-size: 12px }
 .rank-num { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums }
 .gave { font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums }
-.visit-date { font-size: 10px; font-variant-numeric: tabular-nums }
+.date-box { fill: #ffffff; fill-opacity: .78; stroke: #d1d9e0; stroke-width: .75 }
+.visit-day { font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums }
+.visit-year { font-size: 7.5px; font-variant-numeric: tabular-nums }
 .board-hint { display: none; font-size: 11px }
 .board-dot { fill: #d1d9e0 }
 .board-dot-on { fill: #0969da }
@@ -23,6 +25,18 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .pet-star { font-size: 18px; fill: #f59e0b }
 .track { fill: #d1d9e0 }
 .decay-strip, .lines-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
+.crit-lucky { fill: #9a6700 }
+.crit-mega { fill: #c2410c }
+.crit-mythic { fill: #a21caf }
+.crit-ultra { fill: #0369a1; font-weight: 700 }
+.tile-lucky { stroke: #d97706 }
+.tile-mega { stroke: #ea580c }
+.tile-mythic { stroke: #c026d3 }
+.tile-ultra { fill: url(#ultra-bg); stroke: url(#ultra-stroke); stroke-width: 1.6 }
+.ultra-bg-a { stop-color: #e0f2fe } .ultra-bg-b { stop-color: #f3e8ff } .ultra-bg-c { stop-color: #fef3c7 }
+.ultra-star { fill: #0284c7; opacity: .75 }
+.ultra-shine { animation-name: ultra-sweep; animation-duration: 3.8s; animation-timing-function: ease-in-out }
+@keyframes ultra-sweep { 62%, 100% { transform: translateX(360px) } }
 .decay-0 { fill: #15803d }
 .decay-1 { fill: #367a14 }
 .decay-2 { fill: #556b08 }
@@ -35,23 +49,30 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .decay-9 { fill: #b3141e }
 .decay-10 { fill: #8e0e18 }
 .boost-1 { fill: #0550ae }
-.boost-2 { fill: #0e7490 }
-.boost-3 { fill: #047857 }
-.boost-4 { fill: #4338ca }
-.boost-5 { fill: #6d28d9 }
-.boost-6 { fill: #a21caf }
-.boost-7 { fill: #be123c }
-.boost-8 { fill: #c2410c }
-.boost-9 { fill: #854d0e }
-.boost-10 { fill: #0f766e }
-.boost-11 { fill: #7e22ce }
-.boost-12 { fill: #9d174d }
-.bg-4a { stop-color: #4338ca } .bg-4b { stop-color: #7c3aed }
-.bg-5a { stop-color: #6d28d9 } .bg-5b { stop-color: #c026d3 }
-.bg-6a { stop-color: #a21caf } .bg-6b { stop-color: #e11d48 }
-.bg-7a { stop-color: #be123c } .bg-7b { stop-color: #ea580c }
-.bg-8a { stop-color: #c2410c } .bg-8b { stop-color: #d97706 }
-.bg-9a { stop-color: #b45309 } .bg-9b { stop-color: #eab308 }
+.streak-1 { fill: #b45309 }
+.streak-2 { fill: #c2410c }
+.streak-3 { fill: #be123c }
+.streak-4 { fill: #a21caf }
+.streak-5 { fill: #6d28d9 }
+.streak-6 { fill: #047857 }
+.streak-7 { fill: #854d0e }
+.streak-8 { fill: #0f766e }
+.streak-9 { fill: #9d174d }
+.streak-strip-1 { stroke: #d97706 }
+.streak-strip-2 { stroke: #ea580c }
+.streak-strip-3 { stroke: #e11d48 }
+.streak-strip-4 { stroke: #c026d3 }
+.streak-strip-5 { stroke: #7c3aed }
+.streak-strip-6 { stroke: #059669 }
+.streak-strip-7 { stroke: #ca8a04 }
+.streak-strip-8, .streak-strip-9 { stroke: url(#boost-rain); stroke-width: 1.4 }
+.sg-1a { stop-color: #d97706 } .sg-1b { stop-color: #f59e0b }
+.sg-2a { stop-color: #be123c } .sg-2b { stop-color: #ea580c }
+.sg-3a { stop-color: #a21caf } .sg-3b { stop-color: #e11d48 }
+.sg-4a { stop-color: #6d28d9 } .sg-4b { stop-color: #c026d3 }
+.sg-5a { stop-color: #4338ca } .sg-5b { stop-color: #0891b2 }
+.sg-6a { stop-color: #047857 } .sg-6b { stop-color: #0d9488 }
+.sg-7a { stop-color: #92400e } .sg-7b { stop-color: #eab308 }
 .decay-status, .lines-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
 .lines-accent, .lines-r0 { fill: #0f766e }
 .lines-r1 { fill: #991b1b }
@@ -95,6 +116,17 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .board-dot-on { fill: #4493f8 }
   .track { fill: #30363d }
   .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
+  .date-box { fill: #0d1117; fill-opacity: .68; stroke: #30363d; stroke-width: .75 }
+  .crit-lucky { fill: #facc15 }
+  .crit-mega { fill: #fb923c }
+  .crit-mythic { fill: #f0abfc }
+  .crit-ultra { fill: #67e8f9 }
+  .tile-lucky { stroke: #ca8a04 }
+  .tile-mega { stroke: #ea580c }
+  .tile-mythic { stroke: #d946ef }
+  .tile-ultra { fill: url(#ultra-bg); stroke: url(#ultra-stroke); stroke-width: 1.6 }
+  .ultra-bg-a { stop-color: #0b2239 } .ultra-bg-b { stop-color: #21133b } .ultra-bg-c { stop-color: #2b1d0c }
+  .ultra-star { fill: #67e8f9; opacity: .9 }
   .decay-0 { fill: #3fb950 }
   .decay-1 { fill: #6bd443 }
   .decay-2 { fill: #9be236 }
@@ -107,23 +139,30 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .decay-9 { fill: #ff4a3d }
   .decay-10 { fill: #ff3b30 }
   .boost-1 { fill: #58a6ff }
-  .boost-2 { fill: #22d3ee }
-  .boost-3 { fill: #34d399 }
-  .boost-4 { fill: #818cf8 }
-  .boost-5 { fill: #c084fc }
-  .boost-6 { fill: #e879f9 }
-  .boost-7 { fill: #fb7185 }
-  .boost-8 { fill: #fb923c }
-  .boost-9 { fill: #facc15 }
-  .boost-10 { fill: #2dd4bf }
-  .boost-11 { fill: #d8b4fe }
-  .boost-12 { fill: #67e8f9 }
-  .bg-4a { stop-color: #818cf8 } .bg-4b { stop-color: #c084fc }
-  .bg-5a { stop-color: #c084fc } .bg-5b { stop-color: #f472b6 }
-  .bg-6a { stop-color: #e879f9 } .bg-6b { stop-color: #fb7185 }
-  .bg-7a { stop-color: #fb7185 } .bg-7b { stop-color: #fb923c }
-  .bg-8a { stop-color: #fb923c } .bg-8b { stop-color: #facc15 }
-  .bg-9a { stop-color: #f59e0b } .bg-9b { stop-color: #fde047 }
+  .streak-1 { fill: #fbbf24 }
+  .streak-2 { fill: #fb923c }
+  .streak-3 { fill: #fb7185 }
+  .streak-4 { fill: #e879f9 }
+  .streak-5 { fill: #c084fc }
+  .streak-6 { fill: #34d399 }
+  .streak-7 { fill: #facc15 }
+  .streak-8 { fill: #2dd4bf }
+  .streak-9 { fill: #67e8f9 }
+  .streak-strip-1 { stroke: #f59e0b }
+  .streak-strip-2 { stroke: #fb923c }
+  .streak-strip-3 { stroke: #fb7185 }
+  .streak-strip-4 { stroke: #e879f9 }
+  .streak-strip-5 { stroke: #a78bfa }
+  .streak-strip-6 { stroke: #34d399 }
+  .streak-strip-7 { stroke: #facc15 }
+  .streak-strip-8, .streak-strip-9 { stroke: url(#boost-rain); stroke-width: 1.4 }
+  .sg-1a { stop-color: #f59e0b } .sg-1b { stop-color: #fde047 }
+  .sg-2a { stop-color: #fb7185 } .sg-2b { stop-color: #fb923c }
+  .sg-3a { stop-color: #e879f9 } .sg-3b { stop-color: #fb7185 }
+  .sg-4a { stop-color: #c084fc } .sg-4b { stop-color: #f472b6 }
+  .sg-5a { stop-color: #818cf8 } .sg-5b { stop-color: #22d3ee }
+  .sg-6a { stop-color: #34d399 } .sg-6b { stop-color: #2dd4bf }
+  .sg-7a { stop-color: #f59e0b } .sg-7b { stop-color: #fde047 }
   .lines-accent, .lines-r0 { fill: #2dd4bf }
   .lines-r1 { fill: #ff4d4d }
   .lines-r2 { fill: #e879f9 }
@@ -140,29 +179,29 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 }
 .rank-C { fill: #9a3412; font-weight: 600 } .rank-Cp { fill: #854d0e; font-weight: 600 } .rank-Bm { fill: #3f6212; font-weight: 600 } .rank-B { fill: #166534; font-weight: 600 } .rank-Bp { fill: #155e75; font-weight: 600 } .rank-Am { fill: #1e40af; font-weight: 600 } .rank-A { fill: #5b21b6; font-weight: 600 } .rank-Ap { fill: #86198f; font-weight: 600 } .rank-S { fill: #9d174d; font-weight: 600 } @media (prefers-color-scheme: dark) { .rank-C { fill: #fdba74 } .rank-Cp { fill: #fde047 } .rank-Bm { fill: #bef264 } .rank-B { fill: #86efac } .rank-Bp { fill: #67e8f9 } .rank-Am { fill: #93c5fd } .rank-A { fill: #c4b5fd } .rank-Ap { fill: #f0abfc } .rank-S { fill: #f9a8d4 } }</style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="426" rx="10"/>
-<text class="pet" x="68" y="67" text-anchor="middle" dominant-baseline="central">⚔️</text>
-<text class="name" x="128" y="38">Sweaty Challenger · level 24.499</text>
-<text class="" x="128" y="62">Hungry. Calls hunger a skill issue</text>
+<image class="pet" x="34" y="33" width="68" height="68" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iI2ZmZjFjMCIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUgNSkgc2NhbGUoLjkxNykiIGNvbG9yPSIjMjQyOTJmIj48dGl0bGU+SHVnZ2luZ0ZhY2U8L3RpdGxlPjxwYXRoIGQ9Ik0yLjI1IDExLjUzNWMwLTMuNDA3IDEuODQ3LTYuNTU0IDQuODQ0LTguMjU4YTkuODIyIDkuODIyIDAgMDE5LjY4NyAwYzIuOTk3IDEuNzA0IDQuODQ0IDQuODUxIDQuODQ0IDguMjU4IDAgNS4yNjYtNC4zMzcgOS41MzUtOS42ODcgOS41MzVTMi4yNSAxNi44IDIuMjUgMTEuNTM1eiIgZmlsbD0iI0ZGOUQwQiI+PC9wYXRoPjxwYXRoIGQ9Ik0xMS45MzggMjAuMDg2YzQuNzk3IDAgOC42ODctMy44MjkgOC42ODctOC41NTEgMC00LjcyMi0zLjg5LTguNTUtOC42ODctOC41NS00Ljc5OCAwLTguNjg4IDMuODI4LTguNjg4IDguNTUgMCA0LjcyMiAzLjg5IDguNTUgOC42ODggOC41NXoiIGZpbGw9IiNGRkQyMUUiPjwvcGF0aD48cGF0aCBkPSJNMTEuODc1IDE1LjExM2MyLjQ1NyAwIDMuMjUtMi4xNTYgMy4yNS0zLjI2MyAwLS41NzYtLjM5My0uMzk0LTEuMDIzLS4wODktLjU4Mi4yODMtMS4zNjUuNjc1LTIuMjI0LjY3NS0xLjc5OCAwLTMuMjUtMS42OTMtMy4yNS0uNTg2IDAgMS4xMDcuNzkgMy4yNjMgMy4yNSAzLjI2M2gtLjAwM3oiIGZpbGw9IiNGRjMyM0QiPjwvcGF0aD48cGF0aCBkPSJNMTQuNzYgOS4yMWMuMzIuMTA4LjQ0NS43NTMuNzY3LjU4NS40NDctLjIzMy43MDctLjcwOC42NTktMS4yMDRhMS4yMzUgMS4yMzUgMCAwMC0uODc5LTEuMDU5IDEuMjYyIDEuMjYyIDAgMDAtMS4zMy4zOTRjLS4zMjIuMzg0LS4zNzcuOTItLjE0IDEuMzYuMTUzLjI4My42MzgtLjE3Ny45MjUtLjA3OWwtLjAwMi4wMDN6bS01Ljg4NyAwYy0uMzIuMTA4LS40NDguNzUzLS43NjguNTg1YTEuMjI2IDEuMjI2IDAgMDEtLjY1OC0xLjIwNGMuMDQ4LS40OTUuMzk1LS45MTMuODc4LTEuMDU5YTEuMjYyIDEuMjYyIDAgMDExLjMzLjM5NGMuMzIyLjM4NC4zNzcuOTIuMTQgMS4zNi0uMTUyLjI4My0uNjQtLjE3Ny0uOTI1LS4wNzlsLjAwMy4wMDN6bTEuMTIgNS4zNGEyLjE2NiAyLjE2NiAwIDAxMS4zMjUtMS4xMDZjLjA3LS4wMi4xNDQuMDYuMjE5LjE3MWwuMTkyLjMwNmMuMDY5LjEuMTM5LjE3NS4yMDkuMTc1LjA3NCAwIC4xNS0uMDc0LjIyMy0uMTcybC4yMDUtLjMwMmMuMDgtLjExLjE1Ny0uMTg4LjIzNC0uMTY1LjUzNy4xNjguOTg2LjUzNiAxLjI1IDEuMDI2LjkzMi0uNzI0IDEuMjc1LTEuOTA1IDEuMjc1LTIuNjMzIDAtLjUwOC0uMzA2LS40MjYtLjgxLS4xOWwtLjYxNi4yOTZjLS41Mi4yNC0xLjE0OC40OC0xLjgyNC40OC0uNjc2IDAtMS4zMDItLjI0LTEuODIzLS40OGwtLjU4OS0uMjgzYy0uNTItLjI0OC0uODM4LS4zNDItLjgzOC4xNzcgMCAuNzAzLjMyIDEuODMxIDEuMTg3IDIuNTZsLjE4LjE0eiIgZmlsbD0iIzNBM0I0NSI+PC9wYXRoPjxwYXRoIGQ9Ik0xNy44MTIgMTAuMzY2YS44MDYuODA2IDAgMDAuODEzLS44YzAtLjQ0MS0uMzY0LS44LS44MTMtLjhhLjgwNi44MDYgMCAwMC0uODEyLjhjMCAuNDQyLjM2NC44LjgxMi44em0tMTEuNjI0IDBhLjgwNi44MDYgMCAwMC44MTItLjhjMC0uNDQxLS4zNjQtLjgtLjgxMi0uOGEuODA2LjgwNiAwIDAwLS44MTMuOGMwIC40NDIuMzY0LjguODEzLjh6TTQuNTE1IDEzLjA3M2MtLjQwNSAwLS43NjUuMTYyLTEuMDE3LjQ2YTEuNDU1IDEuNDU1IDAgMDAtLjMzMy45MjUgMS44MDEgMS44MDEgMCAwMC0uNDg1LS4wNzRjLS4zODcgMC0uNzM3LjE0Ni0uOTg1LjQwOWExLjQxIDEuNDEgMCAwMC0uMiAxLjcyMiAxLjMwMiAxLjMwMiAwIDAwLS40NDcuNjk0Yy0uMDYuMjIyLS4xMi42OS4yIDEuMTY2YTEuMjY3IDEuMjY3IDAgMDAtLjA5MyAxLjIzNmMuMjM4LjUzMy44MS45NTggMS44OSAxLjQwNWwuMjQuMDk2Yy43NjguMyAxLjQ3My40OTIgMS40NzguNDk0Ljg5LjI0MyAxLjgwOC4zNzUgMi43MzIuMzk0IDEuNDY1IDAgMi41MTMtLjQ0MyAzLjExNS0xLjMxNC45My0xLjM0Mi44NDItMi41NzUtLjI3NC0zLjc2M2wtLjE1MS0uMTU0Yy0uNjkyLS42ODQtMS4xNTUtMS42OS0xLjI1LTEuOTEyLS4xOTUtLjY1NS0uNzEtMS4zODMtMS41NjItMS4zODMtLjQ2LjAwNy0uODg5LjIzMy0xLjE1LjYwNS0uMjUtLjMxLS40OTUtLjU1My0uNzE1LS42OTRhMS44NyAxLjg3IDAgMDAtLjk5My0uMzEyem0xNC45NyAwYy40MDUgMCAuNzY3LjE2MiAxLjAxNy40Ni4yMTYuMjYyLjMzMy41ODguMzMzLjkyNS4xNTgtLjA0Ny4zMjItLjA3MS40ODctLjA3NC4zODggMCAuNzM4LjE0Ni45ODUuNDA5YTEuNDEgMS40MSAwIDAxLjIgMS43MjJjLjIyLjE3OC4zNzcuNDIyLjQ0NS42OTQuMDYuMjIyLjEyLjY5LS4yIDEuMTY2LjI0NC4zNy4yNzkuODM2LjA5MyAxLjIzNi0uMjM4LjUzMy0uODEuOTU4LTEuODg5IDEuNDA1bC0uMjM5LjA5NmMtLjc3LjMtMS40NzUuNDkyLTEuNDguNDk0LS44OS4yNDMtMS44MDguMzc1LTIuNzMyLjM5NC0xLjQ2NSAwLTIuNTEzLS40NDMtMy4xMTUtMS4zMTQtLjkzLTEuMzQyLS44NDItMi41NzUuMjc0LTMuNzYzbC4xNTEtLjE1NGMuNjk1LS42ODQgMS4xNTctMS42OSAxLjI1Mi0xLjkxMi4xOTUtLjY1NS43MDgtMS4zODMgMS41Ni0xLjM4My40Ni4wMDcuODg5LjIzMyAxLjE1LjYwNS4yNS0uMzEuNDk1LS41NTMuNzE4LS42OTQuMjQ0LS4xNjIuNTIzLS4yNjUuODE0LS4zbC4xNzYtLjAxMnoiIGZpbGw9IiNGRjlEMEIiPjwvcGF0aD48cGF0aCBkPSJNOS43ODUgMjAuMTMyYy42ODgtLjk5NC42MzgtMS43NC0uMzA1LTIuNjY3LS45NDUtLjkyOC0xLjQ5NS0yLjI4OC0xLjQ5NS0yLjI4OHMtLjIwNS0uNzg4LS42NzItLjcxNGMtLjQ2OC4wNzQtLjgxIDEuMjUuMTcgMS45NzEuOTc3LjcyMS0uMTk1IDEuMjEtLjU3My41MzQtLjM3NS0uNjc3LTEuNDA1LTIuNDE2LTEuOTQtMi43NTEtLjUzMi0uMzMyLS45MDctLjE0OC0uNzgyLjU0MS4xMjUuNjg3IDIuMzU3IDIuMzUgMi4xNCAyLjcwNy0uMjE4LjM2Mi0uOTgzLS40Mi0uOTgzLS40MlMyLjk1MyAxNC45IDIuNDMgMTUuNDZjLS41Mi41NTguMzk4IDEuMDI2IDEuNyAxLjgwMyAxLjMwOC43NzggMS40MS45ODUgMS4yMjUgMS4yOC0uMTg3LjI5NS0zLjA3LTIuMS0zLjM0LTEuMDgzLS4yNyAxLjAxMSAyLjk0MyAxLjMwNCAyLjc0NSAyLjAwNi0uMi43LTIuMjY1LTEuMzI0LTIuNjg1LS41MzctLjQyNS43OSAyLjkxMyAxLjcxOCAyLjk0IDEuNzI1IDEuMDc1LjI3NiAzLjgxMy44NTkgNC43Ny0uNTIyem00LjQzMiAwYy0uNjg3LS45OTQtLjY0LTEuNzQuMzA1LTIuNjY3Ljk0My0uOTI4IDEuNDkzLTIuMjg4IDEuNDkzLTIuMjg4cy4yMDUtLjc4OC42NzUtLjcxNGMuNDY1LjA3NC44MDcgMS4yNS0uMTcgMS45NzEtLjk4LjcyMS4xOTUgMS4yMS41Ny41MzQuMzc3LS42NzcgMS40MDctMi40MTYgMS45NC0yLjc1MS41MzItLjMzMi45MS0uMTQ4Ljc4Mi41NDEtLjEyNS42ODctMi4zNTUgMi4zNS0yLjEzNyAyLjcwNy4yMTUuMzYyLjk4LS40Mi45OC0uNDJTMjEuMDUgMTQuOSAyMS41NyAxNS40NmMuNTIuNTU4LS4zOTUgMS4wMjYtMS43IDEuODAzLTEuMzA4Ljc3OC0xLjQwOC45ODUtMS4yMjUgMS4yOC4xODcuMjk1IDMuMDctMi4xIDMuMzQtMS4wODMuMjcgMS4wMTEtMi45NCAxLjMwNC0yLjc0MyAyLjAwNi4yLjcgMi4yNjMtMS4zMjQgMi42ODUtLjUzNy40MjMuNzktMi45MTIgMS43MTgtMi45NCAxLjcyNS0xLjA3Ny4yNzYtMy44MTUuODU5LTQuNzctLjUyMnoiIGZpbGw9IiNGRkQyMUUiPjwvcGF0aD48L2c+PC9zdmc+Cg=="/>
+<text class="name" x="128" y="38">Hugging Face · level 523.739</text>
+<text class="" x="128" y="62">Hungry. Needs more RAM and more ramen</text>
 <defs>
-<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="#dc2626"/><stop offset="1" stop-color="#d97706"/></linearGradient>
+<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#ec4899"/></linearGradient>
 <linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<clipPath id="fill"><rect x="128" y="76" width="262" height="10" rx="5"/></clipPath>
+<clipPath id="fill"><rect x="128" y="76" width="124" height="10" rx="5"/></clipPath>
 <filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>
 </defs>
 <rect class="track" x="128" y="76" width="300" height="10" rx="5"/>
 <g class="meter" opacity="0.6">
-<rect x="128" y="76" width="262" height="10" rx="5" fill="url(#grow)" filter="url(#glow)"/>
-<rect class="bar" x="128" y="76" width="262" height="10" rx="5" fill="url(#grow)"/>
+<rect x="128" y="76" width="124" height="10" rx="5" fill="url(#grow)" filter="url(#glow)"/>
+<rect class="bar" x="128" y="76" width="124" height="10" rx="5" fill="url(#grow)"/>
 <g clip-path="url(#fill)">
-<rect class="gloss" x="128" y="77" width="262" height="3" fill="#fff" fill-opacity=".35"/>
+<rect class="gloss" x="128" y="77" width="124" height="3" fill="#fff" fill-opacity=".35"/>
 <rect class="move shine" x="68" y="76" width="60" height="10" fill="url(#shine)"/>
 </g>
 </g>
-<text class="muted" x="440" y="86">62.761 XP to level 24.500</text>
-<text class="muted" x="128" y="106">Level 24.499 progress: 427.229 / 489.990 XP</text>
+<text class="muted" x="440" y="86">6.135.702 XP to level 523.740</text>
+<text class="muted" x="128" y="106">Level 523.739 progress: 4.339.088 / 10.474.790 XP</text>
 <rect class="tile" x="26.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="36" y="143">Total XP farmed</text>
-<text class="value" x="36" y="163" textLength="91" lengthAdjust="spacingAndGlyphs">6.002.437.239</text>
+<text class="value" x="36" y="163">2,7 Trillion</text>
 <rect class="tile" x="145.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="155" y="143">🍖 Fed</text>
 <text class="value" x="155" y="163">2</text>
@@ -171,56 +210,68 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <text class="value" x="274" y="163">1</text>
 <rect class="tile" x="383.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="393" y="143">XP multiplier</text>
-<text class="value" x="393" y="163">×6.439</text>
+<text class="value" x="393" y="163">×54.833</text>
 <rect class="tile" x="502.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="512" y="143">Level bonus</text>
-<text class="value" x="512" y="163">×412,41</text>
+<text class="value" x="512" y="163">×15.238,58</text>
 <rect class="decay-strip" x="26.5" y="180.5" width="586" height="45" rx="6"/>
 <text class="head" x="36" y="199">Pet boost</text>
-<text class="decay-status boost-1" x="603" y="199" text-anchor="end">×1,10 · Boost</text>
+<text class="decay-status boost-1" x="603" y="199" text-anchor="end">×1,61 · Boost</text>
 <rect class="track" x="36" y="208" width="567" height="8" rx="4"/>
 <rect class="decay-fill boost-1" x="36" y="208" width="567" height="8" rx="4"/>
 <rect class="lines-strip" x="26.5" y="233.5" width="586" height="57" rx="6"/>
 <text class="head" x="36" y="252">Code lines</text>
 <text class="lines-status lines-accent lines-r3" x="603" y="252" text-anchor="end">×18,70 · Code bonus</text>
-<text class="muted lines-diff lines-r3" x="36" y="268"><tspan class="diff-add">+4.652.275 added</tspan> · <tspan class="diff-del">−2.139.581 removed</tspan></text>
-<text class="muted lines-total" x="603" y="268" text-anchor="end">Total lines modified: 6.791.856 lines</text>
+<text class="muted lines-diff lines-r3" x="36" y="268"><tspan class="diff-add">+4.652.837 added</tspan> · <tspan class="diff-del">−2.139.990 removed</tspan></text>
+<text class="muted lines-total" x="603" y="268" text-anchor="end">Total lines modified: 6.792.827 lines</text>
 <defs><clipPath id="lines-clip"><rect x="36" y="276" width="567" height="8" rx="4"/></clipPath></defs>
 <rect class="track" x="36" y="276" width="567" height="8" rx="4"/>
 <g class="lines-bar lines-r3" clip-path="url(#lines-clip)"><rect class="diff-add" x="36" y="276" width="388" height="8"/><rect class="diff-del" x="424" y="276" width="179" height="8"/></g>
 <text class="muted" x="26" y="311"><tspan class="owner rank-Bp">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; visitors bring their own rank</text>
 <rect class="track" x="26" y="327" width="588" height="1"/>
 <g class="board-page board-recent">
-<text class="head" x="26" y="347">Last 3 visitors</text>
+<text class="head" x="26" y="347">🐾 Last 3 visitors</text>
 <g class="board-dots" aria-hidden="true"><circle class="board-dot-on" cx="602" cy="342" r="2.5"/><circle class="board-dot" cx="611" cy="342" r="2.5"/></g>
 <text class="muted board-hint" x="614" y="347" text-anchor="end">Top 10 on the website</text>
 <rect class="tile" x="26.5" y="357.5" width="288" height="25" rx="6"/>
 <text class="muted who" x="35" y="374">🍖<tspan x="55" class="rank-C">@hinatanguyen</tspan></text>
-<text class="gave diff-add" x="247" y="374" text-anchor="end">+989 XP</text>
-<text class="muted visit-date" x="307" y="374" text-anchor="end">19/12/2026</text>
+<text class="gave diff-add" x="271" y="374" text-anchor="end">+989 XP</text>
+<rect class="date-box" x="279.5" y="360.5" width="31" height="19" rx="4"/>
+<text class="muted visit-day" x="295" y="368" text-anchor="middle">19/12</text>
+<text class="muted visit-year" x="295" y="377" text-anchor="middle">2026</text>
 <rect class="tile" x="323.5" y="357.5" width="288" height="25" rx="6"/>
 <text class="muted who" x="332" y="374">🎾<tspan x="352" class="rank-C">@chuchoagaran</tspan></text>
-<text class="gave diff-add" x="544" y="374" text-anchor="end">+21 XP</text>
-<text class="muted visit-date" x="604" y="374" text-anchor="end">14/12/2026</text>
+<text class="gave diff-add" x="568" y="374" text-anchor="end">+21 XP</text>
+<rect class="date-box" x="576.5" y="360.5" width="31" height="19" rx="4"/>
+<text class="muted visit-day" x="592" y="368" text-anchor="middle">14/12</text>
+<text class="muted visit-year" x="592" y="377" text-anchor="middle">2026</text>
 <rect class="tile" x="26.5" y="387.5" width="288" height="25" rx="6"/>
 <text class="muted who" x="35" y="404">🍖<tspan x="55" class="rank-Bp">@wikiepeidia</tspan></text>
-<text class="gave diff-add" x="247" y="404" text-anchor="end">+10 XP</text>
-<text class="muted visit-date" x="307" y="404" text-anchor="end">14/12/2026</text>
+<text class="gave diff-add" x="271" y="404" text-anchor="end">+10 XP</text>
+<rect class="date-box" x="279.5" y="390.5" width="31" height="19" rx="4"/>
+<text class="muted visit-day" x="295" y="398" text-anchor="middle">14/12</text>
+<text class="muted visit-year" x="295" y="407" text-anchor="middle">2026</text>
 </g>
 <g class="board-page board-top">
 <text class="head" x="26" y="347">🏆 Top 3 visits</text>
 <g class="board-dots" aria-hidden="true"><circle class="board-dot" cx="602" cy="342" r="2.5"/><circle class="board-dot-on" cx="611" cy="342" r="2.5"/></g>
 <rect class="tile" x="26.5" y="357.5" width="288" height="25" rx="6"/>
 <text class="muted who" x="35" y="374">🥇<tspan x="55" class="rank-C">@hinatanguyen</tspan></text>
-<text class="gave diff-add" x="247" y="374" text-anchor="end">+989 XP</text>
-<text class="muted visit-date" x="307" y="374" text-anchor="end">19/12/2026</text>
+<text class="gave diff-add" x="271" y="374" text-anchor="end">+989 XP</text>
+<rect class="date-box" x="279.5" y="360.5" width="31" height="19" rx="4"/>
+<text class="muted visit-day" x="295" y="368" text-anchor="middle">19/12</text>
+<text class="muted visit-year" x="295" y="377" text-anchor="middle">2026</text>
 <rect class="tile" x="323.5" y="357.5" width="288" height="25" rx="6"/>
 <text class="muted who" x="332" y="374">🥈<tspan x="352" class="rank-C">@chuchoagaran</tspan></text>
-<text class="gave diff-add" x="544" y="374" text-anchor="end">+21 XP</text>
-<text class="muted visit-date" x="604" y="374" text-anchor="end">14/12/2026</text>
+<text class="gave diff-add" x="568" y="374" text-anchor="end">+21 XP</text>
+<rect class="date-box" x="576.5" y="360.5" width="31" height="19" rx="4"/>
+<text class="muted visit-day" x="592" y="368" text-anchor="middle">14/12</text>
+<text class="muted visit-year" x="592" y="377" text-anchor="middle">2026</text>
 <rect class="tile" x="26.5" y="387.5" width="288" height="25" rx="6"/>
 <text class="muted who" x="35" y="404">🥉<tspan x="55" class="rank-Bp">@wikiepeidia</tspan></text>
-<text class="gave diff-add" x="247" y="404" text-anchor="end">+10 XP</text>
-<text class="muted visit-date" x="307" y="404" text-anchor="end">14/12/2026</text>
+<text class="gave diff-add" x="271" y="404" text-anchor="end">+10 XP</text>
+<rect class="date-box" x="279.5" y="390.5" width="31" height="19" rx="4"/>
+<text class="muted visit-day" x="295" y="398" text-anchor="middle">14/12</text>
+<text class="muted visit-year" x="295" y="407" text-anchor="middle">2026</text>
 </g>
 </svg>
