@@ -1270,7 +1270,7 @@ try:
     _pet_lines.bind_exports(globals(), (
         "ACTIONS_BUDGET", "ACTIONS_CAP_PAGES", "ACTIONS_MAX_PAGES", "ACTIONS_MAX_SLICES", "ACTIONS_REPO_LIMIT",
         "BRANCH_HISTORY_QUERY", "EXTRA_KEYS", "LINES_BUDGET", "LINES_STOP_AFTER", "PUSH_PERMISSIONS",
-        "REPO_REFS_QUERY", "VIEWER_ORGS_QUERY", "VIEWER_REPOS_QUERY", "_cache_hash",
+        "REPO_REFS_QUERY", "VIEWER_ORGS_QUERY", "VIEWER_PROJECTS_QUERY", "VIEWER_REPOS_QUERY", "_cache_hash",
         "fetch_action_runs", "fetch_badges", "fetch_code_lines",
     ))
 except ImportError:  # browser preview (Pyodide) doesn't ship CI-only GraphQL/REST scanning

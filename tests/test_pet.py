@@ -76,9 +76,17 @@ class TestPet(unittest.TestCase):
         self.assertEqual(pet.stage(24)[1], "Rubber Duck")
         self.assertEqual(pet.stage(29)[1], "Monolith")
         self.assertEqual(pet.stage(59)[1], "Slow Query")
-        self.assertEqual(pet.stage(472)[1], "Windows 2000 Beta 3")
-        self.assertEqual(pet.stage(18_000)[1], "DELL VOSTRO")
-        self.assertEqual(pet.stage(1_500_000)[1], "METHLAP")
+        self.assertEqual(pet.stage(472)[1], "One-Trick Platinum")
+        self.assertEqual(pet.stage(1_969)[1], "SAM SunG")
+        self.assertEqual(pet.stage(2_000)[1], "Windows 2000 Beta 3")
+        self.assertEqual(pet.stage(2_007)[1], "DELL VOSTRO")
+        self.assertEqual(pet.stage(5_432)[1], "PostgreSQL")
+        self.assertEqual(pet.stage(10_240)[1], "Windows 10 PRO Micro Soft")
+        self.assertEqual(pet.stage(22_000)[1], "Windows 11")
+        self.assertEqual(pet.stage(192_006)[1], "Roblox Studio")
+        self.assertEqual(pet.stage(382_013)[1], "BeamNG.drive")
+        self.assertEqual(pet.stage(1_011_984)[1], "METHLAP")
+        self.assertEqual(pet.stage(2_132_018)[1], "Bee Swarm Simulator")
         self.assertEqual(pet.stage(812_018)[1], "chuchoagaran")
         self.assertEqual(pet.stage(1_682_017)[1], "howtokillothers")
         self.assertEqual(pet.stage(2_962_021)[1], "GitHub Copilot")
@@ -912,7 +920,7 @@ class TestRankXP(unittest.TestCase):
     def test_real_accounts_spread_across_the_realistic_stages(self):
         found = {login: pet.stage(self.owner_level(c))[1] for login, c in self.TOP_ACCOUNTS.items()}
         expect = {"chuchoagaran": "Copy-Paste Parrot", "wikiepeidia": "GitHub Rank B+", "ruanyf": "Open Source Shark",
-                  "karpathy": "Linux Mint", "torvalds": "Termux", "yyx990803": "Dyson Sphere Datacenter",
+                  "karpathy": "BeamNG.drive", "torvalds": "Bee Swarm Simulator", "yyx990803": "Dyson Sphere Datacenter",
                   "antfu": "AI Chatbot", "sindresorhus": "Omniscient Linter",
                   "kentcdodds": "AI Chatbot"}
         self.assertEqual(found, expect)
@@ -1154,9 +1162,9 @@ class TestLevelBonus(unittest.TestCase):
 
     def test_bonus_hits_the_numbers_asked_for(self):
         # Evolution Mastery (×1.05^stage_index) compounds smoothly on top of the quadratic level curve
-        for lv, text in ((0, "×1.000"), (1, "×1.051"), (429, "×7.150"), (430, "×7.155"), (1_000, "×14.785"),
-                         (4_141, "×56.17"), (9_999, "×139.18"), (10**6, "×36,933.19"), (10**6 + 1, "×36,933.23"),
-                         (10**9, "×7,765,492,334"), (10**9 + 1, "×7,765,492,349"), (10**12, "×9.3 Quadrillion")):
+        for lv, text in ((0, "×1.000"), (1, "×1.051"), (429, "×6.485"), (430, "×6.489"), (1_000, "×12.163"),
+                         (4_141, "×75.27"), (9_999, "×177.64"), (10**6, "×33,499.49"), (10**6 + 1, "×33,499.53"),
+                         (10**9, "×8,561,455,298"), (10**9 + 1, "×8,561,455,315"), (10**12, "×10.3 Quadrillion")):
             with self.subTest(lv=lv):
                 self.assertEqual(pet.bonus_text(lv), text)
         self.assertEqual(pet.level_bonus(0), pet.BONUS_ONE)
@@ -1189,13 +1197,13 @@ class TestLevelBonus(unittest.TestCase):
         self.assertEqual(pet.bonus_text(du), "×219.3 Tresvigintillion")
 
     def test_visits_pay_the_bonus_of_the_level_before_the_visit(self):
-        state = dict(new_pet(), xp=1_846_901)  # level 429 (Windows 2000 Beta 3)
+        state = dict(new_pet(), xp=1_846_901)  # level 429 (One-Trick Platinum)
         reply = pet.apply(state, "alice", "feed", 0)  # rolls the average, 10, with no stats (×1)
         expected_gain = 10 * pet.level_bonus(429) // pet.BONUS_ONE
         self.assertEqual(state["xp"], 1_846_901 + expected_gain)
         self.assertIn(f"+{expected_gain} XP", reply)
-        self.assertIn("| 🐾 Pet level 429 bonus | ×7.150 |", reply)
-        # A rank-S visitor at level 1 billion: the roll × their multiplier × ~7.77 Billion
+        self.assertIn("| 🐾 Pet level 429 bonus | ×6.485 |", reply)
+        # A rank-S visitor at level 1 billion: the roll × their multiplier × ~8.56 Billion
         state = dict(new_pet(), xp=10 * 10**18)
         pet.apply(state, "legend", "play", 0, stats("S", 1))
         self.assertEqual(state["xp"] - 10 * 10**18, int(5 * pet.multiplier(1)) * pet.level_bonus(10**9) // pet.BONUS_ONE)
@@ -1205,13 +1213,13 @@ class TestLevelBonus(unittest.TestCase):
         low, high = new_pet(), dict(new_pet(), xp=10 * 10**12)  # level 0 and level a million
         a, b = pet.grow(low, counts, 100), pet.grow(high, counts, 100)
         self.assertEqual(b, a * pet.level_bonus(10**6) // pet.BONUS_ONE)
-        self.assertEqual(pet.bonus_text(10**6), "×36,933.19")
+        self.assertEqual(pet.bonus_text(10**6), "×33,499.49")
 
     def test_card_shows_the_level_bonus_tile(self):
         svg = pet.render(dict(new_pet(), xp=1_846_901), 0)
         x = pet.TILES_X + 10 + 4 * (pet.TILE_W + pet.TILE_GAP)
         self.assertIn(f'<text class="key" x="{x}" y="{pet.TILES_Y + 17}">Level bonus<', svg)
-        self.assertIn(f'<text class="value" x="{x}" y="{pet.TILES_Y + 37}">×7.150<', svg)
+        self.assertIn(f'<text class="value" x="{x}" y="{pet.TILES_Y + 37}">×6.485<', svg)
 
     def test_stress_the_bonus_never_breaks_growth(self):
         # Hundreds of visits and checks from level 0 upward: XP only rises, every gain is at least
@@ -3119,11 +3127,11 @@ class TestIdlerFullMode58(unittest.TestCase):
 
     def test_handmade_meme_logo_stages_render_compact_png_icons(self):
         memes = [
-            (375, "Windows NT 5.0"), (425, "Windows 2000 Beta 3"), (600, "VMware VM"),
-            (18_000, "DELL VOSTRO"), (22_000, "D E LL"), (40_000, "GIGA BYTE"),
-            (60_000, "HP Compaq"), (90_000, "SONY VAIO"), (150_000, "TOSHIBA Leading Inovation"),
-            (200_000, "SAM SunG"), (650_000, "MSI pc+laptop c- 2020"),
-            (1_500_000, "METHLAP"), (15_000_000, "Windows 10 PRO Micro Soft"),
+            (1_969, "SAM SunG"), (1_984, "D E LL"), (1_985, "TOSHIBA Leading Inovation"),
+            (1_986, "GIGA BYTE"), (1_996, "SONY VAIO"), (1_998, "VMware VM"),
+            (1_999, "Windows NT 5.0"), (2_000, "Windows 2000 Beta 3"), (2_002, "HP Compaq"),
+            (2_007, "DELL VOSTRO"), (2_020, "MSI pc+laptop c- 2020"),
+            (10_240, "Windows 10 PRO Micro Soft"), (1_011_984, "METHLAP"),
         ]
         for lv, name in memes:
             with self.subTest(name=name):
@@ -3134,6 +3142,46 @@ class TestIdlerFullMode58(unittest.TestCase):
                 m = re.search(r'<image class="pet"[^>]* href="data:image/png;base64,([^"]+)"/>', svg)
                 self.assertIsNotNone(m)
                 self.assertLess(len(base64.b64decode(m[1])), 5_000)
+
+    def test_missing_read_project_scope_never_blocks_code_lines_or_extras(self):
+        # Devin Review Thread #6 regression: a token lacking `read:project` raises on VIEWER_PROJECTS_QUERY,
+        # yet code lines and all other 15 GitHub/PR activity counters still succeed cleanly!
+        def gql_without_project_scope(query, *variables):
+            if "projectsV2" in query:
+                raise RuntimeError("Your token has not been granted the required scopes (read:project)")
+            if "organizations(" in query:
+                return {"viewer": {"organizations": {"pageInfo": {"hasNextPage": False}, "nodes": []}}}
+            if "viewer {" in query:
+                return {
+                    "viewer": {
+                        "id": "VID", "login": "wikiepeidia",
+                        "mergedPrs": {"totalCount": 12}, "commitComments": {"totalCount": 2},
+                        "repositoryDiscussions": {"totalCount": 3}, "repositoryDiscussionComments": {"totalCount": 4},
+                        "issueComments": {"totalCount": 25}, "gists": {"totalCount": 1}, "gistComments": {"totalCount": 0},
+                        "repositoriesContributedTo": {"totalCount": 7},
+                        "repositories": {"pageInfo": {"hasNextPage": False}, "nodes": [{
+                            "nameWithOwner": "wikiepeidia/wikiepeidia", "viewerPermission": "ADMIN",
+                            "stargazerCount": 10, "pushedAt": "2026-12-22T00:00:00Z",
+                            "releases": {"totalCount": 2}, "deployments": {"totalCount": 8},
+                            "tags": {"totalCount": 5}, "packages": {"totalCount": 1},
+                            "milestones": {"totalCount": 0}, "forks": {"totalCount": 1}, "watchers": {"totalCount": 2},
+                            "refs": {"pageInfo": {"hasNextPage": False}, "nodes": [{"name": "main", "target": {"oid": "tip1"}}]},
+                        }]},
+                    }
+                }
+            return {"repository": {"object": {"history": {"pageInfo": {"hasNextPage": False}, "nodes": [
+                {"oid": "c1", "additions": 400, "deletions": 50, "parents": {"totalCount": 1}},
+            ]}}}}
+
+        extras_out = {}
+        with patch("builtins.print"):
+            lines_pair, cache = pet.fetch_code_lines("wikiepeidia", None, graphql=gql_without_project_scope, extras_out=extras_out)
+        self.assertEqual(lines_pair, [400, 50])
+        self.assertEqual(extras_out["projects_v2"], 0)
+        self.assertEqual(extras_out["merged_prs"], 12)
+        self.assertEqual(extras_out["deployments"], 8)
+        self.assertEqual(extras_out["tags"], 5)
+        self.assertEqual(cache["extras_count"], sum(extras_out.values()))
 
     def test_code_feeding_is_classified_as_fed_and_updates_last_fed(self):
         state = new_pet()

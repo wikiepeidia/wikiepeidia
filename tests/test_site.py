@@ -154,10 +154,10 @@ class TestPreview(unittest.TestCase):
     @patch("preview.time.time", return_value=PET_NOW)
     def test_partial_preview_lower_bounds_never_round_upward(self, _clock):
         today_day = pet.utc_day(PET_NOW)
-        # Level 4,700 with 6.79M pet code lines, neutral decay, and zero known counts:
-        # exact minimum code roll is ~1,163,246 XP, which must display as 1.1 Million, never rounded up to 1.2 Million.
+        # Level 3,450 with 6.79M pet code lines, neutral decay, and zero known counts:
+        # exact minimum code roll is ~1,158,914 XP, which must display as 1.1 Million, never rounded up to 1.2 Million.
         high_pet = json.loads(json.dumps(pet.NEW_PET)) | {
-            "xp": 10 * 4700 * 4700,
+            "xp": 10 * 3450 * 3450,
             "decay": 0,
             "active_day": today_day,
             "lines": [4_648_361, 2_138_018],

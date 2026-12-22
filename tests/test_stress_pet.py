@@ -747,6 +747,8 @@ class TestAnserAndIdlerStress(unittest.TestCase):
 
         def fake_gql(query, *variables):
             args = dict(v.split("=", 1) for v in variables)
+            if "projectsV2" in query:
+                return {"viewer": {"projectsV2": {"totalCount": 2}}}
             if "organizations(" in query:
                 return {
                     "viewer": {

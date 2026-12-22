@@ -42,6 +42,8 @@ def scan(asked=None):
     def graphql(query, *variables):
         if query in (pet.VIEWER_REPOS_QUERY, pet.VIEWER_ORGS_QUERY):
             return SCAN["listing"] if query == pet.VIEWER_REPOS_QUERY else SCAN["orgs"]
+        if query == pet.VIEWER_PROJECTS_QUERY:
+            return {"viewer": {"projectsV2": {"totalCount": 0}}}
         kind = "refs" if query == pet.REPO_REFS_QUERY else "history"
         if asked is not None:
             asked.append(kind)

@@ -87,7 +87,6 @@ VIEWER_REPOS_QUERY = """query($cursor:String) { viewer {
   issueComments { totalCount }
   gists(privacy:ALL) { totalCount }
   gistComments { totalCount }
-  projectsV2 { totalCount }
   repositoriesContributedTo { totalCount }
   repositories(first:100, after:$cursor, affiliations:[OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) {
     pageInfo { hasNextPage endCursor }
@@ -107,6 +106,10 @@ VIEWER_REPOS_QUERY = """query($cursor:String) { viewer {
     }
   }
 } }"""
+
+# Optional separate query: projectsV2 requires the `read:project` token scope, so querying it independently
+# ensures a token with `repo` + `read:org` never loses code-line or other activity XP on a scope error.
+VIEWER_PROJECTS_QUERY = """query { viewer { projectsV2 { totalCount } } }"""
 
 VIEWER_ORGS_QUERY = """query($cursor:String) { viewer {
   organizations(first:20, after:$cursor) {
@@ -188,12 +191,19 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                     ("issue_comments", "issueComments"),
                     ("gists", "gists"),
                     ("gist_comments", "gistComments"),
-                    ("projects_v2", "projectsV2"),
                     ("contributed_repos", "repositoriesContributedTo"),
                 ):
                     node = viewer.get(field)
                     if isinstance(node, dict) and node.get("totalCount") is not None:
                         viewer_extras[key] = p._clean_count(node.get("totalCount"))
+                # Projects V2 requires `read:project`; keep it optional so missing scope never blocks the scan.
+                try:
+                    proj_data = run_gql(VIEWER_PROJECTS_QUERY)
+                    proj_node = ((proj_data or {}).get("viewer") or {}).get("projectsV2")
+                    if isinstance(proj_node, dict) and proj_node.get("totalCount") is not None:
+                        viewer_extras["projects_v2"] = p._clean_count(proj_node.get("totalCount"))
+                except Exception as error:
+                    print(f"::warning::Skipping Projects V2 count ({type(error).__name__}); add read:project scope to include it.")
             conn = viewer.get("repositories") or {}
             for repo in conn.get("nodes") or ():
                 if repo and repo.get("viewerPermission") in PUSH_PERMISSIONS:
