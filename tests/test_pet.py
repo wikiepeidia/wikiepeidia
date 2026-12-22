@@ -2940,13 +2940,25 @@ class TestIdlerFullMode58(unittest.TestCase):
         html_expired = html_with_sponsor.replace("public-sponsor", "gone-placeholder").replace('?achievement=gone-placeholder&amp;tab=achievements', '')
         got = pet.fetch_badges("wikiepeidia", opener=lambda req, timeout=15: FakeResp(html_with_sponsor))
         self.assertEqual(got, {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1, "public-sponsor": 1})
-        # Exact integer bonus: 1.00 + 2*0.25 + 2*0.20 + 0.15 + 0.10 + 0.50 = ×2.65
-        self.assertEqual(pet.badges_bonus_num(got), 265)
-        self.assertEqual(pet.badges_bonus_text(got), "×2.65")
-        # Permanent-only (after 30-day Public Sponsor expires): ×2.15
+        # Exact integer bonus: 1.00 + 4.00 (pair x2) + 4.00 (pull-shark x2) + 0.50 (quickdraw) + 0.50 (yolo) + 2.00 (sponsor) = ×12.00
+        self.assertEqual(pet.badges_bonus_num(got), 1200)
+        self.assertEqual(pet.badges_bonus_text(got), "×12.00")
+        # Permanent-only (after 30-day Public Sponsor expires): ×10.00
         expired = pet.fetch_badges("wikiepeidia", opener=lambda req, timeout=15: FakeResp(html_expired))
         self.assertEqual(expired, {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1})
-        self.assertEqual(pet.badges_bonus_text(expired), "×2.15")
+        self.assertEqual(pet.badges_bonus_text(expired), "×10.00")
+        # Tiered doubling (+2x / +4x / +8x / +16x) and medal image fallback (-bronze-/-silver-/-gold-)
+        self.assertEqual(pet.badges_bonus_text({"pull-shark": 1}), "×3.00")
+        self.assertEqual(pet.badges_bonus_text({"pull-shark": 2}), "×5.00")
+        self.assertEqual(pet.badges_bonus_text({"pull-shark": 3}), "×9.00")
+        self.assertEqual(pet.badges_bonus_text({"pull-shark": 4}), "×17.00")
+        self.assertEqual(pet.badges_bonus_text({"starstruck": 4}), "×41.00")
+        html_medals = """<html><body>
+          <a href="/pro?achievement=pull-shark&amp;tab=achievements"><img src="/assets/pull-shark-silver-a1b2c3d4.png"/></a>
+          <a href="/pro?achievement=starstruck&amp;tab=achievements"><img src="/assets/starstruck-gold-a35e077693cc.png"/></a>
+        </body></html>"""
+        self.assertEqual(pet.fetch_badges("pro", opener=lambda req, timeout=15: FakeResp(html_medals)),
+                         {"pull-shark": 3, "starstruck": 4})
         # Outage (HTTP 503), network error, unexpected HTML, or malformed login returns None (preserve cached!)
         self.assertIsNone(pet.fetch_badges("wikiepeidia", opener=lambda req, timeout=15: FakeResp("down", 503)))
         self.assertIsNone(pet.fetch_badges("wikiepeidia", opener=lambda req, timeout=15: (_ for _ in ()).throw(TimeoutError())))
@@ -2955,23 +2967,23 @@ class TestIdlerFullMode58(unittest.TestCase):
         # Valid HTTP 200 achievements page with zero badges returns {}
         self.assertEqual(pet.fetch_badges("newbie", opener=lambda req, timeout=15: FakeResp("<html>?tab=achievements none</html>")), {})
 
-        # Lifecycle in pet.main(): Day 0 earns sponsor (×2.65), Day 15 outage preserves ×2.65,
-        # Day 31 sponsor expires cleanly -> ×2.15 without losing any XP!
+        # Lifecycle in pet.main(): Day 0 earns sponsor (×12.00), Day 15 outage preserves ×12.00,
+        # Day 31 sponsor expires cleanly -> ×10.00 without losing any XP!
         day0 = 20_000 * self.DAY
         owner_stats = lambda login, full=True: ("B+", 45.0, [3000, 50, 20, 50, 20, 5], "full")  # noqa: E731
         st0 = self.run_owner(None, owner_stats, lambda *a: 0, now=day0, badges=lambda _: got)
         self.assertEqual(st0["badges"], got)
-        self.assertEqual(st0["board"]["badges_bonus"], "×2.65")
+        self.assertEqual(st0["board"]["badges_bonus"], "×12.00")
         st_outage = self.run_owner(st0, owner_stats, lambda *a: 0, now=day0 + 15 * self.DAY, badges=lambda _: None)
         self.assertEqual(st_outage["badges"], got)  # outage preserved cached badges!
         st_exp = self.run_owner(st_outage, owner_stats, lambda *a: 0, now=day0 + 31 * self.DAY, badges=lambda _: expired)
         self.assertEqual(st_exp["badges"], expired)
-        self.assertEqual(st_exp["board"]["badges_bonus"], "×2.15")
+        self.assertEqual(st_exp["board"]["badges_bonus"], "×10.00")
         self.assertEqual(st_exp["xp"], st0["xp"])
         svg = pet.render(st_exp, day0 + 31 * self.DAY)
         ET.fromstring(svg)
         # GitHub badges boost folds directly into the XP multiplier tile (no separate card strip)
-        expected_mult = pet.times(pet.multiplier(st_exp["score"], st_exp["seen"]) * 215 / 100)
+        expected_mult = pet.times(pet.multiplier(st_exp["score"], st_exp["seen"]) * 1000 / 100)
         self.assertIn(f">{expected_mult}<", svg)
         self.assertNotIn("GitHub badges", svg)
         self.assertNotIn("badges-strip", svg)

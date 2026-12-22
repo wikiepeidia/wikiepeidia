@@ -70,7 +70,9 @@ EXTRA_KEYS = (
     "issue_comments", "gists", "gist_comments", "projects_v2", "contributed_repos",
 )
 _ACHIEVEMENT_ANCHOR = re.compile(r"achievement=([a-z0-9-]+)[^>]*>([\s\S]{0,800}?)</a>", re.IGNORECASE)
-_ACHIEVEMENT_TIER = re.compile(r"achievement-tier-label[^>]*>\s*x(\d+)\s*<", re.IGNORECASE)
+_ACHIEVEMENT_TIER = re.compile(r"achievement-tier-label[^>]*>\s*[x×](\d+)\s*<", re.IGNORECASE)
+_ACHIEVEMENT_MEDAL = re.compile(r"-(bronze|silver|gold)-[0-9a-f]+\.png\b", re.IGNORECASE)
+_MEDAL_TIERS = {"bronze": 2, "silver": 3, "gold": 4}
 
 
 def _cache_hash(text):
@@ -418,7 +420,10 @@ def fetch_badges(login, *, opener=None):
         if not key:
             continue
         tier_match = _ACHIEVEMENT_TIER.search(inner)
-        tier = min(100, max(1, int(tier_match.group(1)))) if tier_match else 1
+        medal_match = _ACHIEVEMENT_MEDAL.search(inner)
+        label_tier = min(100, max(1, int(tier_match.group(1)))) if tier_match else 1
+        medal_tier = _MEDAL_TIERS[medal_match.group(1).lower()] if medal_match else 1
+        tier = max(label_tier, medal_tier)
         badges[key] = max(badges.get(key, 0), tier)
     if not badges:
         lower = html.lower()

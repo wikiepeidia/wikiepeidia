@@ -63,21 +63,22 @@ CRIT_TIERS = (
 )
 CRIT_STYLES = ((240905, "ultra"), (1000, "mythic"), (50, "mega"), (5, "lucky"))
 BADGE_ONE = 100  # fixed-point 1/100ths (100 = ×1.00)
-# Rarity-weighted additive boost per GitHub achievement in 1/100ths by tier (tier 1, x2, x3, x4).
+# Rarity-weighted additive boost per GitHub achievement in 1/100ths by tier (default x1, Bronze x2, Silver x3, Gold x4).
+# Tiered badges double (or steeper) each medal: e.g. Pull Shark & Pair Extraordinaire give +2x / +4x / +8x / +16x.
 BADGE_WEIGHTS = {
-    "quickdraw": (10,),
-    "yolo": (10,),
-    "heart-on-your-sleeve": (15,),
-    "open-sourcerer": (15,),
-    "pull-shark": (15, 35, 80, 200),
-    "pair-extraordinaire": (25, 60, 125, 250),
-    "galaxy-brain": (30, 75, 150, 300),
-    "starstruck": (35, 100, 250, 600),
-    "public-sponsor": (50,),  # active sponsorship only (one-time expires after ~30 days)
-    "arctic-code-vault-contributor": (150,),
-    "mars-2020-contributor": (250,),
+    "quickdraw": (50,),
+    "yolo": (50,),
+    "heart-on-your-sleeve": (100,),
+    "open-sourcerer": (100,),
+    "pull-shark": (200, 400, 800, 1600),
+    "pair-extraordinaire": (200, 400, 800, 1600),
+    "galaxy-brain": (200, 500, 1000, 2000),
+    "starstruck": (200, 600, 1600, 4000),
+    "public-sponsor": (200,),  # active sponsorship only (one-time expires after ~30 days)
+    "arctic-code-vault-contributor": (1000,),
+    "mars-2020-contributor": (2500,),
 }
-BADGE_UNKNOWN_STEP = 15  # forward-compatible +0.15x per tier for newly added GitHub achievements
+BADGE_UNKNOWN_STEP = 100  # forward-compatible +1.00x per tier for newly added GitHub achievements
 ACTIVITY_XP = tuple((lo + hi) // 2 for lo, hi in ACTIVITY_ROLL)
 ROLLS = 1000  # dice rolled per input per check; units past that pay the average
 # A bug grows into a feature, then legacy code, then something cosmology has opinions about. Stages sit close
