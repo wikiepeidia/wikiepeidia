@@ -90,6 +90,7 @@ def preview(raw):
     now = time.time()
     decay_pct = pet.current_decay(state, now)
     lines = pet._clean_lines(state.get("lines"))
+    badges = pet._clean_badges(state.get("badges"))
     if decay_pct == pet.DECAY_MAX:
         notes.append("The pet has been idle for 10 days (×0.0 decay): the next visit gives 0 XP and reopens it at ×0.1.")
     elif decay_pct > 0:
@@ -99,7 +100,7 @@ def preview(raw):
     if rank:
         state.pop("cooldowns", None)  # show what a feed does even if this visitor just fed it
         is_owner = bool(state.get("owner")) and login.lower() == str(state["owner"]).lower()
-        board = pet.board(rank, score, counts, state["xp"], decay_pct, lines, owner_visit=is_owner)
+        board = pet.board(rank, score, counts, state["xp"], decay_pct, lines, owner_visit=is_owner, badges=badges)
         if is_owner:
             notes.append("Owner visits pay the raw roll only (no multipliers), since the owner's GitHub activity already grows the pet.")
         pet.apply(state, login, "feed", now, (rank, score, counts, "full"), crit=False)
@@ -110,17 +111,18 @@ def preview(raw):
         known_score = pa.rank_score(*known)
         known_mult = pet.multiplier(known_score, known)
         lv = pet.level(state["xp"])
-        least = pet.board(pa.readme_rank(*known), known_score, known, state["xp"], decay_pct, lines)
+        least = pet.board(pa.readme_rank(*known), known_score, known, state["xp"], decay_pct, lines, badges=badges)
         board = {part: f"at least {least[part]}" for part in ("rank_part", "stats_part", "multiplier", "total_multiplier")}
         for action, rolls in pet.VISIT_ROLL.items():
             board[action] = "at least " + " to ".join(
-                f"+{_floor_xp(pet.gain(base, known_mult, lv, decay_pct, lines))}" for base in rolls
+                f"+{_floor_xp(pet.gain(base, known_mult, lv, decay_pct, lines, badges))}" for base in rolls
             ) + " XP"
-        code_min = pet.gain(1000 * pet.CODE_ROLL[0], known_mult, lv, decay_pct, lines)
+        code_min = pet.gain(1000 * pet.CODE_ROLL[0], known_mult, lv, decay_pct, lines, badges)
         board["code"] = f"at least +{_floor_xp(code_min)} XP / 1K lines"
         board["level_bonus"] = least["level_bonus"]
         board["decay"] = least["decay"]
         board["lines_bonus"] = least["lines_bonus"]
+        board["badges_bonus"] = least["badges_bonus"]
         board["counts"] = [None if count is None else f"{count:,}" for count in counts]
     result = board | {"login": login, "card": card, "pet": pet.render(state, now, payout_decay=decay_pct), "notes": notes}
     result["ladders"] = ladders(json.dumps(result))

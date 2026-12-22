@@ -19,13 +19,16 @@ SCHEMA = [
          xp text NOT NULL,
          treat text NOT NULL DEFAULT '',
          rank text,
-         visited_at timestamptz NOT NULL)""",
+         visited_at timestamptz NOT NULL,
+         crit integer NOT NULL DEFAULT 1)""",
+    """ALTER TABLE pet_visits ADD COLUMN IF NOT EXISTS crit integer NOT NULL DEFAULT 1""",
     """CREATE INDEX IF NOT EXISTS pet_visits_visited_at_idx
          ON pet_visits (visited_at DESC, issue_number DESC)""",
 ]
-UPSERT_VISITS = """INSERT INTO pet_visits (issue_number, login, action, xp, treat, rank, visited_at)
+UPSERT_VISITS = """INSERT INTO pet_visits (issue_number, login, action, xp, treat, rank, visited_at, crit)
   SELECT (v->>'issue')::integer, v->>'login', v->>'action', v->>'xp',
-         COALESCE(v->>'treat', ''), NULLIF(v->>'rank', ''), (v->>'visited_at')::timestamptz
+         COALESCE(v->>'treat', ''), NULLIF(v->>'rank', ''), (v->>'visited_at')::timestamptz,
+         GREATEST(1, COALESCE(NULLIF(v->>'crit', '')::integer, 1))
   FROM jsonb_array_elements($1::jsonb) v
   WHERE v->>'issue' IS NOT NULL AND v->>'login' IS NOT NULL
   ON CONFLICT (issue_number) DO NOTHING"""
@@ -75,6 +78,12 @@ def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False):
         treat = row[4] or ""
         if exclude_snacks and action == "code" and treat and treat != "🍝":
             continue
+        crit = 1
+        if len(row) >= 8 and row[7] is not None:
+            try:
+                crit = max(1, int(row[7]))
+            except (TypeError, ValueError):
+                crit = 1
         out.append({
             "issue": issue,
             "login": row[1],
@@ -83,6 +92,7 @@ def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False):
             "treat": treat,
             "rank": row[5] or None,
             "when": _parse_ts(row[6]),
+            "crit": crit,
         })
     return out
 
@@ -92,7 +102,7 @@ def load_recent_visits(limit=1000):
     cap = max(1, int(limit))
     results = wakatime_archive.query([
         *((sql, []) for sql in SCHEMA),
-        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at
+        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit
             FROM pet_visits
             WHERE xp ~ '^(0|[1-9][0-9]*)$'
             ORDER BY visited_at DESC, issue_number DESC
@@ -108,7 +118,7 @@ def load_top_visits(limit=1000):
     cap = max(1, int(limit))
     results = wakatime_archive.query([
         *((sql, []) for sql in SCHEMA),
-        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at
+        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit
             FROM pet_visits
             WHERE xp ~ '^[1-9][0-9]*$'
               AND NOT (action = 'code' AND treat <> '' AND treat <> '🍝')

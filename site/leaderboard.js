@@ -8,7 +8,33 @@ const PAGE_SIZE = 50;
 const RANK_ORDER = ["S", "A+", "A", "A-", "B+", "B", "B-", "C+", "C"];
 const VALID_RANKS = new Set(RANK_ORDER);
 const SVG_NS = "http://www.w3.org/2000/svg";
-const ACTION_LABELS = { feed: "Fed", play: "Played", code: "Code" };
+// Feeding your code (`pet: code`) is classified as Fed alongside `pet: feed` (its 🍝 treat still marks it as code).
+const ACTION_LABELS = { feed: "Fed", play: "Played", code: "Fed" };
+const CRIT_META = [
+  [240905, "ultra", "🌌", "Secret Ultra Lucky"],
+  [1000,   "mythic", "🌈", "Mythic Jackpot"],
+  [50,     "mega", "💥", "Mega Crit"],
+  [5,      "lucky", "⚡", "Lucky Crit"],
+];
+
+function critInfo(mult) {
+  const value = Number(mult);
+  if (!Number.isFinite(value) || value < 5) return null;
+  for (const [minMult, tier, icon, label] of CRIT_META) {
+    if (value >= minMult) return { tier, icon, label, mult: Math.floor(value) };
+  }
+  return null;
+}
+
+function makeCritBadge(crit) {
+  const info = critInfo(crit);
+  if (!info) return null;
+  const tag = document.createElement("span");
+  tag.className = `lb-crit-tag lb-crit-${info.tier}`;
+  tag.title = tr(info.label);
+  tag.textContent = `${info.icon} ${tr(`×${info.mult.toLocaleString("en-US")}`)}`;
+  return tag;
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -64,6 +90,7 @@ function compareBigDesc(a, b) {
 function normalizeVisit(item, idx) {
   const action = typeof item.action === "string" && item.action in ACTION_LABELS ? item.action : "feed";
   const when = typeof item.when === "number" && Number.isFinite(item.when) ? item.when : 0;
+  const crit = Number.isInteger(item.crit) && item.crit > 1 ? item.crit : 1;
   return {
     place: idx + 1,
     login: item.login.trim(),
@@ -73,6 +100,7 @@ function normalizeVisit(item, idx) {
     xp: parseBig(item.xp),
     xp_text: String(item.xp_text ?? item.xp ?? "0"),
     treat: typeof item.treat === "string" ? item.treat : "",
+    crit,
   };
 }
 
@@ -188,7 +216,8 @@ function renderSpotlight() {
   featured.forEach((row, idx) => {
     const place = idx + 1;
     const card = document.createElement("article");
-    card.className = `lb-pod lb-pod-${place}`;
+    const cInfo = critInfo(row.crit);
+    card.className = `lb-pod lb-pod-${place}${cInfo ? ` lb-pod-crit lb-crit-${cInfo.tier}` : ""}`;
     if (activeLogin && row.login.toLowerCase() === activeLogin) card.classList.add("lb-you");
 
     const top = document.createElement("div");
@@ -239,9 +268,11 @@ function renderSpotlight() {
     who.append(avatarWrap, link);
 
     const xp = document.createElement("p");
-    xp.className = "lb-pod-xp";
+    xp.className = cInfo ? `lb-pod-xp lb-crit-${cInfo.tier}` : "lb-pod-xp";
     const prefix = row.treat ? `${row.treat} ` : "";
-    xp.textContent = `${prefix}${tr(`+${row.xp_text} XP`)}`;
+    xp.append(document.createTextNode(`${prefix}${tr(`+${row.xp_text} XP`)}`));
+    const critBadge = makeCritBadge(row.crit);
+    if (critBadge) xp.append(document.createTextNode(" "), critBadge);
 
     const meta = document.createElement("p");
     meta.className = "lb-pod-meta small";
@@ -373,9 +404,12 @@ function renderTable() {
       const rankTd = makeRankCell(row.rank);
 
       const xpTd = document.createElement("td");
-      xpTd.className = "lb-xp";
+      const rowCrit = critInfo(row.crit);
+      xpTd.className = rowCrit ? `lb-xp lb-crit-${rowCrit.tier}` : "lb-xp";
       const prefix = row.treat ? `${row.treat} ` : "";
-      xpTd.textContent = `${prefix}${tr(`+${row.xp_text} XP`)}`;
+      xpTd.append(document.createTextNode(`${prefix}${tr(`+${row.xp_text} XP`)}`));
+      const rowCritBadge = makeCritBadge(row.crit);
+      if (rowCritBadge) xpTd.append(document.createTextNode(" "), rowCritBadge);
 
       const actionTd = document.createElement("td");
       actionTd.className = "lb-action";

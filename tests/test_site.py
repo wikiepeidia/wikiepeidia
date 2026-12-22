@@ -131,7 +131,7 @@ class TestPreview(unittest.TestCase):
                 result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
                 self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts",
                                                         "rank_part", "stats_part", "level_bonus", "multiplier", "total_multiplier",
-                                                        "decay", "lines_bonus", "feed", "play", "code"})  # no rank, no tier
+                                                        "decay", "lines_bonus", "badges_bonus", "feed", "play", "code"})  # no rank, no tier
                 real = self.preview()
                 for part in ("rank_part", "stats_part", "multiplier", "total_multiplier"):  # an estimate that's never too high
                     estimate = re.fullmatch(r"at least ×([\d.,]+)", result[part])[1]
@@ -154,10 +154,10 @@ class TestPreview(unittest.TestCase):
     @patch("preview.time.time", return_value=PET_NOW)
     def test_partial_preview_lower_bounds_never_round_upward(self, _clock):
         today_day = pet.utc_day(PET_NOW)
-        # Level 4,141 with 6.79M pet code lines, neutral decay, and zero known counts:
-        # exact minimum code roll is ~1,157,520 XP, which must display as 1.1 Million, never rounded up to 1.2 Million.
+        # Level 5,300 with 6.79M pet code lines, neutral decay, and zero known counts:
+        # exact minimum code roll is ~1,166,230 XP, which must display as 1.1 Million, never rounded up to 1.2 Million.
         high_pet = json.loads(json.dumps(pet.NEW_PET)) | {
-            "xp": 10 * 4141 * 4141,
+            "xp": 10 * 5300 * 5300,
             "decay": 0,
             "active_day": today_day,
             "lines": [4_648_361, 2_138_018],
@@ -1316,6 +1316,14 @@ class TestPage(unittest.TestCase):
             lines_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                  "last_fed": now, "decay": -2, "active_day": pet.utc_day(now), "lines": lines}
             cards.append(pet.render(lines_state, now))
+        for badge_map in ({"yolo": 1},
+                          {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1},
+                          {"pair-extraordinaire": 4, "pull-shark": 4, "starstruck": 4, "galaxy-brain": 4,
+                           "public-sponsor": 1, "arctic-code-vault-contributor": 1, "mars-2020-contributor": 1, "yolo": 1}):
+            badge_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
+                                                                 "last_fed": now, "decay": -2, "active_day": pet.utc_day(now),
+                                                                 "lines": [6_520_490, 2_179_800], "badges": badge_map}
+            cards.append(pet.render(badge_state, now))
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
                   "@octocat: Rank unknown · README rank", "@octocat's README rank card: rank unknown", "The README pet right now",
@@ -1355,6 +1363,14 @@ class TestPage(unittest.TestCase):
                   tight.push(["Code lines strip overlap or misalignment", lstatus.textContent]);
                 }
               }
+              const bstatus = root.querySelector(".badges-status");
+              if (bstatus) {
+                const label = bstatus.previousElementSibling.getBoundingClientRect();
+                const value = bstatus.getBoundingClientRect();
+                if (label.right + 8 > value.left) {
+                  tight.push(["Badges strip overlap", bstatus.textContent]);
+                }
+              }
               for (const text of root.querySelectorAll("text[textLength]")) {
                 const room = Number(text.getAttribute("textLength"));
                 text.removeAttribute("textLength");
@@ -1378,7 +1394,7 @@ class TestPage(unittest.TestCase):
                 self.assertEqual([entry for entry in tight if not own.search(entry[0])], [])
 
     def test_pet_shows_its_icon(self):
-        self.github.xp = 10 * 450 ** 2
+        self.github.xp = 10 * 3_142_023 ** 2
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
         svg = self.page.evaluate("fetch(document.querySelector('#pet').src).then((response) => response.text())")
@@ -1674,7 +1690,10 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#decay")).to_have_text("×0.7")
         expect(self.page.locator("#notes")).to_contain_text("activity decay")
 
-        self.github.pet_extra = {"decay": -10, "active_day": today_day - 1, "lines": [6_520_490, 2_179_800]}
+        self.github.pet_extra = {
+            "decay": -10, "active_day": today_day - 1, "lines": [6_520_490, 2_179_800],
+            "badges": {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1},
+        }
         boost_ctx = self.new_context("en-US")
         boost_ctx.clock.set_fixed_time(PET_NOW)
         boost_page = self.open("?user=octocat", boost_ctx)
@@ -1682,12 +1701,17 @@ class TestPage(unittest.TestCase):
         expect(boost_page.locator("#decay-label")).to_have_text("Pet boost")
         expect(boost_page.locator("#decay")).to_have_text("×1.22")
         expect(boost_page.locator("#lines-bonus")).to_have_text("×26.66")
+        expect(boost_page.locator("#badges-bonus")).to_have_text("×2.15")
         status = boost_page.locator("#pet").evaluate("""async image => {
             const svg = await (await fetch(image.src)).text();
             const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
-            return [doc.querySelector(".decay-status").textContent, doc.querySelector(".lines-status").textContent];
+            return [
+                doc.querySelector(".decay-status").textContent,
+                doc.querySelector(".lines-status").textContent,
+                doc.querySelector(".badges-status").textContent,
+            ];
         }""")
-        self.assertEqual(status, ["×1.22 · 1w Streak", "×26.66 · Code bonus"])
+        self.assertEqual(status, ["×1.22 · 1w Streak", "×26.66 · Code bonus", "×2.15 · 4 badges"])
         expect(boost_page.locator("#notes")).to_contain_text("streak boost")
 
         self.github.pet_extra = {"decay": 0, "active_day": today_day - 11, "lines": [6_520_490, 2_179_800]}
@@ -1857,10 +1881,32 @@ class TestPage(unittest.TestCase):
         self.github.leaderboard = snack_only
         snack_page = self.open("leaderboard/", context=self.new_context("en-US"))
         expect(snack_page.locator("#lb-body tr")).to_have_count(1)
+        expect(snack_page.locator("#lb-body tr").first).to_contain_text("Fed")  # code feeding is classified as Fed!
         expect(snack_page.locator("#lb-stat-top")).to_have_text("–")
         snack_page.locator("#lb-tab-top").click()
         expect(snack_page.locator("#lb-podium")).to_be_hidden()
         expect(snack_page.locator("#lb-body tr.empty")).to_have_count(1)
+
+        # Top 3 Hall of Fame spotlight and table rows apply crit colors (lucky/mega/mythic/ultra ×240,905) and classify code as Fed
+        crit_visits = [
+            {"login": "ultra-winner", "action": "code", "when": t0 + 500, "rank": "S", "xp": 9_999_999_999, "treat": "🍝", "crit": 240905},
+            {"login": "mythic-winner", "action": "feed", "when": t0 + 400, "rank": "A+", "xp": 5_000_000, "treat": "🍕", "crit": 1000},
+            {"login": "lucky-winner", "action": "play", "when": t0 + 300, "rank": "B+", "xp": 50_000, "treat": "🎾", "crit": 5},
+            {"login": "mega-winner", "action": "feed", "when": t0 + 200, "rank": "B", "xp": 25_000, "treat": "🍪", "crit": 50},
+        ]
+        self.github.leaderboard = pet.dump_leaderboard(pet.load_leaderboard(), t0 + 600, top_visits=crit_visits, recent_visits=crit_visits)
+        crit_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
+        expect(crit_page.locator("#lb-podium .lb-pod-1")).to_have_class(re.compile(r"lb-pod-crit.*lb-crit-ultra"))
+        expect(crit_page.locator("#lb-podium .lb-pod-1 .lb-crit-tag.lb-crit-ultra")).to_have_text("🌌 ×240,905")
+        expect(crit_page.locator("#lb-podium .lb-pod-2")).to_have_class(re.compile(r"lb-pod-crit.*lb-crit-mythic"))
+        expect(crit_page.locator("#lb-podium .lb-pod-2 .lb-crit-tag.lb-crit-mythic")).to_have_text("🌈 ×1,000")
+        expect(crit_page.locator("#lb-podium .lb-pod-3")).to_have_class(re.compile(r"lb-pod-crit.*lb-crit-lucky"))
+        expect(crit_page.locator("#lb-podium .lb-pod-3 .lb-crit-tag.lb-crit-lucky")).to_have_text("⚡ ×5")
+        expect(crit_page.locator("#lb-body tr").nth(0)).to_contain_text("Fed")  # code classified as Fed
+        expect(crit_page.locator("#lb-body tr").nth(0).locator("td.lb-xp.lb-crit-ultra")).to_be_visible()
+        expect(crit_page.locator("#lb-body tr").nth(3).locator(".lb-crit-tag.lb-crit-mega")).to_have_text("💥 ×50")
+        vi_crit = self.open("leaderboard/?view=top", context=self.new_context("vi-VN"))
+        expect(vi_crit.locator("#lb-podium .lb-pod-1 .lb-crit-tag.lb-crit-ultra")).to_have_text("🌌 ×240.905")
 
         # Error state when pet-leaderboard.json is unavailable
         self.github.leaderboard = None
@@ -1877,7 +1923,7 @@ class TestPage(unittest.TestCase):
         expect(legacy_lb.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
         legacy_home = self.open("", context=legacy_ctx)
         expect(legacy_home.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
-        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + snack_page.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
+        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + snack_page.errors + crit_page.errors + vi_crit.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
 
     def test_mobile_ui_stress_across_widths_locales_and_routes(self):
         self.github.published = "all"

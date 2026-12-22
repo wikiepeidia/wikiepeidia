@@ -655,5 +655,228 @@ class TestPetEatsCodeStress(unittest.TestCase):
         self.assertNotIn("--comment", reply)
 
 
+class TestAnserAndIdlerStress(unittest.TestCase):
+    """Issue #58 mega stress tests: ANSER 1,000+ simultaneous events and 30-day ephemeral badge churn."""
+
+    DAY = 86400
+
+    def test_stress_anser_1000_simultaneous_events_never_chokes_drops_or_double_pays(self):
+        # Simulates an intense ANSER sprint: 1,000+ commits across private org repos & branches,
+        # 1,050 completed Actions runs across 11 pages (including pet.yml!), releases, deployments,
+        # discussions, comments, gists, GitHub badges, and 120 simultaneous visitor issues in ONE sweep.
+        random.seed(240905)
+        now = 20_500 * self.DAY
+        since_iso = "2026-12-21T06:00:00Z"
+        until_iso = "2026-12-21T12:00:00Z"
+        # 1) 1,050 green Actions runs across 11 pages on ANSER-Logistics/anser-core + wikiepeidia/wikiepeidia (incl. pet.yml)
+        anser_pages = {}
+        run_id = 1
+        for page in range(1, 12):
+            size = 100 if page < 11 else 50
+            anser_pages[f"repos/ANSER-Logistics/anser-core/actions/runs?status=completed&per_page=100&page={page}"] = {
+                "workflow_runs": [
+                    {
+                        "id": run_id + i,
+                        "path": ".github/workflows/deploy-anser.yml",
+                        "conclusion": "success",
+                        "updated_at": "2026-12-21T10:30:00Z",
+                    }
+                    for i in range(size)
+                ]
+            }
+            run_id += size
+        anser_pages["repos/wikiepeidia/wikiepeidia/actions/runs?status=completed&per_page=100&page=1"] = {
+            "workflow_runs": [
+                {"id": 90001, "path": ".github/workflows/pet.yml", "conclusion": "success", "updated_at": "2026-12-21T09:00:00Z"},
+                {"id": 90002, "path": ".github/workflows/metrics.yml", "conclusion": "success", "updated_at": "2026-12-21T11:00:00Z"},
+                {"id": 90003, "path": ".github/workflows/ci.yml", "conclusion": "failure", "updated_at": "2026-12-21T11:10:00Z"},
+            ]
+        }
+        cp = {}
+        counted_runs = pet.fetch_action_runs(
+            "wikiepeidia", since_iso, until_iso,
+            repos=["ANSER-Logistics/anser-core"],
+            api=lambda path: anser_pages.get(path, {"workflow_runs": []}),
+            checkpoints=cp,
+        )
+        self.assertEqual(counted_runs, 1052)  # 1,050 ANSER runs + pet.yml + metrics.yml (failure excluded!)
+        self.assertEqual(cp, {})
+
+        # 2) GraphQL lines + extras scanner across 1,020 commits in private ANSER org repo + profile repo
+        commits_1020 = [
+            {"oid": f"anser-oid-{i:04d}", "additions": 25, "deletions": 10, "parents": {"totalCount": 1}}
+            for i in range(1020)
+        ]
+
+        def fake_gql(query, *variables):
+            args = dict(v.split("=", 1) for v in variables)
+            if "organizations(" in query:
+                return {
+                    "viewer": {
+                        "organizations": {
+                            "pageInfo": {"hasNextPage": False, "endCursor": None},
+                            "nodes": [{
+                                "login": "ANSER-Logistics",
+                                "repositories": {
+                                    "pageInfo": {"hasNextPage": False, "endCursor": None},
+                                    "nodes": [{
+                                        "nameWithOwner": "ANSER-Logistics/secret-anser-dispatch",
+                                        "isPrivate": True,
+                                        "viewerPermission": "ADMIN",
+                                        "stargazerCount": 12,
+                                        "pushedAt": until_iso,
+                                        "releases": {"totalCount": 18},
+                                        "deployments": {"totalCount": 340},
+                                        "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                                 "nodes": [{"name": "main", "target": {"oid": "tip-anser"}}]},
+                                    }],
+                                },
+                            }],
+                        }
+                    }
+                }
+            if "viewer {" in query:
+                return {
+                    "viewer": {
+                        "id": "VID_WIKI",
+                        "login": "wikiepeidia",
+                        "repositoryDiscussions": {"totalCount": 14},
+                        "repositoryDiscussionComments": {"totalCount": 65},
+                        "issueComments": {"totalCount": 410},
+                        "gists": {"totalCount": 9},
+                        "gistComments": {"totalCount": 11},
+                        "repositories": {
+                            "pageInfo": {"hasNextPage": False, "endCursor": None},
+                            "nodes": [{
+                                "nameWithOwner": "wikiepeidia/wikiepeidia",
+                                "isPrivate": False,
+                                "viewerPermission": "ADMIN",
+                                "stargazerCount": 25,
+                                "pushedAt": until_iso,
+                                "releases": {"totalCount": 5},
+                                "deployments": {"totalCount": 120},
+                                "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                         "nodes": [{"name": "main", "target": {"oid": "tip-wiki"}}]},
+                            }],
+                        },
+                    }
+                }
+            # Branch history: 11 pages x 100 commits for ANSER secret repo, 1 empty page for profile repo
+            if args.get("oid") == "tip-anser":
+                idx = int(args.get("after", "0"))
+                chunk = commits_1020[idx:idx + 100]
+                nxt = idx + 100
+                return {"repository": {"object": {"history": {
+                    "pageInfo": {"hasNextPage": nxt < len(commits_1020), "endCursor": str(nxt) if nxt < len(commits_1020) else None},
+                    "nodes": chunk,
+                }}}}
+            return {"repository": {"object": {"history": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}}
+
+        discovered_repos = []
+        lines_pair, lines_cache = pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql, repo_out=discovered_repos)
+        self.assertEqual(lines_pair, [1020 * 25, 1020 * 10])
+        self.assertEqual(len(lines_cache["oids"]), 1020)
+        self.assertEqual(lines_cache["extras"], {
+            "releases": 23, "deployments": 460, "discussions": 14,
+            "discussion_comments": 65, "issue_comments": 410, "gists": 9, "gist_comments": 11,
+        })
+        self.assertNotIn("secret-anser-dispatch", json.dumps(lines_cache))  # private repo name NEVER stored!
+
+        # 3) 120 simultaneous visitor issues (feed/play/code/owner/typo/junk/cooldown/closed) + extras + actions + badges in ONE pet.main()
+        issues = []
+        for n in range(1, 121):
+            if n == 1:
+                issues.append({"number": n, "title": "pet: feed", "author": {"login": "wikiepeidia"}, "createdAt": until_iso})
+            elif n % 15 == 0:
+                issues.append({"number": n, "title": "pet: dance", "author": {"login": f"troll{n}"}, "createdAt": until_iso})
+            elif n % 3 == 0:
+                issues.append({"number": n, "title": "pet: code", "author": {"login": f"coder{n}"}, "createdAt": until_iso})
+            elif n % 2 == 0:
+                issues.append({"number": n, "title": "pet: play", "author": {"login": f"player{n}"}, "createdAt": until_iso})
+            else:
+                issues.append({"number": n, "title": "pet: feed", "author": {"login": f"feeder{n}"}, "createdAt": until_iso})
+
+        owner_badges = {"pair-extraordinaire": 3, "pull-shark": 2, "public-sponsor": 1, "yolo": 1}
+        owner_counts = [3500, 120, 45, 90, 30, 10]
+        fake_stats = lambda login, full=True: ("B+", 42.0, owner_counts, "full") if login == "wikiepeidia" else ("A", 12.0, [500, 20, 10, 10, 50, 15], "full")  # noqa: E731
+        with tempfile.TemporaryDirectory() as tmp:
+            first_raw, replies1, svg1 = run_main(
+                tmp, issues, stats=fake_stats, since=lambda *a: 15, now=now,
+                lines=lambda owner, prev: (lines_pair, lines_cache),
+                code=lambda login: 400,
+                actions=lambda owner, s, u: counted_runs,
+                badges=lambda owner: owner_badges,
+            )
+            ET.fromstring(svg1)
+            st1 = json.loads(first_raw)
+            lb1 = json.loads((Path(tmp) / "images" / "pet-leaderboard.json").read_text(encoding="utf8"))
+            self.assertEqual(len(replies1), 120)
+            paid_expected = 120 - sum(1 for n in range(1, 121) if n % 15 == 0)
+            self.assertEqual(st1["feeds"] + st1["plays"], paid_expected)
+            self.assertEqual(len(st1["archive_queue"]), paid_expected)
+            self.assertEqual(len(lb1["recent_visits"]), paid_expected)
+            self.assertNotIn("secret-anser-dispatch", first_raw + svg1 + json.dumps(lb1))
+
+            # Repeat sweep with the same already-answered open issues + same cache + 0 new actions -> ZERO double pay!
+            def git_show_both(cmd, **kwargs):
+                target = cmd[2] if len(cmd) > 2 else ""
+                if target.endswith("pet.json"):
+                    return subprocess.CompletedProcess(cmd, 0, first_raw.encode(), b"")
+                if target.endswith("pet-lines-cache.json"):
+                    return subprocess.CompletedProcess(cmd, 0, json.dumps(lines_cache).encode(), b"")
+                return subprocess.CompletedProcess(cmd, 128, b"", b"")
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with patch.object(pet.subprocess, "run", git_show_both), patch("builtins.print"):
+                    pet.main(
+                        stats=fake_stats, since=lambda *a: 0, now=now + 60,
+                        lines=lambda owner, prev: (lines_pair, lines_cache),
+                        code=lambda login: 400,
+                        actions=lambda owner, s, u: 0,
+                        badges=lambda owner: owner_badges,
+                    )
+                st2 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(st2["xp"], st1["xp"])
+            self.assertEqual((st2["feeds"], st2["plays"]), (st1["feeds"], st1["plays"]))
+
+    def test_stress_ephemeral_30_day_public_sponsor_and_corrupt_badges_or_extras(self):
+        rng = random.Random(5858)
+        day0 = 20_600 * self.DAY
+        base = {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1}
+        with_sponsor = base | {"public-sponsor": 1}
+        saved = None
+        last_xp = 0
+        owner_stats = lambda login, full=True: ("B+", 45.0, [3000, 50, 20, 50, 20, 5], "full")  # noqa: E731
+        with tempfile.TemporaryDirectory() as tmp:
+            # 90-day cycle: sponsor active days 0..29 and 60..89, expired days 30..59, random HTTP 503 outages throughout!
+            for d in range(90):
+                sponsor_active = d < 30 or d >= 60
+                outage = d in (10, 29, 31, 45, 70)
+                live = None if outage else (with_sponsor if sponsor_active else base)
+                saved, _, svg = run_main(
+                    tmp, [], saved=saved, stats=owner_stats, since=lambda *a: 0,
+                    now=day0 + d * self.DAY, actions=lambda *a: 0, badges=lambda _: live,
+                )
+                st = json.loads(saved)
+                self.assertGreaterEqual(st["xp"], last_xp)
+                last_xp = st["xp"]
+                if not outage:
+                    self.assertEqual("public-sponsor" in st["badges"], sponsor_active)
+                    self.assertEqual(st["board"]["badges_bonus"], "×2.65" if sponsor_active else "×2.15")
+                ET.fromstring(svg)
+        # Corrupt badge maps and extras payloads never crash math or SVG rendering
+        for odd in (None, [], "bad", {"yolo": "x", "pull-shark": True, "": 3, "starstruck": -5, "galaxy-brain": 9999}):
+            cleaned = pet._clean_badges(odd)
+            self.assertGreaterEqual(pet.badges_bonus_num(cleaned), pet.BADGE_ONE)
+            ET.fromstring(pet.render(dict(new_pet(), xp=10**8, badges=cleaned), day0))
+        state = dict(new_pet(), xp=10_000, owner="wikiepeidia", rank="B+", score=45.0, seen=[100, 5, 2, 1, 1, 1])
+        ax, px = pet.grow_extras(state, {"releases": "bad", "gists": True, "issue_comments": float("inf")},
+                                 {"deployments": -9}, 45.0, now=day0)
+        self.assertEqual((ax, px), (0, 0))
+
+
 if __name__ == "__main__":
     unittest.main()

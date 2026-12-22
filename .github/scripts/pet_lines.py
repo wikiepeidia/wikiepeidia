@@ -4,10 +4,13 @@ import concurrent.futures
 import hashlib
 import math
 import os
+import re
 import sys
 import time
 from contextvars import ContextVar
 from functools import wraps
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 
 class _Proxy:
@@ -55,9 +58,12 @@ LINES_BUDGET = 90  # seconds of GraphQL all-repo/all-branch code-line scanning p
 LINES_STOP_AFTER = 20  # consecutive known commits before stopping incremental branch history walk
 ACTIONS_BUDGET = 25  # seconds of REST GitHub Actions workflow-run scanning per run
 ACTIONS_REPO_LIMIT = 15  # cap active repos queried for green workflow runs per sweep
-ACTIONS_MAX_PAGES = 3  # up to 300 completed runs per repo per sweep
+ACTIONS_MAX_PAGES = 12  # up to 1,200 completed runs per repo per sweep (handles 1,000-event bursts cleanly)
 PUSH_PERMISSIONS = frozenset({"ADMIN", "MAINTAIN", "WRITE"})
 CACHE_VERSION = 2  # 2: merges have no lines of their own (version 1 counted the merged branch's changes again)
+EXTRA_KEYS = ("releases", "deployments", "discussions", "discussion_comments", "issue_comments", "gists", "gist_comments")
+_ACHIEVEMENT_ANCHOR = re.compile(r"achievement=([a-z0-9-]+)[^>]*>([\s\S]{0,800}?)</a>", re.IGNORECASE)
+_ACHIEVEMENT_TIER = re.compile(r"achievement-tier-label[^>]*>\s*x(\d+)\s*<", re.IGNORECASE)
 
 
 def _cache_hash(text):
@@ -67,10 +73,17 @@ def _cache_hash(text):
 
 VIEWER_REPOS_QUERY = """query($cursor:String) { viewer {
   login id
+  repositoryDiscussions { totalCount }
+  repositoryDiscussionComments { totalCount }
+  issueComments { totalCount }
+  gists { totalCount }
+  gistComments { totalCount }
   repositories(first:100, after:$cursor, affiliations:[OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) {
     pageInfo { hasNextPage endCursor }
     nodes {
       nameWithOwner viewerPermission stargazerCount pushedAt
+      releases { totalCount }
+      deployments { totalCount }
       refs(refPrefix:"refs/heads/", first:100) {
         pageInfo { hasNextPage endCursor }
         nodes { name target { ... on Commit { oid } } }
@@ -86,6 +99,8 @@ VIEWER_ORGS_QUERY = """query($cursor:String) { viewer {
       repositories(first:50) {
         nodes {
           nameWithOwner viewerPermission stargazerCount pushedAt
+          releases { totalCount }
+          deployments { totalCount }
           refs(refPrefix:"refs/heads/", first:100) {
             pageInfo { hasNextPage endCursor }
             nodes { name target { ... on Commit { oid } } }
@@ -132,6 +147,7 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
     done = True  # nothing was cut short by the time budget or a failed read
     try:
         repos_by_name = {}
+        viewer_extras = {}
         vid, after, cursors = None, None, set()
         while True:
             data = run_gql(VIEWER_REPOS_QUERY, *([f"cursor={after}"] if after else []))
@@ -141,6 +157,17 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                 print(f"::warning::Skipping all-repo code-lines scan: token viewer '{v_login}' != '{login}'.")
                 return None
             vid = viewer["id"]
+            if not viewer_extras:
+                for key, field in (
+                    ("discussions", "repositoryDiscussions"),
+                    ("discussion_comments", "repositoryDiscussionComments"),
+                    ("issue_comments", "issueComments"),
+                    ("gists", "gists"),
+                    ("gist_comments", "gistComments"),
+                ):
+                    node = viewer.get(field)
+                    if isinstance(node, dict) and node.get("totalCount") is not None:
+                        viewer_extras[key] = max(0, int(node.get("totalCount") or 0))
             conn = viewer.get("repositories") or {}
             for repo in conn.get("nodes") or ():
                 if repo and repo.get("viewerPermission") in PUSH_PERMISSIONS:
@@ -292,7 +319,17 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                     removed += c_del
             known_tips.update(completed_tips)
 
-    total_stars = sum(max(0, int(r.get("stargazerCount") or 0)) for r in repos)
+    total_stars = sum(p._clean_count(r.get("stargazerCount")) for r in repos)
+    prev_extras = cache.get("extras") if fresh and isinstance(cache.get("extras"), dict) else {}
+    scanned_extras = {
+        "releases": sum(p._clean_count((r.get("releases") or {}).get("totalCount")) for r in repos),
+        "deployments": sum(p._clean_count((r.get("deployments") or {}).get("totalCount")) for r in repos),
+        **viewer_extras,
+    }
+    extras = {
+        key: max(p._clean_count(prev_extras.get(key)), p._clean_count(scanned_extras.get(key)))
+        for key in EXTRA_KEYS
+    }
     updated = {
         "version": CACHE_VERSION,
         "done": done,
@@ -300,21 +337,52 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
         "added": added,
         "removed": removed,
         "stars": total_stars,
+        "extras": extras,
         "tips": known_tips,
         "oids": sorted(seen_hashes),
     }
     return [added, removed], updated
 
 
-def _is_pet_workflow(path):
-    """Exclude pet.yml itself (including @ref-suffixed paths) so the pet never farms its own workflow runs."""
-    clean = str(path or "").partition("@")[0].strip().lower()
-    return clean == "pet.yml" or clean.endswith("/pet.yml")
+def fetch_badges(login, *, opener=None):
+    """Fetch public GitHub profile achievements ({slug: tier}) from github.com/<login>?tab=achievements.
+    Returns dict on a valid HTTP 200 achievements page (including {} when none are shown or an ephemeral badge
+    such as Public Sponsor has expired), or None on network/HTTP errors so cached badges are preserved."""
+    if not isinstance(login, str) or not re.fullmatch(r"[A-Za-z0-9-]+", login.strip()):
+        return None
+    clean_login = login.strip()
+    url = f"https://github.com/{clean_login}?tab=achievements"
+    req = Request(url, headers={"User-Agent": "wikiepeidia-readme-pet", "Accept": "text/html"})
+    open_fn = opener or urlopen
+    try:
+        with open_fn(req, timeout=15) as response:
+            status = getattr(response, "status", 200)
+            if status is not None and status != 200:
+                print(f"::warning::Couldn't read @{clean_login}'s GitHub badges (HTTP {status}).")
+                return None
+            html = response.read().decode("utf8", "replace")
+    except (HTTPError, URLError, TimeoutError, OSError) as error:
+        print(f"::warning::Couldn't read @{clean_login}'s GitHub badges ({type(error).__name__}).")
+        return None
+    badges = {}
+    for slug, inner in _ACHIEVEMENT_ANCHOR.findall(html):
+        key = slug.strip().lower()
+        if not key:
+            continue
+        tier_match = _ACHIEVEMENT_TIER.search(inner)
+        tier = min(100, max(1, int(tier_match.group(1)))) if tier_match else 1
+        badges[key] = max(badges.get(key, 0), tier)
+    if not badges:
+        lower = html.lower()
+        if "tab=achievements" not in lower and "achievements" not in lower:
+            print(f"::warning::Unexpected response while reading @{clean_login}'s GitHub badges; keeping cached badges.")
+            return None
+    return badges
 
 
 def fetch_action_runs(login, since_iso, until_iso, *, repos=None, api=None, clock=time.monotonic,
                       budget=ACTIONS_BUDGET, by_day=None, checkpoints=None):
-    """Count successful GitHub Actions workflow runs (excluding pet.yml) completed strictly inside
+    """Count successful GitHub Actions workflow runs (including pet.yml itself) completed strictly inside
     each repository's (repo_since, until_iso] window across the owner's profile repo and recently active repos.
     When `checkpoints` (an opaque hashed-key -> ISO dict) is provided, only repositories whose scan completes
     fully pay out and advance their checkpoint; failed or budget-cut repos pay nothing and retry on the next sweep.
@@ -392,8 +460,6 @@ def fetch_action_runs(login, since_iso, until_iso, *, repos=None, api=None, cloc
                 if not isinstance(run, dict):
                     continue
                 if run.get("conclusion") != "success":
-                    continue
-                if _is_pet_workflow(run.get("path")):
                     continue
                 completed_ts = p.stamp_time(run.get("updated_at") or run.get("created_at"))
                 if repo_start < completed_ts <= end:

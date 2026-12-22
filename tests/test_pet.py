@@ -76,7 +76,15 @@ class TestPet(unittest.TestCase):
         self.assertEqual(pet.stage(24)[1], "Rubber Duck")
         self.assertEqual(pet.stage(29)[1], "Monolith")
         self.assertEqual(pet.stage(59)[1], "Slow Query")
-        self.assertEqual(pet.stage(472)[1], "Claude Code")
+        self.assertEqual(pet.stage(472)[1], "One-Trick Platinum")
+        self.assertEqual(pet.stage(812_018)[1], "chuchoagaran")
+        self.assertEqual(pet.stage(1_682_017)[1], "howtokillothers")
+        self.assertEqual(pet.stage(2_962_021)[1], "GitHub Copilot")
+        self.assertEqual(pet.stage(3_042_025)[1], "OpenCode")
+        self.assertEqual(pet.stage(3_142_023)[1], "Claude Code")
+        self.assertEqual(pet.stage(6_122_023)[1], "Gemini")
+        self.assertEqual(pet.stage(26_112_016)[1], "wikiepeidia")
+        self.assertEqual(pet.stage(30_112_022)[1], "ChatGPT Codex")
         self.assertEqual(pet.stage(10**303)[1], "The Infinite Loop")
         self.assertEqual(pet.stage(10**9999)[1], "Heat Death of the Universe")
 
@@ -294,7 +302,7 @@ class TestRankXP(unittest.TestCase):
         self.assertEqual(asked, [("wikiepeidia", first["checked"])])
         self.assertEqual(second["xp"] - first["xp"], int(7 * 3 * pet.stats_multiplier(owner)))
 
-    def run_owner(self, saved, stats, since=None, *, now=None, issues=()):
+    def run_owner(self, saved, stats, since=None, *, now=None, issues=(), badges=None):
         cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as tmp:
             os.chdir(tmp)
@@ -303,7 +311,7 @@ class TestRankXP(unittest.TestCase):
                     run.return_value.returncode = 0 if saved else 1
                     run.return_value.stdout = json.dumps(saved or {}).encode()
                     Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
-                    pet.main(stats=stats, since=since, now=now)
+                    pet.main(stats=stats, since=since, now=now, badges=(lambda _: {}) if badges is None else badges)
                 return json.loads(Path("images/pet.json").read_text(encoding="utf8"))
             finally:
                 os.chdir(cwd)
@@ -669,7 +677,9 @@ class TestRankXP(unittest.TestCase):
         # Exact up to 10^12, then readable names; what's left is always there (Codex: 10^12 still has 1,479,840)
         self.assertEqual(text(10**12, 86, 440), "1,479,840 XP to level 316,228")
         self.assertEqual(text(10**12, pet.TILES_Y + 37, tile(0)), "1 Trillion")
-        self.assertEqual(text(10**18, 86, 440), "6,218,062,890 XP to the next level")
+        # Levels stay unabbreviated up to 1 Billion so exact birthdate milestones print verbatim
+        self.assertEqual(text(10**18, 86, 440), "6,218,062,890 XP to level 316,227,767")
+        self.assertEqual(text(10**20, 86, 440), "52,596,309,210 XP to the next level")
         self.assertTrue(text(10 * (10**3003) ** 2, 86, 440).endswith("XP to the next level"))
         for xp in (10**30, 10**700, 10 * (10**3003) ** 2 - 1):
             self.assertRegex(text(xp, 86, 440), r"^\S.* XP to ")
@@ -900,7 +910,7 @@ class TestRankXP(unittest.TestCase):
     def test_real_accounts_spread_across_the_realistic_stages(self):
         found = {login: pet.stage(self.owner_level(c))[1] for login, c in self.TOP_ACCOUNTS.items()}
         expect = {"chuchoagaran": "Copy-Paste Parrot", "wikiepeidia": "GitHub Rank B+", "ruanyf": "Open Source Shark",
-                  "karpathy": "Linux Mint", "torvalds": "Rogue AGI", "yyx990803": "Dyson Sphere Datacenter",
+                  "karpathy": "Linux Mint", "torvalds": "Termux", "yyx990803": "Dyson Sphere Datacenter",
                   "antfu": "AI Chatbot", "sindresorhus": "Omniscient Linter",
                   "kentcdodds": "AI Chatbot"}
         self.assertEqual(found, expect)
@@ -935,7 +945,7 @@ class TestRankXP(unittest.TestCase):
 
     def test_missing_icon_falls_back_to_the_emoji(self):
         with patch.dict(pet.ICONS, {"Claude Code": "deleted.svg", "Git": "devicon:gone"}):
-            for lv, emoji in ((450, "👾"), (150, "🌿")):
+            for lv, emoji in ((3_142_023, "👾"), (150, "🌿")):
                 svg = pet.render(dict(new_pet(), xp=10 * lv * lv), 0)
                 self.assertNotIn("<image", svg)
                 self.assertIn(f">{emoji}</text>", svg)
@@ -960,7 +970,7 @@ class TestRankXP(unittest.TestCase):
         reachable = [lv for lv, _, _ in pet.STAGES if lv <= 10**21]
         for low, high in zip(reachable[1:], reachable[2:]):
             self.assertLessEqual(high / low, 1000, (low, high))
-        self.assertEqual((len(reachable), len(pet.STAGES)), (85, 92))
+        self.assertEqual((len(reachable), len(pet.STAGES)), (88, 95))
 
     def test_stages_are_ordered_and_distinct(self):
         levels = [lv for lv, _, _ in pet.STAGES]
@@ -1142,9 +1152,9 @@ class TestLevelBonus(unittest.TestCase):
 
     def test_bonus_hits_the_numbers_asked_for(self):
         # Evolution Mastery (×1.05^stage_index) compounds smoothly on top of the quadratic level curve
-        for lv, text in ((0, "×1.000"), (1, "×1.051"), (429, "×6.809"), (430, "×6.814"), (1_000, "×16.300"),
-                         (4_141, "×61.92"), (9_999, "×153.45"), (10**6, "×26,247.73"), (10**6 + 1, "×26,247.76"),
-                         (10**9, "×3,557,461,512"), (10**9 + 1, "×3,557,461,519"), (10**12, "×4.3 Quadrillion")):
+        for lv, text in ((0, "×1.000"), (1, "×1.051"), (429, "×6.485"), (430, "×6.489"), (1_000, "×12.772"),
+                         (4_141, "×48.518"), (9_999, "×120.23"), (10**6, "×21,594.07"), (10**6 + 1, "×21,594.10"),
+                         (10**9, "×4,118,206,383"), (10**9 + 1, "×4,118,206,391"), (10**12, "×5 Quadrillion")):
             with self.subTest(lv=lv):
                 self.assertEqual(pet.bonus_text(lv), text)
         self.assertEqual(pet.level_bonus(0), pet.BONUS_ONE)
@@ -1174,16 +1184,16 @@ class TestLevelBonus(unittest.TestCase):
         for lv in (10**11, du, du + 1, 10**100, 10**3000):
             with self.subTest(lv=lv):
                 self.assertGreaterEqual(pet.level_bonus(lv + 1) - pet.level_bonus(lv), pet.BONUS_ONE // 1000)
-        self.assertEqual(pet.bonus_text(du), "×100.5 Tresvigintillion")
+        self.assertEqual(pet.bonus_text(du), "×116.3 Tresvigintillion")
 
     def test_visits_pay_the_bonus_of_the_level_before_the_visit(self):
-        state = dict(new_pet(), xp=1_846_901)  # level 429 (OpenCode, stage 32)
+        state = dict(new_pet(), xp=1_846_901)  # level 429 (One-Trick Platinum)
         reply = pet.apply(state, "alice", "feed", 0)  # rolls the average, 10, with no stats (×1)
         expected_gain = 10 * pet.level_bonus(429) // pet.BONUS_ONE
-        self.assertEqual(state["xp"], 1_846_901 + expected_gain)  # +68
+        self.assertEqual(state["xp"], 1_846_901 + expected_gain)  # +64
         self.assertIn(f"+{expected_gain} XP", reply)
-        self.assertIn("| 🐾 Pet level 429 bonus | ×6.809 |", reply)
-        # A rank-S visitor at level 1 billion: the roll × their multiplier × ~3.56 Billion
+        self.assertIn("| 🐾 Pet level 429 bonus | ×6.485 |", reply)
+        # A rank-S visitor at level 1 billion: the roll × their multiplier × ~4.12 Billion
         state = dict(new_pet(), xp=10 * 10**18)
         pet.apply(state, "legend", "play", 0, stats("S", 1))
         self.assertEqual(state["xp"] - 10 * 10**18, int(5 * pet.multiplier(1)) * pet.level_bonus(10**9) // pet.BONUS_ONE)
@@ -1193,13 +1203,13 @@ class TestLevelBonus(unittest.TestCase):
         low, high = new_pet(), dict(new_pet(), xp=10 * 10**12)  # level 0 and level a million
         a, b = pet.grow(low, counts, 100), pet.grow(high, counts, 100)
         self.assertEqual(b, a * pet.level_bonus(10**6) // pet.BONUS_ONE)
-        self.assertEqual(pet.bonus_text(10**6), "×26,247.73")
+        self.assertEqual(pet.bonus_text(10**6), "×21,594.07")
 
     def test_card_shows_the_level_bonus_tile(self):
         svg = pet.render(dict(new_pet(), xp=1_846_901), 0)
         x = pet.TILES_X + 10 + 4 * (pet.TILE_W + pet.TILE_GAP)
         self.assertIn(f'<text class="key" x="{x}" y="{pet.TILES_Y + 17}">Level bonus<', svg)
-        self.assertIn(f'<text class="value" x="{x}" y="{pet.TILES_Y + 37}">×6.809<', svg)
+        self.assertIn(f'<text class="value" x="{x}" y="{pet.TILES_Y + 37}">×6.485<', svg)
 
     def test_stress_the_bonus_never_breaks_growth(self):
         # Hundreds of visits and checks from level 0 upward: XP only rises, every gain is at least
@@ -2593,6 +2603,8 @@ class TestLuckyCritsAndActionPassives(unittest.TestCase):
 
     def test_roll_crit_tiers_thresholds_and_distribution(self):
         with patch.object(pet, "roll_crit", REAL_ROLL_CRIT):
+            with patch.object(pet.random, "random", return_value=0.00005):
+                self.assertEqual(pet.roll_crit(), ("🌌 Secret Ultra Lucky!", 240905))
             with patch.object(pet.random, "random", return_value=0.0005):
                 self.assertEqual(pet.roll_crit(), ("🌈 Mythic Jackpot!", 1000))
             with patch.object(pet.random, "random", return_value=0.005):
@@ -2601,16 +2613,17 @@ class TestLuckyCritsAndActionPassives(unittest.TestCase):
                 self.assertEqual(pet.roll_crit(), ("⚡ Lucky Crit!", 5))
             with patch.object(pet.random, "random", return_value=0.5):
                 self.assertEqual(pet.roll_crit(), (None, 1))
-            # Empirical distribution check across 10,000 rolls
+            # Empirical distribution check across 50,000 rolls (covers 0.01% secret tier too!)
             rng = random.Random(2026)
             with patch.object(pet.random, "random", rng.random):
-                counts = {1: 0, 5: 0, 50: 0, 1000: 0}
-                for _ in range(10_000):
+                counts = {1: 0, 5: 0, 50: 0, 1000: 0, 240905: 0}
+                for _ in range(50_000):
                     _, mult = pet.roll_crit()
                     counts[mult] += 1
-            self.assertGreater(counts[5], 800)
-            self.assertGreater(counts[50], 50)
-            self.assertGreaterEqual(counts[1000], 3)
+            self.assertGreater(counts[5], 4000)
+            self.assertGreater(counts[50], 350)
+            self.assertGreaterEqual(counts[1000], 25)
+            self.assertGreaterEqual(counts[240905], 1)
 
     def test_visitor_crit_multiplies_xp_while_owner_and_dormant_never_crit(self):
         day0 = 20_000 * self.DAY
@@ -2640,15 +2653,16 @@ class TestLuckyCritsAndActionPassives(unittest.TestCase):
         self.assertEqual(s_dorm["xp"], 10_000)
         self.assertNotIn("Mythic Jackpot", r_dorm)
 
-    def test_fetch_action_runs_filters_pet_yml_failures_window_and_deduplicates(self):
+    def test_fetch_action_runs_counts_pet_yml_filters_failures_window_and_deduplicates(self):
         since = "2026-12-21T06:00:00Z"
         until = "2026-12-21T12:00:00Z"
-        # Page 1 has 100 entries including an older completion (05:55); page 2 has a long-running job that finished at 11:00!
+        # Page 1 has 100 entries including pet.yml (now counted!) and an older completion (05:55);
+        # page 2 has a long-running job that finished at 11:00!
         page1 = [
             {"id": 1, "path": ".github/workflows/ai-quote.yml", "conclusion": "success", "updated_at": "2026-12-21T11:30:00Z"},
             {"id": 2, "path": ".github/workflows/metrics.yml", "conclusion": "success", "updated_at": "2026-12-21T10:00:00Z"},
-            {"id": 3, "path": ".github/workflows/pet.yml", "conclusion": "success", "updated_at": "2026-12-21T09:30:00Z"},  # self excluded!
-            {"id": 30, "path": ".github/workflows/pet.yml@main", "conclusion": "success", "updated_at": "2026-12-21T09:35:00Z"},  # @ref self excluded!
+            {"id": 3, "path": ".github/workflows/pet.yml", "conclusion": "success", "updated_at": "2026-12-21T09:30:00Z"},  # self included!
+            {"id": 30, "path": ".github/workflows/pet.yml@main", "conclusion": "success", "updated_at": "2026-12-21T09:35:00Z"},  # @ref self included!
             {"id": 4, "path": ".github/workflows/snake.yml", "conclusion": "failure", "updated_at": "2026-12-21T09:00:00Z"},  # failed excluded!
             {"id": 5, "path": ".github/workflows/pages.yml", "conclusion": "success", "updated_at": "2026-12-21T06:00:00Z"},  # <= since excluded!
             {"id": 6, "path": "dynamic/github-code-scanning/codeql", "conclusion": "success", "updated_at": "2026-12-21T12:00:00Z"},  # == until included!
@@ -2676,9 +2690,9 @@ class TestLuckyCritsAndActionPassives(unittest.TestCase):
             api=lambda path: responses[path],
             by_day=days,
         )
-        # Counts #1 (ai-quote), #2 (metrics), #6 (codeql), #7 (page-2 slow-build), #20 (other-repo ci) = 5 runs
-        self.assertEqual(count, 5)
-        self.assertEqual(sum(days.values()), 5)
+        # Counts #1 (ai-quote), #2 (metrics), #3 (pet.yml), #30 (pet.yml@main), #6 (codeql), #7 (page-2 slow-build), #20 (other-repo ci) = 7 runs
+        self.assertEqual(count, 7)
+        self.assertEqual(sum(days.values()), 7)
         # Without per-repo checkpoints, ANY failed repo (primary OR secondary) returns None so a shared window never skips runs
         self.assertIsNone(pet.fetch_action_runs("wikiepeidia", since, until, repos=[], api=lambda path: (_ for _ in ()).throw(RuntimeError("down"))))
         self.assertIsNone(pet.fetch_action_runs(
@@ -2695,7 +2709,7 @@ class TestLuckyCritsAndActionPassives(unittest.TestCase):
             api=lambda path: (_ for _ in ()).throw(RuntimeError("502")) if "other-repo" in path else responses[path],
             checkpoints=checkpoints,
         )
-        self.assertEqual(c1, 4)  # only primary's 4 runs paid
+        self.assertEqual(c1, 6)  # only primary's 6 runs paid (including pet.yml)
         self.assertNotIn("other-repo", json.dumps(checkpoints))  # opaque hashed keys only!
         later = "2026-12-21T18:00:00Z"
         c2 = pet.fetch_action_runs(
@@ -2807,6 +2821,185 @@ class TestLuckyCritsAndActionPassives(unittest.TestCase):
         self.assertNotIn("actions_runs", st_ok)
         self.assertEqual(st_ok["actions_checked"], time.strftime(pet.STAMP, time.gmtime(later)))
         self.assertEqual(st_ok["decay"], -4)  # passive Actions runs never fake an active streak day!
+
+
+class TestIdlerFullMode58(unittest.TestCase):
+    """Issue #58: full GitHub activity XP, badges boost, secret ×240,905 crit, crit colors, and birthdate stages."""
+
+    DAY = 86400
+
+    def run_owner(self, saved, stats, since=None, *, now=None, issues=(), badges=None):
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with patch.object(pet.subprocess, "run") as run:
+                    run.return_value.returncode = 0 if saved else 1
+                    run.return_value.stdout = json.dumps(saved or {}).encode()
+                    Path("pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+                    pet.main(stats=stats, since=since, now=now, badges=(lambda _: {}) if badges is None else badges)
+                return json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+
+    def test_birthdate_ai_and_roblox_stages_render_exact_levels_and_icons(self):
+        milestones = [
+            (812_018, "812,018", "chuchoagaran", "png"),
+            (1_682_017, "1,682,017", "howtokillothers", "png"),
+            (2_962_021, "2,962,021", "GitHub Copilot", "svg+xml"),
+            (3_042_025, "3,042,025", "OpenCode", "svg+xml"),
+            (3_142_023, "3,142,023", "Claude Code", "svg+xml"),
+            (6_122_023, "6,122,023", "Gemini", "svg+xml"),
+            (26_112_016, "26,112,016", "wikiepeidia", "png"),
+            (30_112_022, "30,112,022", "ChatGPT Codex", "svg+xml"),
+        ]
+        for lv, label, name, kind in milestones:
+            with self.subTest(name=name):
+                self.assertEqual(pet.stage(lv)[1], name)
+                svg = pet.render(dict(new_pet(), xp=10 * lv * lv), 0)
+                ET.fromstring(svg)
+                self.assertIn(f"{name} · level {label}", svg)
+                self.assertIn(f"href=\"data:image/{kind};base64,", svg)
+
+    def test_secret_ultra_lucky_crit_and_card_crit_colors_and_archive_roundtrip(self):
+        import pet_archive
+        day0 = 20_000 * self.DAY
+        who = stats("B+", 45.0, (3000, 50, 20, 50, 20, 5))
+        state = dict(new_pet(), xp=10_000, owner="wikiepeidia")
+        tiers = [
+            ("lucky_dev", "⚡ Lucky Crit!", 5, "lucky"),
+            ("mega_dev", "💥 Mega Crit!", 50, "mega"),
+            ("mythic_dev", "🌈 Mythic Jackpot!", 1000, "mythic"),
+            ("ultra_dev", "🌌 Secret Ultra Lucky!", 240905, "ultra"),
+        ]
+        for i, (login, label, mult, style) in enumerate(tiers):
+            self.assertEqual(pet.crit_style(mult), style)
+            with patch.object(pet, "roll_crit", return_value=(label, mult)):
+                reply = pet.apply(state, login, "feed", day0 + i * 60, who)
+            self.assertIn(label, reply)
+            self.assertIn(f"×{mult:,}", reply)
+            self.assertEqual(state["recent"][0][6], mult)
+        svg = pet.render(state, day0 + 600)
+        ET.fromstring(svg)
+        for style in ("lucky", "mega", "mythic", "ultra"):
+            self.assertIn(f"crit-{style}", svg)
+            self.assertIn(f"tile-{style}", svg)
+        # Normal non-crit visits omit the 7th element and stay plain diff-add
+        pet.apply(state, "plain_dev", "feed", day0 + 900, who)
+        self.assertEqual(len(state["recent"][0]), 6)
+        self.assertEqual(pet.crit_style(1), "")
+        # Neon pet_archive carries the `crit` column cleanly through schema, upsert, and loaders
+        schema_sql = "\n".join(pet_archive.SCHEMA)
+        self.assertIn("crit integer NOT NULL DEFAULT 1", schema_sql)
+        self.assertIn("ADD COLUMN IF NOT EXISTS crit", schema_sql)
+        rows = [(42, "ultra_dev", "feed", "99999999", "🍕", "B+", "2026-12-22T00:00:00Z", 240905)]
+        parsed = pet_archive._rows_to_visits(rows)
+        self.assertEqual(parsed[0]["crit"], 240905)
+        self.assertEqual(parsed[0]["login"], "ultra_dev")
+
+    def test_github_badges_fetch_boost_card_and_30_day_public_sponsor_expiry(self):
+        class FakeResp:
+            def __init__(self, body, status=200):
+                self.body, self.status = body.encode("utf8"), status
+            def read(self):
+                return self.body
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        html_with_sponsor = """<html><body>
+          <a href="/wikiepeidia?achievement=pair-extraordinaire&amp;tab=achievements"><span class="achievement-tier-label">x2</span></a>
+          <a href="/wikiepeidia?achievement=pull-shark&amp;tab=achievements"><span class="achievement-tier-label">x2</span></a>
+          <a href="/wikiepeidia?achievement=quickdraw&amp;tab=achievements"></a>
+          <a href="/wikiepeidia?achievement=yolo&amp;tab=achievements"></a>
+          <a href="/wikiepeidia?achievement=public-sponsor&amp;tab=achievements"></a>
+          <a href="/wikiepeidia?achievement=pair-extraordinaire&amp;tab=achievements"><span class="achievement-tier-label">x2</span></a>
+        </body></html>"""
+        html_expired = html_with_sponsor.replace("public-sponsor", "gone-placeholder").replace('?achievement=gone-placeholder&amp;tab=achievements', '')
+        got = pet.fetch_badges("wikiepeidia", opener=lambda req, timeout=15: FakeResp(html_with_sponsor))
+        self.assertEqual(got, {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1, "public-sponsor": 1})
+        # Exact integer bonus: 1.00 + 2*0.25 + 2*0.20 + 0.15 + 0.10 + 0.50 = ×2.65
+        self.assertEqual(pet.badges_bonus_num(got), 265)
+        self.assertEqual(pet.badges_bonus_text(got), "×2.65")
+        # Permanent-only (after 30-day Public Sponsor expires): ×2.15
+        expired = pet.fetch_badges("wikiepeidia", opener=lambda req, timeout=15: FakeResp(html_expired))
+        self.assertEqual(expired, {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1})
+        self.assertEqual(pet.badges_bonus_text(expired), "×2.15")
+        # Outage (HTTP 503), network error, unexpected HTML, or malformed login returns None (preserve cached!)
+        self.assertIsNone(pet.fetch_badges("wikiepeidia", opener=lambda req, timeout=15: FakeResp("down", 503)))
+        self.assertIsNone(pet.fetch_badges("wikiepeidia", opener=lambda req, timeout=15: (_ for _ in ()).throw(TimeoutError())))
+        self.assertIsNone(pet.fetch_badges("wikiepeidia", opener=lambda req, timeout=15: FakeResp("<html>rate limit</html>")))
+        self.assertIsNone(pet.fetch_badges("bad/login?x=1"))
+        # Valid HTTP 200 achievements page with zero badges returns {}
+        self.assertEqual(pet.fetch_badges("newbie", opener=lambda req, timeout=15: FakeResp("<html>?tab=achievements none</html>")), {})
+
+        # Lifecycle in pet.main(): Day 0 earns sponsor (×2.65), Day 15 outage preserves ×2.65,
+        # Day 31 sponsor expires cleanly -> ×2.15 without losing any XP!
+        day0 = 20_000 * self.DAY
+        owner_stats = lambda login, full=True: ("B+", 45.0, [3000, 50, 20, 50, 20, 5], "full")  # noqa: E731
+        st0 = self.run_owner(None, owner_stats, lambda *a: 0, now=day0, badges=lambda _: got)
+        self.assertEqual(st0["badges"], got)
+        self.assertEqual(st0["board"]["badges_bonus"], "×2.65")
+        st_outage = self.run_owner(st0, owner_stats, lambda *a: 0, now=day0 + 15 * self.DAY, badges=lambda _: None)
+        self.assertEqual(st_outage["badges"], got)  # outage preserved cached badges!
+        st_exp = self.run_owner(st_outage, owner_stats, lambda *a: 0, now=day0 + 31 * self.DAY, badges=lambda _: expired)
+        self.assertEqual(st_exp["badges"], expired)
+        self.assertEqual(st_exp["board"]["badges_bonus"], "×2.15")
+        self.assertEqual(st_exp["xp"], st0["xp"])
+        svg = pet.render(st_exp, day0 + 31 * self.DAY)
+        ET.fromstring(svg)
+        self.assertIn("GitHub badges", svg)
+        self.assertIn("×2.15 · 4 badges", svg)
+
+    def test_extra_github_activities_releases_deployments_discussions_comments_gists(self):
+        day0 = 20_000 * self.DAY
+        # 1) Passive deployments pay when active, pay 0 when dormant, and NEVER advance active_day/decay
+        dormant = dict(new_pet(), xp=10_000, owner="wikiepeidia", rank="B+", score=45.0,
+                       seen=[100, 5, 2, 1, 1, 1], decay=0, active_day=day0 // self.DAY - 11)
+        ax, px = pet.grow_extras(dormant, {}, {"deployments": 50}, 45.0, now=day0)
+        self.assertEqual((ax, px), (0, 0))
+        self.assertEqual(pet.current_decay(dormant, day0), pet.DECAY_MAX)
+        active = dict(new_pet(), xp=10_000, owner="wikiepeidia", rank="B+", score=45.0,
+                      seen=[100, 5, 2, 1, 1, 1], decay=0, active_day=day0 // self.DAY)
+        ax, px = pet.grow_extras(active, {"releases": 2, "discussions": 1, "issue_comments": 5, "gists": 1},
+                                 {"deployments": 4}, 45.0, now=day0 + self.DAY)
+        self.assertGreater(ax, 0)
+        self.assertGreater(px, 0)
+        self.assertEqual(active["decay"], -1)  # active release/comment advanced streak by 1 day
+
+        # 2) Pre-#58 cache migration pays historical extras cleanly if active, NEVER wakes a dormant pet!
+        old_cache = {"version": 2, "done": True, "owner": "wikiepeidia", "added": 100, "removed": 20, "stars": 1, "tips": {}, "oids": []}
+        new_cache = dict(old_cache, extras={"releases": 3, "deployments": 10, "discussions": 2,
+                                            "discussion_comments": 4, "issue_comments": 20, "gists": 1, "gist_comments": 2})
+        owner_stats = lambda login, full=True: ("B+", 45.0, [100, 5, 2, 1, 1, 1], "full")  # noqa: E731
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                def fake_git(cmd, **kw):
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
+                        return pet.subprocess.CompletedProcess(cmd, 0, json.dumps(dormant).encode(), b"")
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet-lines-cache.json"):
+                        return pet.subprocess.CompletedProcess(cmd, 0, json.dumps(old_cache).encode(), b"")
+                    return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+                with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
+                    pet.main(stats=owner_stats, since=lambda *a: 0, now=day0,
+                             lines=lambda owner, prev: ([100, 20], new_cache), actions=lambda *a: 0, badges=lambda _: {})
+                    migrated = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(migrated["xp"], 10_000)  # dormant pet stayed dormant; historical extras did not fake today's activity!
+        self.assertEqual(pet.current_decay(migrated, day0), pet.DECAY_MAX)
+
+    def test_code_feeding_is_classified_as_fed_and_updates_last_fed(self):
+        state = new_pet()
+        reply = pet.apply(state, "alice", "code", 123456, stats("B+", 45.0), 500)
+        self.assertEqual((state["feeds"], state["plays"]), (1, 0))
+        self.assertEqual(state["last_fed"], 123456)
+        self.assertEqual(state["recent"][0][1], "code")
+        self.assertEqual(state["recent"][0][5], "🍝")
+        self.assertIn("🍝 You fed the pet 500 lines of code", reply)
 
 
 if __name__ == "__main__":
