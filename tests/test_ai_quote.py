@@ -52,10 +52,13 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         self.assertIn("wikiepeidia", aq.SYSTEM_PROMPT)
         self.assertIn("Code is optional", aq.SYSTEM_PROMPT)
         self.assertIn("GPT OSS 120B", aq.SYSTEM_PROMPT)
-        for token in ("Chinese", "French", "Arabic", "Russian", "mix of languages", "fall back to English",
-                      "localized/transliterated", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
+        for token in ("DOES NOT KNOW ENGLISH", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
+                      "mixes of languages", "last-resort fallback", "印刷()", "千问",
+                      "localize/transliterate", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
                       'Import "pytorch" could not be resolved'):
             self.assertIn(token, aq.SYSTEM_PROMPT)
+        self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 15)
+        self.assertTrue(all("English (" not in lang for lang in aq.TARGET_LANGUAGES))
         # Reasoning + multilingual + emoji/kaomoji need >= 1024 output tokens to avoid mid-JSON truncation
         for model_id, extra in aq.GROQ_MODELS:
             with self.subTest(model=model_id):
@@ -283,6 +286,9 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         self.assertEqual(captured["auth"], "Bearer gsk_test_key")
         self.assertTrue(captured["ua"].startswith("wikiepeidia-"))
         self.assertIn(captured["body"]["model"], dict(aq.GROQ_MODELS))
+        user_msg = captured["body"]["messages"][1]["content"]
+        self.assertIn("Target language:", user_msg)
+        self.assertIn("do NOT know English", user_msg)
         for key, value in dict(aq.GROQ_MODELS)[captured["body"]["model"]].items():
             self.assertEqual(captured["body"][key], value)
         self.assertEqual(captured["timeout"], 25)
@@ -488,6 +494,36 @@ class TestBylineAndRotation(unittest.TestCase):
         with patch.object(aq, "fetch_ai_quote", return_value=fallback):
             self.assertEqual(aq.choose_quote(list(small), None, random.Random(0))[2], "rotated")  # API down: reuse
             self.assertEqual(aq.choose_quote([], None, random.Random(0))[2], "fallback")  # nothing to reuse
+
+    def test_rotation_prioritizes_non_english_archived_quotes(self):
+        self.assertFalse(aq._is_non_english("I set DEBUG=1 and broke prod 💀"))
+        self.assertFalse(aq._is_non_english("Error {codeblock: 印刷()} in plain English"))
+        self.assertTrue(aq._is_non_english("Xóa nhầm nhánh main rồi 💀"))
+        self.assertTrue(aq._is_non_english("删库跑路了 {codeblock: 打印('再见')}"))
+        self.assertTrue(aq._is_non_english("J'ai cassé la prod avec {codeblock: rm -rf}"))
+        self.assertTrue(aq._is_non_english("Удалил продакшен случайно"))
+        self.assertTrue(aq._is_non_english("حذفت قاعدة البيانات بالغلط"))
+
+        archive = [(f"Plain English archived joke {n}.", f"Bot {n}") for n in range(30)] + [
+            ("Xóa nhầm prod lúc 3 giờ sáng 💀", "Thánh Xóa (千问 3.8)"),
+            ("本番環境で {codeblock: 印刷('助けて')} を実行した", "猫エンジニア (クウェン)"),
+        ]
+        picked_non_en = 0
+        for seed in range(500):
+            rng = random.Random(seed)
+            orig_random = rng.random
+            first = [True]
+            def no_api():
+                if first[0]:
+                    first[0] = False
+                    return 0.99  # always rotate
+                return orig_random()
+            rng.random = no_api
+            quote, _, src = aq.choose_quote(list(archive), None, rng)
+            self.assertEqual(src, "rotated")
+            if aq._is_non_english(quote):
+                picked_non_en += 1
+        self.assertAlmostEqual(picked_non_en / 500, aq.NON_ENGLISH_ROTATE_CHANCE, delta=0.05)
 
     def test_prompt_shows_last_24_but_repeats_are_checked_against_all(self):
         history = [f"Old joke {n} about a very specific bug." for n in range(100)]
