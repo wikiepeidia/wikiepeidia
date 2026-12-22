@@ -608,7 +608,7 @@ def render(state, now, *, payout_decay=None):
     shown = state["recent"][:p.RECENT]
     top_shown = p._seed_top(state)[:p.RECENT]
     has_top = bool(shown and top_shown)
-    recent_heading = (f"Last {len(shown)} visitor{'s' * (len(shown) > 1)}" if shown
+    recent_heading = (f"🐾 Last {len(shown)} visitor{'s' * (len(shown) > 1)}" if shown
                       else "Nobody has visited yet. Open an issue titled pet: feed")
     if has_top:
         recent_items = [part for i, entry in enumerate(shown) for part in visitor(i, entry, ranked=False)]

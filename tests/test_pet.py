@@ -572,7 +572,7 @@ class TestRankXP(unittest.TestCase):
         replies, state, svg = self.run_main(issues, lambda login, full=True: None)
         self.assertEqual(len(replies), 11)
         self.assertEqual([r[0] for r in state["recent"]], logins[::-1][:10])  # dev0 dropped off recent
-        self.assertIn("Last 10 visitors</text>", svg)  # no legend: each tile shows what that visitor gave
+        self.assertIn("🐾 Last 10 visitors</text>", svg)  # no legend: each tile shows what that visitor gave
         self.assertIn("🏆 Top 10 visits</text>", svg)
         recent_svg = re.search(r'<g class="board-page board-recent">(.*?)</g>\s*<g class="board-page board-top">', svg, re.S)[1]
         self.assertNotIn("@dev0<", recent_svg)
@@ -605,7 +605,7 @@ class TestRankXP(unittest.TestCase):
         self.assertIn("Nobody has visited yet", pet.render(new_pet(), 0))
         one = new_pet()
         pet.apply(one, "solo", "play", 0)
-        self.assertIn("Last 1 visitor</text>", pet.render(one, 0))
+        self.assertIn("🐾 Last 1 visitor</text>", pet.render(one, 0))
 
     def test_card_height_follows_the_visitor_rows(self):
         # chuchoagaran's issue #11: one visitor left a blank second row at the bottom of the card

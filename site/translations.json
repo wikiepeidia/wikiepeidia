@@ -235,6 +235,8 @@
   "No code lines counted yet": ["Chưa có dòng mã nào được tính", "Aucune ligne de code comptée", "尚未统计代码行数", "Nenhuma linha de código contada"],
   "'s GitHub activity sets the multiplier; visitors bring their own rank": [": hoạt động GitHub quyết định hệ số; khách mang theo hạng của mình", " : son activité GitHub fixe le multiplicateur ; chaque visiteur apporte son rang", " 的 GitHub 活动决定倍数；访客使用自己的等级", ": a sua atividade no GitHub define o multiplicador; cada visitante traz o seu rank"],
   "Grows when it's fed; visitors' rank and contributions multiply their XP": ["Lớn lên khi được cho ăn; hạng và đóng góp của khách nhân lượng XP", "Grandit quand on le nourrit ; le rang et les contributions multiplient les XP", "喂食就会长大；访客的等级和贡献会让经验翻倍", "Cresce quando o alimentam; o rank e as contribuições multiplicam o XP"],
+  "🐾 Last 1 visitor": ["🐾 Khách gần nhất", "🐾 Dernier visiteur", "🐾 最近 1 位访客", "🐾 Último visitante"],
+  "🐾 Last {n} visitors": ["🐾 {n} khách gần nhất", "🐾 {n} derniers visiteurs", "🐾 最近 {n} 位访客", "🐾 Últimos {n} visitantes"],
   "Last 1 visitor": ["Khách gần nhất", "Dernier visiteur", "最近 1 位访客", "Último visitante"],
   "Last {n} visitors": ["{n} khách gần nhất", "{n} derniers visiteurs", "最近 {n} 位访客", "Últimos {n} visitantes"],
   "🏆 Top 1 visit": ["🏆 Top 1 lượt ghé", "🏆 Meilleure visite", "🏆 最高 1 次互动", "🏆 Melhor visita"],

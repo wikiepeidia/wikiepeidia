@@ -176,7 +176,7 @@ class TestRealLife(unittest.TestCase):
             # A finished version 2 recount replaces the 8.78 Million counted with merges once (here only ANSER's)
             self.assertEqual((state["lines"], state["lines_version"]), (SCAN["lines"], 2))
             ET.fromstring(svg)
-            self.assertIn("Last 10 visitors</text>", svg)
+            self.assertIn("🐾 Last 10 visitors</text>", svg)
             # The next run: pet.yml closed them all, with the pet's reply on each. Nothing is paid again, and the scanner
             # asks GitHub for no history
             answered = [dict(issue, state="CLOSED", comments=[{"author": {"login": pet.BOT}}]) for issue in ISSUES]
