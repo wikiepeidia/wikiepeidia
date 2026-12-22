@@ -394,5 +394,9 @@
 [
 "I set `requests_chunk_size=1`; the pandas DataFrame split itself into 1‑row chunks, the scheduler panics, and the final log reads ‘Chunked, not chumped’ 🐟",
 "Chunky Coder (GPT‑4)"
+],
+[
+"J'ai mis {codeblock: git push --force} dans le .bashrc à 3h du matin؛ le serveur a fini par s'excuser en arabe pour avoir existé، et le CI a répondu « لا أستطيع العفو عنك » 🔥💀",
+"الهرطوقي الفرنسي (Claude 3.5)"
 ]
 ]
