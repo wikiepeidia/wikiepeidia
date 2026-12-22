@@ -63,20 +63,25 @@ CRIT_TIERS = (
 )
 CRIT_STYLES = ((240905, "ultra"), (1000, "mythic"), (50, "mega"), (5, "lucky"))
 BADGE_ONE = 100  # fixed-point 1/100ths (100 = ×1.00)
-# Rarity-weighted additive boost per GitHub achievement in 1/100ths by tier (default x1, Bronze x2, Silver x3, Gold x4).
-# Tiered badges double (or steeper) each medal: e.g. Pull Shark & Pair Extraordinaire give +2x / +4x / +8x / +16x.
+# Difficulty-calibrated additive boost per GitHub achievement in 1/100ths by tier (default x1, Bronze x2, Silver x3, Gold x4):
+# - Trivial 1-minute badges (Quickdraw, YOLO): +0.25x
+# - Pair Extraordinaire (1 / 10 / 24 / 48 co-authored PRs): +1x / +3x / +7x / +15x
+# - Galaxy Brain (2 / 8 / 16 / 32 accepted Q&A answers): +2x / +6x / +15x / +40x
+# - Pull Shark (2 / 16 / 128 / 1,024 merged PRs — 8x jump/tier): +1x / +4x / +16x / +64x
+# - Starstruck (16 / 128 / 512 / 4,096 stars on 1 repo — ultra-rare Gold): +3x / +15x / +50x / +200x
+# - Retired/paid/historic legends: Beta badges +3x, Public Sponsor +2.5x (30d), Arctic Vault +25x, Mars 2020 +100x
 BADGE_WEIGHTS = {
-    "quickdraw": (50,),
-    "yolo": (50,),
-    "heart-on-your-sleeve": (100,),
-    "open-sourcerer": (100,),
-    "pull-shark": (200, 400, 800, 1600),
-    "pair-extraordinaire": (200, 400, 800, 1600),
-    "galaxy-brain": (200, 500, 1000, 2000),
-    "starstruck": (200, 600, 1600, 4000),
-    "public-sponsor": (200,),  # active sponsorship only (one-time expires after ~30 days)
-    "arctic-code-vault-contributor": (1000,),
-    "mars-2020-contributor": (2500,),
+    "quickdraw": (25,),
+    "yolo": (25,),
+    "heart-on-your-sleeve": (300,),
+    "open-sourcerer": (300,),
+    "pair-extraordinaire": (100, 300, 700, 1500),
+    "galaxy-brain": (200, 600, 1500, 4000),
+    "pull-shark": (100, 400, 1600, 6400),
+    "starstruck": (300, 1500, 5000, 20000),
+    "public-sponsor": (250,),  # active sponsorship only (one-time expires after ~30 days)
+    "arctic-code-vault-contributor": (2500,),
+    "mars-2020-contributor": (10000,),
 }
 BADGE_UNKNOWN_STEP = 100  # forward-compatible +1.00x per tier for newly added GitHub achievements
 ACTIVITY_XP = tuple((lo + hi) // 2 for lo, hi in ACTIVITY_ROLL)
@@ -1337,15 +1342,24 @@ except ImportError:  # browser preview (Pyodide) doesn't ship CI-only Neon archi
     pet_archive = None
 
 
+def hydrate_state(loaded):
+    """Merge a saved pet.json dict onto NEW_PET, seeding streak=1 for legacy boosted saves (negative decay with
+    a valid active_day and no saved `streak` key) so uninterrupted daily activity earns consecutive Pet Streak credit."""
+    state = json.loads(json.dumps(NEW_PET))
+    if isinstance(loaded, dict):
+        state.update(loaded)
+        if "streak" not in loaded and _clean_decay(state.get("decay")) < 0 and _clean_day(state.get("active_day")) is not None:
+            state["streak"] = 1
+    return state
+
+
 def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=None, code=None, actions=None, badges=None):
     now, started = int(time.time()) if now is None else int(now), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
-    state = json.loads(json.dumps(NEW_PET))
-    if blob.returncode == 0:
-        loaded_state = json.loads(blob.stdout)
-        state.update(loaded_state)
-        if "top" not in loaded_state:
-            state["top"] = _seed_top(loaded_state)
+    loaded_state = json.loads(blob.stdout) if blob.returncode == 0 else None
+    state = hydrate_state(loaded_state)
+    if isinstance(loaded_state, dict) and "top" not in loaded_state:
+        state["top"] = _seed_top(loaded_state)
     state["top"] = _seed_top(state)
     state["lines"] = _clean_lines(state.get("lines"))
     if "badges" in state:

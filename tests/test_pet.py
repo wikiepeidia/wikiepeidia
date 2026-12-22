@@ -1381,6 +1381,17 @@ class TestPetDecay(unittest.TestCase):
         self.assertEqual(pet.current_decay(st_c, start + 92 * self.DAY), 10)   # 77 idle days -> ×0.0 Dormant!
         self.assertEqual(pet.decay_text(10), "×0.0")
 
+        # Devin Review regression: legacy boosted pet.json without a 'streak' key seeds streak=1 on hydrate,
+        # so next-day activity earns +5 (2d Pet Streak) while a missed day still resets streak to 0 and gives +2.
+        legacy = {"xp": 10_000, "decay": -4, "active_day": start // self.DAY}
+        next_day = pet.hydrate_state(legacy)
+        self.assertEqual(next_day["streak"], 1)
+        pet.record_activity(next_day, start + self.DAY)
+        self.assertEqual((next_day["decay"], next_day["streak"]), (-9, 2))  # ×2.36 2d Pet Streak!
+        missed_day = pet.hydrate_state(legacy)
+        pet.record_activity(missed_day, start + 2 * self.DAY)
+        self.assertEqual((missed_day["decay"], missed_day["streak"]), (-5, 1))  # 1 idle day -> -3, then +2 Boost -> -5!
+
     def test_boost_milestone_colours_replies_and_wcag_contrast(self):
         day0 = 20_000 * self.DAY
         who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
@@ -2974,19 +2985,20 @@ class TestIdlerFullMode58(unittest.TestCase):
         html_expired = html_with_sponsor.replace("public-sponsor", "gone-placeholder").replace('?achievement=gone-placeholder&amp;tab=achievements', '')
         got = pet.fetch_badges("wikiepeidia", opener=lambda req, timeout=15: FakeResp(html_with_sponsor))
         self.assertEqual(got, {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1, "public-sponsor": 1})
-        # Exact integer bonus: 1.00 + 4.00 (pair x2) + 4.00 (pull-shark x2) + 0.50 (quickdraw) + 0.50 (yolo) + 2.00 (sponsor) = ×12.00
-        self.assertEqual(pet.badges_bonus_num(got), 1200)
-        self.assertEqual(pet.badges_bonus_text(got), "×12.00")
-        # Permanent-only (after 30-day Public Sponsor expires): ×10.00
+        # Exact integer bonus: 1.00 + 3.00 (pair x2) + 4.00 (pull-shark x2) + 0.25 (quickdraw) + 0.25 (yolo) + 2.50 (sponsor) = ×11.00
+        self.assertEqual(pet.badges_bonus_num(got), 1100)
+        self.assertEqual(pet.badges_bonus_text(got), "×11.00")
+        # Permanent-only (after 30-day Public Sponsor expires): ×8.50
         expired = pet.fetch_badges("wikiepeidia", opener=lambda req, timeout=15: FakeResp(html_expired))
         self.assertEqual(expired, {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1})
-        self.assertEqual(pet.badges_bonus_text(expired), "×10.00")
-        # Tiered doubling (+2x / +4x / +8x / +16x) and medal image fallback (-bronze-/-silver-/-gold-)
-        self.assertEqual(pet.badges_bonus_text({"pull-shark": 1}), "×3.00")
+        self.assertEqual(pet.badges_bonus_text(expired), "×8.50")
+        # Difficulty-calibrated tier jumps (Pull Shark 2/16/128/1024 -> +1/+4/+16/+64x, Starstruck Gold 4096 stars -> +200x, Mars -> +100x)
+        self.assertEqual(pet.badges_bonus_text({"pull-shark": 1}), "×2.00")
         self.assertEqual(pet.badges_bonus_text({"pull-shark": 2}), "×5.00")
-        self.assertEqual(pet.badges_bonus_text({"pull-shark": 3}), "×9.00")
-        self.assertEqual(pet.badges_bonus_text({"pull-shark": 4}), "×17.00")
-        self.assertEqual(pet.badges_bonus_text({"starstruck": 4}), "×41.00")
+        self.assertEqual(pet.badges_bonus_text({"pull-shark": 3}), "×17.00")
+        self.assertEqual(pet.badges_bonus_text({"pull-shark": 4}), "×65.00")
+        self.assertEqual(pet.badges_bonus_text({"starstruck": 4}), "×201.00")
+        self.assertEqual(pet.badges_bonus_text({"mars-2020-contributor": 1}), "×101.00")
         html_medals = """<html><body>
           <a href="/pro?achievement=pull-shark&amp;tab=achievements"><img src="/assets/pull-shark-silver-a1b2c3d4.png"/></a>
           <a href="/pro?achievement=starstruck&amp;tab=achievements"><img src="/assets/starstruck-gold-a35e077693cc.png"/></a>
@@ -3001,23 +3013,23 @@ class TestIdlerFullMode58(unittest.TestCase):
         # Valid HTTP 200 achievements page with zero badges returns {}
         self.assertEqual(pet.fetch_badges("newbie", opener=lambda req, timeout=15: FakeResp("<html>?tab=achievements none</html>")), {})
 
-        # Lifecycle in pet.main(): Day 0 earns sponsor (×12.00), Day 15 outage preserves ×12.00,
-        # Day 31 sponsor expires cleanly -> ×10.00 without losing any XP!
+        # Lifecycle in pet.main(): Day 0 earns sponsor (×11.00), Day 15 outage preserves ×11.00,
+        # Day 31 sponsor expires cleanly -> ×8.50 without losing any XP!
         day0 = 20_000 * self.DAY
         owner_stats = lambda login, full=True: ("B+", 45.0, [3000, 50, 20, 50, 20, 5], "full")  # noqa: E731
         st0 = self.run_owner(None, owner_stats, lambda *a: 0, now=day0, badges=lambda _: got)
         self.assertEqual(st0["badges"], got)
-        self.assertEqual(st0["board"]["badges_bonus"], "×12.00")
+        self.assertEqual(st0["board"]["badges_bonus"], "×11.00")
         st_outage = self.run_owner(st0, owner_stats, lambda *a: 0, now=day0 + 15 * self.DAY, badges=lambda _: None)
         self.assertEqual(st_outage["badges"], got)  # outage preserved cached badges!
         st_exp = self.run_owner(st_outage, owner_stats, lambda *a: 0, now=day0 + 31 * self.DAY, badges=lambda _: expired)
         self.assertEqual(st_exp["badges"], expired)
-        self.assertEqual(st_exp["board"]["badges_bonus"], "×10.00")
+        self.assertEqual(st_exp["board"]["badges_bonus"], "×8.50")
         self.assertEqual(st_exp["xp"], st0["xp"])
         svg = pet.render(st_exp, day0 + 31 * self.DAY)
         ET.fromstring(svg)
         # GitHub badges boost folds directly into the XP multiplier tile (no separate card strip)
-        expected_mult = pet.times(pet.multiplier(st_exp["score"], st_exp["seen"]) * 1000 / 100)
+        expected_mult = pet.times(pet.multiplier(st_exp["score"], st_exp["seen"]) * 850 / 100)
         self.assertIn(f">{expected_mult}<", svg)
         self.assertNotIn("GitHub badges", svg)
         self.assertNotIn("badges-strip", svg)

@@ -1695,7 +1695,7 @@ class TestPage(unittest.TestCase):
         expect(boost_page.locator("#decay-label")).to_have_text("🔥 Pet streak")
         expect(boost_page.locator("#decay")).to_have_text("×1.95")
         expect(boost_page.locator("#lines-bonus")).to_have_text("×26.66")
-        expect(boost_page.locator("#badges-bonus")).to_have_text("×10.00")
+        expect(boost_page.locator("#badges-bonus")).to_have_text("×8.50")
         status = boost_page.locator("#pet").evaluate("""async image => {
             const svg = await (await fetch(image.src)).text();
             const doc = new DOMParser().parseFromString(svg, "image/svg+xml");

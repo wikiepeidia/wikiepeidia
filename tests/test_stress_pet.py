@@ -936,7 +936,7 @@ class TestAnserAndIdlerStress(unittest.TestCase):
                 last_xp = st["xp"]
                 if not outage:
                     self.assertEqual("public-sponsor" in st["badges"], sponsor_active)
-                    self.assertEqual(st["board"]["badges_bonus"], "×12.00" if sponsor_active else "×10.00")
+                    self.assertEqual(st["board"]["badges_bonus"], "×11.00" if sponsor_active else "×8.50")
                 ET.fromstring(svg)
         # Corrupt badge maps and extras payloads never crash math or SVG rendering
         for odd in (None, [], "bad", {"yolo": "x", "pull-shark": True, "": 3, "starstruck": -5, "galaxy-brain": 9999}):
