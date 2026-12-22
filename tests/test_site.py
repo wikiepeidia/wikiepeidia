@@ -131,7 +131,7 @@ class TestPreview(unittest.TestCase):
                 result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
                 self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts",
                                                         "rank_part", "stats_part", "level_bonus", "multiplier", "total_multiplier",
-                                                        "decay", "lines_bonus", "feed", "play", "code"})  # no rank, no tier
+                                                        "decay", "streak", "lines_bonus", "badges_bonus", "feed", "play", "code"})  # no rank, no tier
                 real = self.preview()
                 for part in ("rank_part", "stats_part", "multiplier", "total_multiplier"):  # an estimate that's never too high
                     estimate = re.fullmatch(r"at least ×([\d.,]+)", result[part])[1]
@@ -154,10 +154,10 @@ class TestPreview(unittest.TestCase):
     @patch("preview.time.time", return_value=PET_NOW)
     def test_partial_preview_lower_bounds_never_round_upward(self, _clock):
         today_day = pet.utc_day(PET_NOW)
-        # Level 4,141 with 6.79M pet code lines, neutral decay, and zero known counts:
-        # exact minimum code roll is ~1,157,520 XP, which must display as 1.1 Million, never rounded up to 1.2 Million.
+        # Level 3,450 with 6.79M pet code lines, neutral decay, and zero known counts:
+        # exact minimum code roll is ~1,158,914 XP, which must display as 1.1 Million, never rounded up to 1.2 Million.
         high_pet = json.loads(json.dumps(pet.NEW_PET)) | {
-            "xp": 10 * 4141 * 4141,
+            "xp": 10 * 3450 * 3450,
             "decay": 0,
             "active_day": today_day,
             "lines": [4_648_361, 2_138_018],
@@ -225,7 +225,7 @@ class TestPreview(unittest.TestCase):
     def test_preview_shows_pet_decay_and_reopens_dormant_pet(self, _clock):
         today_day = pet.utc_day(PET_NOW)
         healthy = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day}
-        boosted = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": -10, "active_day": today_day - 1}
+        boosted = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": -7, "streak": 2, "active_day": today_day - 1}
         decayed = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 4}
         dormant = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 11}
         res_ok = self.preview(pet=json.dumps(healthy))
@@ -233,16 +233,17 @@ class TestPreview(unittest.TestCase):
         res_dec = self.preview(pet=json.dumps(decayed))
         res_dorm = self.preview(pet=json.dumps(dormant))
         self.assertEqual(res_ok["decay"], "×1.0")
-        self.assertEqual(res_boost["decay"], "×1.22")
+        self.assertEqual(res_boost["decay"], "×1.95")
+        self.assertEqual(res_boost["streak"], 2)
         self.assertEqual(res_dec["decay"], "×0.7")
         self.assertEqual(res_dorm["decay"], "×0.0")
         self.assertEqual((res_dorm["feed"], res_dorm["play"], res_dorm["code"]),
                          ("+0 to +0 XP", "+0 to +0 XP", "Up to +0 XP / 1K lines"))
-        self.assertTrue(any("streak boost" in note for note in res_boost["notes"]))
+        self.assertTrue(any("Pet Streak" in note for note in res_boost["notes"]))
         self.assertTrue(any("activity decay" in note for note in res_dec["notes"]))
         self.assertTrue(any("idle for 10 days" in note for note in res_dorm["notes"]))
         # The card previews the resulting XP, but its activity rate must explain the quoted payout.
-        self.assertIn("×1.22 · 1w Streak", res_boost["pet"])
+        self.assertIn("×1.95 · 2d Pet Streak", res_boost["pet"])
         self.assertIn("×0.7 · 3 days to ×1.0", res_dec["pet"])
         self.assertIn("×0.0 · Dormant (feed to reopen)", res_dorm["pet"])
         # Unknown rank still shows the exact pet decay rate and code-lines bonus (not "at least")
@@ -354,8 +355,8 @@ class TestTranslations(unittest.TestCase):
             self.assertIn(name, self.table)
             for mood in pet.LOOKS[name][1]:
                 self.assertIn(mood, self.table)
-        for _, _, tag, _ in pet.BOOST_MILESTONES:
-            self.assertIn(f"×{{n1}} · {tag}", self.table)
+        for key in ("×{n1} · Boost", "×{n1} · {n2}d Pet Streak", "×{n1} · {n2}-d Pet Streak", "🔥 Pet streak"):
+            self.assertIn(key, self.table)
 
     def test_every_streak_line_is_translated(self):
         for line in STREAK_LINES:
@@ -1307,15 +1308,24 @@ class TestPage(unittest.TestCase):
             dec_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                "last_fed": now, "decay": 0, "active_day": pet.utc_day(now) - (idle_days + 1 if idle_days else 0)}
             cards.append(pet.render(dec_state, now))
-        for boost in (1, 7, 14, 30, 50, 69, 100, 200, 365, 1_000, 10_000, 10**15, 999 * 10**3004):
+        for power, streak in ((2, 1), (6, 0), (7, 2), (22, 5), (47, 10), (147, 30), (342, 69),
+                              (497, 100), (1822, 365), (4997, 1_000), (5 * 10**6, 1_000_000), (5 * 10**14, 10**14)):
             boost_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
-                                                                 "last_fed": now, "decay": -boost, "active_day": pet.utc_day(now)}
+                                                                 "last_fed": now, "decay": -power, "streak": streak, "active_day": pet.utc_day(now)}
             cards.append(pet.render(boost_state, now))
         for lines in ([0, 0], [1, 0], [900, 100], [6_520_490, 2_179_800], [500, 500], [300, 700], [100, 900],
                       [10**15, 10**15], [999 * 10**3004, 10**3004]):
             lines_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                  "last_fed": now, "decay": -2, "active_day": pet.utc_day(now), "lines": lines}
             cards.append(pet.render(lines_state, now))
+        for badge_map in ({"yolo": 1},
+                          {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1},
+                          {"pair-extraordinaire": 4, "pull-shark": 4, "starstruck": 4, "galaxy-brain": 4,
+                           "public-sponsor": 1, "arctic-code-vault-contributor": 1, "mars-2020-contributor": 1, "yolo": 1}):
+            badge_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
+                                                                 "last_fed": now, "decay": -2, "active_day": pet.utc_day(now),
+                                                                 "lines": [6_520_490, 2_179_800], "badges": badge_map}
+            cards.append(pet.render(badge_state, now))
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
                   "@octocat: Rank unknown · README rank", "@octocat's README rank card: rank unknown", "The README pet right now",
@@ -1366,7 +1376,7 @@ class TestPage(unittest.TestCase):
             return [texts.filter((text) => tr(text) === text), tight];
         }"""
         # The same in that language on purpose: "+12 commits", "999 Millillion", "Top 5.0%", "Bronze", "Bug"…
-        same = re.compile(r"\d{2}/\d{2}/\d{4}|[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?|XP))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
+        same = re.compile(r"\d{2}/\d{2}(/\d{4})?|\d{4}|[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?|XP))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
                           + "|".join(rf"{re.escape(name)}( · level .+)?" for name in pet.ICONS))
         for locale in ("vi-VN", "fr-FR", "zh-CN", "pt-PT"):
             with self.subTest(locale=locale):
@@ -1378,7 +1388,7 @@ class TestPage(unittest.TestCase):
                 self.assertEqual([entry for entry in tight if not own.search(entry[0])], [])
 
     def test_pet_shows_its_icon(self):
-        self.github.xp = 10 * 450 ** 2
+        self.github.xp = 10 * 3_142_023 ** 2
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
         svg = self.page.evaluate("fetch(document.querySelector('#pet').src).then((response) => response.text())")
@@ -1674,21 +1684,29 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#decay")).to_have_text("×0.7")
         expect(self.page.locator("#notes")).to_contain_text("activity decay")
 
-        self.github.pet_extra = {"decay": -10, "active_day": today_day - 1, "lines": [6_520_490, 2_179_800]}
+        self.github.pet_extra = {
+            "decay": -7, "streak": 2, "active_day": today_day - 1, "lines": [6_520_490, 2_179_800],
+            "badges": {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1},
+        }
         boost_ctx = self.new_context("en-US")
         boost_ctx.clock.set_fixed_time(PET_NOW)
         boost_page = self.open("?user=octocat", boost_ctx)
         expect(boost_page.locator("#result")).to_be_visible(timeout=90_000)
-        expect(boost_page.locator("#decay-label")).to_have_text("Pet boost")
-        expect(boost_page.locator("#decay")).to_have_text("×1.22")
+        expect(boost_page.locator("#decay-label")).to_have_text("🔥 Pet streak")
+        expect(boost_page.locator("#decay")).to_have_text("×1.95")
         expect(boost_page.locator("#lines-bonus")).to_have_text("×26.66")
+        expect(boost_page.locator("#badges-bonus")).to_have_text("×8.50")
         status = boost_page.locator("#pet").evaluate("""async image => {
             const svg = await (await fetch(image.src)).text();
             const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
-            return [doc.querySelector(".decay-status").textContent, doc.querySelector(".lines-status").textContent];
+            return [
+                doc.querySelector(".decay-status").textContent,
+                doc.querySelector(".lines-status").textContent,
+                doc.querySelector(".badges-status"),
+            ];
         }""")
-        self.assertEqual(status, ["×1.22 · 1w Streak", "×26.66 · Code bonus"])
-        expect(boost_page.locator("#notes")).to_contain_text("streak boost")
+        self.assertEqual(status, ["×1.95 · 2d Pet Streak", "×26.66 · Code bonus", None])
+        expect(boost_page.locator("#notes")).to_contain_text("Pet Streak")
 
         self.github.pet_extra = {"decay": 0, "active_day": today_day - 11, "lines": [6_520_490, 2_179_800]}
         context = self.new_context("vi-VN")
@@ -1708,12 +1726,12 @@ class TestPage(unittest.TestCase):
                                                         "seen": [3191, 72, 30, 65, 26, 2], "decay": -2, "lines": [6_541_174, 2_182_221]}
         published_pet = pa.localize_svg_numbers(pet.render(state, PET_NOW))
         self.assertIn("×2.801", published_pet)
-        self.assertIn("×1,04 · Boost", published_pet)
+        self.assertIn("×1,21 · Boost", published_pet)
         self.assertIn("×26,76 · Code bonus", published_pet)
         for locale, expected in (
-            ("en-US", ["×2,801", "×1.04 · Boost", "×26.76 · Code bonus", "+6,541,174 added"]),
-            ("vi-VN", ["×2.801", "×1,04 · Tăng tốc", "×26,76 · Thưởng mã", "+6.541.174 thêm"]),
-            ("zh-CN", ["×2,801", "×1.04 · 加成", "×26.76 · 代码加成", "+6,541,174 新增"]),
+            ("en-US", ["×2,801", "×1.21 · Boost", "×26.76 · Code bonus", "+6,541,174 added"]),
+            ("vi-VN", ["×2.801", "×1,21 · Tăng tốc", "×26,76 · Thưởng mã", "+6.541.174 thêm"]),
+            ("zh-CN", ["×2,801", "×1.21 · 加成", "×26.76 · 代码加成", "+6,541,174 新增"]),
         ):
             with self.subTest(locale=locale):
                 page = self.open(context=self.new_context(locale))
@@ -1857,10 +1875,38 @@ class TestPage(unittest.TestCase):
         self.github.leaderboard = snack_only
         snack_page = self.open("leaderboard/", context=self.new_context("en-US"))
         expect(snack_page.locator("#lb-body tr")).to_have_count(1)
+        expect(snack_page.locator("#lb-body tr").first).to_contain_text("Fed")  # code feeding is classified as Fed!
         expect(snack_page.locator("#lb-stat-top")).to_have_text("–")
         snack_page.locator("#lb-tab-top").click()
         expect(snack_page.locator("#lb-podium")).to_be_hidden()
         expect(snack_page.locator("#lb-body tr.empty")).to_have_count(1)
+
+        # Top 3 Hall of Fame spotlight and table rows apply crit colors (lucky/mega/mythic/ultra ×240,905) and classify code as Fed
+        crit_visits = [
+            {"login": "ultra-winner", "action": "code", "when": t0 + 500, "rank": "S", "xp": 9_999_999_999, "treat": "🍝", "crit": 240905},
+            {"login": "mythic-winner", "action": "feed", "when": t0 + 400, "rank": "A+", "xp": 5_000_000, "treat": "🍕", "crit": 1000},
+            {"login": "lucky-winner", "action": "play", "when": t0 + 300, "rank": "B+", "xp": 50_000, "treat": "🎾", "crit": 5},
+            {"login": "mega-winner", "action": "feed", "when": t0 + 200, "rank": "B", "xp": 25_000, "treat": "🍪", "crit": 50},
+            {"login": "plain-visitor", "action": "feed", "when": t0 + 100, "rank": "C", "xp": 500, "treat": "🍖", "crit": 1},
+        ]
+        self.github.leaderboard = pet.dump_leaderboard(pet.load_leaderboard(), t0 + 600, top_visits=crit_visits, recent_visits=crit_visits)
+        crit_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
+        expect(crit_page.locator("#lb-podium .lb-pod-1")).to_have_class(re.compile(r"lb-pod-crit.*lb-crit-ultra"))
+        expect(crit_page.locator("#lb-podium .lb-pod-1 .lb-crit-tag.lb-crit-ultra")).to_have_text("🌌 ×240,905")
+        expect(crit_page.locator("#lb-podium .lb-pod-2")).to_have_class(re.compile(r"lb-pod-crit.*lb-crit-mythic"))
+        expect(crit_page.locator("#lb-podium .lb-pod-2 .lb-crit-tag.lb-crit-mythic")).to_have_text("🌈 ×1,000")
+        expect(crit_page.locator("#lb-podium .lb-pod-3")).to_have_class(re.compile(r"lb-pod-crit.*lb-crit-lucky"))
+        expect(crit_page.locator("#lb-podium .lb-pod-3 .lb-crit-tag.lb-crit-lucky")).to_have_text("⚡ ×5")
+        expect(crit_page.locator("#lb-body tr").nth(0)).to_have_class(re.compile(r"lb-row-ultra"))
+        expect(crit_page.locator("#lb-body tr").nth(0)).to_contain_text("Fed")  # code classified as Fed
+        expect(crit_page.locator("#lb-body tr").nth(0).locator("td.lb-xp.lb-crit-ultra")).to_be_visible()
+        expect(crit_page.locator("#lb-body tr").nth(3).locator(".lb-crit-tag.lb-crit-mega")).to_have_text("💥 ×50")
+        # Non-crit visit stays plain normal row with zero crit classes or crit badge
+        expect(crit_page.locator("#lb-body tr").nth(4)).not_to_have_class(re.compile(r"lb-row-ultra"))
+        expect(crit_page.locator("#lb-body tr").nth(4).locator("td.lb-xp")).to_have_class("lb-xp")
+        expect(crit_page.locator("#lb-body tr").nth(4).locator(".lb-crit-tag")).to_have_count(0)
+        vi_crit = self.open("leaderboard/?view=top", context=self.new_context("vi-VN"))
+        expect(vi_crit.locator("#lb-podium .lb-pod-1 .lb-crit-tag.lb-crit-ultra")).to_have_text("🌌 ×240.905")
 
         # Error state when pet-leaderboard.json is unavailable
         self.github.leaderboard = None
@@ -1877,7 +1923,7 @@ class TestPage(unittest.TestCase):
         expect(legacy_lb.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
         legacy_home = self.open("", context=legacy_ctx)
         expect(legacy_home.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
-        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + snack_page.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
+        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + snack_page.errors + crit_page.errors + vi_crit.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
 
     def test_mobile_ui_stress_across_widths_locales_and_routes(self):
         self.github.published = "all"

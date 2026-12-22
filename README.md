@@ -27,9 +27,16 @@ Here are some ideas to get you started
 
 <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood, recent visitors and top 10 visits" /></a>
 
-[🍖 Feed it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&body=Just+press+Create+%F0%9F%8D%96), [🎾 play with it](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&body=Just+press+Create+%F0%9F%8E%BE) or [🍝 feed it your code](https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+code&body=Just+press+Create+%F0%9F%8D%9D) (1–3 XP for every line you changed): this opens an issue, and a bot updates the pet and closes it. You can feed and play once an hour each, and feed your code once a day (the owner's own visits pay the raw roll only, with no multipliers).
+<p>
+  <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://img.shields.io/badge/%F0%9F%8D%96_Feed_it-1h_cooldown-16a34a?style=for-the-badge" alt="Feed it (1h cooldown)" /></a>
+  <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&amp;body=Just+press+Create+%F0%9F%8E%BE"><img src="https://img.shields.io/badge/%F0%9F%8E%BE_Play_with_it-1h_cooldown-0284c7?style=for-the-badge" alt="Play with it (1h cooldown)" /></a>
+  <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+code&amp;body=Just+press+Create+%F0%9F%8D%9D"><img src="https://img.shields.io/badge/%F0%9F%8D%9D_Feed_your_code-24h_cooldown-7c3aed?style=for-the-badge" alt="Feed your code (24h cooldown)" /></a>
+</p>
 
-🧮 Wanna check the [🏆 pet leaderboard](https://wikiepeidia.github.io/wikiepeidia/leaderboard/) or calculate how much XP `@wikiepeidia`'s pet will gain from your GitHub account? Test it out on [wikiepeidia.github.io/wikiepeidia](https://wikiepeidia.github.io/wikiepeidia/)!
+<p>
+  <a href="https://wikiepeidia.github.io/wikiepeidia/leaderboard/"><img src="https://img.shields.io/badge/%F0%9F%8F%86_Leaderboard-b45309?style=flat-square" alt="Pet leaderboard" /></a>
+  <a href="https://wikiepeidia.github.io/wikiepeidia/"><img src="https://img.shields.io/badge/%F0%9F%A7%AE_XP_Calculator-475569?style=flat-square" alt="XP Calculator" /></a>
+</p>
 
 ## GitHub Stats
 

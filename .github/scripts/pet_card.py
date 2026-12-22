@@ -80,7 +80,9 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .who { font-size: 12px }
 .rank-num { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums }
 .gave { font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums }
-.visit-date { font-size: 10px; font-variant-numeric: tabular-nums }
+.date-box { fill: #ffffff; fill-opacity: .78; stroke: #d1d9e0; stroke-width: .75 }
+.visit-day { font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums }
+.visit-year { font-size: 7.5px; font-variant-numeric: tabular-nums }
 .board-hint { display: none; font-size: 11px }
 .board-dot { fill: #d1d9e0 }
 .board-dot-on { fill: #0969da }
@@ -93,6 +95,18 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .pet-star { font-size: 18px; fill: #f59e0b }
 .track { fill: #d1d9e0 }
 .decay-strip, .lines-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
+.crit-lucky { fill: #9a6700 }
+.crit-mega { fill: #c2410c }
+.crit-mythic { fill: #a21caf }
+.crit-ultra { fill: #0369a1; font-weight: 700 }
+.tile-lucky { stroke: #d97706 }
+.tile-mega { stroke: #ea580c }
+.tile-mythic { stroke: #c026d3 }
+.tile-ultra { fill: url(#ultra-bg); stroke: url(#ultra-stroke); stroke-width: 1.6 }
+.ultra-bg-a { stop-color: #e0f2fe } .ultra-bg-b { stop-color: #f3e8ff } .ultra-bg-c { stop-color: #fef3c7 }
+.ultra-star { fill: #0284c7; opacity: .75 }
+.ultra-shine { animation-name: ultra-sweep; animation-duration: 3.8s; animation-timing-function: ease-in-out }
+@keyframes ultra-sweep { 62%, 100% { transform: translateX(360px) } }
 .decay-0 { fill: #15803d }
 .decay-1 { fill: #367a14 }
 .decay-2 { fill: #556b08 }
@@ -105,23 +119,30 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .decay-9 { fill: #b3141e }
 .decay-10 { fill: #8e0e18 }
 .boost-1 { fill: #0550ae }
-.boost-2 { fill: #0e7490 }
-.boost-3 { fill: #047857 }
-.boost-4 { fill: #4338ca }
-.boost-5 { fill: #6d28d9 }
-.boost-6 { fill: #a21caf }
-.boost-7 { fill: #be123c }
-.boost-8 { fill: #c2410c }
-.boost-9 { fill: #854d0e }
-.boost-10 { fill: #0f766e }
-.boost-11 { fill: #7e22ce }
-.boost-12 { fill: #9d174d }
-.bg-4a { stop-color: #4338ca } .bg-4b { stop-color: #7c3aed }
-.bg-5a { stop-color: #6d28d9 } .bg-5b { stop-color: #c026d3 }
-.bg-6a { stop-color: #a21caf } .bg-6b { stop-color: #e11d48 }
-.bg-7a { stop-color: #be123c } .bg-7b { stop-color: #ea580c }
-.bg-8a { stop-color: #c2410c } .bg-8b { stop-color: #d97706 }
-.bg-9a { stop-color: #b45309 } .bg-9b { stop-color: #eab308 }
+.streak-1 { fill: #b45309 }
+.streak-2 { fill: #c2410c }
+.streak-3 { fill: #be123c }
+.streak-4 { fill: #a21caf }
+.streak-5 { fill: #6d28d9 }
+.streak-6 { fill: #047857 }
+.streak-7 { fill: #854d0e }
+.streak-8 { fill: #0f766e }
+.streak-9 { fill: #9d174d }
+.streak-strip-1 { stroke: #d97706 }
+.streak-strip-2 { stroke: #ea580c }
+.streak-strip-3 { stroke: #e11d48 }
+.streak-strip-4 { stroke: #c026d3 }
+.streak-strip-5 { stroke: #7c3aed }
+.streak-strip-6 { stroke: #059669 }
+.streak-strip-7 { stroke: #ca8a04 }
+.streak-strip-8, .streak-strip-9 { stroke: url(#boost-rain); stroke-width: 1.4 }
+.sg-1a { stop-color: #d97706 } .sg-1b { stop-color: #f59e0b }
+.sg-2a { stop-color: #be123c } .sg-2b { stop-color: #ea580c }
+.sg-3a { stop-color: #a21caf } .sg-3b { stop-color: #e11d48 }
+.sg-4a { stop-color: #6d28d9 } .sg-4b { stop-color: #c026d3 }
+.sg-5a { stop-color: #4338ca } .sg-5b { stop-color: #0891b2 }
+.sg-6a { stop-color: #047857 } .sg-6b { stop-color: #0d9488 }
+.sg-7a { stop-color: #92400e } .sg-7b { stop-color: #eab308 }
 .decay-status, .lines-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
 .lines-accent, .lines-r0 { fill: #0f766e }
 .lines-r1 { fill: #991b1b }
@@ -165,6 +186,17 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .board-dot-on { fill: #4493f8 }
   .track { fill: #30363d }
   .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
+  .date-box { fill: #0d1117; fill-opacity: .68; stroke: #30363d; stroke-width: .75 }
+  .crit-lucky { fill: #facc15 }
+  .crit-mega { fill: #fb923c }
+  .crit-mythic { fill: #f0abfc }
+  .crit-ultra { fill: #67e8f9 }
+  .tile-lucky { stroke: #ca8a04 }
+  .tile-mega { stroke: #ea580c }
+  .tile-mythic { stroke: #d946ef }
+  .tile-ultra { fill: url(#ultra-bg); stroke: url(#ultra-stroke); stroke-width: 1.6 }
+  .ultra-bg-a { stop-color: #0b2239 } .ultra-bg-b { stop-color: #21133b } .ultra-bg-c { stop-color: #2b1d0c }
+  .ultra-star { fill: #67e8f9; opacity: .9 }
   .decay-0 { fill: #3fb950 }
   .decay-1 { fill: #6bd443 }
   .decay-2 { fill: #9be236 }
@@ -177,23 +209,30 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .decay-9 { fill: #ff4a3d }
   .decay-10 { fill: #ff3b30 }
   .boost-1 { fill: #58a6ff }
-  .boost-2 { fill: #22d3ee }
-  .boost-3 { fill: #34d399 }
-  .boost-4 { fill: #818cf8 }
-  .boost-5 { fill: #c084fc }
-  .boost-6 { fill: #e879f9 }
-  .boost-7 { fill: #fb7185 }
-  .boost-8 { fill: #fb923c }
-  .boost-9 { fill: #facc15 }
-  .boost-10 { fill: #2dd4bf }
-  .boost-11 { fill: #d8b4fe }
-  .boost-12 { fill: #67e8f9 }
-  .bg-4a { stop-color: #818cf8 } .bg-4b { stop-color: #c084fc }
-  .bg-5a { stop-color: #c084fc } .bg-5b { stop-color: #f472b6 }
-  .bg-6a { stop-color: #e879f9 } .bg-6b { stop-color: #fb7185 }
-  .bg-7a { stop-color: #fb7185 } .bg-7b { stop-color: #fb923c }
-  .bg-8a { stop-color: #fb923c } .bg-8b { stop-color: #facc15 }
-  .bg-9a { stop-color: #f59e0b } .bg-9b { stop-color: #fde047 }
+  .streak-1 { fill: #fbbf24 }
+  .streak-2 { fill: #fb923c }
+  .streak-3 { fill: #fb7185 }
+  .streak-4 { fill: #e879f9 }
+  .streak-5 { fill: #c084fc }
+  .streak-6 { fill: #34d399 }
+  .streak-7 { fill: #facc15 }
+  .streak-8 { fill: #2dd4bf }
+  .streak-9 { fill: #67e8f9 }
+  .streak-strip-1 { stroke: #f59e0b }
+  .streak-strip-2 { stroke: #fb923c }
+  .streak-strip-3 { stroke: #fb7185 }
+  .streak-strip-4 { stroke: #e879f9 }
+  .streak-strip-5 { stroke: #a78bfa }
+  .streak-strip-6 { stroke: #34d399 }
+  .streak-strip-7 { stroke: #facc15 }
+  .streak-strip-8, .streak-strip-9 { stroke: url(#boost-rain); stroke-width: 1.4 }
+  .sg-1a { stop-color: #f59e0b } .sg-1b { stop-color: #fde047 }
+  .sg-2a { stop-color: #fb7185 } .sg-2b { stop-color: #fb923c }
+  .sg-3a { stop-color: #e879f9 } .sg-3b { stop-color: #fb7185 }
+  .sg-4a { stop-color: #c084fc } .sg-4b { stop-color: #f472b6 }
+  .sg-5a { stop-color: #818cf8 } .sg-5b { stop-color: #22d3ee }
+  .sg-6a { stop-color: #34d399 } .sg-6b { stop-color: #2dd4bf }
+  .sg-7a { stop-color: #f59e0b } .sg-7b { stop-color: #fde047 }
   .lines-accent, .lines-r0 { fill: #2dd4bf }
   .lines-r1 { fill: #ff4d4d }
   .lines-r2 { fill: #e879f9 }
@@ -218,7 +257,7 @@ LINES_Y = DECAY_Y + 45 + TILE_GAP
 LINES_H = 58
 GROWS_Y = LINES_Y + LINES_H + 20  # 20px below the code-lines strip
 VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the board starts 10px below
-BOARD_W, BOARD_ROW, GAVE_W, DATE_W = (DECAY_WIDTH - TILE_GAP) // 2, 30, 100, 54  # two tiles/row: login + XP + DD/MM/YYYY
+BOARD_W, BOARD_ROW, GAVE_W, DATE_W = (DECAY_WIDTH - TILE_GAP) // 2, 30, 100, 32  # two tiles/row: login + XP + stacked DD/MM / YYYY box
 VISIT_ICONS = {"feed": "🍖", "play": "🎾", "code": "🍝"}
 MEDALS = ("🥇", "🥈", "🥉")
 
@@ -333,21 +372,29 @@ def meter(lv, done, glow):
     return out + ["</g>"]
 
 
-def decay_meter(decay_pct):
-    """Horizontal activity bar showing Pet decay (×1.0 green → ×0.0 blood red across 11 steps)
-    and Pet boost (×1.1+ full bar across 12 streak-inspired milestone tiers with progressive FX)."""
+def decay_meter(decay_pct, streak=0):
+    """Horizontal activity bar showing Pet decay (×1.0 green → ×0.0 blood red across 11 steps),
+    1-day/post-AFK Pet boost (crisp blue full bar), and 2d+ consecutive Pet streak (special fiery/prismatic tiers)."""
     p = _pet()
     dec = p._clean_decay(decay_pct)
+    st = p._clean_streak(streak) if dec < 0 else 0
     left = TILES_X + 10
     track = DECAY_WIDTH - 20
     bar_y = DECAY_Y + 28
     fx = ()
-    if dec < 0:
-        boost = -dec
-        heading = "Pet boost"
-        _, tone, tag, fx = next(row for row in p.BOOST_MILESTONES if boost >= row[0])
+    strip_cls = "decay-strip"
+    if dec < 0 and st >= 2:
+        heading = "🔥 Pet streak"
+        _, tone, fx = next(row for row in p.STREAK_TIERS if st >= row[0])
+        tier_num = tone.split("-")[1]
+        strip_cls = f"decay-strip streak-strip-{tier_num}"
         bar_w = track
-        status = f"{p.decay_text(dec)} · {tag}"
+        status = f"{p.decay_text(dec)} · {p.streak_days_text(st)} Pet Streak"
+    elif dec < 0:
+        heading = "Pet boost"
+        tone = "boost-1"
+        bar_w = track
+        status = f"{p.decay_text(dec)} · Boost"
     else:
         heading = "Pet decay"
         tone = f"decay-{dec}"
@@ -364,7 +411,7 @@ def decay_meter(decay_pct):
     fit_attr = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
     if not fx:
         return [
-            f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
+            f'<rect class="{strip_cls}" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
             line(left, DECAY_Y + 19, heading, "head", px=14),
             f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end"{fit_attr}>{escape(status)}</text>',
             f'<rect class="track" x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/>',
@@ -381,7 +428,7 @@ def decay_meter(decay_pct):
     elif "gradient" in fx:
         tier_num = tone.split("-")[1]
         defs.append(f'<linearGradient id="boost-grad" x1="0" y1="0" x2="1" y2="0">'
-                    f'<stop offset="0" class="bg-{tier_num}a"/><stop offset="1" class="bg-{tier_num}b"/></linearGradient>')
+                    f'<stop offset="0" class="sg-{tier_num}a"/><stop offset="1" class="sg-{tier_num}b"/></linearGradient>')
         fill_url = "url(#boost-grad)"
     if "shimmer" in fx:
         defs.append('<linearGradient id="boost-shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
@@ -392,8 +439,8 @@ def decay_meter(decay_pct):
                     '<feGaussianBlur stdDeviation="2.5"/></filter>')
     bar_fill_attr = f' fill="{fill_url}"' if fill_url else ""
     parts = [
-        f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
         f'<defs>{"".join(defs)}</defs>',
+        f'<rect class="{strip_cls}" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
         line(left, DECAY_Y + 19, heading, "head", px=14),
         f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end"{fit_attr}>{escape(status)}</text>',
         f'<rect class="track" x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/>',
@@ -491,7 +538,7 @@ def lines_meter(lines):
     ]
 
 
-def render(state, now, *, payout_decay=None):
+def render(state, now, *, payout_decay=None, payout_streak=None):
     p = _pet()
     lv = p.level(state["xp"])
     emoji, name = p.stage(lv)
@@ -501,22 +548,29 @@ def render(state, now, *, payout_decay=None):
     tier = p.hunger(state, now)
     # The rank preview shows the rate that paid for this feed, alongside the resulting XP.
     dec = p.current_decay(state, now) if payout_decay is None else payout_decay
+    st = (p.current_streak(state, now) if payout_streak is None else p._clean_streak(payout_streak)) if dec < 0 else 0
     glow = (1, .85, .6, .4)[tier] if tier is not None else .6
     owner = state.get("owner")
-    # The multiplier moves with every stat, not just the grade, so the card shows the number, not the rank
-    mult = p.times(p.multiplier(state.get("score", 100.0), state.get("seen", ()))) if owner else "×1.0"
+    # The multiplier folds GitHub achievements directly into the owner's rank + contributions multiplier (no extra strip)
+    mult = (p.times(p.multiplier(state.get("score", 100.0), state.get("seen", ()))
+                    * p.badges_bonus_num(state.get("badges")) / p.BADGE_ONE) if owner else "×1.0")
     grows = ("'s GitHub activity sets the multiplier; visitors bring their own rank" if owner
              else "Grows when it's fed; visitors' rank and contributions multiply their XP")
     # Visitor board: two tiles a row. Each tile shows its icon (or rank medal on Top 10), @login in its rank colour,
-    # +XP earned, and the visit date (DD/MM/YYYY) small and dim on the right. When paid top visits exist, the same
-    # box crossfades between "Last N visitors" and "Top N visits" (zero added card height).
+    # +XP earned (tinted by crit tier when a lucky/mega/mythic/ultra crit lands), and a compact 2-line stacked date
+    # mini-box (DD/MM over YYYY) on the right. When paid top visits exist, the same box crossfades between
+    # "Last N visitors" and "Top N visits" (zero added card height).
+    has_ultra = False
+
     def visitor(i, entry, *, ranked=False):
+        nonlocal has_ultra
         user, action = entry[0], entry[1]
         when = entry[2] if len(entry) > 2 else None
         grade = entry[3] if len(entry) > 3 else None
         grade = grade or (state.get("rank") if user == owner else None)
         tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
         given = entry[4] if len(entry) > 4 and type(entry[4]) is int and entry[4] >= 0 else None
+        crit_cls = p.crit_style(entry[6]) if len(entry) > 6 else ""
         # What they gave (saved since the pet started handing out random food and toys); older visits get the default
         if ranked:
             lead_mark = MEDALS[i] if i < len(MEDALS) else f'<tspan class="rank-num">#{i + 1}</tspan>'
@@ -525,8 +579,9 @@ def render(state, now, *, payout_decay=None):
         gave = "–" if given is None else f"+{p.number(given)} XP"
         when_txt = visit_date(when)
         x, top = TILES_X + (BOARD_W + TILE_GAP) * (i % 2), VISITORS_Y + 10 + BOARD_ROW * (i // 2)
+        date_x = x + BOARD_W - 4 - DATE_W
         if when_txt:
-            xp_x = x + BOARD_W - 8 - DATE_W - 6
+            xp_x = date_x - 8
             xp_room = GAVE_W
         else:
             xp_x = x + BOARD_W - 10
@@ -537,20 +592,46 @@ def render(state, now, *, payout_decay=None):
         gave_used = xp_room if fit else min(xp_room, sum((13.0 if c in "MWmw" else 10.2 if "A" <= c <= "Z" else 4.8 if c in pa._NARROW else 8.4) * (12.0 / 16.0) for c in gave) * 1.08 + 4)
         name_room = max(44, int((xp_x - gave_used - (x + 29) - 8) * 0.82))
         fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
-        parts = [
-            f'<rect class="tile" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/>',
+        tile_cls = f"tile tile-{crit_cls}" if crit_cls else "tile"
+        gave_cls = f"gave crit-{crit_cls}" if crit_cls else "gave diff-add"
+        parts = []
+        if crit_cls == "ultra":
+            has_ultra = True
+            cid = f"uclip-{'t' if ranked else 'r'}-{i}"
+            # Outer celestial halo + prismatic aurora card + clipped holographic sheen sweep & vector starlight glints
+            s1x, s1y = (date_x - 5) if when_txt else (x + BOARD_W - 9), top + 5
+            s2x, s2y = x + 6, top + 21
+            parts += [
+                f'<defs><clipPath id="{cid}"><rect x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/></clipPath></defs>',
+                f'<rect class="fx" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6" fill="none" stroke="url(#ultra-stroke)" stroke-width="2.2" opacity=".45" filter="url(#ultra-glow)"/>',
+                f'<rect class="{tile_cls}" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/>',
+                f'<g class="fx" clip-path="url(#{cid})">'
+                f'<polygon class="move ultra-shine" points="{x - 52},{top} {x - 16},{top} {x - 32},{top + 26} {x - 68},{top + 26}" fill="url(#ultra-sheen)"/>'
+                f'<path class="move spark ultra-star" d="M{s1x},{s1y - 3.5} L{s1x + 1},{s1y - 1} L{s1x + 3.5},{s1y} L{s1x + 1},{s1y + 1} L{s1x},{s1y + 3.5} L{s1x - 1},{s1y + 1} L{s1x - 3.5},{s1y} L{s1x - 1},{s1y - 1} Z"/>'
+                f'<path class="move spark ultra-star" style="animation-delay:-.8s" d="M{s2x},{s2y - 2.6} L{s2x + .75},{s2y - .75} L{s2x + 2.6},{s2y} L{s2x + .75},{s2y + .75} L{s2x},{s2y + 2.6} L{s2x - .75},{s2y + .75} L{s2x - 2.6},{s2y} L{s2x - .75},{s2y - .75} Z"/>'
+                f'</g>',
+            ]
+        else:
+            parts.append(f'<rect class="{tile_cls}" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/>')
+        parts += [
             f'<text class="muted who" x="{x + 9}" y="{top + 17}">{lead_mark}'
             f'<tspan x="{x + 29}"{tint}>{escape(short("@" + user, width=name_room))}</tspan></text>',
-            f'<text class="gave diff-add" x="{xp_x}" y="{top + 17}" text-anchor="end"{fit}>{escape(gave)}</text>',
+            f'<text class="{gave_cls}" x="{xp_x}" y="{top + 17}" text-anchor="end"{fit}>{escape(gave)}</text>',
         ]
         if when_txt:
-            parts.append(f'<text class="muted visit-date" x="{x + BOARD_W - 8}" y="{top + 17}" text-anchor="end">{when_txt}</text>')
+            day_mon, year = when_txt.rsplit("/", 1)
+            date_cx = date_x + DATE_W // 2
+            parts += [
+                f'<rect class="date-box" x="{date_x + .5}" y="{top + 3.5}" width="{DATE_W - 1}" height="19" rx="4"/>',
+                f'<text class="muted visit-day" x="{date_cx}" y="{top + 11}" text-anchor="middle">{day_mon}</text>',
+                f'<text class="muted visit-year" x="{date_cx}" y="{top + 20}" text-anchor="middle">{year}</text>',
+            ]
         return parts
 
     shown = state["recent"][:p.RECENT]
     top_shown = p._seed_top(state)[:p.RECENT]
     has_top = bool(shown and top_shown)
-    recent_heading = (f"Last {len(shown)} visitor{'s' * (len(shown) > 1)}" if shown
+    recent_heading = (f"🐾 Last {len(shown)} visitor{'s' * (len(shown) > 1)}" if shown
                       else "Nobody has visited yet. Open an issue titled pet: feed")
     if has_top:
         recent_items = [part for i, entry in enumerate(shown) for part in visitor(i, entry, ranked=False)]
@@ -585,8 +666,10 @@ def render(state, now, *, payout_decay=None):
     # Total XP (everything ever farmed) and level XP (progress inside this level, which is what the bar shows)
     # are kept apart, so 1,846,901 / 1,849,000 can't read as "almost there" next to a 75% bar.
     exact = lambda value: infinite_number.format_readable(value, threshold=10**12)  # noqa: E731
-    # Past a million, level+1 reads the same as the level ("999 Centillion"), so just say "the next level"
-    target = "level " + p.number(lv + 1) if p.number(lv + 1) != p.number(lv) else "the next level"
+    lv_txt = p.level_number(lv)
+    next_lv_txt = p.level_number(lv + 1)
+    # Past a billion, level+1 reads the same as the level ("999 Centillion"), so just say "the next level"
+    target = "level " + next_lv_txt if next_lv_txt != lv_txt else "the next level"
     stats = (("Total XP farmed", exact(state["xp"])), ("🍖 Fed", p.number(state["feeds"])),
              ("🎾 Played", p.number(state["plays"])), ("XP multiplier", mult), ("Level bonus", p.bonus_text(lv)))
     tiles = []
@@ -599,20 +682,45 @@ def render(state, now, *, payout_decay=None):
     board_rows = max((len(shown) + 1) // 2, (len(top_shown) + 1) // 2 if has_top else 0)
     height = VISITORS_Y + BOARD_ROW * board_rows + 20 if shown else VISITORS_Y + 20
     decay_note = f" Activity multiplier {p.decay_text(dec)}." if dec else ""
+    ultra_defs = [
+        '<defs>'
+        '<linearGradient id="ultra-stroke" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#06b6d4"/>'
+        '<stop offset=".25" stop-color="#8b5cf6"/>'
+        '<stop offset=".5" stop-color="#ec4899"/>'
+        '<stop offset=".75" stop-color="#f59e0b"/>'
+        '<stop offset="1" stop-color="#10b981"/>'
+        '</linearGradient>'
+        '<linearGradient id="ultra-bg" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" class="ultra-bg-a"/>'
+        '<stop offset=".55" class="ultra-bg-b"/>'
+        '<stop offset="1" class="ultra-bg-c"/>'
+        '</linearGradient>'
+        '<linearGradient id="ultra-sheen" x1="0" y1="0" x2="1" y2="0">'
+        '<stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+        '<stop offset=".5" stop-color="#fff" stop-opacity=".42"/>'
+        '<stop offset="1" stop-color="#fff" stop-opacity="0"/>'
+        '</linearGradient>'
+        '<filter id="ultra-glow" x="-6%" y="-40%" width="112%" height="180%">'
+        '<feGaussianBlur stdDeviation="1.6"/>'
+        '</filter>'
+        '</defs>'
+    ] if has_ultra else []
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
-        f"<title>README pet: {name}, level {escape(p.number(lv))}. {escape(feeling)}{decay_note}</title>",
+        f"<title>README pet: {name}, level {escape(lv_txt)}. {escape(feeling)}{decay_note}</title>",
         f"<style>{p.STYLE}{p.RANK_CSS}</style>",
+        *ultra_defs,
         f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
         # Centred on the title-to-progress block (y 24-110) and the 26-110 left column, whatever the glyph's width
         *portrait(emoji, name),
-        line(128, 38, f"{name} · level {p.number(lv)}", "name", px=18),
+        line(128, 38, f"{name} · level {lv_txt}", "name", px=18),
         line(128, 62, feeling, px=15),
         *meter(lv, done, glow),
         line(440, 86, f"{exact(high - state['xp'])} XP to {target}", "muted", width=174),
-        line(128, 106, f"Level {p.number(lv)} progress: {exact(state['xp'] - low)} / {exact(high - low)} XP", "muted", px=12),
+        line(128, 106, f"Level {lv_txt} progress: {exact(state['xp'] - low)} / {exact(high - low)} XP", "muted", px=12),
         *tiles,
-        *decay_meter(dec),
+        *decay_meter(dec, st),
         *lines_meter(state.get("lines")),
         line(26, GROWS_Y, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
         f'<rect class="track" x="26" y="{VISITORS_Y - 20}" width="588" height="1"/>',

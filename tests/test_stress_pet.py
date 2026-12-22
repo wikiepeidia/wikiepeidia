@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import xml.etree.ElementTree as ET
 from decimal import Decimal
@@ -382,8 +383,19 @@ class TestPetDecayStress(unittest.TestCase):
             now = max(0, now + jump)
             before_xp, before_lv = state["xp"], pet.level(state["xp"])
             dec_before = pet.current_decay(state, now)
+            streak_before = pet.current_streak(state, now)
             self.assertLessEqual(dec_before, pet.DECAY_MAX)
-            already_active_today = state.get("active_day") is not None and (now // self.DAY) <= state["active_day"]
+            last_day = state.get("active_day")
+            today = now // self.DAY
+            already_active_today = last_day is not None and today <= last_day
+            def _next_dec():
+                if already_active_today:
+                    return dec_before
+                if dec_before > 0:
+                    return dec_before - 1
+                if streak_before >= 1 and last_day is not None and today == last_day + 1:
+                    return dec_before - pet.STREAK_STEP
+                return dec_before - pet.BOOST_STEP
             kind = rng.choice(["commit", "idle", "feed", "play", "junk"])
             if kind == "commit":
                 counts[rng.randrange(6)] += rng.choice([1, 5, 25])
@@ -391,10 +403,10 @@ class TestPetDecayStress(unittest.TestCase):
                 if dec_before == pet.DECAY_MAX:
                     self.assertEqual(gained, 0)
                     self.assertEqual(pet.current_decay(state, now), pet.DECAY_MAX - 1)
+                    self.assertEqual(pet.current_streak(state, now), 0)
                 else:
                     self.assertGreaterEqual(gained, 1)
-                    expected_dec = dec_before if already_active_today else dec_before - 1
-                    self.assertEqual(pet.current_decay(state, now), expected_dec)
+                    self.assertEqual(pet.current_decay(state, now), _next_dec())
             elif kind == "idle":
                 self.assertEqual(pet.grow(state, counts, 50.0, now=now), 0)
                 self.assertEqual(pet.current_decay(state, now), dec_before)
@@ -405,11 +417,11 @@ class TestPetDecayStress(unittest.TestCase):
                 if dec_before == pet.DECAY_MAX:
                     self.assertEqual(gained, 0)
                     self.assertEqual(pet.current_decay(state, now), pet.DECAY_MAX - 1)
+                    self.assertEqual(pet.current_streak(state, now), 0)
                     self.assertIn("reopened", reply.lower())
                 else:
                     self.assertGreaterEqual(gained, 1)
-                    expected_dec = dec_before if already_active_today else dec_before - 1
-                    self.assertEqual(pet.current_decay(state, now), expected_dec)
+                    self.assertEqual(pet.current_decay(state, now), _next_dec())
             else:
                 pet.apply(state, "troll", "dance", now, None)
                 self.assertEqual(state["xp"], before_xp)
@@ -653,6 +665,287 @@ class TestPetEatsCodeStress(unittest.TestCase):
         steps = [reply.index(step) for step in ("--add-label pet", "gh issue comment", "gh issue close")]
         self.assertEqual(steps, sorted(steps))
         self.assertNotIn("--comment", reply)
+
+
+class TestAnserAndIdlerStress(unittest.TestCase):
+    """Issue #58 mega stress tests: ANSER 1,000+ simultaneous events and 30-day ephemeral badge churn."""
+
+    DAY = 86400
+
+    def test_stress_anser_1000_simultaneous_events_never_chokes_drops_or_double_pays(self):
+        # Simulates an intense ANSER sprint: 1,000+ commits across private org repos & branches,
+        # 1,050 completed Actions runs across 11 pages (including pet.yml!), releases, deployments,
+        # discussions, comments, gists, GitHub badges, and 120 simultaneous visitor issues in ONE sweep.
+        random.seed(240905)
+        now = 20_500 * self.DAY
+        since_iso = "2026-12-21T06:00:00Z"
+        until_iso = "2026-12-21T12:00:00Z"
+        # 1) 1,050 green Actions runs on ANSER-Logistics/anser-core + wikiepeidia/wikiepeidia (incl. pet.yml),
+        #    served by a mock that STRICTLY enforces GitHub's real 1,000-result cap per query (page > 10 returns [])
+        #    and slices backward via `created=..ISO` — plus a long-running job created 12h before `since_iso`!
+        base_ts = pet.stamp_time("2026-12-21T11:50:00Z")
+        anser_all_runs = [
+            {
+                "id": i + 1,
+                "path": ".github/workflows/deploy-anser.yml",
+                "conclusion": "success",
+                "created_at": time.strftime(pet.STAMP, time.gmtime(base_ts - i * 10)),
+                "updated_at": "2026-12-21T10:30:00Z",
+            }
+            for i in range(1050)
+        ] + [{
+            "id": 9999,
+            "path": ".github/workflows/long-training.yml",
+            "conclusion": "success",
+            "created_at": "2026-12-20T18:00:00Z",  # created 12h BEFORE since_iso, finished inside window!
+            "updated_at": "2026-12-21T07:30:00Z",
+        }]
+        wiki_runs = [
+            {"id": 90001, "path": ".github/workflows/pet.yml", "conclusion": "success", "created_at": "2026-12-21T08:59:00Z", "updated_at": "2026-12-21T09:00:00Z"},
+            {"id": 90002, "path": ".github/workflows/metrics.yml", "conclusion": "success", "created_at": "2026-12-21T10:59:00Z", "updated_at": "2026-12-21T11:00:00Z"},
+            {"id": 90003, "path": ".github/workflows/ci.yml", "conclusion": "failure", "created_at": "2026-12-21T11:09:00Z", "updated_at": "2026-12-21T11:10:00Z"},
+        ]
+
+        def capped_github_actions_api(path):
+            from urllib.parse import parse_qs, urlsplit
+            parts = urlsplit(path)
+            qs = parse_qs(parts.query)
+            page = int(qs.get("page", ["1"])[0])
+            if page > 10:  # GitHub REST hard 1,000-result cap per search query!
+                return {"workflow_runs": []}
+            pool = anser_all_runs if "ANSER-Logistics/anser-core" in parts.path else wiki_runs if "wikiepeidia/wikiepeidia" in parts.path else []
+            created_q = (qs.get("created") or [""])[0]
+            if created_q.startswith(".."):
+                upper = pet.stamp_time(created_q[2:])
+                pool = [r for r in pool if pet.stamp_time(r["created_at"]) <= upper]
+            capped = pool[:1000]  # real GitHub cap: never more than 1,000 rows per query
+            start = (page - 1) * 100
+            return {"workflow_runs": capped[start:start + 100]}
+
+        cp = {}
+        counted_runs = pet.fetch_action_runs(
+            "wikiepeidia", since_iso, until_iso,
+            repos=["ANSER-Logistics/anser-core"],
+            api=capped_github_actions_api,
+            checkpoints=cp,
+        )
+        self.assertEqual(counted_runs, 1053)  # 1,050 burst + 1 long-running ANSER + pet.yml + metrics.yml!
+        self.assertEqual(cp, {})
+        # If >1,000 runs all share the exact same created_at second, coverage can't advance -> checkpoint stays put!
+        same_sec = [
+            {"id": i + 1, "path": ".github/workflows/burst.yml", "conclusion": "success",
+             "created_at": "2026-12-21T10:00:00Z", "updated_at": "2026-12-21T10:01:00Z"}
+            for i in range(1050)
+        ]
+        cp_stuck = {}
+        stuck_res = pet.fetch_action_runs(
+            "wikiepeidia", since_iso, until_iso,
+            repos=["ANSER-Logistics/stuck-burst"],
+            api=lambda path: (
+                {"workflow_runs": same_sec[(int(re.search(r"&page=(\d+)", path)[1]) - 1) * 100:int(re.search(r"&page=(\d+)", path)[1]) * 100]}
+                if "stuck-burst" in path and int(re.search(r"&page=(\d+)", path)[1]) <= 10 else {"workflow_runs": []}
+            ),
+            checkpoints=cp_stuck,
+        )
+        self.assertEqual(stuck_res, 0)  # primary succeeded (0 runs), stuck-burst refused to advance checkpoint!
+        self.assertEqual(len(cp_stuck), 1)
+
+        # 2) GraphQL lines + extras scanner across 1,020 commits in private ANSER org repo + profile repo
+        commits_1020 = [
+            {"oid": f"anser-oid-{i:04d}", "additions": 25, "deletions": 10, "parents": {"totalCount": 1}}
+            for i in range(1020)
+        ]
+
+        def fake_gql(query, *variables):
+            args = dict(v.split("=", 1) for v in variables)
+            if "projectsV2" in query:
+                return {"viewer": {"projectsV2": {"totalCount": 2}}}
+            if "organizations(" in query:
+                return {
+                    "viewer": {
+                        "organizations": {
+                            "pageInfo": {"hasNextPage": False, "endCursor": None},
+                            "nodes": [{
+                                "login": "ANSER-Logistics",
+                                "repositories": {
+                                    "pageInfo": {"hasNextPage": False, "endCursor": None},
+                                    "nodes": [{
+                                        "nameWithOwner": "ANSER-Logistics/secret-anser-dispatch",
+                                        "isPrivate": True,
+                                        "viewerPermission": "ADMIN",
+                                        "stargazerCount": 12,
+                                        "pushedAt": until_iso,
+                                        "releases": {"totalCount": 18},
+                                        "deployments": {"totalCount": 340},
+                                        "tags": {"totalCount": 12},
+                                        "packages": {"totalCount": 3},
+                                        "milestones": {"totalCount": 4},
+                                        "forks": {"totalCount": 2},
+                                        "watchers": {"totalCount": 5},
+                                        "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                                 "nodes": [{"name": "main", "target": {"oid": "tip-anser"}}]},
+                                    }],
+                                },
+                            }],
+                        }
+                    }
+                }
+            if "viewer {" in query:
+                return {
+                    "viewer": {
+                        "id": "VID_WIKI",
+                        "login": "wikiepeidia",
+                        "mergedPrs": {"totalCount": 84},
+                        "commitComments": {"totalCount": 6},
+                        "repositoryDiscussions": {"totalCount": 14},
+                        "repositoryDiscussionComments": {"totalCount": 65},
+                        "issueComments": {"totalCount": 410},
+                        "gists": {"totalCount": 9},
+                        "gistComments": {"totalCount": 11},
+                        "projectsV2": {"totalCount": 2},
+                        "repositoriesContributedTo": {"totalCount": 11},
+                        "repositories": {
+                            "pageInfo": {"hasNextPage": False, "endCursor": None},
+                            "nodes": [{
+                                "nameWithOwner": "wikiepeidia/wikiepeidia",
+                                "isPrivate": False,
+                                "viewerPermission": "ADMIN",
+                                "stargazerCount": 25,
+                                "pushedAt": until_iso,
+                                "releases": {"totalCount": 5},
+                                "deployments": {"totalCount": 120},
+                                "tags": {"totalCount": 7},
+                                "packages": {"totalCount": 1},
+                                "milestones": {"totalCount": 2},
+                                "forks": {"totalCount": 3},
+                                "watchers": {"totalCount": 4},
+                                "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                         "nodes": [{"name": "main", "target": {"oid": "tip-wiki"}}]},
+                            }],
+                        },
+                    }
+                }
+            # Branch history: 11 pages x 100 commits for ANSER secret repo, 1 empty page for profile repo
+            if args.get("oid") == "tip-anser":
+                idx = int(args.get("after", "0"))
+                chunk = commits_1020[idx:idx + 100]
+                nxt = idx + 100
+                return {"repository": {"object": {"history": {
+                    "pageInfo": {"hasNextPage": nxt < len(commits_1020), "endCursor": str(nxt) if nxt < len(commits_1020) else None},
+                    "nodes": chunk,
+                }}}}
+            return {"repository": {"object": {"history": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}}
+
+        discovered_repos, extras_out = [], {}
+        lines_pair, lines_cache = pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql, repo_out=discovered_repos, extras_out=extras_out)
+        self.assertEqual(lines_pair, [1020 * 25, 1020 * 10])
+        self.assertEqual(len(lines_cache["oids"]), 1020)
+        # Single aggregate extras_count across all 16 categories; never breaks out private releases/deployments/tags/packages!
+        self.assertEqual(lines_cache["extras_count"], sum(extras_out.values()))
+        self.assertEqual(extras_out["releases"], 23)
+        self.assertEqual(extras_out["deployments"], 460)
+        self.assertEqual(extras_out["tags"], 19)
+        self.assertEqual(extras_out["merged_prs"], 84)
+        self.assertEqual(extras_out["packages"], 4)
+        cache_dump = json.dumps(lines_cache)
+        self.assertNotIn("secret-anser-dispatch", cache_dump)
+        self.assertNotIn("releases", cache_dump)
+        self.assertNotIn("deployments", cache_dump)
+        self.assertNotIn("merged_prs", cache_dump)
+
+        # 3) 120 simultaneous visitor issues (feed/play/code/owner/typo/junk/cooldown/closed) + extras + actions + badges in ONE pet.main()
+        issues = []
+        for n in range(1, 121):
+            if n == 1:
+                issues.append({"number": n, "title": "pet: feed", "author": {"login": "wikiepeidia"}, "createdAt": until_iso})
+            elif n % 15 == 0:
+                issues.append({"number": n, "title": "pet: dance", "author": {"login": f"troll{n}"}, "createdAt": until_iso})
+            elif n % 3 == 0:
+                issues.append({"number": n, "title": "pet: code", "author": {"login": f"coder{n}"}, "createdAt": until_iso})
+            elif n % 2 == 0:
+                issues.append({"number": n, "title": "pet: play", "author": {"login": f"player{n}"}, "createdAt": until_iso})
+            else:
+                issues.append({"number": n, "title": "pet: feed", "author": {"login": f"feeder{n}"}, "createdAt": until_iso})
+
+        owner_badges = {"pair-extraordinaire": 3, "pull-shark": 2, "public-sponsor": 1, "yolo": 1}
+        owner_counts = [3500, 120, 45, 90, 30, 10]
+        fake_stats = lambda login, full=True: ("B+", 42.0, owner_counts, "full") if login == "wikiepeidia" else ("A", 12.0, [500, 20, 10, 10, 50, 15], "full")  # noqa: E731
+        with tempfile.TemporaryDirectory() as tmp:
+            first_raw, replies1, svg1 = run_main(
+                tmp, issues, stats=fake_stats, since=lambda *a: 15, now=now,
+                lines=lambda owner, prev: (lines_pair, lines_cache),
+                code=lambda login: 400,
+                actions=lambda owner, s, u: counted_runs,
+                badges=lambda owner: owner_badges,
+            )
+            ET.fromstring(svg1)
+            st1 = json.loads(first_raw)
+            lb1 = json.loads((Path(tmp) / "images" / "pet-leaderboard.json").read_text(encoding="utf8"))
+            self.assertEqual(len(replies1), 120)
+            paid_expected = 120 - sum(1 for n in range(1, 121) if n % 15 == 0)
+            self.assertEqual(st1["feeds"] + st1["plays"], paid_expected)
+            self.assertEqual(len(st1["archive_queue"]), paid_expected)
+            self.assertEqual(len(lb1["recent_visits"]), paid_expected)
+            self.assertNotIn("secret-anser-dispatch", first_raw + svg1 + json.dumps(lb1))
+
+            # Repeat sweep with the same already-answered open issues + same cache + 0 new actions -> ZERO double pay!
+            def git_show_both(cmd, **kwargs):
+                target = cmd[2] if len(cmd) > 2 else ""
+                if target.endswith("pet.json"):
+                    return subprocess.CompletedProcess(cmd, 0, first_raw.encode(), b"")
+                if target.endswith("pet-lines-cache.json"):
+                    return subprocess.CompletedProcess(cmd, 0, json.dumps(lines_cache).encode(), b"")
+                return subprocess.CompletedProcess(cmd, 128, b"", b"")
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with patch.object(pet.subprocess, "run", git_show_both), patch("builtins.print"):
+                    pet.main(
+                        stats=fake_stats, since=lambda *a: 0, now=now + 60,
+                        lines=lambda owner, prev: (lines_pair, lines_cache),
+                        code=lambda login: 400,
+                        actions=lambda owner, s, u: 0,
+                        badges=lambda owner: owner_badges,
+                    )
+                st2 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(st2["xp"], st1["xp"])
+            self.assertEqual((st2["feeds"], st2["plays"]), (st1["feeds"], st1["plays"]))
+
+    def test_stress_ephemeral_30_day_public_sponsor_and_corrupt_badges_or_extras(self):
+        rng = random.Random(5858)
+        day0 = 20_600 * self.DAY
+        base = {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1}
+        with_sponsor = base | {"public-sponsor": 1}
+        saved = None
+        last_xp = 0
+        owner_stats = lambda login, full=True: ("B+", 45.0, [3000, 50, 20, 50, 20, 5], "full")  # noqa: E731
+        with tempfile.TemporaryDirectory() as tmp:
+            # 90-day cycle: sponsor active days 0..29 and 60..89, expired days 30..59, random HTTP 503 outages throughout!
+            for d in range(90):
+                sponsor_active = d < 30 or d >= 60
+                outage = d in (10, 29, 31, 45, 70)
+                live = None if outage else (with_sponsor if sponsor_active else base)
+                saved, _, svg = run_main(
+                    tmp, [], saved=saved, stats=owner_stats, since=lambda *a: 0,
+                    now=day0 + d * self.DAY, actions=lambda *a: 0, badges=lambda _: live,
+                )
+                st = json.loads(saved)
+                self.assertGreaterEqual(st["xp"], last_xp)
+                last_xp = st["xp"]
+                if not outage:
+                    self.assertEqual("public-sponsor" in st["badges"], sponsor_active)
+                    self.assertEqual(st["board"]["badges_bonus"], "×11.00" if sponsor_active else "×8.50")
+                ET.fromstring(svg)
+        # Corrupt badge maps and extras payloads never crash math or SVG rendering
+        for odd in (None, [], "bad", {"yolo": "x", "pull-shark": True, "": 3, "starstruck": -5, "galaxy-brain": 9999}):
+            cleaned = pet._clean_badges(odd)
+            self.assertGreaterEqual(pet.badges_bonus_num(cleaned), pet.BADGE_ONE)
+            ET.fromstring(pet.render(dict(new_pet(), xp=10**8, badges=cleaned), day0))
+        state = dict(new_pet(), xp=10_000, owner="wikiepeidia", rank="B+", score=45.0, seen=[100, 5, 2, 1, 1, 1])
+        for odd_n in (None, True, False, "bad", -9, float("inf"), float("nan")):
+            self.assertEqual(pet.grow_extras(state, odd_n, 45.0, now=day0), 0)
 
 
 if __name__ == "__main__":

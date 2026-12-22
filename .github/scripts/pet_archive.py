@@ -19,13 +19,24 @@ SCHEMA = [
          xp text NOT NULL,
          treat text NOT NULL DEFAULT '',
          rank text,
-         visited_at timestamptz NOT NULL)""",
+         visited_at timestamptz NOT NULL,
+         crit integer NOT NULL DEFAULT 1)""",
+    """ALTER TABLE pet_visits ADD COLUMN IF NOT EXISTS crit integer NOT NULL DEFAULT 1""",
     """CREATE INDEX IF NOT EXISTS pet_visits_visited_at_idx
          ON pet_visits (visited_at DESC, issue_number DESC)""",
+    """CREATE TABLE IF NOT EXISTS pet_baselines (
+         key text PRIMARY KEY,
+         value bigint NOT NULL)""",
 ]
-UPSERT_VISITS = """INSERT INTO pet_visits (issue_number, login, action, xp, treat, rank, visited_at)
+UPSERT_BASELINES = """INSERT INTO pet_baselines (key, value)
+  SELECT b.key, (b.value)::bigint
+  FROM jsonb_each_text($1::jsonb) b
+  WHERE b.value ~ '^[0-9]+$'
+  ON CONFLICT (key) DO UPDATE SET value = GREATEST(pet_baselines.value, EXCLUDED.value)"""
+UPSERT_VISITS = """INSERT INTO pet_visits (issue_number, login, action, xp, treat, rank, visited_at, crit)
   SELECT (v->>'issue')::integer, v->>'login', v->>'action', v->>'xp',
-         COALESCE(v->>'treat', ''), NULLIF(v->>'rank', ''), (v->>'visited_at')::timestamptz
+         COALESCE(v->>'treat', ''), NULLIF(v->>'rank', ''), (v->>'visited_at')::timestamptz,
+         GREATEST(1, COALESCE(NULLIF(v->>'crit', '')::integer, 1))
   FROM jsonb_array_elements($1::jsonb) v
   WHERE v->>'issue' IS NOT NULL AND v->>'login' IS NOT NULL
   ON CONFLICT (issue_number) DO NOTHING"""
@@ -75,6 +86,12 @@ def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False):
         treat = row[4] or ""
         if exclude_snacks and action == "code" and treat and treat != "🍝":
             continue
+        crit = 1
+        if len(row) >= 8 and row[7] is not None:
+            try:
+                crit = max(1, int(row[7]))
+            except (TypeError, ValueError):
+                crit = 1
         out.append({
             "issue": issue,
             "login": row[1],
@@ -83,6 +100,7 @@ def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False):
             "treat": treat,
             "rank": row[5] or None,
             "when": _parse_ts(row[6]),
+            "crit": crit,
         })
     return out
 
@@ -92,7 +110,7 @@ def load_recent_visits(limit=1000):
     cap = max(1, int(limit))
     results = wakatime_archive.query([
         *((sql, []) for sql in SCHEMA),
-        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at
+        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit
             FROM pet_visits
             WHERE xp ~ '^(0|[1-9][0-9]*)$'
             ORDER BY visited_at DESC, issue_number DESC
@@ -108,7 +126,7 @@ def load_top_visits(limit=1000):
     cap = max(1, int(limit))
     results = wakatime_archive.query([
         *((sql, []) for sql in SCHEMA),
-        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at
+        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit
             FROM pet_visits
             WHERE xp ~ '^[1-9][0-9]*$'
               AND NOT (action = 'code' AND treat <> '' AND treat <> '🍝')
@@ -142,6 +160,52 @@ def load_all_visits():
     return out
 
 
+def load_baselines():
+    """Return private per-category activity high-water marks from Neon ({key: int}), or None if unavailable."""
+    results = wakatime_archive.query([
+        *((sql, []) for sql in SCHEMA),
+        ("SELECT key, value FROM pet_baselines", []),
+    ])
+    if results is None:
+        return None
+    out = {}
+    for row in results[-1]:
+        if len(row) >= 2 and isinstance(row[0], str) and row[0]:
+            try:
+                out[row[0]] = max(0, int(row[1]))
+            except (TypeError, ValueError):
+                continue
+    return out
+
+
+def save_baselines(baselines):
+    """Persist monotonic private per-category activity high-water marks to Neon."""
+    clean = {
+        str(k): max(0, int(v))
+        for k, v in (baselines.items() if isinstance(baselines, dict) else ())
+        if isinstance(k, str) and k and not isinstance(v, bool)
+    }
+    if not clean:
+        return False
+    results = wakatime_archive.query([
+        *((sql, []) for sql in SCHEMA),
+        (UPSERT_BASELINES, [json.dumps(clean)]),
+    ])
+    return results is not None
+
+
+def flush_baselines(baselines_path):
+    """Flush runner-local pet-baselines.json to Neon after publishing pet-output."""
+    path = Path(baselines_path)
+    if not path.exists():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf8"))
+    except (OSError, ValueError):
+        return False
+    return save_baselines(data)
+
+
 def flush_queue(state_path):
     """Flush committed archive_queue entries from pet.json to Neon after publishing pet-output."""
     path = Path(state_path)
@@ -160,3 +224,5 @@ def flush_queue(state_path):
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "--flush":
         flush_queue(sys.argv[2])
+        if len(sys.argv) >= 5 and sys.argv[3] == "--baselines":
+            flush_baselines(sys.argv[4])
