@@ -85,7 +85,7 @@ class TestPet(unittest.TestCase):
         self.assertEqual(pet.stage(22_000)[1], "Windows 11")
         self.assertEqual(pet.stage(192_006)[1], "Roblox Studio")
         self.assertEqual(pet.stage(382_013)[1], "BeamNG.drive")
-        self.assertEqual(pet.stage(1_011_984)[1], "METHLAP")
+        self.assertEqual(pet.stage(1_011_984)[1], "METHLAB")
         self.assertEqual(pet.stage(2_132_018)[1], "Bee Swarm Simulator")
         self.assertEqual(pet.stage(812_018)[1], "chuchoagaran")
         self.assertEqual(pet.stage(1_682_017)[1], "howtokillothers")
@@ -3196,7 +3196,7 @@ class TestIdlerFullMode58(unittest.TestCase):
             (1_986, "GIGA BYTE"), (1_996, "SONY VAIO"), (1_998, "VMware VM"),
             (1_999, "Windows NT 5.0"), (2_000, "Windows 2000 Beta 3"), (2_002, "HP Compaq"),
             (2_007, "DELL VOSTRO"), (2_020, "MSI pc+laptop c- 2020"),
-            (10_240, "Windows 10 PRO Micro Soft"), (1_011_984, "METHLAP"),
+            (10_240, "Windows 10 PRO Micro Soft"), (1_011_984, "METHLAB"),
         ]
         for lv, name in memes:
             with self.subTest(name=name):
