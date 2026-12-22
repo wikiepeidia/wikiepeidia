@@ -97,11 +97,15 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .crit-lucky { fill: #9a6700 }
 .crit-mega { fill: #c2410c }
 .crit-mythic { fill: #a21caf }
-.crit-ultra { fill: #0369a1 }
+.crit-ultra { fill: #0369a1; font-weight: 700 }
 .tile-lucky { stroke: #d97706 }
 .tile-mega { stroke: #ea580c }
 .tile-mythic { stroke: #c026d3 }
-.tile-ultra { stroke: #0284c7; stroke-width: 1.5 }
+.tile-ultra { fill: url(#ultra-bg); stroke: url(#ultra-stroke); stroke-width: 1.6 }
+.ultra-bg-a { stop-color: #e0f2fe } .ultra-bg-b { stop-color: #f3e8ff } .ultra-bg-c { stop-color: #fef3c7 }
+.ultra-star { fill: #0284c7; opacity: .75 }
+.ultra-shine { animation-name: ultra-sweep; animation-duration: 3.8s; animation-timing-function: ease-in-out }
+@keyframes ultra-sweep { 62%, 100% { transform: translateX(360px) } }
 .decay-0 { fill: #15803d }
 .decay-1 { fill: #367a14 }
 .decay-2 { fill: #556b08 }
@@ -178,11 +182,13 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .crit-lucky { fill: #facc15 }
   .crit-mega { fill: #fb923c }
   .crit-mythic { fill: #f0abfc }
-  .crit-ultra { fill: #38bdf8 }
+  .crit-ultra { fill: #67e8f9 }
   .tile-lucky { stroke: #ca8a04 }
   .tile-mega { stroke: #ea580c }
   .tile-mythic { stroke: #d946ef }
-  .tile-ultra { stroke: #38bdf8; stroke-width: 1.5 }
+  .tile-ultra { fill: url(#ultra-bg); stroke: url(#ultra-stroke); stroke-width: 1.6 }
+  .ultra-bg-a { stop-color: #0b2239 } .ultra-bg-b { stop-color: #21133b } .ultra-bg-c { stop-color: #2b1d0c }
+  .ultra-star { fill: #67e8f9; opacity: .9 }
   .decay-0 { fill: #3fb950 }
   .decay-1 { fill: #6bd443 }
   .decay-2 { fill: #9be236 }
@@ -554,7 +560,10 @@ def render(state, now, *, payout_decay=None):
     # +XP earned (tinted by crit tier when a lucky/mega/mythic/ultra crit lands), and the visit date (DD/MM/YYYY)
     # small and dim on the right. When paid top visits exist, the same box crossfades between "Last N visitors" and
     # "Top N visits" (zero added card height).
+    has_ultra = False
+
     def visitor(i, entry, *, ranked=False):
+        nonlocal has_ultra
         user, action = entry[0], entry[1]
         when = entry[2] if len(entry) > 2 else None
         grade = entry[3] if len(entry) > 3 else None
@@ -584,8 +593,26 @@ def render(state, now, *, payout_decay=None):
         fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
         tile_cls = f"tile tile-{crit_cls}" if crit_cls else "tile"
         gave_cls = f"gave crit-{crit_cls}" if crit_cls else "gave diff-add"
-        parts = [
-            f'<rect class="{tile_cls}" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/>',
+        parts = []
+        if crit_cls == "ultra":
+            has_ultra = True
+            cid = f"uclip-{'t' if ranked else 'r'}-{i}"
+            # Outer celestial halo + prismatic aurora card + clipped holographic sheen sweep & vector starlight glints
+            s1x, s1y = x + BOARD_W - 9, top + 5
+            s2x, s2y = x + 6, top + 21
+            parts += [
+                f'<defs><clipPath id="{cid}"><rect x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/></clipPath></defs>',
+                f'<rect class="fx" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6" fill="none" stroke="url(#ultra-stroke)" stroke-width="2.2" opacity=".45" filter="url(#ultra-glow)"/>',
+                f'<rect class="{tile_cls}" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/>',
+                f'<g class="fx" clip-path="url(#{cid})">'
+                f'<polygon class="move ultra-shine" points="{x - 52},{top} {x - 16},{top} {x - 32},{top + 26} {x - 68},{top + 26}" fill="url(#ultra-sheen)"/>'
+                f'<path class="move spark ultra-star" d="M{s1x},{s1y - 3.5} L{s1x + 1},{s1y - 1} L{s1x + 3.5},{s1y} L{s1x + 1},{s1y + 1} L{s1x},{s1y + 3.5} L{s1x - 1},{s1y + 1} L{s1x - 3.5},{s1y} L{s1x - 1},{s1y - 1} Z"/>'
+                f'<path class="move spark ultra-star" style="animation-delay:-.8s" d="M{s2x},{s2y - 2.6} L{s2x + .75},{s2y - .75} L{s2x + 2.6},{s2y} L{s2x + .75},{s2y + .75} L{s2x},{s2y + 2.6} L{s2x - .75},{s2y + .75} L{s2x - 2.6},{s2y} L{s2x - .75},{s2y - .75} Z"/>'
+                f'</g>',
+            ]
+        else:
+            parts.append(f'<rect class="{tile_cls}" x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/>')
+        parts += [
             f'<text class="muted who" x="{x + 9}" y="{top + 17}">{lead_mark}'
             f'<tspan x="{x + 29}"{tint}>{escape(short("@" + user, width=name_room))}</tspan></text>',
             f'<text class="{gave_cls}" x="{xp_x}" y="{top + 17}" text-anchor="end"{fit}>{escape(gave)}</text>',
@@ -648,10 +675,35 @@ def render(state, now, *, payout_decay=None):
     board_rows = max((len(shown) + 1) // 2, (len(top_shown) + 1) // 2 if has_top else 0)
     height = visitors_y + BOARD_ROW * board_rows + 20 if shown else visitors_y + 20
     decay_note = f" Activity multiplier {p.decay_text(dec)}." if dec else ""
+    ultra_defs = [
+        '<defs>'
+        '<linearGradient id="ultra-stroke" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#06b6d4"/>'
+        '<stop offset=".25" stop-color="#8b5cf6"/>'
+        '<stop offset=".5" stop-color="#ec4899"/>'
+        '<stop offset=".75" stop-color="#f59e0b"/>'
+        '<stop offset="1" stop-color="#10b981"/>'
+        '</linearGradient>'
+        '<linearGradient id="ultra-bg" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" class="ultra-bg-a"/>'
+        '<stop offset=".55" class="ultra-bg-b"/>'
+        '<stop offset="1" class="ultra-bg-c"/>'
+        '</linearGradient>'
+        '<linearGradient id="ultra-sheen" x1="0" y1="0" x2="1" y2="0">'
+        '<stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+        '<stop offset=".5" stop-color="#fff" stop-opacity=".42"/>'
+        '<stop offset="1" stop-color="#fff" stop-opacity="0"/>'
+        '</linearGradient>'
+        '<filter id="ultra-glow" x="-6%" y="-40%" width="112%" height="180%">'
+        '<feGaussianBlur stdDeviation="1.6"/>'
+        '</filter>'
+        '</defs>'
+    ] if has_ultra else []
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
         f"<title>README pet: {name}, level {escape(lv_txt)}. {escape(feeling)}{decay_note}</title>",
         f"<style>{p.STYLE}{p.RANK_CSS}</style>",
+        *ultra_defs,
         f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
         # Centred on the title-to-progress block (y 24-110) and the 26-110 left column, whatever the glyph's width
         *portrait(emoji, name),

@@ -2886,10 +2886,16 @@ class TestIdlerFullMode58(unittest.TestCase):
         for style in ("lucky", "mega", "mythic", "ultra"):
             self.assertIn(f"crit-{style}", svg)
             self.assertIn(f"tile-{style}", svg)
-        # Normal non-crit visits omit the 7th element and stay plain diff-add
-        pet.apply(state, "plain_dev", "feed", day0 + 900, who)
-        self.assertEqual(len(state["recent"][0]), 6)
+        self.assertIn('id="ultra-stroke"', svg)
+        self.assertIn("ultra-star", svg)
+        # Normal non-crit visits omit the 7th element, stay plain diff-add, and never emit crit/ultra defs
+        plain_state = dict(new_pet(), xp=10_000, owner="wikiepeidia")
+        pet.apply(plain_state, "plain_dev", "feed", day0 + 900, who)
+        self.assertEqual(len(plain_state["recent"][0]), 6)
         self.assertEqual(pet.crit_style(1), "")
+        plain_svg = pet.render(plain_state, day0 + 900)
+        for token in ("tile-lucky", "tile-mega", "tile-mythic", "tile-ultra", 'id="ultra-stroke"', "ultra-star"):
+            self.assertNotIn(token, plain_svg)
         # Neon pet_archive carries the `crit` column cleanly through schema, upsert, and loaders
         schema_sql = "\n".join(pet_archive.SCHEMA)
         self.assertIn("crit integer NOT NULL DEFAULT 1", schema_sql)

@@ -397,6 +397,8 @@ function renderTable() {
     slice.forEach((row, offset) => {
       const trEl = document.createElement("tr");
       if (activeLogin && row.login.toLowerCase() === activeLogin) trEl.classList.add("lb-you");
+      const rowCrit = critInfo(row.crit);
+      if (rowCrit?.tier === "ultra") trEl.classList.add("lb-row-ultra");
 
       const displayPlace = sortBy === defaultSortFor(view) ? row.place : start + offset + 1;
       const posTd = makePlaceCell(displayPlace, showMedals);
@@ -404,7 +406,6 @@ function renderTable() {
       const rankTd = makeRankCell(row.rank);
 
       const xpTd = document.createElement("td");
-      const rowCrit = critInfo(row.crit);
       xpTd.className = rowCrit ? `lb-xp lb-crit-${rowCrit.tier}` : "lb-xp";
       const prefix = row.treat ? `${row.treat} ` : "";
       xpTd.append(document.createTextNode(`${prefix}${tr(`+${row.xp_text} XP`)}`));

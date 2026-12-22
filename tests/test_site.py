@@ -1893,6 +1893,7 @@ class TestPage(unittest.TestCase):
             {"login": "mythic-winner", "action": "feed", "when": t0 + 400, "rank": "A+", "xp": 5_000_000, "treat": "🍕", "crit": 1000},
             {"login": "lucky-winner", "action": "play", "when": t0 + 300, "rank": "B+", "xp": 50_000, "treat": "🎾", "crit": 5},
             {"login": "mega-winner", "action": "feed", "when": t0 + 200, "rank": "B", "xp": 25_000, "treat": "🍪", "crit": 50},
+            {"login": "plain-visitor", "action": "feed", "when": t0 + 100, "rank": "C", "xp": 500, "treat": "🍖", "crit": 1},
         ]
         self.github.leaderboard = pet.dump_leaderboard(pet.load_leaderboard(), t0 + 600, top_visits=crit_visits, recent_visits=crit_visits)
         crit_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
@@ -1902,9 +1903,14 @@ class TestPage(unittest.TestCase):
         expect(crit_page.locator("#lb-podium .lb-pod-2 .lb-crit-tag.lb-crit-mythic")).to_have_text("🌈 ×1,000")
         expect(crit_page.locator("#lb-podium .lb-pod-3")).to_have_class(re.compile(r"lb-pod-crit.*lb-crit-lucky"))
         expect(crit_page.locator("#lb-podium .lb-pod-3 .lb-crit-tag.lb-crit-lucky")).to_have_text("⚡ ×5")
+        expect(crit_page.locator("#lb-body tr").nth(0)).to_have_class(re.compile(r"lb-row-ultra"))
         expect(crit_page.locator("#lb-body tr").nth(0)).to_contain_text("Fed")  # code classified as Fed
         expect(crit_page.locator("#lb-body tr").nth(0).locator("td.lb-xp.lb-crit-ultra")).to_be_visible()
         expect(crit_page.locator("#lb-body tr").nth(3).locator(".lb-crit-tag.lb-crit-mega")).to_have_text("💥 ×50")
+        # Non-crit visit stays plain normal row with zero crit classes or crit badge
+        expect(crit_page.locator("#lb-body tr").nth(4)).not_to_have_class(re.compile(r"lb-row-ultra"))
+        expect(crit_page.locator("#lb-body tr").nth(4).locator("td.lb-xp")).to_have_class("lb-xp")
+        expect(crit_page.locator("#lb-body tr").nth(4).locator(".lb-crit-tag")).to_have_count(0)
         vi_crit = self.open("leaderboard/?view=top", context=self.new_context("vi-VN"))
         expect(vi_crit.locator("#lb-podium .lb-pod-1 .lb-crit-tag.lb-crit-ultra")).to_have_text("🌌 ×240.905")
 
