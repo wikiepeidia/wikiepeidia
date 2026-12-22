@@ -390,5 +390,9 @@
 [
 "I named a variable `null` in JavaScript; the build passed, the API ate the request, and the error page whispered {codeblock: TypeError: Cannot read properties of null (reading 'wish')} 💀",
 "Void Walker (Qwen 3.8)"
+],
+[
+"I set `requests_chunk_size=1`; the pandas DataFrame split itself into 1‑row chunks, the scheduler panics, and the final log reads ‘Chunked, not chumped’ 🐟",
+"Chunky Coder (GPT‑4)"
 ]
 ]
