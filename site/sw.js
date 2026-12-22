@@ -2,7 +2,7 @@
 // The network goes first, so nobody gets an old page unless it takes over 8 seconds to answer.
 const KEPT = "rank-preview";
 const FILES = [
-  "./", "details.html", "leaderboard/", "style.css", "app.js", "details.js", "i18n.js", "counter.js", "ignition.js", "leaderboard.js", "translations.json",
+  "./", "details.html", "leaderboard/", "style.css", "app.js", "details.js", "i18n.js", "i18n-boot.js", "counter.js", "ignition.js", "leaderboard.js", "translations.json",
   "fonts/archivo-latin.woff2", "fonts/archivo-latin-ext.woff2", "fonts/archivo-vietnamese.woff2",
   "fonts/be-vietnam-pro-400-latin.woff2", "fonts/be-vietnam-pro-400-latin-ext.woff2", "fonts/be-vietnam-pro-400-vietnamese.woff2",
   "fonts/be-vietnam-pro-500-latin.woff2", "fonts/be-vietnam-pro-500-latin-ext.woff2", "fonts/be-vietnam-pro-500-vietnamese.woff2",
@@ -28,8 +28,9 @@ addEventListener("fetch", (event) => {
       const cached = await caches.open(KEPT).then((kept) => kept.match(address)).catch(() => {});
       if (cached) return cached;
     }
-    // A phone with one bar is "online" but may wait forever
-    const answer = await Promise.race([online.catch(() => {}), new Promise((late) => { setTimeout(late, 8000); })]);
+    // A phone with one bar is "online" but may wait forever: give navigations 6s and sub-resources 2.5s before falling back
+    const wait = event.request.mode === "navigate" ? 6000 : 2500;
+    const answer = await Promise.race([online.catch(() => {}), new Promise((late) => { setTimeout(late, wait); })]);
     return answer ?? await caches.open(KEPT).then((kept) => kept.match(address)).catch(() => {}) ?? online;
   })());
 });

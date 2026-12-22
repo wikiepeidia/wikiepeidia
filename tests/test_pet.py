@@ -1050,8 +1050,23 @@ class TestRandomXP(unittest.TestCase):
         self.assertEqual(pet.VISIT_XP, {"feed": 10, "play": 5})
         self.assertEqual(pet.ACTIVITY_XP, (1, 5, 3, 3, 10, 20))
         self.assertEqual(pet.ACTIVITY_ROLL[0], (1, 2))  # a commit
-        for lo, hi in [*pet.VISIT_ROLL.values(), *pet.ACTIVITY_ROLL]:
+        for lo, hi in [*pet.VISIT_ROLL.values(), *pet.ACTIVITY_ROLL, pet.CODE_ROLL, pet.ACTION_RUN_ROLL,
+                       pet.EXTRA_ACTIVITY_ROLL, *pet.EXTRA_ACTIVITY_ROLLS.values()]:
             self.assertTrue(1 <= lo < hi, (lo, hi))
+        # Every single one of the 16 extra GitHub activity keys has an explicit effort-calibrated random XP range,
+        # and painful ships (releases, packages, deployments) strictly out-earn cheap comments!
+        self.assertEqual(set(pet.EXTRA_ACTIVITY_ROLLS), set(pet.EXTRA_KEYS))
+        self.assertGreater(pet.EXTRA_ACTIVITY_ROLLS["releases"][0], pet.EXTRA_ACTIVITY_ROLLS["issue_comments"][1])
+        self.assertGreater(pet.EXTRA_ACTIVITY_ROLLS["deployments"][0], pet.EXTRA_ACTIVITY_ROLLS["commit_comments"][1])
+        self.assertGreater(pet.EXTRA_ACTIVITY_ROLLS["packages"][0], pet.EXTRA_ACTIVITY_ROLLS["discussion_comments"][1])
+        # Per-type dict payout in grow_extras rolls each category's own range (with crits disabled for deterministic bounds)
+        with patch.object(pet, "roll_crit", return_value=(None, 1)):
+            day0 = 20_000 * 86400
+            st_rel = dict(new_pet(), xp=10_000, owner="wikiepeidia", rank="B+", score=45.0, seen=[100, 5, 2, 1, 1, 1])
+            st_cmt = dict(st_rel)
+            rel_xp = pet.grow_extras(st_rel, {"releases": 1}, 45.0, now=day0)
+            cmt_xp = pet.grow_extras(st_cmt, {"issue_comments": 1}, 45.0, now=day0)
+            self.assertGreater(rel_xp, cmt_xp)
 
     def test_every_roll_stays_in_range_and_every_face_comes_up(self):
         for lo, hi in [*pet.VISIT_ROLL.values(), *pet.ACTIVITY_ROLL]:
@@ -3173,8 +3188,9 @@ class TestIdlerFullMode58(unittest.TestCase):
                 priv_baselines = json.loads(Path("pet-baselines.json").read_text(encoding="utf8"))
             finally:
                 os.chdir(cwd)
-        # Paid exact delta=5 (comment + 2 deployments + tag + merged PR) even though releases dropped 10->9!
-        expected_xp = 50_000 + pet.gain(5 * 5, pet.multiplier(45.0, [100, 5, 2, 1, 1, 1]), pet.level(50_000), -2, [100, 20])
+        # Paid effort-weighted per-type deltas (1 comment=3 + 2 deployments=40 + 1 tag=8 + 1 merged PR=13 = 64 units)
+        # even though releases dropped 10->9!
+        expected_xp = 50_000 + pet.gain(3 + 2 * 20 + 8 + 13, pet.multiplier(45.0, [100, 5, 2, 1, 1, 1]), pet.level(50_000), -2, [100, 20])
         self.assertEqual(st["xp"], expected_xp)
         self.assertEqual(priv_baselines["releases"], 10)  # monotonic high-water mark preserved!
         self.assertEqual(priv_baselines["issue_comments"], 21)

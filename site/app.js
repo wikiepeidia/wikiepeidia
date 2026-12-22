@@ -1,6 +1,6 @@
 // Reads public GitHub data without a login, then hands it to the README's own Python (py/) to draw the cards.
 import { countLookup } from "./counter.js";
-import { tr, translate, translateCard } from "./i18n.js";
+import { finishTranslate, mountLanguageSwitcher, tr, translate, translateCard } from "./i18n.js";
 import { ignite } from "./ignition.js";
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
@@ -421,6 +421,8 @@ $("user").addEventListener("input", showQuota);
 
 translate(document.documentElement);
 for (const el of document.querySelectorAll("[aria-label]")) el.setAttribute("aria-label", tr(el.getAttribute("aria-label")));
+mountLanguageSwitcher();
+finishTranslate();
 addEventListener("storage", ({ key }) => {  // another tab did a lookup
   if (key === "quota") spent = load(local, "quota") ?? {};
 });

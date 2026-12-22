@@ -238,6 +238,8 @@
   "Top 10 on the website": ["Xem Top 10 trên web", "Top 10 sur le site", "网站查看前 10", "Top 10 no site"],
 
   "Primary": ["Điều hướng chính", "Navigation principale", "主导航", "Navegação principal"],
+  "Language": ["Ngôn ngữ", "Langue", "语言", "Idioma"],
+  "Auto": ["Tự động", "Auto", "自动", "Auto"],
   "README rank": ["Hạng README", "Rang README", "README 等级", "Rank README"],
   "Rank calculator": ["Tính hạng", "Calculateur de rang", "等级计算器", "Calculadora de rank"],
   "Pet leaderboard": ["Bảng xếp hạng thú cưng", "Classement de l'animal", "宠物排行榜", "Classificação do animal"],

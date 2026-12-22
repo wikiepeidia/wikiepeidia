@@ -380,13 +380,13 @@ class TestTranslations(unittest.TestCase):
 
     def test_the_whole_details_page_is_translated(self):
         page = (REPO_ROOT / "site" / "details.html").read_text(encoding="utf8")
-        part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>", "", page, flags=re.S)
+        part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>|<option[^>]*translate=\"no\"[^>]*>.*?</option>", "", page, flags=re.S)
         for text in filter(None, (" ".join(piece.split()) for piece in re.split(r"<[^>]+>", part))):
             self.assertIn(text, self.table)
 
     def test_the_whole_leaderboard_page_is_translated(self):
         page = (REPO_ROOT / "site" / "leaderboard" / "index.html").read_text(encoding="utf8")
-        part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>", "", page, flags=re.S)
+        part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>|<option[^>]*translate=\"no\"[^>]*>.*?</option>", "", page, flags=re.S)
         skip = {"#", "–", "← wikiepeidia.github.io"}
         for text in filter(None, (" ".join(piece.split()) for piece in re.split(r"<[^>]+>", part))):
             if text in skip:
@@ -996,7 +996,7 @@ class TestPage(unittest.TestCase):
         page = self.page
         page.set_viewport_size({"width": 320, "height": 640})
         username = page.get_by_label("GitHub username")
-        for _ in range(6):  # brand + 3 primary nav links + intro link + username input
+        for _ in range(7):  # brand + language select + 3 primary nav links + intro link + username input
             page.keyboard.press("Tab")
             if username.evaluate("el => el === document.activeElement"):
                 break
@@ -1995,6 +1995,38 @@ class TestPage(unittest.TestCase):
                 expect(page.locator("#more-result")).not_to_have_class("empty")
                 self.assertEqual(page.evaluate(audit, width), [])
                 self.assertEqual(page.errors, [])
+
+    def test_language_switcher_persists_scoped_choice_and_avoids_fouc(self):
+        ctx = self.new_context("vi-VN")
+        page = self.open(context=ctx)
+        # Browser locale vi-VN opens directly in Vietnamese with i18n-loading cleared and Auto selected
+        expect(page.locator("h1")).to_have_text("README của bạn hạng gì?")
+        self.assertEqual(page.evaluate("document.documentElement.lang"), "vi-VN")
+        self.assertFalse(page.evaluate("document.documentElement.classList.contains('i18n-loading')"))
+        expect(page.locator("#lang-select")).to_have_value("auto")
+        # Switch to French -> reloads into French and persists ONLY under repo-scoped key (never generic lang/locale)
+        with page.expect_navigation():
+            page.locator("#lang-select").select_option("fr")
+        expect(page.locator("h1")).to_have_text("Quel est ton rang README ?")
+        expect(page.locator("#lang-select")).to_have_value("fr")
+        keys = page.evaluate("Object.keys(localStorage)")
+        self.assertIn("wikiepeidia-rank-lang", keys)
+        for generic in ("lang", "language", "locale"):
+            self.assertNotIn(generic, keys)
+        # Persists cleanly across /leaderboard/ and details.html
+        page.goto(self.url + "leaderboard/")
+        expect(page.locator("h1")).to_have_text("Classement de l'animal")
+        expect(page.locator("#lang-select")).to_have_value("fr")
+        page.goto(self.url + "details.html")
+        expect(page.locator("h1")).to_have_text("Tes stats détaillées")
+        expect(page.locator("#lang-select")).to_have_value("fr")
+        # Switch back to Auto -> removes override and restores browser locale (vi-VN)
+        with page.expect_navigation():
+            page.locator("#lang-select").select_option("auto")
+        expect(page.locator("h1")).to_have_text("Thống kê chi tiết của bạn")
+        expect(page.locator("#lang-select")).to_have_value("auto")
+        self.assertIsNone(page.evaluate("localStorage.getItem('wikiepeidia-rank-lang')"))
+        self.assertEqual(page.errors, [])
 
 
 if __name__ == "__main__":

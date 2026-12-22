@@ -1,6 +1,6 @@
 // Dedicated pet leaderboard page: Latest 1,000 visits (with Latest 3 visitors spotlight) and Top 1,000 Highest XP visits (Hall of Fame).
 // Fetches only pet-leaderboard.json (zero GitHub API calls and zero Pyodide download).
-import { tr, translate } from "./i18n.js";
+import { finishTranslate, mountLanguageSwitcher, tr, translate } from "./i18n.js";
 
 const PUBLISHED = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia";
 const PET_LEADERBOARD = `${PUBLISHED}/pet-output/images/pet-leaderboard.json`;
@@ -486,6 +486,8 @@ async function boot() {
   for (const el of document.querySelectorAll("[aria-label]")) {
     el.setAttribute("aria-label", tr(el.getAttribute("aria-label")));
   }
+  mountLanguageSwitcher();
+  finishTranslate();
   const search = $("lb-search");
   if (search) {
     search.placeholder = tr(search.placeholder);

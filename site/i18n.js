@@ -1,9 +1,24 @@
 // The English text is the key: tr("2 lookups left. More in 0:25.") finds "{n} lookups left. More in {clock}." in
 // translations.json, so the page, the messages and the cards Python draws all go through the same list.
-// Like wikiepeidia.github.io, the language comes from the browser's settings; there is no switcher.
+// Defaults to Auto (browser language), with an optional per-app override saved under "wikiepeidia-rank-lang"
+// (scoped strictly to this app so it never touches anything on wikiepeidia.github.io).
 const LANGS = ["vi", "fr", "zh", "pt"];  // the order of each entry in translations.json
-const LOCALES = { vi: "vi-VN", fr: "fr-FR", zh: "zh-CN", pt: "pt-PT" };
-const wanted = navigator.languages.map((tag) => tag.slice(0, 2).toLowerCase()).find((tag) => tag === "en" || LANGS.includes(tag));
+const LOCALES = { en: "en", vi: "vi-VN", fr: "fr-FR", zh: "zh-CN", pt: "pt-PT" };
+export const LANG_KEY = "wikiepeidia-rank-lang";
+
+function readSavedChoice() {
+  let raw = null;
+  try { raw = localStorage.getItem(LANG_KEY) || sessionStorage.getItem(LANG_KEY); } catch { /* storage blocked */ }
+  return raw === "en" || LANGS.includes(raw) ? raw : "auto";
+}
+
+function browserWanted() {
+  const list = navigator.languages?.length ? navigator.languages : [navigator.language || "en"];
+  return list.map((tag) => String(tag || "").slice(0, 2).toLowerCase()).find((tag) => tag === "en" || LANGS.includes(tag)) || "en";
+}
+
+export const choice = readSavedChoice();
+const wanted = choice === "auto" ? browserWanted() : choice;
 
 // Names people really use, [per unit, one, many]. Anything bigger keeps its English idle-game name
 const NAMES = {
@@ -24,6 +39,41 @@ if (LANGS.includes(wanted)) {
   } catch { /* the page still works in English */ }
 }
 export const lang = words ? wanted : "en";
+if (!words) {
+  document.documentElement.lang = "en";
+  document.documentElement.classList.remove("i18n-loading");
+}
+
+export function finishTranslate() {
+  document.documentElement.classList.remove("i18n-loading");
+}
+
+export function setLanguage(next) {
+  const clean = next === "en" || LANGS.includes(next) ? next : "auto";
+  try {
+    if (clean === "auto") localStorage.removeItem(LANG_KEY);
+    else localStorage.setItem(LANG_KEY, clean);
+  } catch {
+    try {
+      if (clean === "auto") sessionStorage.removeItem(LANG_KEY);
+      else sessionStorage.setItem(LANG_KEY, clean);
+    } catch { /* storage blocked */ }
+  }
+  if (clean !== choice) location.reload();
+}
+
+export function mountLanguageSwitcher() {
+  const select = document.getElementById("lang-select");
+  if (!select) return;
+  select.value = choice;
+  select.setAttribute("aria-label", tr("Language"));
+  const autoOpt = select.querySelector('option[value="auto"]');
+  if (autoOpt) autoOpt.textContent = tr("Auto");
+  select.addEventListener("change", () => setLanguage(select.value));
+  addEventListener("storage", ({ key }) => {
+    if (key === LANG_KEY) location.reload();
+  });
+}
 
 function use(language, table) {
   words = new Map(Object.entries(table).map(([english, others]) => [english, others[LANGS.indexOf(language)]]));
@@ -87,7 +137,7 @@ export function translate(root) {
   let changed = false;
   while (walker.nextNode()) {
     const node = walker.currentNode;
-    if (node.parentElement.closest("style, script, noscript, code")) continue;
+    if (node.parentElement.closest('style, script, noscript, code, [translate="no"]')) continue;
     const text = tr(node.data);
     if (text !== node.data) { node.data = text; changed = true; }
   }

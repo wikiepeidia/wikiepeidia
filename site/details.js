@@ -1,7 +1,7 @@
 // More stats for whoever wants them, private work included, without this page ever holding a token: they run GitHub's
 // own tool themselves and paste the one line it prints. That line is read here, and never sent or saved (the page's
 // content policy wouldn't let it).
-import { tr, translate } from "./i18n.js";
+import { finishTranslate, mountLanguageSwitcher, tr, translate } from "./i18n.js";
 import { ignite } from "./ignition.js";
 
 const $ = (id) => document.getElementById(id);
@@ -61,6 +61,8 @@ function show(stats) {
 
 translate(document.documentElement);
 for (const box of document.querySelectorAll("[aria-label]")) box.setAttribute("aria-label", tr(box.getAttribute("aria-label")));
+mountLanguageSwitcher();
+finishTranslate();
 clear();
 navigator.serviceWorker?.register("sw.js").catch(() => {});  // opens this page offline too
 
