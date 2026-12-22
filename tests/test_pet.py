@@ -155,7 +155,8 @@ class TestPet(unittest.TestCase):
             self.assertGreaterEqual(pet.level(state["xp"]), last_level)
             last_level = pet.level(state["xp"])
         self.assertEqual(state["xp"], expected_xp)
-        self.assertEqual(state["decay"], -3)  # 5000 * 60s spans 4 UTC days -> ×1.3 boost
+        self.assertEqual(state["decay"], -12)  # 5000 * 60s spans 4 UTC days (baseline + 1d boost -2 + 2d streak -5 + 3d streak -5)
+        self.assertEqual(state["streak"], 3)
         self.assertEqual(len(state["recent"]), 10)
         for xp in (0, 9, 10, state["xp"], 10**12, 10**100, 10**700, 10**7000):
             state["xp"] = xp
@@ -1322,108 +1323,140 @@ class TestPetDecay(unittest.TestCase):
         self.assertEqual(pet.current_decay(state, day0 + 500 * self.DAY), 10)
         self.assertEqual(pet.decay_text(10), "×0.0")
 
-    def test_regular_daily_activity_builds_pet_boost_by_compounding_fifteen_percent_per_day(self):
+    def test_consecutive_pet_streak_accelerates_and_afk_drops_gently(self):
         start = 20_000 * self.DAY + 3600
+        # Scenario A: Day 0 baseline -> Day 1 Boost (×1.21) -> Day 2 2d Pet Streak (×1.95) -> Day 3 AFK drops gently to ×1.77 Boost!
         state = new_pet()
         counts = [100, 5, 5, 5, 5, 1]
         pet.grow(state, counts, 50, now=start)
-        self.assertEqual(pet.current_decay(state, start), 0)  # day 0 establishes ×1.0 baseline
+        self.assertEqual((pet.current_decay(state, start), pet.current_streak(state, start)), (0, 0))
+        counts[0] += 1
+        pet.grow(state, counts, 50, now=start + self.DAY)
+        self.assertEqual((state["decay"], state["streak"]), (-2, 1))
+        self.assertEqual(pet.decay_text(state["decay"]), "×1.21")
+        counts[0] += 1
+        pet.grow(state, counts, 50, now=start + 2 * self.DAY)
+        self.assertEqual((state["decay"], state["streak"]), (-7, 2))
+        self.assertEqual(pet.decay_text(state["decay"]), "×1.95")
+        # Still alive next day (Day 3 in progress, 0 completed idle days)
+        self.assertEqual(pet.current_streak(state, start + 3 * self.DAY), 2)
+        # Forgot Day 3 -> on Day 4 (1 full idle day): streak resets to 0, multiplier drops gently -1 power to ×1.77!
+        self.assertEqual(pet.current_decay(state, start + 4 * self.DAY), -6)
+        self.assertEqual(pet.decay_text(-6), "×1.77")
+        self.assertEqual(pet.current_streak(state, start + 4 * self.DAY), 0)
+
+        # Scenario B: Day 1 (×1.21 Boost) -> Day 2 AFK (×1.10) -> Day 3 back (×1.33 Boost) -> Day 4 2d Pet Streak (×2.14)!
+        st_b = new_pet()
+        cb = [100, 5, 5, 5, 5, 1]
+        pet.grow(st_b, cb, 50, now=start)
+        cb[0] += 1
+        pet.grow(st_b, cb, 50, now=start + self.DAY)  # Day 1 -> ×1.21, streak=1
+        self.assertEqual((st_b["decay"], st_b["streak"]), (-2, 1))
+        # Day 2 AFK: checked on Day 3 before activity -> ×1.10, streak=0
+        self.assertEqual(pet.current_decay(st_b, start + 3 * self.DAY), -1)
+        self.assertEqual(pet.decay_text(-1), "×1.10")
+        self.assertEqual(pet.current_streak(st_b, start + 3 * self.DAY), 0)
+        cb[0] += 1
+        pet.grow(st_b, cb, 50, now=start + 3 * self.DAY)  # Day 3 back -> ×1.33, streak=1 (Boost)
+        self.assertEqual((st_b["decay"], st_b["streak"]), (-3, 1))
+        self.assertEqual(pet.decay_text(st_b["decay"]), "×1.33")
+        cb[0] += 1
+        pet.grow(st_b, cb, 50, now=start + 4 * self.DAY)  # Day 4 consecutive -> ×2.14, streak=2 (2d Pet Streak!)
+        self.assertEqual((st_b["decay"], st_b["streak"]), (-8, 2))
+        self.assertEqual(pet.decay_text(st_b["decay"]), "×2.14")
+
+        # 14 consecutive active days -> 14d Pet Streak (×593), then long AFK crosses smoothly through ×1.0 into ×0.0 Dormant!
+        st_c = new_pet()
+        cc = [100, 5, 5, 5, 5, 1]
+        pet.grow(st_c, cc, 50, now=start)
         for day in range(1, 15):
-            counts[0] += 1
+            cc[0] += 1
             now = start + day * self.DAY
-            self.assertEqual(pet.current_decay(state, now), -(day - 1))
-            gained = pet.grow(state, counts, 50, now=now)
-            self.assertGreater(gained, 0)
-            self.assertEqual(pet.current_decay(state, now), -day)
-        # 14 consecutive active days after baseline -> 1.15^14 = ×7.08 boost!
-        self.assertEqual(pet.decay_text(pet.current_decay(state, start + 14 * self.DAY)), "×7.08")
-        # Going AFK reduces boost by 1 streak day per completed idle day, crossing smoothly through ×1.0 into decay -> ×0.0
-        self.assertEqual(pet.current_decay(state, start + 19 * self.DAY), -10)  # 4 idle days -> 1.15^10 = ×4.05
-        self.assertEqual(pet.decay_text(-10), "×4.05")
-        self.assertEqual(pet.current_decay(state, start + 29 * self.DAY), 0)    # 14 idle days -> ×1.0
-        self.assertEqual(pet.current_decay(state, start + 30 * self.DAY), 1)    # 15 idle days -> ×0.9
-        self.assertEqual(pet.current_decay(state, start + 39 * self.DAY), 10)   # 24 idle days -> ×0.0 Dormant!
+            self.assertGreater(pet.grow(st_c, cc, 50, now=now), 0)
+        self.assertEqual((st_c["decay"], st_c["streak"]), (-67, 14))
+        self.assertEqual(pet.decay_text(st_c["decay"]), "×593")
+        self.assertEqual(pet.current_decay(st_c, start + 82 * self.DAY), 0)    # 67 idle days -> ×1.0
+        self.assertEqual(pet.current_streak(st_c, start + 82 * self.DAY), 0)
+        self.assertEqual(pet.current_decay(st_c, start + 83 * self.DAY), 1)    # 68 idle days -> ×0.9
+        self.assertEqual(pet.current_decay(st_c, start + 92 * self.DAY), 10)   # 77 idle days -> ×0.0 Dormant!
         self.assertEqual(pet.decay_text(10), "×0.0")
 
     def test_boost_milestone_colours_replies_and_wcag_contrast(self):
         day0 = 20_000 * self.DAY
         who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
         state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
-                     seen=[2635, 64, 29, 60, 21, 2], decay=0, active_day=day0 // self.DAY)
-        # Active on day 1 activates boost: pays ×1.0 today, moves to ×1.15
+                     seen=[2635, 64, 29, 60, 21, 2], decay=0, streak=0, active_day=day0 // self.DAY)
+        # Active on day 1 activates 1-day Boost: pays ×1.0 today, moves to ×1.21 (streak 1)
         r1 = pet.apply(state, "alice", "feed", day0 + self.DAY, who)
-        self.assertIn("×1.15", r1)
-        self.assertEqual(state["decay"], -1)
-        # Second visit on day 1 pays ×1.15 and notes already compounded today
+        self.assertIn("×1.21", r1)
+        self.assertEqual((state["decay"], state["streak"]), (-2, 1))
+        # Second visit on day 1 pays ×1.21 and notes already boosted today
         before_xp = state["xp"]
         r2 = pet.apply(state, "bob", "feed", day0 + self.DAY + 3600, who)
-        self.assertEqual(state["xp"] - before_xp, pet.gain(10, pet.multiplier(who[1], who[2]), pet.level(before_xp), -1))
-        self.assertIn("already compounded today", r2)
-        self.assertEqual(state["decay"], -1)
-        # Active on day 2 pays ×1.15 and compounds to ×1.32
+        self.assertEqual(state["xp"] - before_xp, pet.gain(10, pet.multiplier(who[1], who[2]), pet.level(before_xp), -2))
+        self.assertIn("already boosted today", r2)
+        self.assertEqual((state["decay"], state["streak"]), (-2, 1))
+        # Active on day 2 pays ×1.21 and ignites 2d Pet Streak at ×1.95!
         r3 = pet.apply(state, "carol", "feed", day0 + 2 * self.DAY, who)
-        self.assertIn("×1.15", r3)
-        self.assertIn("×1.32", r3)
-        self.assertEqual(state["decay"], -2)
+        self.assertIn("2d Pet Streak", r3)
+        self.assertIn("×1.95", r3)
+        self.assertEqual((state["decay"], state["streak"]), (-7, 2))
 
-        for boost, tone, status, expect_fx in (
-            (1, "boost-1", "×1.15 · Boost", ()),
-            (6, "boost-1", "×2.31 · Boost", ()),
-            (7, "boost-2", "×2.66 · 1w Streak", ()),
-            (14, "boost-3", "×7.08 · 2w Streak", ()),
-            (30, "boost-4", "×66.21 · Habit", ("boost-grad",)),
-            (50, "boost-5", "×1,084 · Unstoppable", ("boost-grad",)),
-            (69, "boost-6", "×15,422 · Nice", ("boost-grad", 'class="gloss"')),
-            (100, "boost-7", "×1.2 Million · Century", ("boost-grad", "boost-shine")),
-            (200, "boost-8", "×1.4 Trillion · Inferno", ("boost-grad", "boost-shine")),
-            (365, "boost-9", "×14.3 Sextillion · Orbit", ("boost-grad", "boost-shine", "boost-glow")),
-            (1_000, "boost-10", "×5 Novemdecillion · Touch grass", ("boost-rain", "move rain")),
-            (10_000, "boost-11", "×9.5 Unducentillion · Legend", ("boost-rain", "boost-shine", "boost-glow")),
-            (10**7 - 10, "boost-12", "· Cosmic", ("boost-rain", "boost-glow", "move pulse")),
-            (10**15, "boost-12", "· Cosmic", ("boost-rain", "move pulse")),
-            (10**16, "boost-12", "· Cosmic", ("boost-rain", "move pulse")),
-            (999 * 10**304, "boost-12", "×1e606.4 Centillion · Cosmic", ("boost-rain", "move pulse")),
-            (999 * 10**3004, "boost-12", "×1e606.4 Millillion · Cosmic", ("boost-rain", "move pulse")),
+        # 1-day Boost (streak < 2) shows crisp blue 'Pet boost' with 'Boost' label; 2d+ shows special '🔥 Pet streak' tiers!
+        for power, streak, heading, tone, status, expect_fx in (
+            (2, 1, "Pet boost", "boost-1", "×1.21 · Boost", ()),
+            (6, 0, "Pet boost", "boost-1", "×1.77 · Boost", ()),
+            (7, 2, "🔥 Pet streak", "streak-1", "×1.95 · 2d Pet Streak", ("boost-grad", 'class="gloss"')),
+            (22, 5, "🔥 Pet streak", "streak-2", "×8.14 · 5d Pet Streak", ("boost-grad", 'class="gloss"')),
+            (47, 10, "🔥 Pet streak", "streak-3", "×88.20 · 10d Pet Streak", ("boost-grad", "boost-shine")),
+            (147, 30, "🔥 Pet streak", "streak-4", "×1.2 Million · 30d Pet Streak", ("boost-grad", "boost-shine")),
+            (342, 69, "🔥 Pet streak", "streak-5", "×143.3 Trillion · 69d Pet Streak", ("boost-grad", "boost-shine", "boost-glow")),
+            (497, 100, "🔥 Pet streak", "streak-6", "×373.4 Quintillion · 100d Pet Streak", ("boost-grad", "boost-shine", "boost-glow")),
+            (1822, 365, "🔥 Pet streak", "streak-7", "×2.6 Quattuorvigintillion · 365d Pet Streak", ("boost-grad", "boost-shine", "boost-glow")),
+            (4997, 1_000, "🔥 Pet streak", "streak-8", "×690.6 Septensexagintillion · 1,000d Pet Streak", ("boost-rain", "move rain")),
+            (5 * 10**6, 1_000_000, "🔥 Pet streak", "streak-9", "· 1 Million-d Pet Streak", ("boost-rain", "boost-glow", "move pulse")),
+            (5 * 10**14, 10**14, "🔥 Pet streak", "streak-9", "· 100 Trillion-d Pet Streak", ("boost-rain", "move pulse")),
+            (5 * 999 * 10**304, 999 * 10**304, "🔥 Pet streak", "streak-9", "· 10 Uncentillion-d Pet Streak", ("boost-rain", "move pulse")),
+            (5 * 999 * 10**3004, 999 * 10**3004, "🔥 Pet streak", "streak-9", "· 10 Millimillion-d Pet Streak", ("boost-rain", "move pulse")),
         ):
-            with self.subTest(boost=boost):
-                svg = pet.render(dict(state, decay=-boost, active_day=day0 // self.DAY), day0)
+            with self.subTest(power=power, streak=streak):
+                svg = pet.render(dict(state, decay=-power, streak=streak, active_day=day0 // self.DAY), day0)
                 ET.fromstring(svg)
-                self.assertIn("Pet boost", svg)
+                self.assertIn(heading, svg)
                 self.assertNotIn("% boost", svg)
+                self.assertNotIn("1w Streak", svg)
                 self.assertIn(f'class="decay-fill {tone}"', svg)
                 self.assertIn(status, svg)
                 for marker in expect_fx:
                     self.assertIn(marker, svg)
-                # Every boost stage past ×1.0 renders a full-width bar
-                els = list(map(ET.fromstring, pet.decay_meter(-boost)))
+                # Every boost/streak stage renders a full-width bar
+                els = list(map(ET.fromstring, pet.decay_meter(-power, streak)))
                 track = next(el for el in els if el.get("class") == "track")
                 fill = next(el for el in els if el.get("class") == f"decay-fill {tone}")
                 self.assertEqual(fill.get("width"), track.get("width"))
 
-    def test_infinite_quadrillion_day_boost_scales_xp_and_serializes(self):
+    def test_infinite_trillion_and_millillion_day_streak_scales_xp_and_serializes(self):
         day0 = 20_000 * self.DAY
         who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
-        for boost_days, expected_label in (
-            (365, "×14.3 Sextillion"),
-            (1_000, "×5 Novemdecillion"),
-            (10**15, pet.decay_text(-10**15)),
-            (999 * 10**304, "×1e606.4 Centillion"),
-            (999 * 10**3004, "×1e606.4 Millillion"),
-        ):
-            with self.subTest(boost_days=boost_days):
+        for streak_days in (100, 1_000, 10**14, 999 * 10**304, 999 * 10**3004):
+            power = 5 * streak_days
+            expected_label = pet.decay_text(-power)
+            with self.subTest(streak_days=streak_days):
                 state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
-                             seen=[2635, 64, 29, 60, 21, 2], decay=-boost_days, active_day=day0 // self.DAY)
+                             seen=[2635, 64, 29, 60, 21, 2], decay=-power, streak=streak_days, active_day=day0 // self.DAY)
                 self.assertEqual(pet.decay_text(pet.current_decay(state, day0)), expected_label)
-                board = pet.board("B+", 47.12, state["seen"], state["xp"], decay_pct=-boost_days)
+                self.assertEqual(pet.current_streak(state, day0), streak_days)
+                board = pet.board("B+", 47.12, state["seen"], state["xp"], decay_pct=-power)
                 self.assertEqual(board["decay"], expected_label)
                 xp_before = state["xp"]
                 reply = pet.apply(state, "alice", "feed", day0 + self.DAY, who)
                 self.assertGreater(state["xp"], xp_before)
-                self.assertEqual(state["decay"], -(boost_days + 1))
+                self.assertEqual(state["decay"], -(power + pet.STREAK_STEP))
+                self.assertEqual(state["streak"], streak_days + 1)
                 self.assertIn(expected_label, reply)
-                # Round-trip JSON + SVG stays valid even for Millillion-day boosts
+                # Round-trip JSON + SVG stays valid even for 100 Trillion & Millillion-day Pet Streaks
                 reloaded = json.loads(json.dumps(state))
-                self.assertEqual(reloaded["decay"], -(boost_days + 1))
+                self.assertEqual(reloaded["streak"], streak_days + 1)
                 ET.fromstring(pet.render(reloaded, day0 + self.DAY))
 
     def test_pre_midnight_commit_and_post_midnight_visit_credit_both_days(self):
@@ -1644,8 +1677,8 @@ class TestPetDecay(unittest.TestCase):
 
         light_css, dark_css = pet.STYLE.split("@media (prefers-color-scheme: dark)")
         decay_classes = [f"decay-{i}" for i in range(pet.DECAY_MAX + 1)]
-        boost_classes = [f"boost-{i}" for i in range(1, len(pet.BOOST_MILESTONES) + 1)]
-        for cls in (*decay_classes, *boost_classes):
+        streak_classes = [cls for _, cls, _ in pet.STREAK_TIERS]
+        for cls in (*decay_classes, "boost-1", *streak_classes):
             light_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", light_css)[1]
             dark_fg = re.search(rf"\.{cls} \{{ fill: (#[0-9a-f]{{6}}) \}}", dark_css)[1]
             self.assertGreaterEqual(contrast(light_fg, "#f6f8fa"), 4.5, cls)
@@ -1944,7 +1977,8 @@ class TestPetCodeLines(unittest.TestCase):
                     st3 = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
                     self.assertEqual(st3["lines"], [10_000_000, 9_000_000])
                     self.assertEqual(st3["board"]["lines_bonus"], "×83.82")
-                    self.assertEqual(st3["decay"], -1)
+                    self.assertEqual(st3["decay"], -2)
+                    self.assertEqual(st3["streak"], 1)
                     self.assertEqual(st3["active_day"], day0 // self.DAY)
 
                 idle_backfill_state = dict(saved_state, decay=0, active_day=day0 // self.DAY - 4, lines=[0, 0])

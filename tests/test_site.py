@@ -131,7 +131,7 @@ class TestPreview(unittest.TestCase):
                 result = self.preview(counts=[None if i == gone else count for i, count in enumerate(COUNTS)])
                 self.assertLessEqual(set(result), {"login", "card", "pet", "notes", "ladders", "giants", "counts",
                                                         "rank_part", "stats_part", "level_bonus", "multiplier", "total_multiplier",
-                                                        "decay", "lines_bonus", "badges_bonus", "feed", "play", "code"})  # no rank, no tier
+                                                        "decay", "streak", "lines_bonus", "badges_bonus", "feed", "play", "code"})  # no rank, no tier
                 real = self.preview()
                 for part in ("rank_part", "stats_part", "multiplier", "total_multiplier"):  # an estimate that's never too high
                     estimate = re.fullmatch(r"at least ×([\d.,]+)", result[part])[1]
@@ -225,7 +225,7 @@ class TestPreview(unittest.TestCase):
     def test_preview_shows_pet_decay_and_reopens_dormant_pet(self, _clock):
         today_day = pet.utc_day(PET_NOW)
         healthy = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day}
-        boosted = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": -10, "active_day": today_day - 1}
+        boosted = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": -7, "streak": 2, "active_day": today_day - 1}
         decayed = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 4}
         dormant = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 5000, "decay": 0, "active_day": today_day - 11}
         res_ok = self.preview(pet=json.dumps(healthy))
@@ -233,16 +233,17 @@ class TestPreview(unittest.TestCase):
         res_dec = self.preview(pet=json.dumps(decayed))
         res_dorm = self.preview(pet=json.dumps(dormant))
         self.assertEqual(res_ok["decay"], "×1.0")
-        self.assertEqual(res_boost["decay"], "×4.05")
+        self.assertEqual(res_boost["decay"], "×1.95")
+        self.assertEqual(res_boost["streak"], 2)
         self.assertEqual(res_dec["decay"], "×0.7")
         self.assertEqual(res_dorm["decay"], "×0.0")
         self.assertEqual((res_dorm["feed"], res_dorm["play"], res_dorm["code"]),
                          ("+0 to +0 XP", "+0 to +0 XP", "Up to +0 XP / 1K lines"))
-        self.assertTrue(any("streak boost" in note for note in res_boost["notes"]))
+        self.assertTrue(any("Pet Streak" in note for note in res_boost["notes"]))
         self.assertTrue(any("activity decay" in note for note in res_dec["notes"]))
         self.assertTrue(any("idle for 10 days" in note for note in res_dorm["notes"]))
         # The card previews the resulting XP, but its activity rate must explain the quoted payout.
-        self.assertIn("×4.05 · 1w Streak", res_boost["pet"])
+        self.assertIn("×1.95 · 2d Pet Streak", res_boost["pet"])
         self.assertIn("×0.7 · 3 days to ×1.0", res_dec["pet"])
         self.assertIn("×0.0 · Dormant (feed to reopen)", res_dorm["pet"])
         # Unknown rank still shows the exact pet decay rate and code-lines bonus (not "at least")
@@ -354,8 +355,8 @@ class TestTranslations(unittest.TestCase):
             self.assertIn(name, self.table)
             for mood in pet.LOOKS[name][1]:
                 self.assertIn(mood, self.table)
-        for _, _, tag, _ in pet.BOOST_MILESTONES:
-            self.assertIn(f"×{{n1}} · {tag}", self.table)
+        for key in ("×{n1} · Boost", "×{n1} · {n2}d Pet Streak", "×{n1} · {n2}-d Pet Streak", "🔥 Pet streak"):
+            self.assertIn(key, self.table)
 
     def test_every_streak_line_is_translated(self):
         for line in STREAK_LINES:
@@ -1307,9 +1308,10 @@ class TestPage(unittest.TestCase):
             dec_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
                                                                "last_fed": now, "decay": 0, "active_day": pet.utc_day(now) - (idle_days + 1 if idle_days else 0)}
             cards.append(pet.render(dec_state, now))
-        for boost in (1, 7, 14, 30, 50, 69, 100, 200, 365, 1_000, 10_000, 10**15, 999 * 10**3004):
+        for power, streak in ((2, 1), (6, 0), (7, 2), (22, 5), (47, 10), (147, 30), (342, 69),
+                              (497, 100), (1822, 365), (4997, 1_000), (5 * 10**6, 1_000_000), (5 * 10**14, 10**14)):
             boost_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 1_846_901, "owner": "octocat", "rank": "B", "score": 50.0,
-                                                                 "last_fed": now, "decay": -boost, "active_day": pet.utc_day(now)}
+                                                                 "last_fed": now, "decay": -power, "streak": streak, "active_day": pet.utc_day(now)}
             cards.append(pet.render(boost_state, now))
         for lines in ([0, 0], [1, 0], [900, 100], [6_520_490, 2_179_800], [500, 500], [300, 700], [100, 900],
                       [10**15, 10**15], [999 * 10**3004, 10**3004]):
@@ -1683,15 +1685,15 @@ class TestPage(unittest.TestCase):
         expect(self.page.locator("#notes")).to_contain_text("activity decay")
 
         self.github.pet_extra = {
-            "decay": -10, "active_day": today_day - 1, "lines": [6_520_490, 2_179_800],
+            "decay": -7, "streak": 2, "active_day": today_day - 1, "lines": [6_520_490, 2_179_800],
             "badges": {"pair-extraordinaire": 2, "pull-shark": 2, "quickdraw": 1, "yolo": 1},
         }
         boost_ctx = self.new_context("en-US")
         boost_ctx.clock.set_fixed_time(PET_NOW)
         boost_page = self.open("?user=octocat", boost_ctx)
         expect(boost_page.locator("#result")).to_be_visible(timeout=90_000)
-        expect(boost_page.locator("#decay-label")).to_have_text("Pet boost")
-        expect(boost_page.locator("#decay")).to_have_text("×4.05")
+        expect(boost_page.locator("#decay-label")).to_have_text("🔥 Pet streak")
+        expect(boost_page.locator("#decay")).to_have_text("×1.95")
         expect(boost_page.locator("#lines-bonus")).to_have_text("×26.66")
         expect(boost_page.locator("#badges-bonus")).to_have_text("×10.00")
         status = boost_page.locator("#pet").evaluate("""async image => {
@@ -1703,8 +1705,8 @@ class TestPage(unittest.TestCase):
                 doc.querySelector(".badges-status"),
             ];
         }""")
-        self.assertEqual(status, ["×4.05 · 1w Streak", "×26.66 · Code bonus", None])
-        expect(boost_page.locator("#notes")).to_contain_text("streak boost")
+        self.assertEqual(status, ["×1.95 · 2d Pet Streak", "×26.66 · Code bonus", None])
+        expect(boost_page.locator("#notes")).to_contain_text("Pet Streak")
 
         self.github.pet_extra = {"decay": 0, "active_day": today_day - 11, "lines": [6_520_490, 2_179_800]}
         context = self.new_context("vi-VN")
@@ -1724,12 +1726,12 @@ class TestPage(unittest.TestCase):
                                                         "seen": [3191, 72, 30, 65, 26, 2], "decay": -2, "lines": [6_541_174, 2_182_221]}
         published_pet = pa.localize_svg_numbers(pet.render(state, PET_NOW))
         self.assertIn("×2.801", published_pet)
-        self.assertIn("×1,32 · Boost", published_pet)
+        self.assertIn("×1,21 · Boost", published_pet)
         self.assertIn("×26,76 · Code bonus", published_pet)
         for locale, expected in (
-            ("en-US", ["×2,801", "×1.32 · Boost", "×26.76 · Code bonus", "+6,541,174 added"]),
-            ("vi-VN", ["×2.801", "×1,32 · Tăng tốc", "×26,76 · Thưởng mã", "+6.541.174 thêm"]),
-            ("zh-CN", ["×2,801", "×1.32 · 加成", "×26.76 · 代码加成", "+6,541,174 新增"]),
+            ("en-US", ["×2,801", "×1.21 · Boost", "×26.76 · Code bonus", "+6,541,174 added"]),
+            ("vi-VN", ["×2.801", "×1,21 · Tăng tốc", "×26,76 · Thưởng mã", "+6.541.174 thêm"]),
+            ("zh-CN", ["×2,801", "×1.21 · 加成", "×26.76 · 代码加成", "+6,541,174 新增"]),
         ):
             with self.subTest(locale=locale):
                 page = self.open(context=self.new_context(locale))

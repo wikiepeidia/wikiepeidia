@@ -383,8 +383,19 @@ class TestPetDecayStress(unittest.TestCase):
             now = max(0, now + jump)
             before_xp, before_lv = state["xp"], pet.level(state["xp"])
             dec_before = pet.current_decay(state, now)
+            streak_before = pet.current_streak(state, now)
             self.assertLessEqual(dec_before, pet.DECAY_MAX)
-            already_active_today = state.get("active_day") is not None and (now // self.DAY) <= state["active_day"]
+            last_day = state.get("active_day")
+            today = now // self.DAY
+            already_active_today = last_day is not None and today <= last_day
+            def _next_dec():
+                if already_active_today:
+                    return dec_before
+                if dec_before > 0:
+                    return dec_before - 1
+                if streak_before >= 1 and last_day is not None and today == last_day + 1:
+                    return dec_before - pet.STREAK_STEP
+                return dec_before - pet.BOOST_STEP
             kind = rng.choice(["commit", "idle", "feed", "play", "junk"])
             if kind == "commit":
                 counts[rng.randrange(6)] += rng.choice([1, 5, 25])
@@ -392,10 +403,10 @@ class TestPetDecayStress(unittest.TestCase):
                 if dec_before == pet.DECAY_MAX:
                     self.assertEqual(gained, 0)
                     self.assertEqual(pet.current_decay(state, now), pet.DECAY_MAX - 1)
+                    self.assertEqual(pet.current_streak(state, now), 0)
                 else:
                     self.assertGreaterEqual(gained, 1)
-                    expected_dec = dec_before if already_active_today else dec_before - 1
-                    self.assertEqual(pet.current_decay(state, now), expected_dec)
+                    self.assertEqual(pet.current_decay(state, now), _next_dec())
             elif kind == "idle":
                 self.assertEqual(pet.grow(state, counts, 50.0, now=now), 0)
                 self.assertEqual(pet.current_decay(state, now), dec_before)
@@ -406,11 +417,11 @@ class TestPetDecayStress(unittest.TestCase):
                 if dec_before == pet.DECAY_MAX:
                     self.assertEqual(gained, 0)
                     self.assertEqual(pet.current_decay(state, now), pet.DECAY_MAX - 1)
+                    self.assertEqual(pet.current_streak(state, now), 0)
                     self.assertIn("reopened", reply.lower())
                 else:
                     self.assertGreaterEqual(gained, 1)
-                    expected_dec = dec_before if already_active_today else dec_before - 1
-                    self.assertEqual(pet.current_decay(state, now), expected_dec)
+                    self.assertEqual(pet.current_decay(state, now), _next_dec())
             else:
                 pet.apply(state, "troll", "dance", now, None)
                 self.assertEqual(state["xp"], before_xp)

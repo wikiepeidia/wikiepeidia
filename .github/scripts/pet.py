@@ -119,28 +119,27 @@ FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the 
 LINES_ONE = 1_000_000  # +1× XP multiplier per 1,000,000 lines changed (additions + deletions), uncapped
 DAY = 86400
 COOLDOWNS = {"feed": 3600, "play": 3600, "code": DAY}  # each visitor feeds and plays once an hour, and feeds code once a day
-DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0); active streak compounds ×1.15^days
-BOOST_BASE = Decimal("1.15")  # +15% compounding multiplier per consecutive active UTC day past ×1.0
-BOOST_SCALE = 10**6  # fixed-point precision for compounding Pet Boost
-MAX_BOOST_XP_EXP = 15_003  # exact 1.15^days XP scaling up to Femtillion (~677 years); text formats any exponent in O(1)
+DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0)
+BOOST_BASE = Decimal("1.10")  # ×1.10 per boost power unit; each idle day drops -1 power (/1.10) toward ×1.0, then -0.1/day decay
+BOOST_STEP = 2   # +2 boost power (×1.21) on a 1-day Boost (first boost day or returning after AFK)
+STREAK_STEP = 5  # +5 boost power (×1.61/day) on every consecutive Pet Streak day (2d+ Pet Streak!)
+BOOST_SCALE = 10**6  # fixed-point precision for compounding Pet Boost / Pet Streak
+MAX_BOOST_XP_EXP = 15_003  # exact XP scaling up to Femtillion; text formats any exponent in O(1)
 EVO_NUM, EVO_DEN = 105, 100  # Evolution Mastery: ×1.05 compounding bonus per unlocked evolution stage
-# Boost milestones aligned with contribution-streak milestones & idle-game tiers:
-# (min active boost days, CSS class, short badge label, bar effects)
-BOOST_MILESTONES = (
-    (10**7 - DECAY_MAX, "boost-12", "Cosmic",      ("rainbow", "gloss", "shimmer", "glow", "pulse")),  # 10M-day cosmic tier
-    (10_000,            "boost-11", "Legend",      ("rainbow", "gloss", "shimmer", "glow")),           # 10,000d (×9.5 Unducentillion)
-    (1_000,             "boost-10", "Touch grass", ("rainbow", "gloss")),                              # 1,000d (×5 Novemdecillion)
-    (365,               "boost-9",  "Orbit",       ("gradient", "gloss", "shimmer", "glow")),          # 1 year (×14.3 Sextillion)
-    (200,               "boost-8",  "Inferno",     ("gradient", "gloss", "shimmer")),                  # 200d (×1.4 Trillion)
-    (100,               "boost-7",  "Century",     ("gradient", "gloss", "shimmer")),                  # 100d (×1.2 Million)
-    (69,                "boost-6",  "Nice",        ("gradient", "gloss")),                             # 69d (×15,422)
-    (50,                "boost-5",  "Unstoppable", ("gradient",)),                                     # 50d (×1,084)
-    (30,                "boost-4",  "Habit",       ("gradient",)),                                     # 30d (×66.21)
-    (14,                "boost-3",  "2w Streak",   ()),                                                # 14d (×7.08)
-    (7,                 "boost-2",  "1w Streak",   ()),                                                # 7d (×2.66)
-    (1,                 "boost-1",  "Boost",       ()),                                                # 1d (×1.15)
+# Special Pet Streak color & FX tiers by consecutive active boost days (2d+):
+# (min consecutive streak days, CSS class, bar effects)
+STREAK_TIERS = (
+    (1_000_000, "streak-9", ("rainbow", "gloss", "shimmer", "glow", "pulse")),  # 1M+ d Cosmic Infinity
+    (1_000,     "streak-8", ("rainbow", "gloss", "shimmer", "glow")),           # 1,000d+ Prismatic Rainbow
+    (365,       "streak-7", ("gradient", "gloss", "shimmer", "glow")),          # 365d+ Solar Gold
+    (100,       "streak-6", ("gradient", "gloss", "shimmer", "glow")),          # 100d+ Jade Lightning
+    (69,        "streak-5", ("gradient", "gloss", "shimmer", "glow")),          # 69d+ Royal Violet
+    (30,        "streak-4", ("gradient", "gloss", "shimmer")),                  # 30d+ Supernova Fuchsia
+    (10,        "streak-3", ("gradient", "gloss", "shimmer")),                  # 10d+ Plasma Rose
+    (5,         "streak-2", ("gradient", "gloss")),                             # 5d+ Crimson Blaze
+    (2,         "streak-1", ("gradient", "gloss")),                             # 2d+ Ember Spark
 )
-NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "top": [], "decay": 0, "active_day": None, "lines": [0, 0]}
+NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "top": [], "decay": 0, "streak": 0, "active_day": None, "lines": [0, 0]}
 
 
 def number(value):
@@ -355,9 +354,24 @@ def _clean_day(value):
         return None
 
 
+def _clean_streak(value):
+    if isinstance(value, bool):
+        return 0
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def streak_days_text(days):
+    """Format consecutive Pet Streak day count: '2d', '100d', '10,000d', or '100 Trillion-d' past 1M."""
+    n = _clean_streak(days)
+    return f"{n:,}d" if n < 1_000_000 else f"{number(n)}-d"
+
+
 def current_decay(state, now=None):
-    """Activity offset in tenths of a multiplier: 10 is dormant (×0.0), 0 is full XP (×1.0), negative is Pet Boost (×1.1+).
-    Every completed UTC day after `active_day` with no activity adds 1 step (-0.1)."""
+    """Activity offset: 10 is dormant (×0.0), 0 is full XP (×1.0), negative -P is boost power (×1.10^P).
+    Every completed idle UTC day after `active_day` adds +1 (dropping -1 boost power or -0.1 decay)."""
     base = _clean_decay(state.get("decay"))
     last = _clean_day(state.get("active_day"))
     if last is None or now is None:
@@ -369,63 +383,80 @@ def current_decay(state, now=None):
     return min(DECAY_MAX, base + max(0, today - last - 1))
 
 
+def current_streak(state, now=None):
+    """Current unbroken consecutive boost streak in UTC days (0 if decayed, brand-new, or any full UTC day was missed)."""
+    if current_decay(state, now) >= 0:
+        return 0
+    streak = _clean_streak(state.get("streak"))
+    if streak <= 0:
+        return 0
+    last = _clean_day(state.get("active_day"))
+    if last is None or now is None:
+        return streak
+    try:
+        today = utc_day(now)
+    except (TypeError, ValueError, OverflowError):
+        return streak
+    return streak if today - last <= 1 else 0
+
+
 with localcontext() as _ctx:
     _ctx.prec = 60
     _LOG10_BOOST = BOOST_BASE.ln() / Decimal(10).ln()
 
 
-def _boost_sci(days):
-    """Return (mantissa_in_1_to_10, exp10_int) for 1.15**days in O(1) without float or Decimal overflow."""
-    if days <= 500:
+def _boost_sci(power):
+    """Return (mantissa_in_1_to_10, exp10_int) for 1.10**power in O(1) without float or Decimal overflow."""
+    if power <= 500:
         with localcontext() as ctx:
             ctx.prec = 50
-            val = BOOST_BASE ** days
+            val = BOOST_BASE ** power
             exp10 = val.adjusted()
             mantissa = val.scaleb(-exp10)
         return mantissa, exp10
-    if days <= 10**18:
+    if power <= 10**18:
         with localcontext() as ctx:
             ctx.prec = 60
-            log10_val = Decimal(days) * _LOG10_BOOST
+            log10_val = Decimal(power) * _LOG10_BOOST
             exp10 = int(log10_val)
             mantissa = Decimal(10) ** (log10_val - exp10)
             if mantissa >= 10:
                 mantissa /= 10
                 exp10 += 1
         return mantissa, exp10
-    # Past 10^18 days the exponent itself exceeds MAX_NAMED_EXPONENT; compute leading exp10 in O(1) microseconds.
+    # Past 10^18 power the exponent itself exceeds MAX_NAMED_EXPONENT; compute leading exp10 in O(1) microseconds.
     with localcontext() as ctx:
         ctx.prec = 60
-        exp10 = int(Decimal(days) * _LOG10_BOOST)
+        exp10 = int(Decimal(power) * _LOG10_BOOST)
     return Decimal(1), exp10
 
 
 def decay_multiplier_pair(decay_pct):
-    """Return exact integer (numerator, denominator) for Pet Decay (0..10 -> 1.0..0.0) and compounding Pet Boost
-    (<0 -> 1.15**days, capped at 10^15,003 for synthetic cosmic stress inputs)."""
+    """Return exact integer (numerator, denominator) for Pet Decay (0..10 -> 1.0..0.0) and compounding Pet Boost /
+    Pet Streak (<0 -> 1.10**power, capped at 10^15,003 for synthetic cosmic stress inputs)."""
     dec = _clean_decay(decay_pct)
     if dec >= 0:
         return DECAY_MAX - dec, DECAY_MAX
-    days = -dec
-    if days <= 500:
+    power = -dec
+    if power <= 500:
         with localcontext() as ctx:
             ctx.prec = 50
-            scaled = int((BOOST_BASE ** days * BOOST_SCALE).to_integral_value())
+            scaled = int((BOOST_BASE ** power * BOOST_SCALE).to_integral_value())
         return scaled, BOOST_SCALE
-    mantissa, exp10 = _boost_sci(days)
+    mantissa, exp10 = _boost_sci(power)
     capped_exp = min(exp10, MAX_BOOST_XP_EXP)
     m_scaled = int((mantissa * BOOST_SCALE).to_integral_value())
     return m_scaled * (10 ** capped_exp), BOOST_SCALE
 
 
 def decay_text(decay_pct):
-    """Exact activity multiplier text: ×1.0 down to ×0.0 (decay), and ×1.15^days compounding boost."""
+    """Exact activity multiplier text: ×1.0 down to ×0.0 (decay), and ×1.10^power boost/streak."""
     dec = _clean_decay(decay_pct)
     if dec >= 0:
         whole, frac = divmod(DECAY_MAX - dec, DECAY_MAX)
         return f"×{whole}.{frac}"
-    days = -dec
-    mantissa, exp10 = _boost_sci(days)
+    power = -dec
+    mantissa, exp10 = _boost_sci(power)
     if exp10 < 6:
         val = mantissa.scaleb(exp10)
         if exp10 < 2:
@@ -451,9 +482,11 @@ def decay_text(decay_pct):
 
 
 def record_activity(state, now):
-    """Settle completed idle days up to `now`, then step 1 active day (recovering +0.1 decay up to ×1.0, then
-    compounding ×1.15/day into Pet Boost, at most once per UTC day). A brand-new pet's first active day establishes
-    the ×1.0 baseline. Returns (decay_before, decay_after)."""
+    """Settle completed idle days up to `now`, then step 1 active UTC day:
+    - Recovering from decay (×0.0..×0.9): +0.1/day toward ×1.0 (streak stays 0).
+    - First boost day (or first active day back after AFK): +BOOST_STEP (+2 power, ×1.21), streak = 1 ('Boost').
+    - Consecutive boost day (2d+): +STREAK_STEP (+5 power, ×1.61/day), streak += 1 ('{N}d Pet Streak').
+    A brand-new pet's first active day establishes the ×1.0 baseline. Returns (decay_before, decay_after)."""
     before = current_decay(state, now)
     if now is None:
         return before, before
@@ -464,8 +497,20 @@ def record_activity(state, now):
     last = _clean_day(state.get("active_day"))
     if last is not None and today <= last:
         return before, before
-    after = 0 if last is None and before == 0 else before - 1
+    if last is None and before == 0:
+        after, new_streak = 0, 0
+    elif before > 0:
+        after, new_streak = before - 1, 0
+    else:
+        cur_streak = current_streak(state, now)
+        if cur_streak >= 1 and last is not None and today == last + 1:
+            new_streak = cur_streak + 1
+            after = before - STREAK_STEP
+        else:
+            new_streak = 1
+            after = before - BOOST_STEP
     state["decay"] = after
+    state["streak"] = new_streak
     state["active_day"] = today
     return before, after
 
@@ -1206,6 +1251,7 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
     emoji, name = stage(lv)
     sounds = SOUNDS[action]
     # The reply is a receipt: what the visitor gave, one row per thing that multiplied it, and the XP it came to
+    streak_after = current_streak(state, now)
     if is_owner:
         rows.append(("🏠 Owner's own visit: raw roll only (no multipliers applied)", "×1.0"))
         if decay_before == DECAY_MAX:
@@ -1213,10 +1259,12 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
                          f"{decay_text(decay_after)} (+0.1 per active day back to ×1.0)!", decay_text(decay_before)))
         elif decay_before > 0 and decay_after < decay_before:
             rows.append((f"⏳ Activity decay restored +0.1 to {decay_text(decay_after)}", "—"))
+        elif decay_after < decay_before and streak_after >= 2:
+            rows.append((f"🔥 {streak_days_text(streak_after)} Pet Streak! Boost surged to {decay_text(decay_after)} (×1.61/day on streak)", "—"))
         elif decay_before == 0 and decay_after < 0:
-            rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)} (×1.15/day)", "—"))
+            rows.append((f"⚡ Pet boost activated at {decay_text(decay_after)} (chain tomorrow for 2d Pet Streak!)", "—"))
         elif decay_before < 0 and decay_after < decay_before:
-            rows.append((f"⚡ Pet boost compounded ×1.15 to {decay_text(decay_after)}!", "—"))
+            rows.append((f"⚡ Pet boost stepped up to {decay_text(decay_after)} (chain tomorrow for 2d Pet Streak!)", "—"))
     else:
         if stats:
             quick = ", estimated from a quick lookup" if stats[3:4] == ("estimate",) else ""
@@ -1231,12 +1279,16 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
         elif decay_before > 0:
             rows.append(("⏳ Activity decay" + (f", and your visit restored +0.1 to {decay_text(decay_after)}"
                          if decay_after < decay_before else " (already recovered +0.1 today)"), decay_text(decay_before)))
+        elif decay_after < decay_before and streak_after >= 2:
+            rows.append((f"🔥 {streak_days_text(streak_after)} Pet Streak! Your visit surged boost to {decay_text(decay_after)}!",
+                         decay_text(decay_before)))
         elif decay_before == 0 and decay_after < 0:
-            rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)} "
-                         f"(×1.15/day compounding)", decay_text(decay_before)))
+            rows.append((f"⚡ Pet boost activated at {decay_text(decay_after)} (chain tomorrow for 2d Pet Streak!)",
+                         decay_text(decay_before)))
         elif decay_before < 0:
-            rows.append(("⚡ Pet boost" + (f", and your visit compounded ×1.15 to {decay_text(decay_after)}!"
-                         if decay_after < decay_before else " (already compounded today)"), decay_text(decay_before)))
+            rows.append((("🔥 Pet streak" if streak_after >= 2 else "⚡ Pet boost") +
+                         (f", stepped up to {decay_text(decay_after)}!" if decay_after < decay_before else " (already boosted today)"),
+                         decay_text(decay_before)))
         total_lines = lines_total(state.get("lines"))
         if total_lines > 0:
             rows.append((f"📝 Code lines ({number(total_lines)} changed)", lines_bonus_text(state.get("lines"))))

@@ -89,6 +89,7 @@ def preview(raw):
         notes.append("The pet's current state didn't load, so this shows a newly hatched pet.")
     now = time.time()
     decay_pct = pet.current_decay(state, now)
+    streak_days = pet.current_streak(state, now)
     lines = pet._clean_lines(state.get("lines"))
     badges = pet._clean_badges(state.get("badges"))
     if decay_pct == pet.DECAY_MAX:
@@ -96,7 +97,7 @@ def preview(raw):
     elif decay_pct > 0:
         notes.append("The pet has activity decay right now: each idle day takes 0.1 off its XP multiplier, and each active day restores 0.1.")
     elif decay_pct < 0:
-        notes.append("The pet has an active streak boost right now: each active day compounds ×1.15, and idle days step it back down toward ×1.0 (then decay down to ×0.0).")
+        notes.append("The pet has an active boost right now: single active days boost ×1.21, consecutive Pet Streak days surge ×1.61/day, and idle days step it back gently toward ×1.0 (then decay down to ×0.0).")
     if rank:
         state.pop("cooldowns", None)  # show what a feed does even if this visitor just fed it
         is_owner = bool(state.get("owner")) and login.lower() == str(state["owner"]).lower()
@@ -124,7 +125,11 @@ def preview(raw):
         board["lines_bonus"] = least["lines_bonus"]
         board["badges_bonus"] = least["badges_bonus"]
         board["counts"] = [None if count is None else f"{count:,}" for count in counts]
-    result = board | {"login": login, "card": card, "pet": pet.render(state, now, payout_decay=decay_pct), "notes": notes}
+    result = board | {
+        "login": login, "card": card,
+        "pet": pet.render(state, now, payout_decay=decay_pct, payout_streak=streak_days),
+        "streak": streak_days, "notes": notes,
+    }
     result["ladders"] = ladders(json.dumps(result))
     result["giants"] = giants() if pa.conquered(rank, counts) else []
     return json.dumps(result, ensure_ascii=False)

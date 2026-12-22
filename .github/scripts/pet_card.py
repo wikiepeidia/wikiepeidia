@@ -119,23 +119,30 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .decay-9 { fill: #b3141e }
 .decay-10 { fill: #8e0e18 }
 .boost-1 { fill: #0550ae }
-.boost-2 { fill: #0e7490 }
-.boost-3 { fill: #047857 }
-.boost-4 { fill: #4338ca }
-.boost-5 { fill: #6d28d9 }
-.boost-6 { fill: #a21caf }
-.boost-7 { fill: #be123c }
-.boost-8 { fill: #c2410c }
-.boost-9 { fill: #854d0e }
-.boost-10 { fill: #0f766e }
-.boost-11 { fill: #7e22ce }
-.boost-12 { fill: #9d174d }
-.bg-4a { stop-color: #4338ca } .bg-4b { stop-color: #7c3aed }
-.bg-5a { stop-color: #6d28d9 } .bg-5b { stop-color: #c026d3 }
-.bg-6a { stop-color: #a21caf } .bg-6b { stop-color: #e11d48 }
-.bg-7a { stop-color: #be123c } .bg-7b { stop-color: #ea580c }
-.bg-8a { stop-color: #c2410c } .bg-8b { stop-color: #d97706 }
-.bg-9a { stop-color: #b45309 } .bg-9b { stop-color: #eab308 }
+.streak-1 { fill: #b45309 }
+.streak-2 { fill: #c2410c }
+.streak-3 { fill: #be123c }
+.streak-4 { fill: #a21caf }
+.streak-5 { fill: #6d28d9 }
+.streak-6 { fill: #047857 }
+.streak-7 { fill: #854d0e }
+.streak-8 { fill: #0f766e }
+.streak-9 { fill: #9d174d }
+.streak-strip-1 { stroke: #d97706 }
+.streak-strip-2 { stroke: #ea580c }
+.streak-strip-3 { stroke: #e11d48 }
+.streak-strip-4 { stroke: #c026d3 }
+.streak-strip-5 { stroke: #7c3aed }
+.streak-strip-6 { stroke: #059669 }
+.streak-strip-7 { stroke: #ca8a04 }
+.streak-strip-8, .streak-strip-9 { stroke: url(#boost-rain); stroke-width: 1.4 }
+.sg-1a { stop-color: #d97706 } .sg-1b { stop-color: #f59e0b }
+.sg-2a { stop-color: #be123c } .sg-2b { stop-color: #ea580c }
+.sg-3a { stop-color: #a21caf } .sg-3b { stop-color: #e11d48 }
+.sg-4a { stop-color: #6d28d9 } .sg-4b { stop-color: #c026d3 }
+.sg-5a { stop-color: #4338ca } .sg-5b { stop-color: #0891b2 }
+.sg-6a { stop-color: #047857 } .sg-6b { stop-color: #0d9488 }
+.sg-7a { stop-color: #92400e } .sg-7b { stop-color: #eab308 }
 .decay-status, .lines-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums }
 .lines-accent, .lines-r0 { fill: #0f766e }
 .lines-r1 { fill: #991b1b }
@@ -202,23 +209,30 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .decay-9 { fill: #ff4a3d }
   .decay-10 { fill: #ff3b30 }
   .boost-1 { fill: #58a6ff }
-  .boost-2 { fill: #22d3ee }
-  .boost-3 { fill: #34d399 }
-  .boost-4 { fill: #818cf8 }
-  .boost-5 { fill: #c084fc }
-  .boost-6 { fill: #e879f9 }
-  .boost-7 { fill: #fb7185 }
-  .boost-8 { fill: #fb923c }
-  .boost-9 { fill: #facc15 }
-  .boost-10 { fill: #2dd4bf }
-  .boost-11 { fill: #d8b4fe }
-  .boost-12 { fill: #67e8f9 }
-  .bg-4a { stop-color: #818cf8 } .bg-4b { stop-color: #c084fc }
-  .bg-5a { stop-color: #c084fc } .bg-5b { stop-color: #f472b6 }
-  .bg-6a { stop-color: #e879f9 } .bg-6b { stop-color: #fb7185 }
-  .bg-7a { stop-color: #fb7185 } .bg-7b { stop-color: #fb923c }
-  .bg-8a { stop-color: #fb923c } .bg-8b { stop-color: #facc15 }
-  .bg-9a { stop-color: #f59e0b } .bg-9b { stop-color: #fde047 }
+  .streak-1 { fill: #fbbf24 }
+  .streak-2 { fill: #fb923c }
+  .streak-3 { fill: #fb7185 }
+  .streak-4 { fill: #e879f9 }
+  .streak-5 { fill: #c084fc }
+  .streak-6 { fill: #34d399 }
+  .streak-7 { fill: #facc15 }
+  .streak-8 { fill: #2dd4bf }
+  .streak-9 { fill: #67e8f9 }
+  .streak-strip-1 { stroke: #f59e0b }
+  .streak-strip-2 { stroke: #fb923c }
+  .streak-strip-3 { stroke: #fb7185 }
+  .streak-strip-4 { stroke: #e879f9 }
+  .streak-strip-5 { stroke: #a78bfa }
+  .streak-strip-6 { stroke: #34d399 }
+  .streak-strip-7 { stroke: #facc15 }
+  .streak-strip-8, .streak-strip-9 { stroke: url(#boost-rain); stroke-width: 1.4 }
+  .sg-1a { stop-color: #f59e0b } .sg-1b { stop-color: #fde047 }
+  .sg-2a { stop-color: #fb7185 } .sg-2b { stop-color: #fb923c }
+  .sg-3a { stop-color: #e879f9 } .sg-3b { stop-color: #fb7185 }
+  .sg-4a { stop-color: #c084fc } .sg-4b { stop-color: #f472b6 }
+  .sg-5a { stop-color: #818cf8 } .sg-5b { stop-color: #22d3ee }
+  .sg-6a { stop-color: #34d399 } .sg-6b { stop-color: #2dd4bf }
+  .sg-7a { stop-color: #f59e0b } .sg-7b { stop-color: #fde047 }
   .lines-accent, .lines-r0 { fill: #2dd4bf }
   .lines-r1 { fill: #ff4d4d }
   .lines-r2 { fill: #e879f9 }
@@ -358,21 +372,29 @@ def meter(lv, done, glow):
     return out + ["</g>"]
 
 
-def decay_meter(decay_pct):
-    """Horizontal activity bar showing Pet decay (×1.0 green → ×0.0 blood red across 11 steps)
-    and Pet boost (×1.1+ full bar across 12 streak-inspired milestone tiers with progressive FX)."""
+def decay_meter(decay_pct, streak=0):
+    """Horizontal activity bar showing Pet decay (×1.0 green → ×0.0 blood red across 11 steps),
+    1-day/post-AFK Pet boost (crisp blue full bar), and 2d+ consecutive Pet streak (special fiery/prismatic tiers)."""
     p = _pet()
     dec = p._clean_decay(decay_pct)
+    st = p._clean_streak(streak) if dec < 0 else 0
     left = TILES_X + 10
     track = DECAY_WIDTH - 20
     bar_y = DECAY_Y + 28
     fx = ()
-    if dec < 0:
-        boost = -dec
-        heading = "Pet boost"
-        _, tone, tag, fx = next(row for row in p.BOOST_MILESTONES if boost >= row[0])
+    strip_cls = "decay-strip"
+    if dec < 0 and st >= 2:
+        heading = "🔥 Pet streak"
+        _, tone, fx = next(row for row in p.STREAK_TIERS if st >= row[0])
+        tier_num = tone.split("-")[1]
+        strip_cls = f"decay-strip streak-strip-{tier_num}"
         bar_w = track
-        status = f"{p.decay_text(dec)} · {tag}"
+        status = f"{p.decay_text(dec)} · {p.streak_days_text(st)} Pet Streak"
+    elif dec < 0:
+        heading = "Pet boost"
+        tone = "boost-1"
+        bar_w = track
+        status = f"{p.decay_text(dec)} · Boost"
     else:
         heading = "Pet decay"
         tone = f"decay-{dec}"
@@ -389,7 +411,7 @@ def decay_meter(decay_pct):
     fit_attr = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
     if not fx:
         return [
-            f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
+            f'<rect class="{strip_cls}" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
             line(left, DECAY_Y + 19, heading, "head", px=14),
             f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end"{fit_attr}>{escape(status)}</text>',
             f'<rect class="track" x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/>',
@@ -406,7 +428,7 @@ def decay_meter(decay_pct):
     elif "gradient" in fx:
         tier_num = tone.split("-")[1]
         defs.append(f'<linearGradient id="boost-grad" x1="0" y1="0" x2="1" y2="0">'
-                    f'<stop offset="0" class="bg-{tier_num}a"/><stop offset="1" class="bg-{tier_num}b"/></linearGradient>')
+                    f'<stop offset="0" class="sg-{tier_num}a"/><stop offset="1" class="sg-{tier_num}b"/></linearGradient>')
         fill_url = "url(#boost-grad)"
     if "shimmer" in fx:
         defs.append('<linearGradient id="boost-shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
@@ -417,8 +439,8 @@ def decay_meter(decay_pct):
                     '<feGaussianBlur stdDeviation="2.5"/></filter>')
     bar_fill_attr = f' fill="{fill_url}"' if fill_url else ""
     parts = [
-        f'<rect class="decay-strip" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
         f'<defs>{"".join(defs)}</defs>',
+        f'<rect class="{strip_cls}" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
         line(left, DECAY_Y + 19, heading, "head", px=14),
         f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end"{fit_attr}>{escape(status)}</text>',
         f'<rect class="track" x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/>',
@@ -516,7 +538,7 @@ def lines_meter(lines):
     ]
 
 
-def render(state, now, *, payout_decay=None):
+def render(state, now, *, payout_decay=None, payout_streak=None):
     p = _pet()
     lv = p.level(state["xp"])
     emoji, name = p.stage(lv)
@@ -526,6 +548,7 @@ def render(state, now, *, payout_decay=None):
     tier = p.hunger(state, now)
     # The rank preview shows the rate that paid for this feed, alongside the resulting XP.
     dec = p.current_decay(state, now) if payout_decay is None else payout_decay
+    st = (p.current_streak(state, now) if payout_streak is None else p._clean_streak(payout_streak)) if dec < 0 else 0
     glow = (1, .85, .6, .4)[tier] if tier is not None else .6
     owner = state.get("owner")
     # The multiplier folds GitHub achievements directly into the owner's rank + contributions multiplier (no extra strip)
@@ -697,7 +720,7 @@ def render(state, now, *, payout_decay=None):
         line(440, 86, f"{exact(high - state['xp'])} XP to {target}", "muted", width=174),
         line(128, 106, f"Level {lv_txt} progress: {exact(state['xp'] - low)} / {exact(high - low)} XP", "muted", px=12),
         *tiles,
-        *decay_meter(dec),
+        *decay_meter(dec, st),
         *lines_meter(state.get("lines")),
         line(26, GROWS_Y, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
         f'<rect class="track" x="26" y="{VISITORS_Y - 20}" width="588" height="1"/>',
