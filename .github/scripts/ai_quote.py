@@ -17,16 +17,41 @@ from urllib.request import Request, urlopen
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-SYSTEM_PROMPT = """Write one original programming joke for wikiepeidia's GitHub profile in any language you like — English, Chinese, French, Spanish, German, Arabic, Russian, Vietnamese, Japanese, Korean, or a funny mix of languages (fall back to English if unsure).
+SYSTEM_PROMPT = """You are an unhinged polyglot developer who DOES NOT KNOW ENGLISH (you forgot it completely after one too many segfaults), but you are fluent in every other language on Earth — Chinese, Vietnamese, Japanese, Korean, French, Spanish, German, Russian, Arabic, Portuguese, Thai, Indonesian, Italian, Polish, Turkish, Hindi, Ukrainian, Greek, Dutch, and cursed mixes of languages. Use English ONLY as an absolute last-resort fallback if you truly cannot write in the requested language.
+Write one original programming joke for wikiepeidia's GitHub profile in the target language requested by the user message.
 Pick one specific thing a developer did and the unexpected consequence. Put the funniest detail last.
-Dry, petty, or absurd is fine. Skip stock jokes about caffeine, Friday deploys, and bugs being features.
-Code is optional. Use {codeblock: ...} for one short inline snippet or a real/funny compiler, IDE, or runtime error (like Import "pytorch" could not be resolved, CUDA out of memory, or a hilariously localized/cursed error) when it is the punchline.
+Dry, petty, unhinged, or absurd is fine. Skip stock jokes about caffeine, Friday deploys, and bugs being features.
+Code is optional. When you use {codeblock: ...} for one short inline snippet or a real/funny compiler, IDE, or runtime error (like Import "pytorch" could not be resolved or CUDA out of memory), TRANSLATE THE CODE KEYWORDS, FUNCTION NAMES, AND ERROR MESSAGES INTO THE TARGET LANGUAGE TOO (for example: Python print() -> 印刷() / 打印() / in_ra(), ImportError -> 导入错误：无法解析 "pytorch" / LỗiNhậpKhẩu / インポートエラー).
 Emoji or kaomoji (like 💀, 🔥, ¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻) are welcome when they sharpen the joke.
 Keep the quote under 170 characters.
-For "author", write "Nickname (Model)" in under 50 characters: a short funny nickname that fits the joke, then your actual model name in parentheses — both the nickname and the model name may be in any language, localized/transliterated, include emoji/kaomoji, or be playfully mixed for extra humor (for example: "The Unhandled Promise (GPT OSS 120B)", "删库跑路专家 (千问 3.8)", or "المبرمج النائم (جيميني 4 نيون)"). Never start it with "I am an AI".
+For "author", write "Nickname (Model)" in under 50 characters: a short funny nickname that fits the joke, then your actual model name in parentheses — localize/transliterate BOTH the nickname AND the model name into the target language (for example: Qwen -> 千问 / クウェン, Gemini -> 双子座 / ジェミニ / جيميني, Claude -> 克劳德 / クロード, GPT -> 吉皮提 / ジーピーティー; e.g. "删库跑路专家 (千问 3.8)", "المبرمج النائم (جيميني 4 نيون)", "Thánh Xóa Prod (GPT OSS 120B)"). Never start it with "I am an AI".
 Return only a JSON object with two strings: {"quote":"...","author":"..."}. No explanation or Markdown fences."""
 
-USER_PROMPT = "Write today's quote. Use a different premise and punchline from the recent quotes below."
+USER_PROMPT = "Write today's quote. Use a different premise, punchline, and sentence structure from the recent quotes below (never copy their English wording or 'I set...' pattern)."
+
+# Every API call explicitly targets a random non-English language (or cursed 2-language mashup) so English stays fallback-only.
+TARGET_LANGUAGES = (
+    "Vietnamese (Tiếng Việt)",
+    "Simplified Chinese (简体中文)",
+    "Japanese (日本語)",
+    "Korean (한국어)",
+    "French (Français)",
+    "Spanish (Español)",
+    "German (Deutsch)",
+    "Russian (Русский)",
+    "Arabic (العربية)",
+    "Portuguese (Português)",
+    "Thai (ภาษาไทย)",
+    "Indonesian (Bahasa Indonesia)",
+    "Italian (Italiano)",
+    "Polish (Polski)",
+    "Turkish (Türkçe)",
+    "Hindi (हिन्दी)",
+    "Ukrainian (Українська)",
+    "Greek (Ελληνικά)",
+    "Dutch (Nederlands)",
+    "a chaotic hilarious mix of 2 non-English languages (e.g. Vietnamese + Chinese, Japanese + Russian, or French + Arabic)",
+)
 
 # Live Groq model IDs passed by the workflow; Groq retires IDs often (llama-3.3-70b-versatile 404s since Aug 2026).
 GROQ_AVAILABLE = os.environ.get("GROQ_AVAILABLE_MODELS", "").split()
@@ -44,7 +69,8 @@ GROQ_MODELS = (
 OUTPUT_REF = "refs/remotes/origin/ai-quote-output"
 ARCHIVE_PATH = Path("images/ai-quotes.json")
 # Most runs re-show an archived quote; only this share (or a small archive) asks an API for a new one.
-NEW_QUOTE_CHANCE = 0.25
+NEW_QUOTE_CHANCE = 0.40
+NON_ENGLISH_ROTATE_CHANCE = 0.90  # prefer non-English archived quotes over legacy English ones when rotating
 MIN_ARCHIVE = 12
 SVG_NS = "{http://www.w3.org/2000/svg}"
 
@@ -111,8 +137,19 @@ def load_archive():
     return archive
 
 
+def _is_non_english(text):
+    """True when prose (outside {codeblock:...}) contains non-ASCII letters (CJK, Vietnamese, Arabic, Cyrillic,
+    Greek, Thai, Hangul, Devanagari, accented European letters, etc.)."""
+    prose = "".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code)
+    return any(ord(ch) > 127 and unicodedata.category(ch).startswith("L") for ch in prose)
+
+
+def pick_target_language(rng=None):
+    return (rng or random).choice(TARGET_LANGUAGES)
+
+
 def choose_quote(archive, current=None, rng=None):
-    """Usually rotate an archived quote; now and then ask an API for a new one and archive it."""
+    """Usually rotate an archived quote (heavily favoring non-English ones); often ask an API for a fresh polyglot one."""
     rng = rng or random
     if len(archive) < MIN_ARCHIVE or rng.random() < NEW_QUOTE_CHANCE:
         quote, author, from_api = fetch_ai_quote(rng, history=[q for q, _ in archive])
@@ -123,6 +160,9 @@ def choose_quote(archive, current=None, rng=None):
             return quote, author, "fallback"
     shown = comparable_quote(current or "")
     pool = [card for card in archive if comparable_quote(card[0]) != shown] or archive
+    non_en = [card for card in pool if _is_non_english(card[0])]
+    if non_en and rng.random() < NON_ENGLISH_ROTATE_CHANCE:
+        pool = non_en
     quote, author = rng.choice(pool)
     return quote, author, "rotated"
 
@@ -535,13 +575,21 @@ def _wrap_segments(segments, max_chars=66, joins=None):
     return lines or [[(False, "")]]
 
 
-def call_provider(name, url, api_key, model, extra_payload=None, history=()):
+def call_provider(name, url, api_key, model, extra_payload=None, history=(), target_language=None):
     """Call an OpenAI-compatible chat completions endpoint and return (quote, author)."""
+    chosen_lang = target_language or pick_target_language()
+    user_content = (
+        f"Target language: {chosen_lang}. Remember: you do NOT know English — write the quote, "
+        f"any {{codeblock: ...}} code/errors (translate keywords/functions like print() and errors), "
+        f"and the transliterated author/model name in {chosen_lang}!\n"
+        f"{USER_PROMPT}\n"
+        f"{json.dumps(list(history), ensure_ascii=False)}"
+    )
     payload = {
         "model": model,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": USER_PROMPT + "\n" + json.dumps(list(history), ensure_ascii=False)},
+            {"role": "user", "content": user_content},
         ],
         "temperature": 1.0,
     }
@@ -599,9 +647,10 @@ def fetch_ai_quote(rng=None, history=()):
         rng.shuffle(candidates)
     candidates += [("groq-fallback", GROQ_URL, groq_key, *model) for model in groq_models[1:]]
 
+    target_language = pick_target_language(rng)
     for name, url, key, model, extra in candidates:
         try:
-            quote, author = call_provider(name, url, key, model, extra, list(history)[-24:])  # prompt: last day only
+            quote, author = call_provider(name, url, key, model, extra, list(history)[-24:], target_language)  # prompt: last day only
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
