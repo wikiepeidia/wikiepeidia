@@ -409,14 +409,14 @@ h3 { line-height: 18px !important; }
                         <rect x="0" y="0" width="460" height="8" fill="white" rx="5"/>
                     </mask>
                     <rect mask="url(#languages-bar)" x="0" y="0" width="0" height="8" fill="#d1d5da"/>
-                    <rect mask="url(#languages-bar)" x="0" y="0" width="230.59649934075844" height="8" fill="#3572A5"/>
-                    <rect mask="url(#languages-bar)" x="230.59649934075844" y="0" width="72.2389553554483" height="8" fill="#e34c26"/>
-                    <rect mask="url(#languages-bar)" x="302.83545469620674" y="0" width="37.75668668281746" height="8" fill="#3178c6"/>
-                    <rect mask="url(#languages-bar)" x="340.5921413790242" y="0" width="34.39914935427167" height="8" fill="#b07219"/>
-                    <rect mask="url(#languages-bar)" x="374.99129073329584" y="0" width="31.77192564364624" height="8" fill="#012456"/>
-                    <rect mask="url(#languages-bar)" x="406.76321637694207" y="0" width="23.219686093619845" height="8" fill="#f1e05a"/>
-                    <rect mask="url(#languages-bar)" x="429.9829024705619" y="0" width="7.0424824346479555" height="8" fill="#7355dd"/>
-                    <rect mask="url(#languages-bar)" x="437.0253849052098" y="0" width="22.974615094790106" height="8" fill="#ededed"/>
+                    <rect mask="url(#languages-bar)" x="0" y="0" width="230.29638462456623" height="8" fill="#3572A5"/>
+                    <rect mask="url(#languages-bar)" x="230.29638462456623" y="0" width="72.17108133425458" height="8" fill="#e34c26"/>
+                    <rect mask="url(#languages-bar)" x="302.4674659588208" y="0" width="38.19723869893639" height="8" fill="#3178c6"/>
+                    <rect mask="url(#languages-bar)" x="340.6647046577572" y="0" width="34.309285961839535" height="8" fill="#b07219"/>
+                    <rect mask="url(#languages-bar)" x="374.97399061959675" y="0" width="31.68892553823564" height="8" fill="#012456"/>
+                    <rect mask="url(#languages-bar)" x="406.6629161578324" y="0" width="23.36545167590351" height="8" fill="#f1e05a"/>
+                    <rect mask="url(#languages-bar)" x="430.0283678337359" y="0" width="7.024084847073813" height="8" fill="#7355dd"/>
+                    <rect mask="url(#languages-bar)" x="437.0524526808097" y="0" width="22.947547319190285" height="8" fill="#ededed"/>
                 </svg>
                 <div class="row fill-width">
                     <section>
@@ -428,7 +428,7 @@ h3 { line-height: 18px !important; }
                                 Python
                             </div>
                             <small>
-                                <div>50.13%</div>
+                                <div>50.06%</div>
                             </small>
                         </div>
                         <div class="field language details">
@@ -439,7 +439,7 @@ h3 { line-height: 18px !important; }
                                 TypeScript
                             </div>
                             <small>
-                                <div>8.21%</div>
+                                <div>8.3%</div>
                             </small>
                         </div>
                         <div class="field language details">
@@ -450,7 +450,7 @@ h3 { line-height: 18px !important; }
                                 PowerShell
                             </div>
                             <small>
-                                <div>6.91%</div>
+                                <div>6.89%</div>
                             </small>
                         </div>
                         <div class="field language details">
@@ -474,7 +474,7 @@ h3 { line-height: 18px !important; }
                                 HTML
                             </div>
                             <small>
-                                <div>15.7%</div>
+                                <div>15.69%</div>
                             </small>
                         </div>
                         <div class="field language details">
@@ -485,7 +485,7 @@ h3 { line-height: 18px !important; }
                                 Java
                             </div>
                             <small>
-                                <div>7.48%</div>
+                                <div>7.46%</div>
                             </small>
                         </div>
                         <div class="field language details">
@@ -496,7 +496,7 @@ h3 { line-height: 18px !important; }
                                 JavaScript
                             </div>
                             <small>
-                                <div>5.05%</div>
+                                <div>5.08%</div>
                             </small>
                         </div>
                         <div class="field language details">
