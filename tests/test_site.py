@@ -380,13 +380,13 @@ class TestTranslations(unittest.TestCase):
 
     def test_the_whole_details_page_is_translated(self):
         page = (REPO_ROOT / "site" / "details.html").read_text(encoding="utf8")
-        part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>", "", page, flags=re.S)
+        part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>|<option[^>]*translate=\"no\"[^>]*>.*?</option>", "", page, flags=re.S)
         for text in filter(None, (" ".join(piece.split()) for piece in re.split(r"<[^>]+>", part))):
             self.assertIn(text, self.table)
 
     def test_the_whole_leaderboard_page_is_translated(self):
         page = (REPO_ROOT / "site" / "leaderboard" / "index.html").read_text(encoding="utf8")
-        part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>", "", page, flags=re.S)
+        part = re.sub(r"<!--.*?-->|<link rel=.icon.*?\n|<code.*?</code>|<option[^>]*translate=\"no\"[^>]*>.*?</option>", "", page, flags=re.S)
         skip = {"#", "–", "← wikiepeidia.github.io"}
         for text in filter(None, (" ".join(piece.split()) for piece in re.split(r"<[^>]+>", part))):
             if text in skip:
@@ -996,7 +996,7 @@ class TestPage(unittest.TestCase):
         page = self.page
         page.set_viewport_size({"width": 320, "height": 640})
         username = page.get_by_label("GitHub username")
-        for _ in range(6):  # brand + 3 primary nav links + intro link + username input
+        for _ in range(7):  # brand + language select + 3 primary nav links + intro link + username input
             page.keyboard.press("Tab")
             if username.evaluate("el => el === document.activeElement"):
                 break
@@ -1995,6 +1995,88 @@ class TestPage(unittest.TestCase):
                 expect(page.locator("#more-result")).not_to_have_class("empty")
                 self.assertEqual(page.evaluate(audit, width), [])
                 self.assertEqual(page.errors, [])
+
+    def test_language_switcher_persists_scoped_choice_and_avoids_fouc(self):
+        # Seed leaderboard with 65 visits so pagination + filters + search can be verified across live language switches
+        t0 = pet.stamp_time("2026-10-25T12:00:00Z")
+        board_map = pet.load_leaderboard()
+        visits = []
+        for i in range(65):
+            login = f"visitor-{i:03d}"
+            xp = (65 - i) * 1000
+            rank = "S" if i < 5 else "B+"
+            pet.record_leaderboard(board_map, login, xp, t0 + i * 60, rank)
+            visits.append({"login": login, "action": "feed", "when": t0 + i * 60, "rank": rank, "xp": xp, "treat": "🍕"})
+        self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999, top_visits=visits, recent_visits=visits)
+
+        ctx = self.new_context("vi-VN")
+        page = self.open(context=ctx)
+        # Browser locale vi-VN opens directly in Vietnamese with i18n-loading cleared and Auto selected
+        expect(page.locator("h1")).to_have_text("README của bạn hạng gì?")
+        self.assertEqual(page.evaluate("document.documentElement.lang"), "vi-VN")
+        self.assertFalse(page.evaluate("document.documentElement.classList.contains('i18n-loading')"))
+        expect(page.locator("#lang-select")).to_have_value("auto")
+
+        # Switch to French IN PLACE (no reload!) and verify persistence ONLY under repo-scoped key
+        page.evaluate("window.__noReload = true")
+        # Devin Review regression: invalid username validation feedback survives & translates cleanly
+        # BOTH without a prior lookup AND after a prior lookup!
+        page.locator("#user").fill("octo_cat")
+        page.locator("#go").click()
+        expect(page.locator("#status")).to_have_text("Tên người dùng GitHub chỉ gồm chữ cái, số và dấu gạch nối, tối đa 39 ký tự.")
+        page.locator("#lang-select").select_option("en")
+        expect(page.locator("#status")).to_have_text("GitHub usernames use letters, numbers and hyphens, up to 39 characters.")
+        expect(page.locator("#status")).to_have_class("failed")
+        page.locator("#user").fill("octocat")
+        page.locator("#go").click()
+        expect(page.locator("#n-commits")).to_have_text(f"{COUNTS[0]:,}", timeout=90_000)
+        page.locator("#user").fill("octo_cat")
+        page.locator("#go").click()
+        expect(page.locator("#status")).to_have_text("GitHub usernames use letters, numbers and hyphens, up to 39 characters.")
+        page.locator("#lang-select").select_option("fr")
+        expect(page.locator("h1")).to_have_text("Quel est ton rang README ?")
+        expect(page.locator("#status")).to_have_text("Les noms d'utilisateur GitHub utilisent des lettres, des chiffres et des tirets, 39 caractères maximum.")
+        expect(page.locator("#status")).to_have_class("failed")
+        self.assertTrue(page.evaluate("window.__noReload === true"))
+        expect(page.locator("#lang-select")).to_have_value("fr")
+        keys = page.evaluate("Object.keys(localStorage)")
+        self.assertIn("wikiepeidia-rank-lang", keys)
+        for generic in ("lang", "language", "locale"):
+            self.assertNotIn(generic, keys)
+
+        # Devin Review regression: Leaderboard keeps active tab, search query, rank filter & page when switching language!
+        page.goto(self.url + "leaderboard/")
+        expect(page.locator("h1")).to_have_text("Classement de l'animal")
+        expect(page.locator("#lb-body tr")).to_have_count(50)
+        page.locator("#lb-next").click()
+        expect(page.locator("#lb-body tr")).to_have_count(15)
+        page.locator("#lb-search").fill("visitor-06")
+        expect(page.locator("#lb-body tr")).to_have_count(5)
+        page.evaluate("window.__lbNoReload = true")
+        page.locator("#lang-select").select_option("en")
+        expect(page.locator("h1")).to_have_text("Pet leaderboard")
+        self.assertTrue(page.evaluate("window.__lbNoReload === true"))
+        expect(page.locator("#lb-search")).to_have_value("visitor-06")
+        expect(page.locator("#lb-body tr")).to_have_count(5)
+
+        # Devin Review regression: Detailed stats keeps pasted private stats in memory (never stored!) when switching language!
+        page.goto(self.url + "details.html")
+        expect(page.locator("h1")).to_have_text("Your detailed stats")
+        self.paste(MORE, page)
+        expect(page.locator("#more-commits-public")).to_have_text("1,900")
+        page.evaluate("window.__detNoReload = true")
+        page.locator("#lang-select").select_option("vi")
+        expect(page.locator("h1")).to_have_text("Thống kê chi tiết của bạn")
+        self.assertTrue(page.evaluate("window.__detNoReload === true"))
+        expect(page.locator("#more-commits-public")).to_have_text("1.900")
+        expect(page.locator("#more-result")).not_to_have_class("empty")
+
+        # Switch back to Auto -> removes override and restores browser locale (vi-VN) in place
+        page.locator("#lang-select").select_option("auto")
+        expect(page.locator("h1")).to_have_text("Thống kê chi tiết của bạn")
+        expect(page.locator("#lang-select")).to_have_value("auto")
+        self.assertIsNone(page.evaluate("localStorage.getItem('wikiepeidia-rank-lang')"))
+        self.assertEqual(page.errors, [])
 
 
 if __name__ == "__main__":

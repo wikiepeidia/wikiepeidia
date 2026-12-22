@@ -87,14 +87,24 @@
 ::selection { background: var(--accent); color: #fff }
 html { scrollbar-color: var(--muted) transparent; scrollbar-width: thin }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font-body);
-  -webkit-font-smoothing: antialiased }
+  -webkit-font-smoothing: antialiased; transition: opacity .1s ease }
+html.i18n-loading body { opacity: 0 }
 
-/* Unified top navigation bar uniting Rank Calculator, Pet Leaderboard, and Detailed Stats */
+/* Unified top navigation bar uniting Rank Calculator, Pet Leaderboard, Detailed Stats, and Language Switcher */
 .site-nav { background: var(--nav-bg); color: var(--nav-text); border-bottom: 2px solid var(--rule) }
 .site-nav-inner { max-width: 1232px; margin: 0 auto; padding: 0; display: flex; flex-direction: column; align-items: stretch }
-.site-brand { display: inline-flex; align-items: center; gap: 9px; padding: 11px 16px; border-bottom: 1px solid var(--nav-sep);
+.site-nav-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--nav-sep) }
+.site-brand { display: inline-flex; align-items: center; gap: 9px; padding: 11px 0;
   color: var(--nav-text); text-decoration: none; font: 800 13.5px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase }
 .site-brand svg { flex: 0 0 auto }
+.lang-box { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; height: 30px; background: var(--paper);
+  border: 1.5px solid var(--line); border-radius: 2px; color: var(--nav-muted); flex: 0 0 auto }
+.lang-box:focus-within { border-color: var(--accent); color: var(--nav-text) }
+.lang-box svg { flex: 0 0 auto }
+.lang-select { appearance: auto; border: 0; background: transparent; color: var(--nav-text); font: 700 11.5px/1 var(--font-display);
+  letter-spacing: .02em; padding: 4px 2px 4px 0; cursor: pointer; min-width: 0; max-width: 106px }
+.lang-select:focus { outline: none }
+.lang-select option { background: var(--paper); color: var(--text) }
 .site-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100% }
 .site-links a { display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px 6px; color: var(--nav-muted);
   text-decoration: none; font: 700 11px/1.2 var(--font-display); letter-spacing: .03em; text-transform: uppercase; overflow-wrap: break-word }
@@ -405,10 +415,12 @@ footer a { padding: 12px 0 }
   #pet-dash + .row { display: flex; flex-wrap: wrap }
 }
 @media (min-width: 640px) {
-  .site-nav-inner { flex-direction: row; align-items: center; justify-content: space-between; padding: 0 24px; min-height: 54px; gap: 8px 20px }
-  .site-brand { padding: 12px 0; border-bottom: 0; font-size: 14px }
-  .site-links { display: flex; width: auto; align-items: center; gap: 4px }
-  .site-links a { padding: 9px 13px; border-radius: 2px; font-size: 12px; line-height: 1; letter-spacing: .04em }
+  .site-nav-inner { flex-direction: row; align-items: center; justify-content: space-between; padding: 0 24px; min-height: 54px; gap: 8px 16px }
+  .site-nav-top { display: contents }
+  .site-brand { order: 1; padding: 12px 0; font-size: 14px; margin-right: auto }
+  .site-links { order: 2; display: flex; width: auto; align-items: center; gap: 4px }
+  .lang-box { order: 3; height: 32px }
+  .site-links a { padding: 9px 12px; border-radius: 2px; font-size: 12px; line-height: 1; letter-spacing: .04em }
   .site-links a + a { border-left: 0 }
 }
 @media (min-width: 720px) {

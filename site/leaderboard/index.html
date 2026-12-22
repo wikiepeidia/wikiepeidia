@@ -7,14 +7,29 @@
 <meta name="color-scheme" content="light dark">
 <title>Pet leaderboard</title>
 <meta name="description" content="Latest 1,000 visits and Top 1,000 highest-XP visits to the README pet.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23191815'/><path d='M7.3 23.5a10.5 10.5 0 1 1 17.4 0' fill='none' stroke='%23f6f3eb' stroke-width='2.6' stroke-linecap='round'/><path d='M16 18.5l4.8-4.8' stroke='%23ff5744' stroke-width='2.6' stroke-linecap='round'/><circle cx='16' cy='18.5' r='2.1' fill='%23ff5744'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x1='0' y1='1' x2='1' y2='0'><stop offset='0' stop-color='%23ff4d4f'/><stop offset='.5' stop-color='%23f59e0b'/><stop offset='1' stop-color='%2306b6d4'/></linearGradient></defs><path d='M5 25a13 13 0 1 1 22 0' fill='none' stroke='url(%23g)' stroke-width='4.2' stroke-linecap='round'/><path d='M16 20l6.2-6.2' stroke='%23ff4d4f' stroke-width='3.4' stroke-linecap='round'/><circle cx='16' cy='20' r='3' fill='%23f59e0b'/><path d='M25.5 3.5l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z' fill='%23f59e0b'/></svg>">
+<link rel="preload" href="../translations.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="../style.css">
+<script src="../i18n-boot.js"></script>
 <script type="module" src="../leaderboard.js"></script>
 </head>
 <body>
 <nav class="site-nav" aria-label="Primary">
   <div class="site-nav-inner">
-    <a class="site-brand" href="../"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.34 19a10 10 0 1 1 17.32 0"/><path d="m12 14 4.2-4.2" stroke="var(--accent)"/><circle cx="12" cy="14" r="1.6" fill="var(--accent)" stroke="none"/></svg><span>README rank</span></a>
+    <div class="site-nav-top">
+      <a class="site-brand" href="../"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.34 19a10 10 0 1 1 17.32 0"/><path d="m12 14 4.2-4.2" stroke="var(--accent)"/><circle cx="12" cy="14" r="1.6" fill="var(--accent)" stroke="none"/></svg><span>README rank</span></a>
+      <div class="lang-box">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></svg>
+        <select id="lang-select" class="lang-select" aria-label="Language">
+          <option value="auto">Auto</option>
+          <option value="en" translate="no">English</option>
+          <option value="vi" translate="no">Tiếng Việt</option>
+          <option value="fr" translate="no">Français</option>
+          <option value="zh" translate="no">中文</option>
+          <option value="pt" translate="no">Português</option>
+        </select>
+      </div>
+    </div>
     <div class="site-links">
       <a href="../">Rank calculator</a>
       <a href="./" aria-current="page">Pet leaderboard</a>

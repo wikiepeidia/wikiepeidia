@@ -43,17 +43,38 @@ REPLIES_PATH = Path("pet-replies.json")
 # Every roll is at least 1 and the ranges sit on the old fixed amounts (the *_XP values, used for the stats
 # multiplier), so levels grow at about the old pace; a commit (1-2) pays a little more than its old 1.
 VISIT_ROLL = {"feed": (5, 15), "play": (1, 9)}
-# Per unit of each rank input, in profile_activity's counts order (commits, PRs, issues, reviews, stars, followers)
-ACTIVITY_ROLL = ((1, 2), (1, 9), (1, 5), (1, 5), (1, 19), (1, 39))
+# Per unit of each rank input, in profile_activity's counts order (commits, PRs, issues, reviews, stars, followers).
+# Ranges are calibrated to real effort while keeping ACTIVITY_XP = (1, 5, 3, 3, 10, 20) unchanged:
+# easy commits roll 1-2, PRs 2-8, issues/reviews 2-5, stars 5-15, followers 10-30.
+ACTIVITY_ROLL = ((1, 2), (2, 8), (2, 5), (2, 5), (5, 15), (10, 30))
 VISIT_XP = {action: (lo + hi) // 2 for action, (lo, hi) in VISIT_ROLL.items()}
 BOT = "github-actions"  # who posts the pet's replies (pet.yml's GITHUB_TOKEN)
 ACTIONS = (*VISIT_ROLL, "code")  # "pet: code" feeds the pet the visitor's lines of code, each line rolling CODE_ROLL XP
 CODE_ROLL = (1, 3)
-ACTION_RUN_ROLL = (1, 3)  # passive XP rolled per green GitHub Actions workflow run (including pet.yml)
-# Untimestamped aggregate extra GitHub activities (releases, deployments, discussions, comments, gists):
-# folded into one counter so private repo counts never break out by type, and paid passively at current_decay
-# so pre-midnight events never fabricate a next-day streak boost.
-EXTRA_ACTIVITY_ROLL = (2, 8)
+ACTION_RUN_ROLL = (1, 4)  # passive XP rolled per green GitHub Actions workflow run (including pet.yml)
+# Per-activity random XP ranges for the 16 extra GitHub activities, weighted by real effort:
+# quick comments roll 1-5, tags/forks/discussions 3-16, merged PRs/milestones/projects 6-24,
+# and painful production ships (deployments 10-30, packages 12-36, releases 15-45) pay big!
+EXTRA_ACTIVITY_ROLLS = {
+    "commit_comments":     (1, 5),
+    "issue_comments":      (1, 5),
+    "gist_comments":       (1, 5),
+    "discussion_comments": (2, 6),
+    "gists":               (3, 9),
+    "discussions":         (3, 10),
+    "watchers":            (4, 12),
+    "tags":                (4, 12),
+    "forks":               (5, 16),
+    "milestones":          (6, 18),
+    "projects_v2":         (6, 18),
+    "merged_prs":          (6, 20),
+    "contributed_repos":   (8, 24),
+    "deployments":         (10, 30),
+    "packages":            (12, 36),
+    "releases":            (15, 45),
+}
+# Aggregate fallback range when per-type Neon baselines aren't available (private per-type counts never leave Neon).
+EXTRA_ACTIVITY_ROLL = (3, 10)
 # Lucky crit tiers rolled per sweep / visitor feed: (chance, label, multiplier)
 CRIT_TIERS = (
     (0.0001, "🌌 Secret Ultra Lucky!", 240905),
@@ -788,13 +809,22 @@ def _cache_extras_count(cache):
 
 
 def grow_extras(state, count, score, now=None):
-    """Passive XP from untimestamped aggregate extra GitHub activities (releases, deployments, discussions,
-    comments, gists). Scales with current_decay without calling record_activity so pre-midnight events never
-    fake a next-day streak boost and dormant pets never wake without timestamped activity."""
-    n = _clean_count(count)
-    if n == 0:
-        return 0
-    units = roll(*EXTRA_ACTIVITY_ROLL, n)
+    """Passive XP from untimestamped extra GitHub activities (releases, deployments, packages, merged PRs,
+    discussions, comments, gists, etc.). Accepts either a `{activity_key: delta}` dict (rolling each category's
+    effort-weighted range in EXTRA_ACTIVITY_ROLLS) or a single aggregate int count (rolling EXTRA_ACTIVITY_ROLL).
+    Scales with current_decay without calling record_activity so pre-midnight events never fake a streak boost."""
+    if isinstance(count, dict):
+        units = 0
+        for key, raw in count.items():
+            n = _clean_count(raw)
+            if n > 0:
+                lo, hi = EXTRA_ACTIVITY_ROLLS.get(key, EXTRA_ACTIVITY_ROLL)
+                units += roll(lo, hi, n)
+    else:
+        n = _clean_count(count)
+        if n == 0:
+            return 0
+        units = roll(*EXTRA_ACTIVITY_ROLL, n)
     if units <= 0:
         return 0
     decay_now = current_decay(state, now)
@@ -1578,8 +1608,11 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             neon_baselines = pet_archive.load_baselines() if (scanned_extras and pet_archive is not None) else None
             if neon_baselines is not None and scanned_extras:
                 if neon_baselines:
-                    delta = sum(max(0, _clean_count(cur) - _clean_count(neon_baselines.get(k)))
-                                for k, cur in scanned_extras.items())
+                    delta_by_type = {
+                        k: max(0, _clean_count(cur) - _clean_count(neon_baselines.get(k)))
+                        for k, cur in scanned_extras.items()
+                    }
+                    delta = {k: v for k, v in delta_by_type.items() if v > 0}
                 else:
                     delta = max(0, sum(_clean_count(v) for v in scanned_extras.values()) - (prev_extras_count or 0))
                 pending_baselines = {
@@ -1588,7 +1621,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                 }
             else:
                 delta = max(0, cur_extras_count - (prev_extras_count or 0))
-            if delta > 0:
+            if delta:
                 extras_total = grow_extras(state, delta, mine[1], now=now)
         elif mine is None:
             lines_cache = dict(lines_cache)
