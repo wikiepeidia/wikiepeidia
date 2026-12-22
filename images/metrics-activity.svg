@@ -1,4 +1,4 @@
-<svg data-num-locale="vi" xmlns="http://www.w3.org/2000/svg" width="480" height="674" viewBox="0 0 480 674" role="img"><title>README rank B+ (Platinum), 67% of the way to A-, current streak 10 days, best 16 days, 7,67 contributions a day</title>
+<svg data-num-locale="vi" xmlns="http://www.w3.org/2000/svg" width="480" height="674" viewBox="0 0 480 674" role="img"><title>README rank B+ (Platinum), 68% of the way to A-, current streak 10 days, best 16 days, 7,69 contributions a day</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #1f2328 }
 .heading { font-size: 21px; font-weight: 650 }
@@ -37,7 +37,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <path d="M335 85 L403 17 L471 85 M376 85 L443 18 L480 55" fill="none" stroke="#67e8f9" stroke-opacity=".26" stroke-width="3"/>
 <text x="18" y="28" class="kicker" text-anchor="start">GITHUB README RANK  ·  PLATINUM</text>
 <text x="18" y="64" class="hero" text-anchor="start">Grade B+</text>
-<text x="18" y="116" class="name" text-anchor="start">3.291 contributions since 9 Sep 2018</text>
+<text x="18" y="116" class="name" text-anchor="start">3.299 contributions since 9 Sep 2018</text>
 <rect x="18" y="133" width="42" height="30" rx="8" class="track"/>
 <text x="39" y="154" class="number" text-anchor="middle">C</text>
 <rect x="68" y="133" width="42" height="30" rx="8" class="track"/>
@@ -56,12 +56,12 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="389" y="154" class="number" text-anchor="middle">A+</text>
 <rect x="418" y="133" width="42" height="30" rx="8" class="track"/>
 <text x="439" y="154" class="number" text-anchor="middle">S</text>
-<style>.progress { fill: #1b4a9c } .progress-line { stroke: #1b4a9c } @media (prefers-color-scheme: dark) { .progress { fill: #85d0fc } .progress-line { stroke: #85d0fc } }</style>
+<style>.progress { fill: #1b4a9d } .progress-line { stroke: #1b4a9d } @media (prefers-color-scheme: dark) { .progress { fill: #85d0fc } .progress-line { stroke: #85d0fc } }</style>
 <defs><linearGradient id="rank-bar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="pb0"/><stop offset="1" class="pb1"/></linearGradient><clipPath id="rank-bar-clip"><rect x="104" y="217" width="172" height="12" rx="6"/></clipPath></defs><style>.pb0 { stop-color: #155e75 } .pb1 { stop-color: #1e40af } @media (prefers-color-scheme: dark) { .pb0 { stop-color: #67e8f9 } .pb1 { stop-color: #93c5fd } }</style>
 <text x="18" y="200" class="meta" text-anchor="start">Progress to A-</text>
-<text x="17" y="235" class="score progress" text-anchor="start">67%</text>
+<text x="17" y="235" class="score progress" text-anchor="start">68%</text>
 <rect class="bar-track" x="104" y="217" width="172" height="12" rx="6"/>
-<rect class="bar-fill" x="104" y="217" width="115.9" height="12" rx="6" fill="url(#rank-bar)" clip-path="url(#rank-bar-clip)"/>
+<rect class="bar-fill" x="104" y="217" width="117.4" height="12" rx="6" fill="url(#rank-bar)" clip-path="url(#rank-bar-clip)"/>
 <path d="M296.0 307.0 A80 80 0 0 1 300.5 281.5" fill="none" stroke="#a0522d" stroke-width="7"/>
 <text x="316.9" y="301.6" class="grade" text-anchor="middle">C</text>
 <path d="M301.2 279.7 A80 80 0 0 1 314.1 257.3" fill="none" stroke="#ca8a04" stroke-width="7"/>
@@ -82,25 +82,25 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="435.1" y="301.6" class="grade" text-anchor="middle">S</text>
 <style>.aim { fill: #15803d } .aim-line { stroke: #15803d } @media (prefers-color-scheme: dark) { .aim { fill: #4ade80 } .aim-line { stroke: #4ade80 } }</style>
 
-<line x1="376" y1="308" x2="378.7" y2="264.1" class="pointer aim-line" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="376" y1="308" x2="378.8" y2="264.1" class="pointer aim-line" stroke-width="3.5" stroke-linecap="round"/>
 <circle cx="376" cy="308" r="6" class="aim"/>
 <circle cx="376" cy="308" r="2.5" class="surface"/>
-<text x="376" y="330" class="meta" text-anchor="middle">Top 41,6%  ·  A- at 37,5%</text>
-<text x="18" y="260" class="comparison progress" text-anchor="start">+18 stars</text>
-<text x="18" y="279" class="comparison progress" text-anchor="start">+23 followers</text>
-<text x="18" y="298" class="comparison progress" text-anchor="start">+60 PRs</text>
+<text x="376" y="330" class="meta" text-anchor="middle">Top 41,5%  ·  A- at 37,5%</text>
+<text x="18" y="260" class="comparison progress" text-anchor="start">+17 stars</text>
+<text x="18" y="279" class="comparison progress" text-anchor="start">+22 followers</text>
+<text x="18" y="298" class="comparison progress" text-anchor="start">+59 PRs</text>
 <text x="18" y="319" class="meta" text-anchor="start">Any one of these reaches A-</text>
 <rect x="18" y="332" width="264" height="87" rx="10" fill="none" class="progress-line" stroke-width="1.5"/>
 <text x="30" y="351" class="meta" text-anchor="start">Or a quest: do all 3</text>
-<text x="30" y="371" class="comparison progress" text-anchor="start">+6 issues</text>
+<text x="30" y="371" class="comparison progress" text-anchor="start">+5 issues</text>
 <rect class="bar-track" x="198" y="362" width="72" height="8" rx="4"/>
-<rect class="bar-fill progress" x="198" y="362" width="60.3" height="8" rx="4"/>
+<rect class="bar-fill progress" x="198" y="362" width="62.0" height="8" rx="4"/>
 <text x="30" y="390" class="comparison progress" text-anchor="start">+13 stars</text>
 <rect class="bar-track" x="198" y="381" width="72" height="8" rx="4"/>
 <rect class="bar-fill progress" x="198" y="381" width="48.0" height="8" rx="4"/>
-<text x="30" y="409" class="comparison progress" text-anchor="start">+212 commits</text>
+<text x="30" y="409" class="comparison progress" text-anchor="start">+198 commits</text>
 <rect class="bar-track" x="198" y="400" width="72" height="8" rx="4"/>
-<rect class="bar-fill progress" x="198" y="400" width="66.9" height="8" rx="4"/>
+<rect class="bar-fill progress" x="198" y="400" width="67.2" height="8" rx="4"/>
 <line x1="18" y1="438" x2="462" y2="438" class="divider"/>
 <text x="18" y="505" class="" text-anchor="start">Current</text>
 <rect class="track" x="109" y="494" width="245" height="9" rx="4"/>
@@ -163,5 +163,5 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <line x1="272" y1="611" x2="272" y2="645" class="divider"/>
 <g transform="translate(288,610)" fill="none" class="strip-accent-line" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1,7 3.5,7 5.2,2.5 7.8,11 9.5,7 12,7"/></g>
 <text x="306" y="621" class="stat-label" text-anchor="start">Last 365 days · avg</text>
-<text x="288" y="642" class="stat-value" text-anchor="start"><tspan class="number">7,67</tspan><tspan class="stat-unit"> / day</tspan></text>
+<text x="288" y="642" class="stat-value" text-anchor="start"><tspan class="number">7,69</tspan><tspan class="stat-unit"> / day</tspan></text>
 </svg>
