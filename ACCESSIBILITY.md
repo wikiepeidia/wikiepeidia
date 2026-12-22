@@ -28,7 +28,7 @@ UNDERSTAND는 MaKE GOTTA！
 
 # 龙
 
-용 오 부처님 같은 오 시트론(OTHER) E 아 차 렌트라(KNOWN) 색상.
+용 오 부처님 같은 오 시트론(OTHER) EACH 아 차 렌트라(KNOWN) 색상.
 
 (아픔을 느끼는) 것과 En과 HEART를 먹는 
 
