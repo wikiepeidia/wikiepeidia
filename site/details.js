@@ -11,6 +11,7 @@ const TOKEN = /gh[a-z]_\w{16}|github_pat_\w{16}/;
 
 let lastStats = null;
 let lastMsg = null;
+let lastAskStatus = null;
 
 function say(text, failed = false) {
   lastMsg = { text, failed };
@@ -73,6 +74,7 @@ onLanguageChange(() => {
   if (lastStats) show(lastStats);
   else clear();
   if (lastMsg) say(lastMsg.text, lastMsg.failed);
+  if (lastAskStatus) $("ask-status").textContent = tr(lastAskStatus);
 });
 navigator.serviceWorker?.register("sw.js").catch(() => {});  // opens this page offline too
 
@@ -105,6 +107,7 @@ for (const link of document.querySelectorAll("[data-ask]")) {
     try { await navigator.clipboard.writeText(`${question}\n\n${$("more-command").textContent}`); } catch {
       copied = "Your browser blocked copying. Copy the command below and paste it into the chat.";
     }
+    lastAskStatus = copied;
     $("ask-status").textContent = tr(copied);
     open(link.href, "_blank", "noopener");
   });

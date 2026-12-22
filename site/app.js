@@ -357,14 +357,18 @@ async function showExample() {
   if (card && pet && turn === latest) show({ ...state?.board, login: "wikiepeidia", card, pet, notes, ladders: {}, giants: [] }, true);
 }
 
+function setStatus(text, { failed = false, sr = false } = {}) {
+  lastStatus = { text, failed, sr };
+  $("status").textContent = tr(text);
+  $("status").classList.toggle("failed", failed);
+  $("status").classList.toggle("sr", sr);
+}
+
 async function run(name) {
   const turn = ++latest;
   const say = (text, failed = false) => {
     if (turn !== latest) return;  // a newer lookup has taken over
-    lastStatus = { text, failed, sr: false };
-    $("status").textContent = tr(text);
-    $("status").classList.toggle("failed", failed);
-    $("status").classList.remove("sr");
+    setStatus(text, { failed });
   };
   busy = true;
   showQuota();
@@ -390,9 +394,7 @@ async function run(name) {
     if (saved) for (const key of [name, data.login]) save(session, keyOf(key), { ...saved, counted: true });
     const done = `@${result.login}: ${result.rank ?? NO_RANK} · README rank`;
     lastDoneTitle = done;
-    say(done);
-    lastStatus.sr = true;
-    $("status").classList.add("sr");  // everyone else sees the cards arrive; a screen reader has to be told
+    setStatus(done, { sr: true });  // everyone else sees the cards arrive; a screen reader has to be told
     document.title = tr(done);
     history.replaceState(null, "", `?user=${result.login}`);
   } catch (error) {
@@ -415,9 +417,7 @@ $("lookup").addEventListener("submit", (event) => {
   event.preventDefault();
   const name = typed();
   if (!/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(name)) {
-    $("status").textContent = tr("GitHub usernames use letters, numbers and hyphens, up to 39 characters.");
-    $("status").classList.add("failed");
-    $("status").classList.remove("sr");
+    setStatus("GitHub usernames use letters, numbers and hyphens, up to 39 characters.", { failed: true });
     $("user").focus();
     return;
   }
@@ -433,11 +433,7 @@ onLanguageChange(() => {
   showQuota();
   if (lastShown && !$("result").hidden) show(lastShown.result, lastShown.isExample);
   if (lastDoneTitle && !example) document.title = tr(lastDoneTitle);
-  if (lastStatus) {
-    $("status").textContent = tr(lastStatus.text);
-    $("status").classList.toggle("failed", lastStatus.failed);
-    $("status").classList.toggle("sr", lastStatus.sr);
-  }
+  if (lastStatus) setStatus(lastStatus.text, lastStatus);
 });
 addEventListener("storage", ({ key }) => {  // another tab did a lookup
   if (key === "quota") spent = load(local, "quota") ?? {};

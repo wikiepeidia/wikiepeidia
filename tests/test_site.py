@@ -2019,8 +2019,24 @@ class TestPage(unittest.TestCase):
 
         # Switch to French IN PLACE (no reload!) and verify persistence ONLY under repo-scoped key
         page.evaluate("window.__noReload = true")
+        # Devin Review regression: invalid username validation feedback survives & translates cleanly
+        # BOTH without a prior lookup AND after a prior lookup!
+        page.locator("#user").fill("octo_cat")
+        page.locator("#go").click()
+        expect(page.locator("#status")).to_have_text("Tên người dùng GitHub chỉ gồm chữ cái, số và dấu gạch nối, tối đa 39 ký tự.")
+        page.locator("#lang-select").select_option("en")
+        expect(page.locator("#status")).to_have_text("GitHub usernames use letters, numbers and hyphens, up to 39 characters.")
+        expect(page.locator("#status")).to_have_class("failed")
+        page.locator("#user").fill("octocat")
+        page.locator("#go").click()
+        expect(page.locator("#n-commits")).to_have_text(f"{COUNTS[0]:,}", timeout=90_000)
+        page.locator("#user").fill("octo_cat")
+        page.locator("#go").click()
+        expect(page.locator("#status")).to_have_text("GitHub usernames use letters, numbers and hyphens, up to 39 characters.")
         page.locator("#lang-select").select_option("fr")
         expect(page.locator("h1")).to_have_text("Quel est ton rang README ?")
+        expect(page.locator("#status")).to_have_text("Les noms d'utilisateur GitHub utilisent des lettres, des chiffres et des tirets, 39 caractères maximum.")
+        expect(page.locator("#status")).to_have_class("failed")
         self.assertTrue(page.evaluate("window.__noReload === true"))
         expect(page.locator("#lang-select")).to_have_value("fr")
         keys = page.evaluate("Object.keys(localStorage)")
