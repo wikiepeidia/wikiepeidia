@@ -1,6 +1,6 @@
 // Reads public GitHub data without a login, then hands it to the README's own Python (py/) to draw the cards.
 import { countLookup } from "./counter.js";
-import { finishTranslate, mountLanguageSwitcher, tr, translate, translateCard } from "./i18n.js";
+import { finishTranslate, mountLanguageSwitcher, onLanguageChange, tr, translate, translateCard } from "./i18n.js";
 import { ignite } from "./ignition.js";
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
@@ -314,8 +314,12 @@ function showImage(id, svg, alt) {
 
 const NO_RANK = "Rank unknown";  // GitHub didn't give every count
 let example = false;  // whether the board shows the README's owner, not somebody who was looked up
+let lastShown = null;
+let lastDoneTitle = null;
+let lastStatus = null;
 function show(result, isExample = false) {
   example = isExample;
+  lastShown = { result, isExample };
   const who = `@${result.login}`;
   const texts = {
     who: example ? `For example, ${who} right now` : who, grade: result.rank ? `Rank ${result.rank}, ${result.tier}` : example ? null : NO_RANK,
@@ -357,6 +361,7 @@ async function run(name) {
   const turn = ++latest;
   const say = (text, failed = false) => {
     if (turn !== latest) return;  // a newer lookup has taken over
+    lastStatus = { text, failed, sr: false };
     $("status").textContent = tr(text);
     $("status").classList.toggle("failed", failed);
     $("status").classList.remove("sr");
@@ -384,7 +389,9 @@ async function run(name) {
     // Under both names: the address gets the new one, and reloading it shouldn't cost another lookup
     if (saved) for (const key of [name, data.login]) save(session, keyOf(key), { ...saved, counted: true });
     const done = `@${result.login}: ${result.rank ?? NO_RANK} · README rank`;
+    lastDoneTitle = done;
     say(done);
+    lastStatus.sr = true;
     $("status").classList.add("sr");  // everyone else sees the cards arrive; a screen reader has to be told
     document.title = tr(done);
     history.replaceState(null, "", `?user=${result.login}`);
@@ -420,9 +427,18 @@ $("lookup").addEventListener("submit", (event) => {
 $("user").addEventListener("input", showQuota);
 
 translate(document.documentElement);
-for (const el of document.querySelectorAll("[aria-label]")) el.setAttribute("aria-label", tr(el.getAttribute("aria-label")));
 mountLanguageSwitcher();
 finishTranslate();
+onLanguageChange(() => {
+  showQuota();
+  if (lastShown && !$("result").hidden) show(lastShown.result, lastShown.isExample);
+  if (lastDoneTitle && !example) document.title = tr(lastDoneTitle);
+  if (lastStatus) {
+    $("status").textContent = tr(lastStatus.text);
+    $("status").classList.toggle("failed", lastStatus.failed);
+    $("status").classList.toggle("sr", lastStatus.sr);
+  }
+});
 addEventListener("storage", ({ key }) => {  // another tab did a lookup
   if (key === "quota") spent = load(local, "quota") ?? {};
 });

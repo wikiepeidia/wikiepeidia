@@ -1,6 +1,6 @@
 // Dedicated pet leaderboard page: Latest 1,000 visits (with Latest 3 visitors spotlight) and Top 1,000 Highest XP visits (Hall of Fame).
 // Fetches only pet-leaderboard.json (zero GitHub API calls and zero Pyodide download).
-import { finishTranslate, mountLanguageSwitcher, tr, translate } from "./i18n.js";
+import { finishTranslate, mountLanguageSwitcher, onLanguageChange, tr, translate } from "./i18n.js";
 
 const PUBLISHED = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia";
 const PET_LEADERBOARD = `${PUBLISHED}/pet-output/images/pet-leaderboard.json`;
@@ -44,6 +44,8 @@ let view = "recent";
 let sortBy = "recent";
 let rankFilter = "";
 let page = 1;
+let lastUpdated = null;
+let lastEmpty = null;
 let query = "";
 let activeLogin = "";
 let renderedRanksKey = null;
@@ -459,6 +461,7 @@ function jumpToActive() {
 }
 
 function showEmpty(message, failed = false) {
+  lastEmpty = { message, failed };
   $("lb-summary").textContent = "";
   $("lb-summary").classList.toggle("failed", failed);
   $("lb-empty-text").textContent = tr(message);
@@ -483,14 +486,20 @@ function switchTab(next) {
 async function boot() {
   translate(document.documentElement);
   document.title = tr(document.title);
-  for (const el of document.querySelectorAll("[aria-label]")) {
-    el.setAttribute("aria-label", tr(el.getAttribute("aria-label")));
-  }
   mountLanguageSwitcher();
   finishTranslate();
+  onLanguageChange(() => {
+    if (recentVisits.length || topVisits.length) {
+      $("lb-stat-count").textContent = tr(recentVisits.length.toLocaleString("en-US"));
+      $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].xp_text} XP`) : "–";
+      $("lb-stat-updated").textContent = formatIsoDate(lastUpdated);
+      renderAll();
+    } else if (lastEmpty) {
+      showEmpty(lastEmpty.message, lastEmpty.failed);
+    }
+  });
   const search = $("lb-search");
   if (search) {
-    search.placeholder = tr(search.placeholder);
     search.addEventListener("input", () => {
       query = search.value;
       page = 1;
@@ -583,9 +592,11 @@ async function boot() {
       return;
     }
 
+    lastEmpty = null;
+    lastUpdated = payload?.updated ?? null;
     $("lb-stat-count").textContent = tr(recentVisits.length.toLocaleString("en-US"));
     $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].xp_text} XP`) : "–";
-    $("lb-stat-updated").textContent = formatIsoDate(payload?.updated);
+    $("lb-stat-updated").textContent = formatIsoDate(lastUpdated);
     $("lb-stats").hidden = false;
 
     jumpToActive();

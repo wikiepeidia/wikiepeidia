@@ -1,7 +1,7 @@
 // More stats for whoever wants them, private work included, without this page ever holding a token: they run GitHub's
 // own tool themselves and paste the one line it prints. That line is read here, and never sent or saved (the page's
 // content policy wouldn't let it).
-import { finishTranslate, mountLanguageSwitcher, tr, translate } from "./i18n.js";
+import { finishTranslate, mountLanguageSwitcher, onLanguageChange, tr, translate } from "./i18n.js";
 import { ignite } from "./ignition.js";
 
 const $ = (id) => document.getElementById(id);
@@ -9,7 +9,11 @@ const KINDS = ["commits", "pulls", "reviews", "issues"];
 const CELLS = [...KINDS, "repos"].flatMap((kind) => [`${kind}-public`, `${kind}-private`]).concat("hidden", "active", "best", "merged");
 const TOKEN = /gh[a-z]_\w{16}|github_pat_\w{16}/;
 
+let lastStats = null;
+let lastMsg = null;
+
 function say(text, failed = false) {
+  lastMsg = { text, failed };
   $("more-status").textContent = tr(text);
   $("more-status").classList.toggle("failed", failed);
 }
@@ -29,6 +33,7 @@ function read(text) {
 
 // The table is there from the start, so people see what they'll get and nothing moves when the numbers arrive
 function clear() {
+  lastStats = null;
   $("more-result").classList.add("empty");
   $("more-login").textContent = tr("Your stats show up here");
   for (const id of CELLS) $(`more-${id}`).textContent = "–";
@@ -36,6 +41,7 @@ function clear() {
 }
 
 function show(stats) {
+  lastStats = stats;
   const locale = document.documentElement.lang, number = (n) => n.toLocaleString(locale);
   const anyPrivate = KINDS.some((kind) => stats[kind][1]);
   const [most, day] = stats.best;
@@ -60,10 +66,14 @@ function show(stats) {
 }
 
 translate(document.documentElement);
-for (const box of document.querySelectorAll("[aria-label]")) box.setAttribute("aria-label", tr(box.getAttribute("aria-label")));
 mountLanguageSwitcher();
 finishTranslate();
 clear();
+onLanguageChange(() => {
+  if (lastStats) show(lastStats);
+  else clear();
+  if (lastMsg) say(lastMsg.text, lastMsg.failed);
+});
 navigator.serviceWorker?.register("sw.js").catch(() => {});  // opens this page offline too
 
 $("more-line").addEventListener("input", ({ target }) => {

@@ -17,8 +17,8 @@ function browserWanted() {
   return list.map((tag) => String(tag || "").slice(0, 2).toLowerCase()).find((tag) => tag === "en" || LANGS.includes(tag)) || "en";
 }
 
-export const choice = readSavedChoice();
-const wanted = choice === "auto" ? browserWanted() : choice;
+export let choice = readSavedChoice();
+const initialWanted = choice === "auto" ? browserWanted() : choice;
 
 // Names people really use, [per unit, one, many]. Anything bigger keeps its English idle-game name
 const NAMES = {
@@ -30,52 +30,31 @@ const NAMES = {
     Quadrillion: [1, "mil biliões"] },
 };
 
+let cachedTable = null;
 let words;
 const patterns = [];
-if (LANGS.includes(wanted)) {
+const listeners = new Set();
+const ORIGINAL_TEXT = new WeakMap();
+const ORIGINAL_ATTR = new WeakMap();
+const ORIGINAL_TITLE = document.title;
+
+async function ensureTable() {
+  if (cachedTable) return cachedTable;
   try {
     const response = await fetch(new URL("translations.json", import.meta.url), { signal: AbortSignal.timeout(10_000) });
-    if (response.ok) use(wanted, await response.json());
+    if (response.ok) cachedTable = await response.json();
   } catch { /* the page still works in English */ }
-}
-export const lang = words ? wanted : "en";
-if (!words) {
-  document.documentElement.lang = "en";
-  document.documentElement.classList.remove("i18n-loading");
+  return cachedTable;
 }
 
-export function finishTranslate() {
-  document.documentElement.classList.remove("i18n-loading");
-}
-
-export function setLanguage(next) {
-  const clean = next === "en" || LANGS.includes(next) ? next : "auto";
-  try {
-    if (clean === "auto") localStorage.removeItem(LANG_KEY);
-    else localStorage.setItem(LANG_KEY, clean);
-  } catch {
-    try {
-      if (clean === "auto") sessionStorage.removeItem(LANG_KEY);
-      else sessionStorage.setItem(LANG_KEY, clean);
-    } catch { /* storage blocked */ }
+function applyLanguage(language, table) {
+  patterns.length = 0;
+  if (!LANGS.includes(language) || !table) {
+    words = undefined;
+    lang = "en";
+    document.documentElement.lang = "en";
+    return;
   }
-  if (clean !== choice) location.reload();
-}
-
-export function mountLanguageSwitcher() {
-  const select = document.getElementById("lang-select");
-  if (!select) return;
-  select.value = choice;
-  select.setAttribute("aria-label", tr("Language"));
-  const autoOpt = select.querySelector('option[value="auto"]');
-  if (autoOpt) autoOpt.textContent = tr("Auto");
-  select.addEventListener("change", () => setLanguage(select.value));
-  addEventListener("storage", ({ key }) => {
-    if (key === LANG_KEY) location.reload();
-  });
-}
-
-function use(language, table) {
   words = new Map(Object.entries(table).map(([english, others]) => [english, others[LANGS.indexOf(language)]]));
   for (const english of words.keys()) {
     if (!english.includes("{")) continue;
@@ -85,7 +64,78 @@ function use(language, table) {
       /^n\d?$/.test(name) ? `(?<${name}>[\\d.,]+(?:e[\\d.,]+)?(?: [A-Z][a-z]+)?)` : `(?<${name}>.+)`);
     patterns.push([new RegExp(`^${source}$`), words.get(english)]);
   }
+  lang = language;
   document.documentElement.lang = LOCALES[language];
+}
+
+export let lang = "en";
+if (LANGS.includes(initialWanted)) applyLanguage(initialWanted, await ensureTable());
+if (!words) {
+  document.documentElement.lang = "en";
+  document.documentElement.classList.remove("i18n-loading");
+}
+
+export function finishTranslate() {
+  document.documentElement.classList.remove("i18n-loading");
+}
+
+export function onLanguageChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function translateAttrs(root = document) {
+  for (const attr of ["aria-label", "placeholder"]) {
+    for (const el of root.querySelectorAll(`[${attr}]`)) {
+      let saved = ORIGINAL_ATTR.get(el);
+      if (!saved) { saved = {}; ORIGINAL_ATTR.set(el, saved); }
+      if (!(attr in saved)) saved[attr] = el.getAttribute(attr);
+      el.setAttribute(attr, tr(saved[attr]));
+    }
+  }
+}
+
+export async function setLanguage(next, { persist = true } = {}) {
+  const clean = next === "en" || LANGS.includes(next) ? next : "auto";
+  if (persist) {
+    try {
+      if (clean === "auto") localStorage.removeItem(LANG_KEY);
+      else localStorage.setItem(LANG_KEY, clean);
+    } catch {
+      try {
+        if (clean === "auto") sessionStorage.removeItem(LANG_KEY);
+        else sessionStorage.setItem(LANG_KEY, clean);
+      } catch { /* storage blocked */ }
+    }
+  }
+  if (clean === choice) return;
+  choice = clean;
+  const target = clean === "auto" ? browserWanted() : clean;
+  applyLanguage(target, LANGS.includes(target) ? await ensureTable() : null);
+  // Apply in place without reloading so pasted private stats and leaderboard filters/pages are preserved.
+  translate(document.documentElement);
+  translateAttrs(document);
+  document.title = tr(ORIGINAL_TITLE);
+  const select = document.getElementById("lang-select");
+  if (select) {
+    select.value = choice;
+    const autoOpt = select.querySelector('option[value="auto"]');
+    if (autoOpt) autoOpt.textContent = tr("Auto");
+  }
+  for (const fn of listeners) fn(lang, choice);
+}
+
+export function mountLanguageSwitcher() {
+  const select = document.getElementById("lang-select");
+  if (!select) return;
+  select.value = choice;
+  translateAttrs(document);
+  const autoOpt = select.querySelector('option[value="auto"]');
+  if (autoOpt) autoOpt.textContent = tr("Auto");
+  select.addEventListener("change", () => { setLanguage(select.value); });
+  addEventListener("storage", ({ key }) => {
+    if (key === LANG_KEY) setLanguage(readSavedChoice(), { persist: false });
+  });
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -131,14 +181,15 @@ export function tr(text) {
   return text.match(/^\s*/)[0] + done + text.match(/\s*$/)[0];
 }
 
-// Translates every piece of text under an element; says whether anything changed
+// Translates every piece of text under an element from its original English source; says whether anything changed
 export function translate(root) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let changed = false;
   while (walker.nextNode()) {
     const node = walker.currentNode;
     if (node.parentElement.closest('style, script, noscript, code, [translate="no"]')) continue;
-    const text = tr(node.data);
+    if (!ORIGINAL_TEXT.has(node)) ORIGINAL_TEXT.set(node, node.data);
+    const text = tr(ORIGINAL_TEXT.get(node));
     if (text !== node.data) { node.data = text; changed = true; }
   }
   return changed;
