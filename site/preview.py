@@ -96,7 +96,7 @@ def preview(raw):
     elif decay_pct > 0:
         notes.append("The pet has activity decay right now: each idle day takes 0.1 off its XP multiplier, and each active day restores 0.1.")
     elif decay_pct < 0:
-        notes.append("The pet has an active streak boost right now: each active day compounds ×1.02, and idle days step it back down toward ×1.0 (then decay down to ×0.0).")
+        notes.append("The pet has an active streak boost right now: each active day compounds ×1.15, and idle days step it back down toward ×1.0 (then decay down to ×0.0).")
     if rank:
         state.pop("cooldowns", None)  # show what a feed does even if this visitor just fed it
         is_owner = bool(state.get("owner")) and login.lower() == str(state["owner"]).lower()

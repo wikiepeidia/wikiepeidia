@@ -583,11 +583,12 @@ class TestRankXP(unittest.TestCase):
         self.assertEqual([(int(x), int(y)) for x, y, _, _, _ in cells],
                          [(35 + (pet.BOARD_W + pet.TILE_GAP) * (i % 2), pet.VISITORS_Y + 27 + 30 * (i // 2)) for i in range(10)])
         self.assertTrue(all(int(name_x) == int(x) + 20 for x, _, _, name_x, _ in cells))
-        # Each tile ends with the XP that visit gave and its UTC visit date (DD/MM/YYYY)
+        # Each tile ends with the XP that visit gave and its compact 2-line stacked UTC date (DD/MM over YYYY)
         self.assertEqual(re.findall(r'class="gave diff-add" x="\d+" y="\d+" text-anchor="end">\+([\d,]+) XP<', recent_svg),
                          [f"{entry[4]:,}" for entry in state["recent"]])
-        self.assertEqual(re.findall(r'class="muted visit-date" x="\d+" y="\d+" text-anchor="end">(\d{2}/\d{2}/\d{4})<', recent_svg),
-                         [pet.visit_date(entry[2]) for entry in state["recent"]])
+        days = re.findall(r'class="muted visit-day" x="\d+" y="\d+" text-anchor="middle">(\d{2}/\d{2})<', recent_svg)
+        years = re.findall(r'class="muted visit-year" x="\d+" y="\d+" text-anchor="middle">(\d{4})<', recent_svg)
+        self.assertEqual([f"{d}/{y}" for d, y in zip(days, years)], [pet.visit_date(entry[2]) for entry in state["recent"]])
         self.assertEqual([c[2] for c in cells], [entry[5] for entry in state["recent"]])
         self.assertTrue(all(c[2] in (pet.FOODS if n % 2 else pet.SPORTS) for c, n in zip(cells, range(11, 1, -1))))
         # Visits saved before the pet picked foods and toys, or with junk in that place, get the default icons
@@ -1265,8 +1266,10 @@ class TestLevelBonus(unittest.TestCase):
                         room = pet.BOARD_W - 29 - 4 - pet.GAVE_W - 10  # undated chips can use up to 110px
                     elif "gave" in attrs:  # the XP at the right end of a visitor's tile (104px dated, 136px undated)
                         text, size, room = re.sub("<[^>]+>", "", inner), 12, pet.GAVE_W + 32
-                    elif "visit-date" in attrs:
-                        text, size, room = re.sub("<[^>]+>", "", inner), 10, pet.DATE_W
+                    elif "visit-day" in attrs:
+                        text, size, room = re.sub("<[^>]+>", "", inner), 8.5, pet.DATE_W
+                    elif "visit-year" in attrs:
+                        text, size, room = re.sub("<[^>]+>", "", inner), 7.5, pet.DATE_W
                     elif "board-hint" in attrs:
                         text, size, room = re.sub("<[^>]+>", "", inner), 11, 160
                     else:
@@ -1319,7 +1322,7 @@ class TestPetDecay(unittest.TestCase):
         self.assertEqual(pet.current_decay(state, day0 + 500 * self.DAY), 10)
         self.assertEqual(pet.decay_text(10), "×0.0")
 
-    def test_regular_daily_activity_builds_pet_boost_by_compounding_two_percent_per_day(self):
+    def test_regular_daily_activity_builds_pet_boost_by_compounding_fifteen_percent_per_day(self):
         start = 20_000 * self.DAY + 3600
         state = new_pet()
         counts = [100, 5, 5, 5, 5, 1]
@@ -1332,11 +1335,11 @@ class TestPetDecay(unittest.TestCase):
             gained = pet.grow(state, counts, 50, now=now)
             self.assertGreater(gained, 0)
             self.assertEqual(pet.current_decay(state, now), -day)
-        # 14 consecutive active days after baseline -> 1.02^14 = ×1.32 boost!
-        self.assertEqual(pet.decay_text(pet.current_decay(state, start + 14 * self.DAY)), "×1.32")
+        # 14 consecutive active days after baseline -> 1.15^14 = ×7.08 boost!
+        self.assertEqual(pet.decay_text(pet.current_decay(state, start + 14 * self.DAY)), "×7.08")
         # Going AFK reduces boost by 1 streak day per completed idle day, crossing smoothly through ×1.0 into decay -> ×0.0
-        self.assertEqual(pet.current_decay(state, start + 19 * self.DAY), -10)  # 4 idle days -> 1.02^10 = ×1.22
-        self.assertEqual(pet.decay_text(-10), "×1.22")
+        self.assertEqual(pet.current_decay(state, start + 19 * self.DAY), -10)  # 4 idle days -> 1.15^10 = ×4.05
+        self.assertEqual(pet.decay_text(-10), "×4.05")
         self.assertEqual(pet.current_decay(state, start + 29 * self.DAY), 0)    # 14 idle days -> ×1.0
         self.assertEqual(pet.current_decay(state, start + 30 * self.DAY), 1)    # 15 idle days -> ×0.9
         self.assertEqual(pet.current_decay(state, start + 39 * self.DAY), 10)   # 24 idle days -> ×0.0 Dormant!
@@ -1347,40 +1350,40 @@ class TestPetDecay(unittest.TestCase):
         who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
         state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
                      seen=[2635, 64, 29, 60, 21, 2], decay=0, active_day=day0 // self.DAY)
-        # Active on day 1 activates boost: pays ×1.0 today, moves to ×1.02
+        # Active on day 1 activates boost: pays ×1.0 today, moves to ×1.15
         r1 = pet.apply(state, "alice", "feed", day0 + self.DAY, who)
-        self.assertIn("×1.02", r1)
+        self.assertIn("×1.15", r1)
         self.assertEqual(state["decay"], -1)
-        # Second visit on day 1 pays ×1.02 and notes already compounded today
+        # Second visit on day 1 pays ×1.15 and notes already compounded today
         before_xp = state["xp"]
         r2 = pet.apply(state, "bob", "feed", day0 + self.DAY + 3600, who)
         self.assertEqual(state["xp"] - before_xp, pet.gain(10, pet.multiplier(who[1], who[2]), pet.level(before_xp), -1))
         self.assertIn("already compounded today", r2)
         self.assertEqual(state["decay"], -1)
-        # Active on day 2 pays ×1.02 and compounds to ×1.04
+        # Active on day 2 pays ×1.15 and compounds to ×1.32
         r3 = pet.apply(state, "carol", "feed", day0 + 2 * self.DAY, who)
-        self.assertIn("×1.02", r3)
-        self.assertIn("×1.04", r3)
+        self.assertIn("×1.15", r3)
+        self.assertIn("×1.32", r3)
         self.assertEqual(state["decay"], -2)
 
         for boost, tone, status, expect_fx in (
-            (1, "boost-1", "×1.02 · Boost", ()),
-            (6, "boost-1", "×1.13 · Boost", ()),
-            (7, "boost-2", "×1.15 · 1w Streak", ()),
-            (14, "boost-3", "×1.32 · 2w Streak", ()),
-            (30, "boost-4", "×1.81 · Habit", ("boost-grad",)),
-            (50, "boost-5", "×2.69 · Unstoppable", ("boost-grad",)),
-            (69, "boost-6", "×3.92 · Nice", ("boost-grad", 'class="gloss"')),
-            (100, "boost-7", "×7.24 · Century", ("boost-grad", "boost-shine")),
-            (200, "boost-8", "×52.48 · Inferno", ("boost-grad", "boost-shine")),
-            (365, "boost-9", "×1,377 · Orbit", ("boost-grad", "boost-shine", "boost-glow")),
-            (1_000, "boost-10", "×398.3 Million · Touch grass", ("boost-rain", "move rain")),
-            (10_000, "boost-11", "×100.4 Septenvigintillion · Legend", ("boost-rain", "boost-shine", "boost-glow")),
+            (1, "boost-1", "×1.15 · Boost", ()),
+            (6, "boost-1", "×2.31 · Boost", ()),
+            (7, "boost-2", "×2.66 · 1w Streak", ()),
+            (14, "boost-3", "×7.08 · 2w Streak", ()),
+            (30, "boost-4", "×66.21 · Habit", ("boost-grad",)),
+            (50, "boost-5", "×1,084 · Unstoppable", ("boost-grad",)),
+            (69, "boost-6", "×15,422 · Nice", ("boost-grad", 'class="gloss"')),
+            (100, "boost-7", "×1.2 Million · Century", ("boost-grad", "boost-shine")),
+            (200, "boost-8", "×1.4 Trillion · Inferno", ("boost-grad", "boost-shine")),
+            (365, "boost-9", "×14.3 Sextillion · Orbit", ("boost-grad", "boost-shine", "boost-glow")),
+            (1_000, "boost-10", "×5 Novemdecillion · Touch grass", ("boost-rain", "move rain")),
+            (10_000, "boost-11", "×9.5 Unducentillion · Legend", ("boost-rain", "boost-shine", "boost-glow")),
             (10**7 - 10, "boost-12", "· Cosmic", ("boost-rain", "boost-glow", "move pulse")),
             (10**15, "boost-12", "· Cosmic", ("boost-rain", "move pulse")),
             (10**16, "boost-12", "· Cosmic", ("boost-rain", "move pulse")),
-            (999 * 10**304, "boost-12", "×1e85.9 Centillion · Cosmic", ("boost-rain", "move pulse")),
-            (999 * 10**3004, "boost-12", "×1e85.9 Millillion · Cosmic", ("boost-rain", "move pulse")),
+            (999 * 10**304, "boost-12", "×1e606.4 Centillion · Cosmic", ("boost-rain", "move pulse")),
+            (999 * 10**3004, "boost-12", "×1e606.4 Millillion · Cosmic", ("boost-rain", "move pulse")),
         ):
             with self.subTest(boost=boost):
                 svg = pet.render(dict(state, decay=-boost, active_day=day0 // self.DAY), day0)
@@ -1401,11 +1404,11 @@ class TestPetDecay(unittest.TestCase):
         day0 = 20_000 * self.DAY
         who = stats("B+", 50.0, (2000, 30, 20, 40, 15, 2))
         for boost_days, expected_label in (
-            (365, "×1,377"),
-            (1_000, "×398.3 Million"),
+            (365, "×14.3 Sextillion"),
+            (1_000, "×5 Novemdecillion"),
             (10**15, pet.decay_text(-10**15)),
-            (999 * 10**304, "×1e85.9 Centillion"),
-            (999 * 10**3004, "×1e85.9 Millillion"),
+            (999 * 10**304, "×1e606.4 Centillion"),
+            (999 * 10**3004, "×1e606.4 Millillion"),
         ):
             with self.subTest(boost_days=boost_days):
                 state = dict(new_pet(), xp=1_846_901, owner="wikiepeidia", rank="B+", score=47.12,
@@ -2261,7 +2264,8 @@ class TestVisitDatesTopLeaderboardOwnerAndArchive(unittest.TestCase):
                              ["legacy-junk", "feed", "not-a-timestamp", None, 42, "🍕"]])
         svg = pet.render(state, ts)
         ET.fromstring(svg)
-        self.assertIn(">25/10/2026<", svg)
+        self.assertIn(">25/10<", svg)
+        self.assertIn(">2026<", svg)
         self.assertNotIn("1970", svg)
         self.assertIn("+999 Quinmillillion XP", svg)
         self.assertNotIn(long_login, svg)
@@ -2966,8 +2970,11 @@ class TestIdlerFullMode58(unittest.TestCase):
         self.assertEqual(st_exp["xp"], st0["xp"])
         svg = pet.render(st_exp, day0 + 31 * self.DAY)
         ET.fromstring(svg)
-        self.assertIn("GitHub badges", svg)
-        self.assertIn("×2.15 · 4 badges", svg)
+        # GitHub badges boost folds directly into the XP multiplier tile (no separate card strip)
+        expected_mult = pet.times(pet.multiplier(st_exp["score"], st_exp["seen"]) * 215 / 100)
+        self.assertIn(f">{expected_mult}<", svg)
+        self.assertNotIn("GitHub badges", svg)
+        self.assertNotIn("badges-strip", svg)
 
     def test_extra_github_activities_survive_stats_failure_and_never_fake_streak(self):
         day0 = 20_000 * self.DAY

@@ -233,7 +233,7 @@ class TestPreview(unittest.TestCase):
         res_dec = self.preview(pet=json.dumps(decayed))
         res_dorm = self.preview(pet=json.dumps(dormant))
         self.assertEqual(res_ok["decay"], "×1.0")
-        self.assertEqual(res_boost["decay"], "×1.22")
+        self.assertEqual(res_boost["decay"], "×4.05")
         self.assertEqual(res_dec["decay"], "×0.7")
         self.assertEqual(res_dorm["decay"], "×0.0")
         self.assertEqual((res_dorm["feed"], res_dorm["play"], res_dorm["code"]),
@@ -242,7 +242,7 @@ class TestPreview(unittest.TestCase):
         self.assertTrue(any("activity decay" in note for note in res_dec["notes"]))
         self.assertTrue(any("idle for 10 days" in note for note in res_dorm["notes"]))
         # The card previews the resulting XP, but its activity rate must explain the quoted payout.
-        self.assertIn("×1.22 · 1w Streak", res_boost["pet"])
+        self.assertIn("×4.05 · 1w Streak", res_boost["pet"])
         self.assertIn("×0.7 · 3 days to ×1.0", res_dec["pet"])
         self.assertIn("×0.0 · Dormant (feed to reopen)", res_dorm["pet"])
         # Unknown rank still shows the exact pet decay rate and code-lines bonus (not "at least")
@@ -1363,14 +1363,6 @@ class TestPage(unittest.TestCase):
                   tight.push(["Code lines strip overlap or misalignment", lstatus.textContent]);
                 }
               }
-              const bstatus = root.querySelector(".badges-status");
-              if (bstatus) {
-                const label = bstatus.previousElementSibling.getBoundingClientRect();
-                const value = bstatus.getBoundingClientRect();
-                if (label.right + 8 > value.left) {
-                  tight.push(["Badges strip overlap", bstatus.textContent]);
-                }
-              }
               for (const text of root.querySelectorAll("text[textLength]")) {
                 const room = Number(text.getAttribute("textLength"));
                 text.removeAttribute("textLength");
@@ -1382,7 +1374,7 @@ class TestPage(unittest.TestCase):
             return [texts.filter((text) => tr(text) === text), tight];
         }"""
         # The same in that language on purpose: "+12 commits", "999 Millillion", "Top 5.0%", "Bronze", "Bug"…
-        same = re.compile(r"\d{2}/\d{2}/\d{4}|[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?|XP))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
+        same = re.compile(r"\d{2}/\d{2}(/\d{4})?|\d{4}|[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?|XP))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
                           + "|".join(rf"{re.escape(name)}( · level .+)?" for name in pet.ICONS))
         for locale in ("vi-VN", "fr-FR", "zh-CN", "pt-PT"):
             with self.subTest(locale=locale):
@@ -1699,7 +1691,7 @@ class TestPage(unittest.TestCase):
         boost_page = self.open("?user=octocat", boost_ctx)
         expect(boost_page.locator("#result")).to_be_visible(timeout=90_000)
         expect(boost_page.locator("#decay-label")).to_have_text("Pet boost")
-        expect(boost_page.locator("#decay")).to_have_text("×1.22")
+        expect(boost_page.locator("#decay")).to_have_text("×4.05")
         expect(boost_page.locator("#lines-bonus")).to_have_text("×26.66")
         expect(boost_page.locator("#badges-bonus")).to_have_text("×2.15")
         status = boost_page.locator("#pet").evaluate("""async image => {
@@ -1708,10 +1700,10 @@ class TestPage(unittest.TestCase):
             return [
                 doc.querySelector(".decay-status").textContent,
                 doc.querySelector(".lines-status").textContent,
-                doc.querySelector(".badges-status").textContent,
+                doc.querySelector(".badges-status"),
             ];
         }""")
-        self.assertEqual(status, ["×1.22 · 1w Streak", "×26.66 · Code bonus", "×2.15 · 4 badges"])
+        self.assertEqual(status, ["×4.05 · 1w Streak", "×26.66 · Code bonus", None])
         expect(boost_page.locator("#notes")).to_contain_text("streak boost")
 
         self.github.pet_extra = {"decay": 0, "active_day": today_day - 11, "lines": [6_520_490, 2_179_800]}
@@ -1732,12 +1724,12 @@ class TestPage(unittest.TestCase):
                                                         "seen": [3191, 72, 30, 65, 26, 2], "decay": -2, "lines": [6_541_174, 2_182_221]}
         published_pet = pa.localize_svg_numbers(pet.render(state, PET_NOW))
         self.assertIn("×2.801", published_pet)
-        self.assertIn("×1,04 · Boost", published_pet)
+        self.assertIn("×1,32 · Boost", published_pet)
         self.assertIn("×26,76 · Code bonus", published_pet)
         for locale, expected in (
-            ("en-US", ["×2,801", "×1.04 · Boost", "×26.76 · Code bonus", "+6,541,174 added"]),
-            ("vi-VN", ["×2.801", "×1,04 · Tăng tốc", "×26,76 · Thưởng mã", "+6.541.174 thêm"]),
-            ("zh-CN", ["×2,801", "×1.04 · 加成", "×26.76 · 代码加成", "+6,541,174 新增"]),
+            ("en-US", ["×2,801", "×1.32 · Boost", "×26.76 · Code bonus", "+6,541,174 added"]),
+            ("vi-VN", ["×2.801", "×1,32 · Tăng tốc", "×26,76 · Thưởng mã", "+6.541.174 thêm"]),
+            ("zh-CN", ["×2,801", "×1.32 · 加成", "×26.76 · 代码加成", "+6,541,174 新增"]),
         ):
             with self.subTest(locale=locale):
                 page = self.open(context=self.new_context(locale))

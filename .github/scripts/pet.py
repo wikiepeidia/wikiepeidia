@@ -118,26 +118,26 @@ FULL_BUDGET, QUICK_BUDGET = 120, 240  # seconds of visitor lookups per run; the 
 LINES_ONE = 1_000_000  # +1× XP multiplier per 1,000,000 lines changed (additions + deletions), uncapped
 DAY = 86400
 COOLDOWNS = {"feed": 3600, "play": 3600, "code": DAY}  # each visitor feeds and plays once an hour, and feeds code once a day
-DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0); active streak compounds ×1.02^days
-BOOST_BASE = Decimal("1.02")  # +2% compounding multiplier per consecutive active UTC day past ×1.0
+DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0); active streak compounds ×1.15^days
+BOOST_BASE = Decimal("1.15")  # +15% compounding multiplier per consecutive active UTC day past ×1.0
 BOOST_SCALE = 10**6  # fixed-point precision for compounding Pet Boost
-MAX_BOOST_XP_EXP = 15_003  # exact 1.02^days XP scaling up to Femtillion (~4,778 years); text formats any exponent in O(1)
+MAX_BOOST_XP_EXP = 15_003  # exact 1.15^days XP scaling up to Femtillion (~677 years); text formats any exponent in O(1)
 EVO_NUM, EVO_DEN = 105, 100  # Evolution Mastery: ×1.05 compounding bonus per unlocked evolution stage
 # Boost milestones aligned with contribution-streak milestones & idle-game tiers:
 # (min active boost days, CSS class, short badge label, bar effects)
 BOOST_MILESTONES = (
     (10**7 - DECAY_MAX, "boost-12", "Cosmic",      ("rainbow", "gloss", "shimmer", "glow", "pulse")),  # 10M-day cosmic tier
-    (10_000,            "boost-11", "Legend",      ("rainbow", "gloss", "shimmer", "glow")),           # 10,000d
-    (1_000,             "boost-10", "Touch grass", ("rainbow", "gloss")),                              # 1,000d (×398M)
-    (365,               "boost-9",  "Orbit",       ("gradient", "gloss", "shimmer", "glow")),          # 1 year (×1,377)
-    (200,               "boost-8",  "Inferno",     ("gradient", "gloss", "shimmer")),                  # 200d (×52.48)
-    (100,               "boost-7",  "Century",     ("gradient", "gloss", "shimmer")),                  # 100d (×7.24)
-    (69,                "boost-6",  "Nice",        ("gradient", "gloss")),                             # 69d (×3.92)
-    (50,                "boost-5",  "Unstoppable", ("gradient",)),                                     # 50d (×2.69)
-    (30,                "boost-4",  "Habit",       ("gradient",)),                                     # 30d (×1.81)
-    (14,                "boost-3",  "2w Streak",   ()),                                                # 14d (×1.32)
-    (7,                 "boost-2",  "1w Streak",   ()),                                                # 7d (×1.15)
-    (1,                 "boost-1",  "Boost",       ()),                                                # 1d (×1.02)
+    (10_000,            "boost-11", "Legend",      ("rainbow", "gloss", "shimmer", "glow")),           # 10,000d (×9.5 Unducentillion)
+    (1_000,             "boost-10", "Touch grass", ("rainbow", "gloss")),                              # 1,000d (×5 Novemdecillion)
+    (365,               "boost-9",  "Orbit",       ("gradient", "gloss", "shimmer", "glow")),          # 1 year (×14.3 Sextillion)
+    (200,               "boost-8",  "Inferno",     ("gradient", "gloss", "shimmer")),                  # 200d (×1.4 Trillion)
+    (100,               "boost-7",  "Century",     ("gradient", "gloss", "shimmer")),                  # 100d (×1.2 Million)
+    (69,                "boost-6",  "Nice",        ("gradient", "gloss")),                             # 69d (×15,422)
+    (50,                "boost-5",  "Unstoppable", ("gradient",)),                                     # 50d (×1,084)
+    (30,                "boost-4",  "Habit",       ("gradient",)),                                     # 30d (×66.21)
+    (14,                "boost-3",  "2w Streak",   ()),                                                # 14d (×7.08)
+    (7,                 "boost-2",  "1w Streak",   ()),                                                # 7d (×2.66)
+    (1,                 "boost-1",  "Boost",       ()),                                                # 1d (×1.15)
 )
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "top": [], "decay": 0, "active_day": None, "lines": [0, 0]}
 
@@ -374,7 +374,7 @@ with localcontext() as _ctx:
 
 
 def _boost_sci(days):
-    """Return (mantissa_in_1_to_10, exp10_int) for 1.02**days in O(1) without float or Decimal overflow."""
+    """Return (mantissa_in_1_to_10, exp10_int) for 1.15**days in O(1) without float or Decimal overflow."""
     if days <= 500:
         with localcontext() as ctx:
             ctx.prec = 50
@@ -401,7 +401,7 @@ def _boost_sci(days):
 
 def decay_multiplier_pair(decay_pct):
     """Return exact integer (numerator, denominator) for Pet Decay (0..10 -> 1.0..0.0) and compounding Pet Boost
-    (<0 -> 1.02**days, capped at 10^15,003 for synthetic cosmic stress inputs)."""
+    (<0 -> 1.15**days, capped at 10^15,003 for synthetic cosmic stress inputs)."""
     dec = _clean_decay(decay_pct)
     if dec >= 0:
         return DECAY_MAX - dec, DECAY_MAX
@@ -418,7 +418,7 @@ def decay_multiplier_pair(decay_pct):
 
 
 def decay_text(decay_pct):
-    """Exact activity multiplier text: ×1.0 down to ×0.0 (decay), and ×1.02^days compounding boost."""
+    """Exact activity multiplier text: ×1.0 down to ×0.0 (decay), and ×1.15^days compounding boost."""
     dec = _clean_decay(decay_pct)
     if dec >= 0:
         whole, frac = divmod(DECAY_MAX - dec, DECAY_MAX)
@@ -451,7 +451,7 @@ def decay_text(decay_pct):
 
 def record_activity(state, now):
     """Settle completed idle days up to `now`, then step 1 active day (recovering +0.1 decay up to ×1.0, then
-    compounding ×1.02/day into Pet Boost, at most once per UTC day). A brand-new pet's first active day establishes
+    compounding ×1.15/day into Pet Boost, at most once per UTC day). A brand-new pet's first active day establishes
     the ×1.0 baseline. Returns (decay_before, decay_after)."""
     before = current_decay(state, now)
     if now is None:
@@ -1213,9 +1213,9 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
         elif decay_before > 0 and decay_after < decay_before:
             rows.append((f"⏳ Activity decay restored +0.1 to {decay_text(decay_after)}", "—"))
         elif decay_before == 0 and decay_after < 0:
-            rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)} (×1.02/day)", "—"))
+            rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)} (×1.15/day)", "—"))
         elif decay_before < 0 and decay_after < decay_before:
-            rows.append((f"⚡ Pet boost compounded ×1.02 to {decay_text(decay_after)}!", "—"))
+            rows.append((f"⚡ Pet boost compounded ×1.15 to {decay_text(decay_after)}!", "—"))
     else:
         if stats:
             quick = ", estimated from a quick lookup" if stats[3:4] == ("estimate",) else ""
@@ -1232,9 +1232,9 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
                          if decay_after < decay_before else " (already recovered +0.1 today)"), decay_text(decay_before)))
         elif decay_before == 0 and decay_after < 0:
             rows.append((f"⚡ Daily streak boost activated! The next active day starts at {decay_text(decay_after)} "
-                         f"(×1.02/day compounding)", decay_text(decay_before)))
+                         f"(×1.15/day compounding)", decay_text(decay_before)))
         elif decay_before < 0:
-            rows.append(("⚡ Pet boost" + (f", and your visit compounded ×1.02 to {decay_text(decay_after)}!"
+            rows.append(("⚡ Pet boost" + (f", and your visit compounded ×1.15 to {decay_text(decay_after)}!"
                          if decay_after < decay_before else " (already compounded today)"), decay_text(decay_before)))
         total_lines = lines_total(state.get("lines"))
         if total_lines > 0:
@@ -1259,9 +1259,9 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
 # Bind sibling modules to this module instance's live dict so mocks, module_from_spec, and __main__ stay isolated.
 import pet_card as _pet_card  # noqa: E402
 _pet_card.bind_exports(globals(), (
-    "BADGES_H", "BAR_FX", "DECAY_WIDTH", "DECAY_Y", "GROWS_Y", "LINES_H", "LINES_RATIOS", "LINES_Y", "PET_X", "PET_Y",
+    "BAR_FX", "DECAY_WIDTH", "DECAY_Y", "GROWS_Y", "LINES_H", "LINES_RATIOS", "LINES_Y", "PET_X", "PET_Y",
     "BOARD_ROW", "BOARD_W", "DATE_W", "GAVE_W", "RAINBOW", "RANK_CSS", "STYLE", "TILE_GAP", "TILE_W", "TILES_X", "TILES_Y", "VISITORS_Y",
-    "badges_meter", "decay_meter", "grade_class", "icon", "line", "lines_meter", "lines_ratio_class", "meter", "portrait",
+    "decay_meter", "grade_class", "icon", "line", "lines_meter", "lines_ratio_class", "meter", "portrait",
     "rank_ring", "render", "short", "visit_date",
 ))
 

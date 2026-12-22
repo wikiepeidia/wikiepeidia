@@ -80,7 +80,9 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .who { font-size: 12px }
 .rank-num { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums }
 .gave { font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums }
-.visit-date { font-size: 10px; font-variant-numeric: tabular-nums }
+.date-box { fill: #ffffff; fill-opacity: .78; stroke: #d1d9e0; stroke-width: .75 }
+.visit-day { font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums }
+.visit-year { font-size: 7.5px; font-variant-numeric: tabular-nums }
 .board-hint { display: none; font-size: 11px }
 .board-dot { fill: #d1d9e0 }
 .board-dot-on { fill: #0969da }
@@ -92,8 +94,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .pet-grade { font-size: 28px }
 .pet-star { font-size: 18px; fill: #f59e0b }
 .track { fill: #d1d9e0 }
-.decay-strip, .lines-strip, .badges-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
-.badges-status { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; fill: #9a6700 }
+.decay-strip, .lines-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
 .crit-lucky { fill: #9a6700 }
 .crit-mega { fill: #c2410c }
 .crit-mythic { fill: #a21caf }
@@ -177,8 +178,8 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .board-dot { fill: #30363d }
   .board-dot-on { fill: #4493f8 }
   .track { fill: #30363d }
-  .decay-strip, .lines-strip, .badges-strip, .tile { fill: #161b22; stroke: #30363d }
-  .badges-status { fill: #fbbf24 }
+  .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
+  .date-box { fill: #0d1117; fill-opacity: .68; stroke: #30363d; stroke-width: .75 }
   .crit-lucky { fill: #facc15 }
   .crit-mega { fill: #fb923c }
   .crit-mythic { fill: #f0abfc }
@@ -240,10 +241,9 @@ DECAY_Y = TILES_Y + 46 + TILE_GAP
 DECAY_WIDTH = 5 * TILE_W + 4 * TILE_GAP
 LINES_Y = DECAY_Y + 45 + TILE_GAP
 LINES_H = 58
-BADGES_H = 34
-GROWS_Y = LINES_Y + LINES_H + 20  # 20px below the code-lines strip (shifts down if GitHub badges strip is shown)
+GROWS_Y = LINES_Y + LINES_H + 20  # 20px below the code-lines strip
 VISITORS_Y = GROWS_Y + 36  # baseline of the "Last N visitors" header; the board starts 10px below
-BOARD_W, BOARD_ROW, GAVE_W, DATE_W = (DECAY_WIDTH - TILE_GAP) // 2, 30, 100, 54  # two tiles/row: login + XP + DD/MM/YYYY
+BOARD_W, BOARD_ROW, GAVE_W, DATE_W = (DECAY_WIDTH - TILE_GAP) // 2, 30, 100, 32  # two tiles/row: login + XP + stacked DD/MM / YYYY box
 VISIT_ICONS = {"feed": "🍖", "play": "🎾", "code": "🍝"}
 MEDALS = ("🥇", "🥈", "🥉")
 
@@ -516,26 +516,6 @@ def lines_meter(lines):
     ]
 
 
-def badges_meter(badges, y):
-    """Compact single-line GitHub Achievements boost strip below Code lines (omitted when no badges unlocked)."""
-    p = _pet()
-    clean = p._clean_badges(badges)
-    if not clean:
-        return []
-    left = TILES_X + 10
-    track = DECAY_WIDTH - 20
-    count = len(clean)
-    noun = "1 badge" if count == 1 else f"{count} badges"
-    status = f"{p.badges_bonus_text(clean)} · {noun}"
-    status_fit = pa._fit_width(status, 14, track - 180)
-    status_attr = f' textLength="{status_fit}" lengthAdjust="spacingAndGlyphs"' if status_fit else ""
-    return [
-        f'<rect class="badges-strip" x="{TILES_X + .5}" y="{y + .5}" width="{DECAY_WIDTH - 1}" height="{BADGES_H - 1}" rx="6"/>',
-        line(left, y + 22, "GitHub badges", "head", width=170, px=14),
-        f'<text class="badges-status" x="{left + track}" y="{y + 22}" text-anchor="end"{status_attr}>{escape(status)}</text>',
-    ]
-
-
 def render(state, now, *, payout_decay=None):
     p = _pet()
     lv = p.level(state["xp"])
@@ -548,18 +528,15 @@ def render(state, now, *, payout_decay=None):
     dec = p.current_decay(state, now) if payout_decay is None else payout_decay
     glow = (1, .85, .6, .4)[tier] if tier is not None else .6
     owner = state.get("owner")
-    # The multiplier moves with every stat, not just the grade, so the card shows the number, not the rank
-    mult = p.times(p.multiplier(state.get("score", 100.0), state.get("seen", ()))) if owner else "×1.0"
+    # The multiplier folds GitHub achievements directly into the owner's rank + contributions multiplier (no extra strip)
+    mult = (p.times(p.multiplier(state.get("score", 100.0), state.get("seen", ()))
+                    * p.badges_bonus_num(state.get("badges")) / p.BADGE_ONE) if owner else "×1.0")
     grows = ("'s GitHub activity sets the multiplier; visitors bring their own rank" if owner
              else "Grows when it's fed; visitors' rank and contributions multiply their XP")
-    badges_strip = badges_meter(state.get("badges"), LINES_Y + LINES_H + TILE_GAP)
-    y_shift = (BADGES_H + TILE_GAP) if badges_strip else 0
-    grows_y = GROWS_Y + y_shift
-    visitors_y = VISITORS_Y + y_shift
     # Visitor board: two tiles a row. Each tile shows its icon (or rank medal on Top 10), @login in its rank colour,
-    # +XP earned (tinted by crit tier when a lucky/mega/mythic/ultra crit lands), and the visit date (DD/MM/YYYY)
-    # small and dim on the right. When paid top visits exist, the same box crossfades between "Last N visitors" and
-    # "Top N visits" (zero added card height).
+    # +XP earned (tinted by crit tier when a lucky/mega/mythic/ultra crit lands), and a compact 2-line stacked date
+    # mini-box (DD/MM over YYYY) on the right. When paid top visits exist, the same box crossfades between
+    # "Last N visitors" and "Top N visits" (zero added card height).
     has_ultra = False
 
     def visitor(i, entry, *, ranked=False):
@@ -578,9 +555,10 @@ def render(state, now, *, payout_decay=None):
             lead_mark = entry[5] if len(entry) > 5 and entry[5] in {*p.FOODS, *p.SPORTS, *VISIT_ICONS.values()} else VISIT_ICONS.get(action, "🍖")
         gave = "–" if given is None else f"+{p.number(given)} XP"
         when_txt = visit_date(when)
-        x, top = TILES_X + (BOARD_W + TILE_GAP) * (i % 2), visitors_y + 10 + BOARD_ROW * (i // 2)
+        x, top = TILES_X + (BOARD_W + TILE_GAP) * (i % 2), VISITORS_Y + 10 + BOARD_ROW * (i // 2)
+        date_x = x + BOARD_W - 4 - DATE_W
         if when_txt:
-            xp_x = x + BOARD_W - 8 - DATE_W - 6
+            xp_x = date_x - 8
             xp_room = GAVE_W
         else:
             xp_x = x + BOARD_W - 10
@@ -598,7 +576,7 @@ def render(state, now, *, payout_decay=None):
             has_ultra = True
             cid = f"uclip-{'t' if ranked else 'r'}-{i}"
             # Outer celestial halo + prismatic aurora card + clipped holographic sheen sweep & vector starlight glints
-            s1x, s1y = x + BOARD_W - 9, top + 5
+            s1x, s1y = (date_x - 5) if when_txt else (x + BOARD_W - 9), top + 5
             s2x, s2y = x + 6, top + 21
             parts += [
                 f'<defs><clipPath id="{cid}"><rect x="{x + .5}" y="{top + .5}" width="{BOARD_W - 1}" height="25" rx="6"/></clipPath></defs>',
@@ -618,7 +596,13 @@ def render(state, now, *, payout_decay=None):
             f'<text class="{gave_cls}" x="{xp_x}" y="{top + 17}" text-anchor="end"{fit}>{escape(gave)}</text>',
         ]
         if when_txt:
-            parts.append(f'<text class="muted visit-date" x="{x + BOARD_W - 8}" y="{top + 17}" text-anchor="end">{when_txt}</text>')
+            day_mon, year = when_txt.rsplit("/", 1)
+            date_cx = date_x + DATE_W // 2
+            parts += [
+                f'<rect class="date-box" x="{date_x + .5}" y="{top + 3.5}" width="{DATE_W - 1}" height="19" rx="4"/>',
+                f'<text class="muted visit-day" x="{date_cx}" y="{top + 11}" text-anchor="middle">{day_mon}</text>',
+                f'<text class="muted visit-year" x="{date_cx}" y="{top + 20}" text-anchor="middle">{year}</text>',
+            ]
         return parts
 
     shown = state["recent"][:p.RECENT]
@@ -631,21 +615,21 @@ def render(state, now, *, payout_decay=None):
         top_items = [part for i, entry in enumerate(top_shown) for part in visitor(i, entry, ranked=True)]
         top_heading = f"🏆 Top {len(top_shown)} visit{'s' * (len(top_shown) > 1)}"
         dots_recent = (f'<g class="board-dots" aria-hidden="true">'
-                       f'<circle class="board-dot-on" cx="602" cy="{visitors_y - 5}" r="2.5"/>'
-                       f'<circle class="board-dot" cx="611" cy="{visitors_y - 5}" r="2.5"/></g>')
+                       f'<circle class="board-dot-on" cx="602" cy="{VISITORS_Y - 5}" r="2.5"/>'
+                       f'<circle class="board-dot" cx="611" cy="{VISITORS_Y - 5}" r="2.5"/></g>')
         dots_top = (f'<g class="board-dots" aria-hidden="true">'
-                    f'<circle class="board-dot" cx="602" cy="{visitors_y - 5}" r="2.5"/>'
-                    f'<circle class="board-dot-on" cx="611" cy="{visitors_y - 5}" r="2.5"/></g>')
-        hint = f'<text class="muted board-hint" x="614" y="{visitors_y}" text-anchor="end">Top 10 on the website</text>'
+                    f'<circle class="board-dot" cx="602" cy="{VISITORS_Y - 5}" r="2.5"/>'
+                    f'<circle class="board-dot-on" cx="611" cy="{VISITORS_Y - 5}" r="2.5"/></g>')
+        hint = f'<text class="muted board-hint" x="614" y="{VISITORS_Y}" text-anchor="end">Top 10 on the website</text>'
         board_section = [
             '<g class="board-page board-recent">',
-            line(26, visitors_y, recent_heading, "head", width=440, px=14),
+            line(26, VISITORS_Y, recent_heading, "head", width=440, px=14),
             dots_recent,
             hint,
             *recent_items,
             '</g>',
             '<g class="board-page board-top">',
-            line(26, visitors_y, top_heading, "head", width=550, px=14),
+            line(26, VISITORS_Y, top_heading, "head", width=550, px=14),
             dots_top,
             *top_items,
             '</g>',
@@ -653,7 +637,7 @@ def render(state, now, *, payout_decay=None):
     else:
         recent_items = [part for i, entry in enumerate(shown) for part in visitor(i, entry, ranked=False)]
         board_section = [
-            line(26, visitors_y, recent_heading, "head", width=588, px=14),
+            line(26, VISITORS_Y, recent_heading, "head", width=588, px=14),
             *recent_items,
         ]
     # Total XP (everything ever farmed) and level XP (progress inside this level, which is what the bar shows)
@@ -673,7 +657,7 @@ def render(state, now, *, payout_decay=None):
                   line(x + 10, TILES_Y + 37, value, "value", width=TILE_W - 20, px=16)]
     # The card ends just under the board's last row, never a blank strip (Top 10 shares the exact same height)
     board_rows = max((len(shown) + 1) // 2, (len(top_shown) + 1) // 2 if has_top else 0)
-    height = visitors_y + BOARD_ROW * board_rows + 20 if shown else visitors_y + 20
+    height = VISITORS_Y + BOARD_ROW * board_rows + 20 if shown else VISITORS_Y + 20
     decay_note = f" Activity multiplier {p.decay_text(dec)}." if dec else ""
     ultra_defs = [
         '<defs>'
@@ -715,9 +699,8 @@ def render(state, now, *, payout_decay=None):
         *tiles,
         *decay_meter(dec),
         *lines_meter(state.get("lines")),
-        *badges_strip,
-        line(26, grows_y, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
-        f'<rect class="track" x="26" y="{visitors_y - 20}" width="588" height="1"/>',
+        line(26, GROWS_Y, grows, "muted", width=588, lead=f"@{owner}" if owner else "", lead_cls=grade_class(state.get("rank"))),
+        f'<rect class="track" x="26" y="{VISITORS_Y - 20}" width="588" height="1"/>',
         *board_section,
         "</svg>",
     ]) + "\n"
