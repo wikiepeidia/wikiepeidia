@@ -49,18 +49,10 @@ BOT = "github-actions"  # who posts the pet's replies (pet.yml's GITHUB_TOKEN)
 ACTIONS = (*VISIT_ROLL, "code")  # "pet: code" feeds the pet the visitor's lines of code, each line rolling CODE_ROLL XP
 CODE_ROLL = (1, 3)
 ACTION_RUN_ROLL = (1, 3)  # passive XP rolled per green GitHub Actions workflow run (including pet.yml)
-# Extra GitHub activity rolls (active counts advance streak; passive deployments scale with decay only)
-EXTRA_ACTIVE_ROLLS = {
-    "releases": (10, 30),
-    "discussions": (3, 12),
-    "discussion_comments": (1, 4),
-    "issue_comments": (1, 4),
-    "gists": (2, 10),
-    "gist_comments": (1, 4),
-}
-EXTRA_PASSIVE_ROLLS = {
-    "deployments": (2, 8),
-}
+# Untimestamped aggregate extra GitHub activities (releases, deployments, discussions, comments, gists):
+# folded into one counter so private repo counts never break out by type, and paid passively at current_decay
+# so pre-midnight events never fabricate a next-day streak boost.
+EXTRA_ACTIVITY_ROLL = (2, 8)
 # Lucky crit tiers rolled per sweep / visitor feed: (chance, label, multiplier)
 CRIT_TIERS = (
     (0.0001, "🌌 Secret Ultra Lucky!", 240905),
@@ -732,40 +724,36 @@ def _clean_count(value):
         return 0
 
 
-def grow_extras(state, active_deltas, passive_deltas, score, now=None, *, record_streak=True):
-    """XP from extra GitHub activities: releases, discussions, comments, gists (active) and deployments (passive).
-    Active deltas advance the streak via record_activity (when record_streak is True); passive deployments scale
-    with current_decay only."""
-    seen = state.get("seen") or ()
-    mult = multiplier(score, seen)
-    active_xp, passive_xp = 0, 0
-    active_units = sum(
-        roll(lo, hi, count)
-        for key, (lo, hi) in EXTRA_ACTIVE_ROLLS.items()
-        if (count := _clean_count((active_deltas or {}).get(key))) > 0
-    )
-    if active_units > 0:
-        decay_val = record_activity(state, now)[0] if record_streak else current_decay(state, now)
-        gained = gain(active_units, mult, level(state["xp"]), decay_val, state.get("lines"), state.get("badges"))
-        if gained > 0:
-            _, crit_mult = roll_crit()
-            gained *= crit_mult
-            state["xp"] += gained
-            active_xp = gained
-    passive_units = sum(
-        roll(lo, hi, count)
-        for key, (lo, hi) in EXTRA_PASSIVE_ROLLS.items()
-        if (count := _clean_count((passive_deltas or {}).get(key))) > 0
-    )
-    if passive_units > 0:
-        decay_now = current_decay(state, now)
-        gained = gain(passive_units, mult, level(state["xp"]), decay_now, state.get("lines"), state.get("badges"))
-        if gained > 0:
-            _, crit_mult = roll_crit()
-            gained *= crit_mult
-            state["xp"] += gained
-            passive_xp = gained
-    return active_xp, passive_xp
+def _cache_extras_count(cache):
+    """Read the aggregate extra-activity counter from a lines cache (or None if not yet present)."""
+    if not isinstance(cache, dict):
+        return None
+    if "extras_count" in cache:
+        return _clean_count(cache.get("extras_count"))
+    if isinstance(cache.get("extras"), dict):
+        return sum(_clean_count(v) for v in cache["extras"].values())
+    return None
+
+
+def grow_extras(state, count, score, now=None):
+    """Passive XP from untimestamped aggregate extra GitHub activities (releases, deployments, discussions,
+    comments, gists). Scales with current_decay without calling record_activity so pre-midnight events never
+    fake a next-day streak boost and dormant pets never wake without timestamped activity."""
+    n = _clean_count(count)
+    if n == 0:
+        return 0
+    units = roll(*EXTRA_ACTIVITY_ROLL, n)
+    if units <= 0:
+        return 0
+    decay_now = current_decay(state, now)
+    gained = gain(units, multiplier(score, state.get("seen") or ()), level(state["xp"]), decay_now,
+                  state.get("lines"), state.get("badges"))
+    if gained <= 0:
+        return 0
+    _, crit_mult = roll_crit()
+    gained *= crit_mult
+    state["xp"] += gained
+    return gained
 
 
 def read_command(text):
@@ -1279,7 +1267,7 @@ _pet_card.bind_exports(globals(), (
 try:
     import pet_lines as _pet_lines  # noqa: E402
     _pet_lines.bind_exports(globals(), (
-        "ACTIONS_BUDGET", "ACTIONS_MAX_PAGES", "ACTIONS_REPO_LIMIT",
+        "ACTIONS_BUDGET", "ACTIONS_CAP_PAGES", "ACTIONS_MAX_PAGES", "ACTIONS_MAX_SLICES", "ACTIONS_REPO_LIMIT",
         "BRANCH_HISTORY_QUERY", "EXTRA_KEYS", "LINES_BUDGET", "LINES_STOP_AFTER", "PUSH_PERMISSIONS",
         "REPO_REFS_QUERY", "VIEWER_ORGS_QUERY", "VIEWER_REPOS_QUERY", "_cache_hash",
         "fetch_action_runs", "fetch_badges", "fetch_code_lines",
@@ -1333,7 +1321,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     if has_activity and _clean_day(state.get("active_day")) is None and not _clean_decay(state.get("decay")):
         state["active_day"] = utc_day(now)
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
-    lines_cache, lines_grew, active_repos, prev_extras, first_extras_migration = None, False, [], {}, False
+    lines_cache, lines_grew, active_repos, prev_extras_count = None, False, [], None
     lines_reader = lines if lines is not None else (fetch_code_lines if stats is fetch_stats else None)
     actions_reader = actions if actions is not None else (fetch_action_runs if stats is fetch_stats else None)
     badges_reader = badges if badges is not None else (fetch_badges if stats is fetch_stats else None)
@@ -1354,10 +1342,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                 prev_cache = json.loads(cache_blob.stdout)
             except ValueError:
                 prev_cache = None
-        if isinstance(prev_cache, dict) and isinstance(prev_cache.get("extras"), dict):
-            prev_extras = {k: _clean_count(v) for k, v in prev_cache["extras"].items() if isinstance(k, str)}
-        elif isinstance(prev_cache, dict):
-            first_extras_migration = True
+        prev_extras_count = _cache_extras_count(prev_cache)
         scanned = lines_reader(owner, prev_cache, repo_out=active_repos) if lines_reader is fetch_code_lines else lines_reader(owner, prev_cache)
         if scanned is not None:
             new_lines, lines_cache = scanned
@@ -1509,21 +1494,23 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     if lines_grew:
         # Pushing new lines to a private repo or non-default branch also keeps the activity streak alive.
         record_activity(state, today * DAY)
-    # Extra GitHub activity XP: releases, discussions, comments, gists (active) + deployments (passive).
-    extra_active_xp, extra_passive_xp = 0, 0
-    if mine and isinstance(lines_cache, dict) and isinstance(lines_cache.get("extras"), dict):
-        cur_extras = lines_cache["extras"]
-        active_deltas = {
-            k: max(0, _clean_count(cur_extras.get(k)) - prev_extras.get(k, 0))
-            for k in EXTRA_ACTIVE_ROLLS
-        }
-        passive_deltas = {
-            k: max(0, _clean_count(cur_extras.get(k)) - prev_extras.get(k, 0))
-            for k in EXTRA_PASSIVE_ROLLS
-        }
-        extra_active_xp, extra_passive_xp = grow_extras(
-            state, active_deltas, passive_deltas, mine[1], now=today * DAY, record_streak=not first_extras_migration,
-        )
+    # Extra GitHub activity XP (releases, deployments, discussions, comments, gists): paid passively at current_decay.
+    # If owner stats failed this sweep (`mine is None`), keep the previous settled `extras_count` in the published
+    # cache so unpaid deltas are recovered cleanly once stats return instead of getting swallowed as baseline.
+    extras_total = 0
+    if isinstance(lines_cache, dict):
+        cur_extras_count = _cache_extras_count(lines_cache)
+        if mine is not None and cur_extras_count is not None:
+            delta = max(0, cur_extras_count - (prev_extras_count or 0))
+            if delta > 0:
+                extras_total = grow_extras(state, delta, mine[1], now=now)
+        elif mine is None:
+            lines_cache = dict(lines_cache)
+            lines_cache.pop("extras", None)
+            if prev_extras_count is not None:
+                lines_cache["extras_count"] = prev_extras_count
+            else:
+                lines_cache.pop("extras_count", None)
     # Multi-workflow passive XP from green GitHub Actions runs (including pet.yml).
     # Runs AFTER owner/visit activity settles so it pays at today's multiplier without ever preventing Pet Decay.
     action_xp, action_crit = 0, None
@@ -1602,7 +1589,6 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     SVG_PATH.write_text(pa.localize_svg_numbers(render(state, now)), encoding="utf8")
     REPLIES_PATH.write_text(json.dumps(replies, ensure_ascii=False) + "\n", encoding="utf8")
     crit_note = f" ({action_crit})" if action_crit else ""
-    extras_total = extra_active_xp + extra_passive_xp
     print(f"::notice::Pet: +{number(grown)} XP from activity, +{number(extras_total)} XP from extras, "
           f"+{number(action_xp)} XP from Actions passives{crit_note}, "
           f"{len(replies)} visit(s), level {level_number(level(state['xp']))}, {mood(state, now)}, "

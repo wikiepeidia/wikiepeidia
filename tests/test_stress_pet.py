@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import xml.etree.ElementTree as ET
 from decimal import Decimal
@@ -668,39 +669,75 @@ class TestAnserAndIdlerStress(unittest.TestCase):
         now = 20_500 * self.DAY
         since_iso = "2026-12-21T06:00:00Z"
         until_iso = "2026-12-21T12:00:00Z"
-        # 1) 1,050 green Actions runs across 11 pages on ANSER-Logistics/anser-core + wikiepeidia/wikiepeidia (incl. pet.yml)
-        anser_pages = {}
-        run_id = 1
-        for page in range(1, 12):
-            size = 100 if page < 11 else 50
-            anser_pages[f"repos/ANSER-Logistics/anser-core/actions/runs?status=completed&per_page=100&page={page}"] = {
-                "workflow_runs": [
-                    {
-                        "id": run_id + i,
-                        "path": ".github/workflows/deploy-anser.yml",
-                        "conclusion": "success",
-                        "updated_at": "2026-12-21T10:30:00Z",
-                    }
-                    for i in range(size)
-                ]
+        # 1) 1,050 green Actions runs on ANSER-Logistics/anser-core + wikiepeidia/wikiepeidia (incl. pet.yml),
+        #    served by a mock that STRICTLY enforces GitHub's real 1,000-result cap per query (page > 10 returns [])
+        #    and slices backward via `created=..ISO` — plus a long-running job created 12h before `since_iso`!
+        base_ts = pet.stamp_time("2026-12-21T11:50:00Z")
+        anser_all_runs = [
+            {
+                "id": i + 1,
+                "path": ".github/workflows/deploy-anser.yml",
+                "conclusion": "success",
+                "created_at": time.strftime(pet.STAMP, time.gmtime(base_ts - i * 10)),
+                "updated_at": "2026-12-21T10:30:00Z",
             }
-            run_id += size
-        anser_pages["repos/wikiepeidia/wikiepeidia/actions/runs?status=completed&per_page=100&page=1"] = {
-            "workflow_runs": [
-                {"id": 90001, "path": ".github/workflows/pet.yml", "conclusion": "success", "updated_at": "2026-12-21T09:00:00Z"},
-                {"id": 90002, "path": ".github/workflows/metrics.yml", "conclusion": "success", "updated_at": "2026-12-21T11:00:00Z"},
-                {"id": 90003, "path": ".github/workflows/ci.yml", "conclusion": "failure", "updated_at": "2026-12-21T11:10:00Z"},
-            ]
-        }
+            for i in range(1050)
+        ] + [{
+            "id": 9999,
+            "path": ".github/workflows/long-training.yml",
+            "conclusion": "success",
+            "created_at": "2026-12-20T18:00:00Z",  # created 12h BEFORE since_iso, finished inside window!
+            "updated_at": "2026-12-21T07:30:00Z",
+        }]
+        wiki_runs = [
+            {"id": 90001, "path": ".github/workflows/pet.yml", "conclusion": "success", "created_at": "2026-12-21T08:59:00Z", "updated_at": "2026-12-21T09:00:00Z"},
+            {"id": 90002, "path": ".github/workflows/metrics.yml", "conclusion": "success", "created_at": "2026-12-21T10:59:00Z", "updated_at": "2026-12-21T11:00:00Z"},
+            {"id": 90003, "path": ".github/workflows/ci.yml", "conclusion": "failure", "created_at": "2026-12-21T11:09:00Z", "updated_at": "2026-12-21T11:10:00Z"},
+        ]
+
+        def capped_github_actions_api(path):
+            from urllib.parse import parse_qs, urlsplit
+            parts = urlsplit(path)
+            qs = parse_qs(parts.query)
+            page = int(qs.get("page", ["1"])[0])
+            if page > 10:  # GitHub REST hard 1,000-result cap per search query!
+                return {"workflow_runs": []}
+            pool = anser_all_runs if "ANSER-Logistics/anser-core" in parts.path else wiki_runs if "wikiepeidia/wikiepeidia" in parts.path else []
+            created_q = (qs.get("created") or [""])[0]
+            if created_q.startswith(".."):
+                upper = pet.stamp_time(created_q[2:])
+                pool = [r for r in pool if pet.stamp_time(r["created_at"]) <= upper]
+            capped = pool[:1000]  # real GitHub cap: never more than 1,000 rows per query
+            start = (page - 1) * 100
+            return {"workflow_runs": capped[start:start + 100]}
+
         cp = {}
         counted_runs = pet.fetch_action_runs(
             "wikiepeidia", since_iso, until_iso,
             repos=["ANSER-Logistics/anser-core"],
-            api=lambda path: anser_pages.get(path, {"workflow_runs": []}),
+            api=capped_github_actions_api,
             checkpoints=cp,
         )
-        self.assertEqual(counted_runs, 1052)  # 1,050 ANSER runs + pet.yml + metrics.yml (failure excluded!)
+        self.assertEqual(counted_runs, 1053)  # 1,050 burst + 1 long-running ANSER + pet.yml + metrics.yml!
         self.assertEqual(cp, {})
+        # If >1,000 runs all share the exact same created_at second, coverage can't advance -> checkpoint stays put!
+        same_sec = [
+            {"id": i + 1, "path": ".github/workflows/burst.yml", "conclusion": "success",
+             "created_at": "2026-12-21T10:00:00Z", "updated_at": "2026-12-21T10:01:00Z"}
+            for i in range(1050)
+        ]
+        cp_stuck = {}
+        stuck_res = pet.fetch_action_runs(
+            "wikiepeidia", since_iso, until_iso,
+            repos=["ANSER-Logistics/stuck-burst"],
+            api=lambda path: (
+                {"workflow_runs": same_sec[(int(re.search(r"&page=(\d+)", path)[1]) - 1) * 100:int(re.search(r"&page=(\d+)", path)[1]) * 100]}
+                if "stuck-burst" in path and int(re.search(r"&page=(\d+)", path)[1]) <= 10 else {"workflow_runs": []}
+            ),
+            checkpoints=cp_stuck,
+        )
+        self.assertEqual(stuck_res, 0)  # primary succeeded (0 runs), stuck-burst refused to advance checkpoint!
+        self.assertEqual(len(cp_stuck), 1)
 
         # 2) GraphQL lines + extras scanner across 1,020 commits in private ANSER org repo + profile repo
         commits_1020 = [
@@ -776,11 +813,12 @@ class TestAnserAndIdlerStress(unittest.TestCase):
         lines_pair, lines_cache = pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql, repo_out=discovered_repos)
         self.assertEqual(lines_pair, [1020 * 25, 1020 * 10])
         self.assertEqual(len(lines_cache["oids"]), 1020)
-        self.assertEqual(lines_cache["extras"], {
-            "releases": 23, "deployments": 460, "discussions": 14,
-            "discussion_comments": 65, "issue_comments": 410, "gists": 9, "gist_comments": 11,
-        })
-        self.assertNotIn("secret-anser-dispatch", json.dumps(lines_cache))  # private repo name NEVER stored!
+        # Single aggregate extras_count (18+5+340+120+14+65+410+9+11 = 992); never breaks out private releases/deployments!
+        self.assertEqual(lines_cache["extras_count"], 992)
+        cache_dump = json.dumps(lines_cache)
+        self.assertNotIn("secret-anser-dispatch", cache_dump)
+        self.assertNotIn("releases", cache_dump)
+        self.assertNotIn("deployments", cache_dump)
 
         # 3) 120 simultaneous visitor issues (feed/play/code/owner/typo/junk/cooldown/closed) + extras + actions + badges in ONE pet.main()
         issues = []
@@ -873,9 +911,8 @@ class TestAnserAndIdlerStress(unittest.TestCase):
             self.assertGreaterEqual(pet.badges_bonus_num(cleaned), pet.BADGE_ONE)
             ET.fromstring(pet.render(dict(new_pet(), xp=10**8, badges=cleaned), day0))
         state = dict(new_pet(), xp=10_000, owner="wikiepeidia", rank="B+", score=45.0, seen=[100, 5, 2, 1, 1, 1])
-        ax, px = pet.grow_extras(state, {"releases": "bad", "gists": True, "issue_comments": float("inf")},
-                                 {"deployments": -9}, 45.0, now=day0)
-        self.assertEqual((ax, px), (0, 0))
+        for odd_n in (None, True, False, "bad", -9, float("inf"), float("nan")):
+            self.assertEqual(pet.grow_extras(state, odd_n, 45.0, now=day0), 0)
 
 
 if __name__ == "__main__":

@@ -58,7 +58,10 @@ LINES_BUDGET = 90  # seconds of GraphQL all-repo/all-branch code-line scanning p
 LINES_STOP_AFTER = 20  # consecutive known commits before stopping incremental branch history walk
 ACTIONS_BUDGET = 25  # seconds of REST GitHub Actions workflow-run scanning per run
 ACTIONS_REPO_LIMIT = 15  # cap active repos queried for green workflow runs per sweep
-ACTIONS_MAX_PAGES = 12  # up to 1,200 completed runs per repo per sweep (handles 1,000-event bursts cleanly)
+ACTIONS_CAP_PAGES = 10  # GitHub REST caps /actions/runs at 1,000 results (10 pages x 100) per query
+ACTIONS_MAX_PAGES = ACTIONS_CAP_PAGES
+ACTIONS_MAX_SLICES = 8  # backward created=..ISO partitions for >1,000-run bursts (up to 8,000 runs/repo)
+ACTIONS_LOOKBACK_PAD = 24 * 3600  # catch long-running jobs created up to 24h before window start
 PUSH_PERMISSIONS = frozenset({"ADMIN", "MAINTAIN", "WRITE"})
 CACHE_VERSION = 2  # 2: merges have no lines of their own (version 1 counted the merged branch's changes again)
 EXTRA_KEYS = ("releases", "deployments", "discussions", "discussion_comments", "issue_comments", "gists", "gist_comments")
@@ -320,16 +323,19 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
             known_tips.update(completed_tips)
 
     total_stars = sum(p._clean_count(r.get("stargazerCount")) for r in repos)
-    prev_extras = cache.get("extras") if fresh and isinstance(cache.get("extras"), dict) else {}
-    scanned_extras = {
-        "releases": sum(p._clean_count((r.get("releases") or {}).get("totalCount")) for r in repos),
-        "deployments": sum(p._clean_count((r.get("deployments") or {}).get("totalCount")) for r in repos),
-        **viewer_extras,
-    }
-    extras = {
-        key: max(p._clean_count(prev_extras.get(key)), p._clean_count(scanned_extras.get(key)))
-        for key in EXTRA_KEYS
-    }
+    # Fold all 7 extra activity totals into one monotonic aggregate counter so the public cache never exposes
+    # separate private-repo release or deployment counts while still rewarding every GitHub activity.
+    if fresh and "extras_count" in cache:
+        prev_extras_count = p._clean_count(cache.get("extras_count"))
+    elif fresh and isinstance(cache.get("extras"), dict):
+        prev_extras_count = sum(p._clean_count(cache["extras"].get(k)) for k in EXTRA_KEYS)
+    else:
+        prev_extras_count = 0
+    scanned_extras_count = (
+        sum(p._clean_count((r.get("releases") or {}).get("totalCount")) for r in repos)
+        + sum(p._clean_count((r.get("deployments") or {}).get("totalCount")) for r in repos)
+        + sum(p._clean_count(viewer_extras.get(k)) for k in viewer_extras)
+    )
     updated = {
         "version": CACHE_VERSION,
         "done": done,
@@ -337,7 +343,7 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
         "added": added,
         "removed": removed,
         "stars": total_stars,
-        "extras": extras,
+        "extras_count": max(prev_extras_count, scanned_extras_count),
         "tips": known_tips,
         "oids": sorted(seen_hashes),
     }
@@ -440,35 +446,60 @@ def fetch_action_runs(login, since_iso, until_iso, *, repos=None, api=None, cloc
         return key, ts
 
     def scan_repo_runs(full_name):
-        """Return (ok, repo_key, repo_start_ts, {run_id: completed_ts}) for one repository."""
+        """Return (ok, repo_key, repo_start_ts, {run_id: completed_ts}) for one repository.
+        GitHub's /actions/runs API caps any single query at 1,000 results (10 pages x 100). When a burst fills
+        all 10 pages, partitions backward with `created=..ISO` down to `repo_start - 24h` so bursts past 1,000
+        runs are never silently truncated; refuses to advance the checkpoint unless full coverage is established."""
         repo_key, repo_start = repo_window_start(full_name)
         if end <= repo_start:
             return True, repo_key, repo_start, {}
         found = {}
-        for page in range(1, ACTIONS_MAX_PAGES + 1):
-            if clock() - started >= budget:
-                return False, repo_key, repo_start, {}
-            try:
-                data = call_api(f"repos/{full_name}/actions/runs?status=completed&per_page=100&page={page}")
-            except Exception as error:
-                print(f"::warning::Couldn't read Actions runs for a repository ({type(error).__name__}).")
-                return False, repo_key, repo_start, {}
-            runs = (data or {}).get("workflow_runs") if isinstance(data, dict) else None
-            if not isinstance(runs, list) or not runs:
+        upper_ts = None
+        min_created_stop = repo_start - ACTIONS_LOOKBACK_PAD
+        for _ in range(ACTIONS_MAX_SLICES):
+            created_param = f"&created=..{time.strftime(p.STAMP, time.gmtime(upper_ts))}" if upper_ts is not None else ""
+            slice_oldest = None
+            hit_cap = False
+            for page in range(1, ACTIONS_CAP_PAGES + 1):
+                if clock() - started >= budget:
+                    return False, repo_key, repo_start, {}
+                try:
+                    data = call_api(
+                        f"repos/{full_name}/actions/runs?status=completed{created_param}&per_page=100&page={page}"
+                    )
+                except Exception as error:
+                    print(f"::warning::Couldn't read Actions runs for a repository ({type(error).__name__}).")
+                    return False, repo_key, repo_start, {}
+                runs = (data or {}).get("workflow_runs") if isinstance(data, dict) else None
+                if not isinstance(runs, list) or not runs:
+                    return True, repo_key, repo_start, found
+                for run in runs:
+                    if not isinstance(run, dict):
+                        continue
+                    created_ts = p.stamp_time(run.get("created_at") or run.get("updated_at"))
+                    if math.isfinite(created_ts) and (slice_oldest is None or created_ts < slice_oldest):
+                        slice_oldest = created_ts
+                    if run.get("conclusion") != "success":
+                        continue
+                    completed_ts = p.stamp_time(run.get("updated_at") or run.get("created_at"))
+                    if repo_start < completed_ts <= end:
+                        run_id = run.get("id")
+                        if run_id is not None:
+                            found[run_id] = completed_ts
+                if len(runs) < 100:
+                    return True, repo_key, repo_start, found
+                if page == ACTIONS_CAP_PAGES:
+                    hit_cap = True
+            if not hit_cap:
                 return True, repo_key, repo_start, found
-            for run in runs:
-                if not isinstance(run, dict):
-                    continue
-                if run.get("conclusion") != "success":
-                    continue
-                completed_ts = p.stamp_time(run.get("updated_at") or run.get("created_at"))
-                if repo_start < completed_ts <= end:
-                    run_id = run.get("id")
-                    if run_id is not None:
-                        found[run_id] = completed_ts
-            if len(runs) < 100:
+            if slice_oldest is None:
+                return False, repo_key, repo_start, {}
+            if slice_oldest <= min_created_stop:
                 return True, repo_key, repo_start, found
-        return True, repo_key, repo_start, found
+            if upper_ts is not None and slice_oldest >= upper_ts:
+                return False, repo_key, repo_start, {}
+            upper_ts = slice_oldest
+        return False, repo_key, repo_start, {}
 
     all_found = {}
     any_ok = False
