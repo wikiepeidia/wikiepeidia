@@ -64,7 +64,11 @@ ACTIONS_MAX_SLICES = 8  # backward created=..ISO partitions for >1,000-run burst
 ACTIONS_LOOKBACK_PAD = 24 * 3600  # catch long-running jobs created up to 24h before window start
 PUSH_PERMISSIONS = frozenset({"ADMIN", "MAINTAIN", "WRITE"})
 CACHE_VERSION = 2  # 2: merges have no lines of their own (version 1 counted the merged branch's changes again)
-EXTRA_KEYS = ("releases", "deployments", "discussions", "discussion_comments", "issue_comments", "gists", "gist_comments")
+EXTRA_KEYS = (
+    "releases", "deployments", "tags", "packages", "milestones", "forks", "watchers",
+    "merged_prs", "commit_comments", "discussions", "discussion_comments",
+    "issue_comments", "gists", "gist_comments", "projects_v2", "contributed_repos",
+)
 _ACHIEVEMENT_ANCHOR = re.compile(r"achievement=([a-z0-9-]+)[^>]*>([\s\S]{0,800}?)</a>", re.IGNORECASE)
 _ACHIEVEMENT_TIER = re.compile(r"achievement-tier-label[^>]*>\s*x(\d+)\s*<", re.IGNORECASE)
 
@@ -76,17 +80,26 @@ def _cache_hash(text):
 
 VIEWER_REPOS_QUERY = """query($cursor:String) { viewer {
   login id
+  mergedPrs: pullRequests(states:MERGED) { totalCount }
+  commitComments { totalCount }
   repositoryDiscussions { totalCount }
   repositoryDiscussionComments { totalCount }
   issueComments { totalCount }
-  gists { totalCount }
+  gists(privacy:ALL) { totalCount }
   gistComments { totalCount }
+  projectsV2 { totalCount }
+  repositoriesContributedTo { totalCount }
   repositories(first:100, after:$cursor, affiliations:[OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) {
     pageInfo { hasNextPage endCursor }
     nodes {
       nameWithOwner viewerPermission stargazerCount pushedAt
       releases { totalCount }
       deployments { totalCount }
+      tags: refs(refPrefix:"refs/tags/") { totalCount }
+      packages { totalCount }
+      milestones { totalCount }
+      forks { totalCount }
+      watchers { totalCount }
       refs(refPrefix:"refs/heads/", first:100) {
         pageInfo { hasNextPage endCursor }
         nodes { name target { ... on Commit { oid } } }
@@ -104,6 +117,11 @@ VIEWER_ORGS_QUERY = """query($cursor:String) { viewer {
           nameWithOwner viewerPermission stargazerCount pushedAt
           releases { totalCount }
           deployments { totalCount }
+          tags: refs(refPrefix:"refs/tags/") { totalCount }
+          packages { totalCount }
+          milestones { totalCount }
+          forks { totalCount }
+          watchers { totalCount }
           refs(refPrefix:"refs/heads/", first:100) {
             pageInfo { hasNextPage endCursor }
             nodes { name target { ... on Commit { oid } } }
@@ -137,7 +155,8 @@ BRANCH_HISTORY_QUERY = """query($owner:String!, $name:String!, $oid:GitObjectID!
 }"""
 
 
-def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, budget=LINES_BUDGET, repo_out=None):
+def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, budget=LINES_BUDGET,
+                     repo_out=None, extras_out=None):
     """Count total lines added & removed by `login` across every push-accessible repo (public, private, collaborator,
     org) and every branch, deduplicating commits by OID and caching privacy-safe SHA-256 hashes incrementally.
     Returns ([added, removed], updated_cache), or None if the token cannot read `login`'s viewer inventory.
@@ -162,15 +181,19 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
             vid = viewer["id"]
             if not viewer_extras:
                 for key, field in (
+                    ("merged_prs", "mergedPrs"),
+                    ("commit_comments", "commitComments"),
                     ("discussions", "repositoryDiscussions"),
                     ("discussion_comments", "repositoryDiscussionComments"),
                     ("issue_comments", "issueComments"),
                     ("gists", "gists"),
                     ("gist_comments", "gistComments"),
+                    ("projects_v2", "projectsV2"),
+                    ("contributed_repos", "repositoriesContributedTo"),
                 ):
                     node = viewer.get(field)
                     if isinstance(node, dict) and node.get("totalCount") is not None:
-                        viewer_extras[key] = max(0, int(node.get("totalCount") or 0))
+                        viewer_extras[key] = p._clean_count(node.get("totalCount"))
             conn = viewer.get("repositories") or {}
             for repo in conn.get("nodes") or ():
                 if repo and repo.get("viewerPermission") in PUSH_PERMISSIONS:
@@ -323,19 +346,28 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
             known_tips.update(completed_tips)
 
     total_stars = sum(p._clean_count(r.get("stargazerCount")) for r in repos)
-    # Fold all 7 extra activity totals into one monotonic aggregate counter so the public cache never exposes
-    # separate private-repo release or deployment counts while still rewarding every GitHub activity.
+    # Build per-category activity counts in memory (for private Neon high-water-mark tracking), while
+    # folding them into one aggregate `extras_count` in the public cache so private repo counts never leak by type.
+    per_type = {
+        "releases": sum(p._clean_count((r.get("releases") or {}).get("totalCount")) for r in repos),
+        "deployments": sum(p._clean_count((r.get("deployments") or {}).get("totalCount")) for r in repos),
+        "tags": sum(p._clean_count((r.get("tags") or {}).get("totalCount")) for r in repos),
+        "packages": sum(p._clean_count((r.get("packages") or {}).get("totalCount")) for r in repos),
+        "milestones": sum(p._clean_count((r.get("milestones") or {}).get("totalCount")) for r in repos),
+        "forks": sum(p._clean_count((r.get("forks") or {}).get("totalCount")) for r in repos),
+        "watchers": sum(p._clean_count((r.get("watchers") or {}).get("totalCount")) for r in repos),
+        **viewer_extras,
+    }
+    if isinstance(extras_out, dict):
+        extras_out.clear()
+        extras_out.update({k: p._clean_count(per_type.get(k)) for k in EXTRA_KEYS})
     if fresh and "extras_count" in cache:
         prev_extras_count = p._clean_count(cache.get("extras_count"))
     elif fresh and isinstance(cache.get("extras"), dict):
         prev_extras_count = sum(p._clean_count(cache["extras"].get(k)) for k in EXTRA_KEYS)
     else:
         prev_extras_count = 0
-    scanned_extras_count = (
-        sum(p._clean_count((r.get("releases") or {}).get("totalCount")) for r in repos)
-        + sum(p._clean_count((r.get("deployments") or {}).get("totalCount")) for r in repos)
-        + sum(p._clean_count(viewer_extras.get(k)) for k in viewer_extras)
-    )
+    scanned_extras_count = sum(p._clean_count(per_type.get(k)) for k in EXTRA_KEYS)
     updated = {
         "version": CACHE_VERSION,
         "done": done,

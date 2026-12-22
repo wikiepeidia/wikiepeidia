@@ -106,7 +106,7 @@ jobs:
         if: steps.gate.outputs.should_run == 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python3 .github/scripts/pet_archive.py --flush images/pet.json
+        run: python3 .github/scripts/pet_archive.py --flush images/pet.json --baselines pet-baselines.json
 
       - name: Reply to and close pet issues
         if: steps.gate.outputs.should_run == 'true'

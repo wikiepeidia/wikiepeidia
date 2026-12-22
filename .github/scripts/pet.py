@@ -34,6 +34,7 @@ LEADERBOARD_ALL_PATH = Path("images/pet-leaderboard-all.json")
 LEADERBOARD_LIMIT = 1000
 ARCHIVE_QUEUE_UNCONFIGURED_LIMIT = 200
 LINES_CACHE_PATH = Path("images/pet-lines-cache.json")
+BASELINES_PATH = Path("pet-baselines.json")  # runner-only private per-type baselines flushed to Neon after publish
 SVG_PATH = Path("images/pet.svg")
 ISSUES_PATH = Path("pet-issues.json")
 ISSUE_LIMIT = 100  # pet.yml lists at most this many open issues
@@ -1321,7 +1322,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     if has_activity and _clean_day(state.get("active_day")) is None and not _clean_decay(state.get("decay")):
         state["active_day"] = utc_day(now)
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
-    lines_cache, lines_grew, active_repos, prev_extras_count = None, False, [], None
+    lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras = None, False, [], None, {}
     lines_reader = lines if lines is not None else (fetch_code_lines if stats is fetch_stats else None)
     actions_reader = actions if actions is not None else (fetch_action_runs if stats is fetch_stats else None)
     badges_reader = badges if badges is not None else (fetch_badges if stats is fetch_stats else None)
@@ -1343,7 +1344,10 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             except ValueError:
                 prev_cache = None
         prev_extras_count = _cache_extras_count(prev_cache)
-        scanned = lines_reader(owner, prev_cache, repo_out=active_repos) if lines_reader is fetch_code_lines else lines_reader(owner, prev_cache)
+        scanned = (
+            lines_reader(owner, prev_cache, repo_out=active_repos, extras_out=scanned_extras)
+            if lines_reader is fetch_code_lines else lines_reader(owner, prev_cache)
+        )
         if scanned is not None:
             new_lines, lines_cache = scanned
             new_add, new_del = _clean_lines(new_lines)
@@ -1494,14 +1498,29 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     if lines_grew:
         # Pushing new lines to a private repo or non-default branch also keeps the activity streak alive.
         record_activity(state, today * DAY)
-    # Extra GitHub activity XP (releases, deployments, discussions, comments, gists): paid passively at current_decay.
-    # If owner stats failed this sweep (`mine is None`), keep the previous settled `extras_count` in the published
-    # cache so unpaid deltas are recovered cleanly once stats return instead of getting swallowed as baseline.
+    # Extra GitHub activity XP (releases, PR/repo deployments, tags, packages, milestones, forks, watchers,
+    # merged PRs, commit/issue/PR comments, discussions, gists, projects): paid passively at current_decay.
+    # When private Neon Postgres baselines are available, sum independent positive per-category deltas so
+    # deleting a release/tag never cancels a new comment or PR deployment. When owner stats fail (`mine is None`),
+    # keep the previous settled baseline so unpaid deltas recover once stats return.
     extras_total = 0
+    pending_baselines = None
     if isinstance(lines_cache, dict):
         cur_extras_count = _cache_extras_count(lines_cache)
         if mine is not None and cur_extras_count is not None:
-            delta = max(0, cur_extras_count - (prev_extras_count or 0))
+            neon_baselines = pet_archive.load_baselines() if (scanned_extras and pet_archive is not None) else None
+            if neon_baselines is not None and scanned_extras:
+                if neon_baselines:
+                    delta = sum(max(0, _clean_count(cur) - _clean_count(neon_baselines.get(k)))
+                                for k, cur in scanned_extras.items())
+                else:
+                    delta = max(0, sum(_clean_count(v) for v in scanned_extras.values()) - (prev_extras_count or 0))
+                pending_baselines = {
+                    k: max(_clean_count(neon_baselines.get(k)), _clean_count(cur))
+                    for k, cur in scanned_extras.items()
+                }
+            else:
+                delta = max(0, cur_extras_count - (prev_extras_count or 0))
             if delta > 0:
                 extras_total = grow_extras(state, delta, mine[1], now=now)
         elif mine is None:
@@ -1586,6 +1605,10 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     )
     if lines_cache is not None:
         LINES_CACHE_PATH.write_text(json.dumps(lines_cache, separators=(",", ":")) + "\n", encoding="utf8")
+    if pending_baselines:
+        BASELINES_PATH.write_text(json.dumps(pending_baselines, separators=(",", ":")) + "\n", encoding="utf8")
+    elif BASELINES_PATH.exists():
+        BASELINES_PATH.unlink()
     SVG_PATH.write_text(pa.localize_svg_numbers(render(state, now)), encoding="utf8")
     REPLIES_PATH.write_text(json.dumps(replies, ensure_ascii=False) + "\n", encoding="utf8")
     crit_note = f" ({action_crit})" if action_crit else ""

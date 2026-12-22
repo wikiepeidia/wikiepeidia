@@ -3023,6 +3023,93 @@ class TestIdlerFullMode58(unittest.TestCase):
             finally:
                 os.chdir(cwd)
 
+    def test_deleted_release_never_cancels_new_comment_with_private_neon_baselines(self):
+        # Devin Review Thread #5 regression: deleting 1 release (10->9) while posting 1 new PR/issue comment (20->21)
+        # keeps the raw sum at 30, yet private per-category Neon baselines still award XP for the new comment without
+        # leaking any category breakdown into public images/pet-lines-cache.json!
+        import pet_archive
+        day0 = 20_000 * self.DAY
+        saved_pet = dict(new_pet(), xp=50_000, owner="wikiepeidia", rank="B+", score=45.0,
+                         seen=[100, 5, 2, 1, 1, 1], decay=-2, active_day=day0 // self.DAY,
+                         checked=time.strftime(pet.STAMP, time.gmtime(day0)))
+        saved_cache = {"version": 2, "done": True, "owner": "wikiepeidia", "added": 100, "removed": 20, "stars": 1,
+                       "extras_count": 30, "tips": {}, "oids": []}
+        neon_store = {"releases": 10, "issue_comments": 20, "deployments": 0, "tags": 0, "packages": 0,
+                      "milestones": 0, "forks": 0, "watchers": 0, "merged_prs": 0, "commit_comments": 0,
+                      "discussions": 0, "discussion_comments": 0, "gists": 0, "gist_comments": 0,
+                      "projects_v2": 0, "contributed_repos": 0}
+        # Live scan: 1 release deleted (10->9), 1 new PR/issue comment (20->21), 2 new PR preview deployments (0->2),
+        # 1 new tag (0->1), 1 new merged PR (0->1) -> independent positive deltas = 0 + 1 + 2 + 1 + 1 = 5!
+        def fake_gql(query, *variables):
+            if "organizations(" in query:
+                return {"viewer": {"organizations": {"pageInfo": {"hasNextPage": False}, "nodes": []}}}
+            if "viewer {" in query:
+                return {
+                    "viewer": {
+                        "id": "VID", "login": "wikiepeidia",
+                        "mergedPrs": {"totalCount": 1}, "commitComments": {"totalCount": 0},
+                        "repositoryDiscussions": {"totalCount": 0}, "repositoryDiscussionComments": {"totalCount": 0},
+                        "issueComments": {"totalCount": 21}, "gists": {"totalCount": 0}, "gistComments": {"totalCount": 0},
+                        "projectsV2": {"totalCount": 0}, "repositoriesContributedTo": {"totalCount": 0},
+                        "repositories": {"pageInfo": {"hasNextPage": False}, "nodes": [{
+                            "nameWithOwner": "wikiepeidia/wikiepeidia", "viewerPermission": "ADMIN",
+                            "stargazerCount": 1, "pushedAt": "2026-12-22T00:00:00Z",
+                            "releases": {"totalCount": 9}, "deployments": {"totalCount": 2},
+                            "tags": {"totalCount": 1}, "packages": {"totalCount": 0},
+                            "milestones": {"totalCount": 0}, "forks": {"totalCount": 0}, "watchers": {"totalCount": 0},
+                            "refs": {"pageInfo": {"hasNextPage": False}, "nodes": []},
+                        }]},
+                    }
+                }
+            return {"repository": {"object": {"history": {"pageInfo": {"hasNextPage": False}, "nodes": []}}}}
+
+        owner_stats = lambda login, full=True: ("B+", 45.0, [100, 5, 2, 1, 1, 1], "full")  # noqa: E731
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                def fake_git(cmd, **kw):
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
+                        return pet.subprocess.CompletedProcess(cmd, 0, json.dumps(saved_pet).encode(), b"")
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet-lines-cache.json"):
+                        return pet.subprocess.CompletedProcess(cmd, 0, json.dumps(saved_cache).encode(), b"")
+                    return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+
+                orig_fetch = pet.fetch_code_lines
+
+                def wrapped_fetch(owner, prev, *, repo_out=None, extras_out=None):
+                    return orig_fetch(owner, prev, graphql=fake_gql, repo_out=repo_out, extras_out=extras_out)
+
+                with patch.object(pet.subprocess, "run", side_effect=fake_git), \
+                        patch.object(pet, "fetch_code_lines", wrapped_fetch), \
+                        patch.object(pet_archive, "load_baselines", return_value=dict(neon_store)), \
+                        patch.object(pet_archive, "load_recent_visits", return_value=None), \
+                        patch.object(pet_archive, "load_top_visits", return_value=None), \
+                        patch("builtins.print"):
+                    pet.main(stats=owner_stats, since=lambda *a: 0, now=day0 + 3600,
+                             lines=wrapped_fetch, actions=lambda *a: 0, badges=lambda _: {})
+                st = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                pub_cache = Path("images/pet-lines-cache.json").read_text(encoding="utf8")
+                priv_baselines = json.loads(Path("pet-baselines.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        # Paid exact delta=5 (comment + 2 deployments + tag + merged PR) even though releases dropped 10->9!
+        expected_xp = 50_000 + pet.gain(5 * 5, pet.multiplier(45.0, [100, 5, 2, 1, 1, 1]), pet.level(50_000), -2, [100, 20])
+        self.assertEqual(st["xp"], expected_xp)
+        self.assertEqual(priv_baselines["releases"], 10)  # monotonic high-water mark preserved!
+        self.assertEqual(priv_baselines["issue_comments"], 21)
+        self.assertEqual(priv_baselines["deployments"], 2)
+        self.assertEqual(priv_baselines["tags"], 1)
+        self.assertEqual(priv_baselines["merged_prs"], 1)
+        self.assertNotIn("releases", pub_cache)
+        self.assertNotIn("deployments", pub_cache)
+        self.assertNotIn("merged_prs", pub_cache)
+        # Verify workflow flushes pet-baselines.json to Neon after publish and never copies it into publish/
+        workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "pet.yml").read_text(encoding="utf8")
+        self.assertIn("--baselines pet-baselines.json", workflow)
+        self.assertNotIn("cp pet-baselines.json", workflow)
+        self.assertIn("CREATE TABLE IF NOT EXISTS pet_baselines", "\n".join(pet_archive.SCHEMA))
+
     def test_handmade_meme_logo_stages_render_compact_png_icons(self):
         memes = [
             (375, "Windows NT 5.0"), (425, "Windows 2000 Beta 3"), (600, "VMware VM"),

@@ -764,6 +764,11 @@ class TestAnserAndIdlerStress(unittest.TestCase):
                                         "pushedAt": until_iso,
                                         "releases": {"totalCount": 18},
                                         "deployments": {"totalCount": 340},
+                                        "tags": {"totalCount": 12},
+                                        "packages": {"totalCount": 3},
+                                        "milestones": {"totalCount": 4},
+                                        "forks": {"totalCount": 2},
+                                        "watchers": {"totalCount": 5},
                                         "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
                                                  "nodes": [{"name": "main", "target": {"oid": "tip-anser"}}]},
                                     }],
@@ -777,11 +782,15 @@ class TestAnserAndIdlerStress(unittest.TestCase):
                     "viewer": {
                         "id": "VID_WIKI",
                         "login": "wikiepeidia",
+                        "mergedPrs": {"totalCount": 84},
+                        "commitComments": {"totalCount": 6},
                         "repositoryDiscussions": {"totalCount": 14},
                         "repositoryDiscussionComments": {"totalCount": 65},
                         "issueComments": {"totalCount": 410},
                         "gists": {"totalCount": 9},
                         "gistComments": {"totalCount": 11},
+                        "projectsV2": {"totalCount": 2},
+                        "repositoriesContributedTo": {"totalCount": 11},
                         "repositories": {
                             "pageInfo": {"hasNextPage": False, "endCursor": None},
                             "nodes": [{
@@ -792,6 +801,11 @@ class TestAnserAndIdlerStress(unittest.TestCase):
                                 "pushedAt": until_iso,
                                 "releases": {"totalCount": 5},
                                 "deployments": {"totalCount": 120},
+                                "tags": {"totalCount": 7},
+                                "packages": {"totalCount": 1},
+                                "milestones": {"totalCount": 2},
+                                "forks": {"totalCount": 3},
+                                "watchers": {"totalCount": 4},
                                 "refs": {"pageInfo": {"hasNextPage": False, "endCursor": None},
                                          "nodes": [{"name": "main", "target": {"oid": "tip-wiki"}}]},
                             }],
@@ -809,16 +823,22 @@ class TestAnserAndIdlerStress(unittest.TestCase):
                 }}}}
             return {"repository": {"object": {"history": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}}
 
-        discovered_repos = []
-        lines_pair, lines_cache = pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql, repo_out=discovered_repos)
+        discovered_repos, extras_out = [], {}
+        lines_pair, lines_cache = pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql, repo_out=discovered_repos, extras_out=extras_out)
         self.assertEqual(lines_pair, [1020 * 25, 1020 * 10])
         self.assertEqual(len(lines_cache["oids"]), 1020)
-        # Single aggregate extras_count (18+5+340+120+14+65+410+9+11 = 992); never breaks out private releases/deployments!
-        self.assertEqual(lines_cache["extras_count"], 992)
+        # Single aggregate extras_count across all 16 categories; never breaks out private releases/deployments/tags/packages!
+        self.assertEqual(lines_cache["extras_count"], sum(extras_out.values()))
+        self.assertEqual(extras_out["releases"], 23)
+        self.assertEqual(extras_out["deployments"], 460)
+        self.assertEqual(extras_out["tags"], 19)
+        self.assertEqual(extras_out["merged_prs"], 84)
+        self.assertEqual(extras_out["packages"], 4)
         cache_dump = json.dumps(lines_cache)
         self.assertNotIn("secret-anser-dispatch", cache_dump)
         self.assertNotIn("releases", cache_dump)
         self.assertNotIn("deployments", cache_dump)
+        self.assertNotIn("merged_prs", cache_dump)
 
         # 3) 120 simultaneous visitor issues (feed/play/code/owner/typo/junk/cooldown/closed) + extras + actions + badges in ONE pet.main()
         issues = []
