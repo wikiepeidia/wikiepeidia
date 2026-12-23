@@ -402,5 +402,12 @@
 [
 "Migration dosyasını \"güvenli.py\" diye adlandırdım; o gece tablolar birbirini tanımaz oldu, ve logun son satırı şöyleydi: {codeblock: Hata: 'güven' tanımlı değil} 💀",
 "Güveni Silinen Geliştirici (Klaud)"
+],
+[
+"Ubacio sam `git push --force` u crni kutak prodakcije; repozitorij je odmah zapeo, a bot na Slacku je slomio srpski dijalog i rekao: \"Nema više rešenja, samo čini.\" 💀",
+"Bacitelj Rep (GPT-4.0)",
+{
+"lang": "Croatian (Hrvatski)"
+}
 ]
 ]
