@@ -610,6 +610,8 @@ def record_activity(state, now, *, boost_bonus=0):
     - Recovering from decay (×0.0..×0.9): +0.1/day toward ×1.0 (streak stays 0).
     - First boost day (or first active day back after AFK): +(BOOST_STEP + boost_bonus // 2), streak = 1 ('Boost').
     - Consecutive boost day (2d+): +(STREAK_STEP + boost_bonus), streak += 1 ('{N}d Pet Streak').
+    - Same-day reconciliation: if `active_day` is already today on an active boost/streak day and later
+      contributions raise `boost_bonus`, top up only the positive delta without re-applying the base step.
     A brand-new pet's first active day establishes the ×1.0 baseline. Returns (decay_before, decay_after)."""
     before = current_decay(state, now)
     if now is None:
@@ -619,24 +621,39 @@ def record_activity(state, now, *, boost_bonus=0):
     except (TypeError, ValueError, OverflowError):
         return before, before
     last = _clean_day(state.get("active_day"))
-    if last is not None and today <= last:
-        return before, before
     bonus = _clean_boost_bonus(boost_bonus)
+    if last is not None and today <= last:
+        raw_applied = state.get("day_bonus")
+        if today == last and before < 0 and isinstance(raw_applied, int) and not isinstance(raw_applied, bool):
+            applied = _clean_boost_bonus(raw_applied)
+            target = bonus if current_streak(state, now) >= 2 else bonus // 2
+            if target > applied:
+                after = before - (target - applied)
+                state["decay"] = after
+                state["day_bonus"] = target
+                return before, after
+        return before, before
     if last is None and before == 0:
-        after, new_streak = 0, 0
+        after, new_streak, applied = 0, 0, None
     elif before > 0:
-        after, new_streak = before - 1, 0
+        after, new_streak, applied = before - 1, 0, None
     else:
         cur_streak = current_streak(state, now)
         if cur_streak >= 1 and last is not None and today == last + 1:
             new_streak = cur_streak + 1
-            after = before - (STREAK_STEP + bonus)
+            applied = bonus
+            after = before - (STREAK_STEP + applied)
         else:
             new_streak = 1
-            after = before - (BOOST_STEP + bonus // 2)
+            applied = bonus // 2
+            after = before - (BOOST_STEP + applied)
     state["decay"] = after
     state["streak"] = new_streak
     state["active_day"] = today
+    if applied is None:
+        state.pop("day_bonus", None)
+    else:
+        state["day_bonus"] = applied
     return before, after
 
 
@@ -1725,6 +1742,9 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                     })
     if lines_grew:
         # Pushing new lines to a private repo or non-default branch also keeps the activity streak alive.
+        record_activity(state, today * DAY, boost_bonus=bonus_for(today))
+    if _clean_day(state.get("active_day")) == today and contrib_data is not None:
+        # Top up today's momentum bonus if later contributions raised it after an earlier same-day sweep.
         record_activity(state, today * DAY, boost_bonus=bonus_for(today))
     # Extra GitHub activity XP (releases, PR/repo deployments, tags, packages, milestones, forks, watchers,
     # merged PRs, commit/issue/PR comments, discussions, gists, projects): paid passively at current_decay.
