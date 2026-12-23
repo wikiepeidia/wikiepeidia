@@ -1,5 +1,5 @@
 <svg data-num-locale="vi" xmlns="http://www.w3.org/2000/svg" width="640" height="427" viewBox="0 0 640 427" role="img">
-<title>README pet: Hive Mind, level 14.132.233. Starving. Deadlocked over the last cookie Activity multiplier ×2,59.</title>
+<title>README pet: Hive Mind, level 14.588.096. Starving. Deadlocked over the last cookie Activity multiplier ×2,59.</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -180,28 +180,28 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .rank-C { fill: #9a3412; font-weight: 600 } .rank-Cp { fill: #854d0e; font-weight: 600 } .rank-Bm { fill: #3f6212; font-weight: 600 } .rank-B { fill: #166534; font-weight: 600 } .rank-Bp { fill: #155e75; font-weight: 600 } .rank-Am { fill: #1e40af; font-weight: 600 } .rank-A { fill: #5b21b6; font-weight: 600 } .rank-Ap { fill: #86198f; font-weight: 600 } .rank-S { fill: #9d174d; font-weight: 600 } @media (prefers-color-scheme: dark) { .rank-C { fill: #fdba74 } .rank-Cp { fill: #fde047 } .rank-Bm { fill: #bef264 } .rank-B { fill: #86efac } .rank-Bp { fill: #67e8f9 } .rank-Am { fill: #93c5fd } .rank-A { fill: #c4b5fd } .rank-Ap { fill: #f0abfc } .rank-S { fill: #f9a8d4 } }</style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="426" rx="10"/>
 <text class="pet" x="68" y="67" text-anchor="middle" dominant-baseline="central">🧠</text>
-<text class="name" x="128" y="38">Hive Mind · level 14.132.233</text>
+<text class="name" x="128" y="38">Hive Mind · level 14.588.096</text>
 <text class="" x="128" y="62">Starving. Deadlocked over the last cookie</text>
 <defs>
 <linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="#f472b6"/><stop offset="1" stop-color="#c026d3"/></linearGradient>
 <linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<clipPath id="fill"><rect x="128" y="76" width="263" height="10" rx="5"/></clipPath>
+<clipPath id="fill"><rect x="128" y="76" width="37" height="10" rx="5"/></clipPath>
 <filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>
 </defs>
 <rect class="track" x="128" y="76" width="300" height="10" rx="5"/>
 <g class="meter" opacity="0.4">
-<rect class="move pulse" x="128" y="76" width="263" height="10" rx="5" fill="url(#grow)" filter="url(#glow)"/>
-<rect class="bar" x="128" y="76" width="263" height="10" rx="5" fill="url(#grow)"/>
+<rect class="move pulse" x="128" y="76" width="37" height="10" rx="5" fill="url(#grow)" filter="url(#glow)"/>
+<rect class="bar" x="128" y="76" width="37" height="10" rx="5" fill="url(#grow)"/>
 <g clip-path="url(#fill)">
-<rect class="gloss" x="128" y="77" width="263" height="3" fill="#fff" fill-opacity=".35"/>
+<rect class="gloss" x="128" y="77" width="37" height="3" fill="#fff" fill-opacity=".35"/>
 <rect class="move shine" x="68" y="76" width="60" height="10" fill="url(#shine)"/>
 </g>
 </g>
-<text class="muted" x="440" y="86" textLength="174" lengthAdjust="spacingAndGlyphs">34.721.800 XP to level 14.132.234</text>
-<text class="muted" x="128" y="106">Level 14.132.233 progress: 247.922.870 / 282.644.670 XP</text>
+<text class="muted" x="440" y="86" textLength="174" lengthAdjust="spacingAndGlyphs">255.474.561 XP to level 14.588.097</text>
+<text class="muted" x="128" y="106">Level 14.588.096 progress: 36.287.369 / 291.761.930 XP</text>
 <rect class="tile" x="26.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="36" y="143">Total XP farmed</text>
-<text class="value" x="36" y="163">2 Quadrillion</text>
+<text class="value" x="36" y="163" textLength="91" lengthAdjust="spacingAndGlyphs">2,1 Quadrillion</text>
 <rect class="tile" x="145.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="155" y="143">🍖 Fed</text>
 <text class="value" x="155" y="163">2</text>
@@ -213,7 +213,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <text class="value" x="393" y="163">×70.051</text>
 <rect class="tile" x="502.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="512" y="143">Level bonus</text>
-<text class="value" x="512" y="163">×2.265.169,7</text>
+<text class="value" x="512" y="163">×2.382.403,6</text>
 <defs><clipPath id="boost-clip"><rect x="36" y="208" width="567" height="8" rx="4"/></clipPath><linearGradient id="boost-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="sg-1a"/><stop offset="1" class="sg-1b"/></linearGradient></defs>
 <rect class="decay-strip streak-strip-1" x="26.5" y="180.5" width="586" height="45" rx="6"/>
 <text class="head" x="36" y="199">🔥 Pet streak</text>
