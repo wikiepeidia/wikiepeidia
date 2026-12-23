@@ -520,6 +520,67 @@ def daily_history(owner, joined, today):
     return history, f"{len(repositories)}{'+' if capped else ''}", public_names
 
 
+def _clean_day_count(value):
+    if isinstance(value, bool):
+        return 0
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def contribution_metrics(history, joined, today):
+    """Compute contribution streak, personal-record status, 30-day heatmap stats, and rolling daily average.
+    Shared by the Contribution Streak card (rank_card.py) and background Pet boost momentum (pet.py)."""
+    history = history or {}
+    start = min(joined, today)
+    total = run = current = longest = prior_longest = 0
+    best_end = last = None
+    for offset in range((today - start).days + 1):
+        day = start + timedelta(days=offset)
+        count = _clean_day_count(history.get(day, 0))
+        total += count
+        if count:
+            run += 1
+            last = day
+            if run > longest:
+                longest, best_end = run, day
+        else:
+            if day < today and run > prior_longest:
+                prior_longest = run
+            run = 0
+        if day == today - timedelta(days=1) or (day == today and count):
+            current = run
+    record = bool(best_end) and current >= longest and best_end >= today - timedelta(days=1)
+    counts_30 = [_clean_day_count(history.get(today - timedelta(days=29 - i), 0)) for i in range(30)]
+    active_30 = sum(c > 0 for c in counts_30)
+    sum_30 = sum(counts_30)
+    since = max(start, today - timedelta(days=364))
+    span = max((today - since).days + 1, 1)
+    span_sum = sum(_clean_day_count(history.get(since + timedelta(days=i), 0)) for i in range(span))
+    if span_sum < 10**300:
+        avg_365 = span_sum / span
+    else:
+        with localcontext() as ctx:
+            ctx.Emax = max(ctx.Emax, span_sum.bit_length() + 100)
+            avg_365 = float(min(Decimal("1e300"), Decimal(span_sum) / Decimal(span)))
+    return {
+        "total": total,
+        "current": current,
+        "longest": longest,
+        "prev_longest": prior_longest,
+        "record": record,
+        "best_end": best_end,
+        "last": last,
+        "counts_30": counts_30,
+        "active_30": active_30,
+        "sum_30": sum_30,
+        "span": span,
+        "span_sum": span_sum,
+        "avg_365": avg_365,
+    }
+
+
 # Bind sibling renderers to this module instance's live dict so mocks, module_from_spec, and __main__ stay isolated.
 import rank_card as _rank_card  # noqa: E402
 _rank_card.bind_exports(globals(), (

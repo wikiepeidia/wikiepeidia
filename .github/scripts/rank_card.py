@@ -437,18 +437,12 @@ def streak_status(current, longest, record, quiet):
 def render_rank_streak(history, joined, today, rank, counts=None):
     pa = _pa()
     loaded, history = history is not None, history or {}
-    total = run = current = longest = 0
-    best_end = last = None
-    for offset in range((today - joined).days + 1):
-        day = joined + timedelta(days=offset)
-        count = history.get(day, 0)
-        total += count
-        run = run + 1 if count else 0
-        last = day if count else last
-        if run > longest:
-            longest, best_end = run, day
-        if day == today - timedelta(days=1) or (day == today and count):
-            current = run
+    metrics = pa.contribution_metrics(history, joined, today) if loaded else None
+    total = metrics["total"] if metrics else 0
+    current = metrics["current"] if metrics else 0
+    longest = metrics["longest"] if metrics else 0
+    best_end = metrics["best_end"] if metrics else None
+    last = metrics["last"] if metrics else None
     gradient, accent, badge, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"]) if rank else UNKNOWN
     summit = conquered(rank, counts)
     body = pa.banner(f"{CONQUEROR.upper()}  ·  EVERY STAT MAXED" if summit else
@@ -494,8 +488,7 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         body.append(pa.label(462, y, f"{days:,} day" if days == 1 else f"{days:,} days", "number", "end"))
     # The flame wears the current streak's colour: slate when cold, the tier colour near the record, rainbow on it.
     # best_end only moves when a run beats the record, so a tie leaves it on the older run.
-    status = pa.streak_status(current, longest, bool(best_end) and current >= longest and best_end >= today - timedelta(days=1),
-                              (today - last).days if last else None)
+    status = pa.streak_status(current, longest, metrics["record"], (today - last).days if last else None)
     chip_w = len(status) * 6.6 + 24
     body.extend([
         themed("strip-accent", badge, accent),
@@ -508,10 +501,9 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     ])
     # Last 30 days in our own palette (never GitHub green): busier days burn hotter, today is outlined.
     heat_y = top + 92
-    window = [today - timedelta(days=29 - i) for i in range(30)]
-    counts_30 = [history.get(day, 0) for day in window]
+    counts_30 = metrics["counts_30"]
     peak = max(counts_30) or 1
-    active = sum(count > 0 for count in counts_30)
+    active = metrics["active_30"]
     _, heat_word, heat_light, heat_dark = heat_palette(active)
     body.extend([heat_style(heat_light, heat_dark), pa.label(18, heat_y, "Last 30 days", "stat-label"),
                  pa.label(166, heat_y, "quiet", "stat-label", "end"),
@@ -526,9 +518,7 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     body.append(f'<rect x="{18 + 29 * 14.8 - 1.5:.1f}" y="{heat_y + 6.5}" width="15" height="15" rx="4" fill="none" '
                 'class="strip-accent-line" stroke-width="1.5"/>')
     # Recessed summary strip for the best-streak date window and rolling daily pace.
-    since = max(joined, today - timedelta(days=364))
-    span = max((today - since).days + 1, 1)
-    span_sum = sum(history.get(since + timedelta(days=i), 0) for i in range(span))
+    span, span_sum = metrics["span"], metrics["span_sum"]
     if span_sum < 10**300:
         average = span_sum / span
         avg_num = f"{average:.2f}" if average < 10_000 else pa.compact_number(average, threshold=10_000)

@@ -8,6 +8,7 @@ import re
 import sys
 import time
 from contextvars import ContextVar
+from datetime import date, datetime, timezone
 from functools import wraps
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -586,3 +587,88 @@ def fetch_action_runs(login, since_iso, until_iso, *, repos=None, api=None, cloc
             day = p.utc_day(ts)
             by_day[day] = by_day.get(day, 0) + 1
     return len(all_found)
+
+
+CONTRIB_BUDGET = 30  # seconds of GraphQL contribution-calendar fetching for Pet boost momentum
+
+CONTRIB_YEARS_QUERY = """query($login:String!) { user(login:$login) {
+  createdAt
+  contributionsCollection { contributionYears }
+} }"""
+
+CONTRIB_CALENDAR_QUERY = """query($login:String!, $from:DateTime!, $to:DateTime!) { user(login:$login) {
+  contributionsCollection(from:$from, to:$to) {
+    contributionCalendar { weeks { contributionDays { date contributionCount } } }
+  }
+} }"""
+
+
+def fetch_contrib_history(login, today=None, *, graphql=None, budget=CONTRIB_BUDGET, clock=time.monotonic):
+    """Fetch the owner's daily contribution calendar across all active years as (history_dict, joined_date),
+    or None on API failure / timeout. Kept strictly in memory (never written to public pet.json) so private
+    contribution counts never leak."""
+    p = _pet()
+    started = clock()
+    if today is None:
+        today_date = datetime.now(timezone.utc).date()
+    elif isinstance(today, datetime):
+        today_date = today.date()
+    elif isinstance(today, date):
+        today_date = today
+    else:
+        try:
+            today_date = datetime.fromtimestamp(int(today), timezone.utc).date()
+        except (TypeError, ValueError, OverflowError, OSError):
+            return None
+
+    run_gql = graphql or (lambda query, *variables: p.pa.graphql_user(login, query, *variables))
+    try:
+        meta = run_gql(CONTRIB_YEARS_QUERY)
+    except Exception as error:
+        print(f"::warning::Couldn't read @{login}'s contribution years for Pet boost ({type(error).__name__}).")
+        return None
+    if not isinstance(meta, dict) or not isinstance(meta.get("createdAt"), str):
+        return None
+    try:
+        joined = min(today_date, date.fromisoformat(meta["createdAt"][:10]))
+    except ValueError:
+        return None
+    raw_years = ((meta.get("contributionsCollection") or {}).get("contributionYears")
+                 if isinstance(meta.get("contributionsCollection"), dict) else None) or ()
+    years = set()
+    for yr in raw_years:
+        if isinstance(yr, int) and not isinstance(yr, bool) and joined.year <= yr <= today_date.year:
+            years.add(yr)
+    years.add(today_date.year)
+    if today_date.year - 1 >= joined.year:
+        years.add(today_date.year - 1)
+
+    history = {}
+    for year in sorted(years, reverse=True):
+        if clock() - started >= budget:
+            print(f"::warning::Out of time reading @{login}'s contribution calendar for Pet boost.")
+            return None
+        start = max(joined, date(year, 1, 1))
+        end = min(today_date, date(year, 12, 31))
+        try:
+            user = run_gql(CONTRIB_CALENDAR_QUERY, f"from={start}T00:00:00Z", f"to={end}T23:59:59Z")
+        except Exception as error:
+            print(f"::warning::Couldn't read @{login}'s contribution calendar for {year} ({type(error).__name__}).")
+            return None
+        coll = user.get("contributionsCollection") if isinstance(user, dict) else None
+        cal = coll.get("contributionCalendar") if isinstance(coll, dict) else None
+        if not isinstance(cal, dict):
+            return None
+        for week in cal.get("weeks") or ():
+            if not isinstance(week, dict):
+                continue
+            for entry in week.get("contributionDays") or ():
+                if not isinstance(entry, dict) or not isinstance(entry.get("date"), str):
+                    continue
+                try:
+                    when = date.fromisoformat(entry["date"][:10])
+                except ValueError:
+                    continue
+                if start <= when <= end:
+                    history[when] = p.pa._clean_day_count(entry.get("contributionCount", 0))
+    return history, joined
