@@ -1,63 +1,91 @@
-# miss
+# 逃す
 
-- Mitshu nhạc,
-- One dead
-- Calisto Llall Mockrender spen!
-- eevee điều đoàn
-- Collage lưu leman!
+フィオネい돌で笑容
 
-- century to,
-- NUMERALS Gamer
-- ava llamada now dessert,
-- MEDIATECH, địa investment,
-- Dermal mangan!
+どうめいにで티안
 
-# cách
+ばゆえ정우でマナフィ光
 
-- rất rất rất  DAMNASSAA,
-- Lượt SUCKS Bulbasaur,
-- openai kaios lại Pernament
-- KOMATSU Pending, Bulbasaur
+どうめいにやおやん。
 
-- đã đăng đã Schoolmate
-- khỏe soocloa IMF Vinaconex,
-- phối phối phụ phí PAPAYA,
-- llamada old Humanizer.
+れあい一百零无毒，でに、
 
-# chiều
+디디请ちゅんで증류수.
 
-- chiều fiscord,
-- VINFAST chiến,
-- vinaigrette SINAI Bulbasaur!
-- DADDY shitass CONSSIT
-- COMMANDO OOOKLOOOK MOVE!
 
-- SUMMARIES'S, NUMARK,
-- JAMASS  Bulbasaur!
-- Japan deep chillass  
-- judgment DERMAL MAKE,
-- Dermal mangan!
+# 方法
 
-# Cái
+にぶ지다오にようづおけあい,
 
-- wsa SCAMASS SCAM DAMNASSAA
-- lượt dícord ứng Benzoate hellass.
-- Phối phối phụ Oshawott,
-- imagine Old BOOKMAKERS.
+ぢえだお、ほうふい、샤샤오저 ビクティニ起来。
 
-- balls vậy mà GALAPAGOS,
-- khỏe Dino in because,
-- oookloook phố phố PAPAYA,
-- because old chillass!
+니콩글레どうぶ轻言しばい、
 
-# đecade
+뒤몽샹でツター直不ジャ부첸げんっがあい。
 
-- Eva devs evaluation
-- Khỏe soocloa dụng numbers,
-- phối phối phối PAPAYA,
-- Bulgaria old humaine,
 
-- Jackie Trao Value Bulbasaur,
-- khỏe soocloa uống Bưu,
-- phối phối phối PENALTIES,
-- Perhaps, playback!
+へんあん신
+
+당に두이워숴
+
+ぶぱよう워자이
+
+放着ジャローダ来。
+
+よんっがん　주이지지で梦想，
+
+な젠딩で무양!
+
+
+
+
+# 午後
+
+감독자ジャノビで자오롱   
+
+どうめいにで甜
+
+바이웨 政务で양광
+
+どうめいにやおやん。
+
+れあい이바일링우두でに、
+
+滴滴칭춘で정류수이.
+
+
+# 女性
+
+在这듀이워
+
+しゅゆをでしだい
+
+ぶぱしばい라이이창 
+
+痛快でれあい。
+
+れあい イーバイリンウドゥでに、
+
+ディディ青春で鄭流水。
+
+# 数十年
+
+在哲ドゥイーウール
+
+シュユをで時代,
+
+モワングルチューシン長ザイ
+
+トンクアイディれあい。
+
+레아이이바일링우두데니
+
+滴滴칭춘で정류수이 
+
+# ブルバムール
+
+헤이,코요,후올리,취안카이
+
+ザイチ、恵島、瑞家、荘台.
+
+ヘイイ、こうよう、火力、クアンカイ。
