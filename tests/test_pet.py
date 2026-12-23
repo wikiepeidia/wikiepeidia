@@ -3274,5 +3274,328 @@ class TestIdlerFullMode58(unittest.TestCase):
         self.assertIn("🍝 You fed the pet 500 lines of code", reply)
 
 
+class TestContribDrivenPetBoost(unittest.TestCase):
+    """Background contribution-momentum Pet boost growth (streak, record-breaking, 365d avg, 30d heatmap)."""
+
+    DAY = 86400
+
+    def test_contribution_metrics_tracks_streak_record_margin_30d_and_avg_365(self):
+        from datetime import date, timedelta
+        joined = date(2026, 1, 1)
+        # Old record: 16 days (Jan 1..Jan 16)
+        history = {joined + timedelta(days=i): 5 for i in range(16)}
+        # New active run: starting Feb 1
+        run2 = date(2026, 2, 1)
+        for i in range(10):
+            history[run2 + timedelta(days=i)] = 10
+        # 10/16: chasing old 16d record
+        m10 = pa.contribution_metrics(history, joined, run2 + timedelta(days=9))
+        self.assertEqual((m10["current"], m10["longest"], m10["prev_longest"], m10["record"]), (10, 16, 16, False))
+        # 16/16: tied old record (not strictly beaten yet)
+        for i in range(10, 16):
+            history[run2 + timedelta(days=i)] = 10
+        m16 = pa.contribution_metrics(history, joined, run2 + timedelta(days=15))
+        self.assertEqual((m16["current"], m16["longest"], m16["prev_longest"], m16["record"]), (16, 16, 16, False))
+        # 17/16: beat record! prev_longest stays 16
+        history[run2 + timedelta(days=16)] = 12
+        m17 = pa.contribution_metrics(history, joined, run2 + timedelta(days=16))
+        self.assertEqual((m17["current"], m17["longest"], m17["prev_longest"], m17["record"]), (17, 17, 16, True))
+        # Next morning (day 18, 0 commits so far today): yesterday's record run and prev_longest=16 stay intact!
+        m17_morning = pa.contribution_metrics(history, joined, run2 + timedelta(days=17))
+        self.assertEqual((m17_morning["current"], m17_morning["longest"], m17_morning["prev_longest"], m17_morning["record"]),
+                         (17, 17, 16, True))
+        # Missed all of day 18 -> day 19 morning resets current to 0 and locks prev_longest=17
+        m_missed = pa.contribution_metrics(history, joined, run2 + timedelta(days=18))
+        self.assertEqual((m_missed["current"], m_missed["longest"], m_missed["prev_longest"], m_missed["record"]),
+                         (0, 17, 17, False))
+        # Huge & corrupt values never crash (overflow-safe)
+        huge_m = pa.contribution_metrics({joined: 10**500, joined + timedelta(days=1): True}, joined, joined + timedelta(days=1))
+        self.assertEqual(huge_m["total"], 10**500)
+        self.assertGreater(huge_m["avg_365"], 0)
+        self.assertGreater(pet.contrib_boost_bonus(huge_m), 0)
+        self.assertLessEqual(pet.contrib_boost_bonus(huge_m), pet.MAX_CONTRIB_BOOST_BONUS)
+
+    def test_contrib_boost_bonus_scales_monotonically_across_all_four_signals(self):
+        base = {"current": 0, "longest": 0, "prev_longest": 0, "record": False, "active_30": 0, "sum_30": 0, "avg_365": 0.0}
+        self.assertEqual(pet.contrib_boost_bonus(base), 0)
+        self.assertEqual(pet.contrib_boost_bonus(None), 0)
+
+        # 1. Longer contribution streak rises monotonically
+        streak_vals = [pet.contrib_boost_bonus(dict(base, current=d, longest=1000, prev_longest=1000))
+                       for d in (0, 2, 4, 10, 16, 30, 100, 365)]
+        self.assertEqual(streak_vals, sorted(streak_vals))
+        self.assertLess(streak_vals[0], streak_vals[-1])
+
+        # 2. Record chase -> tie -> beat -> continuing past old 16d record rises monotonically
+        rec_seq = [
+            dict(base, current=5, longest=16, prev_longest=16, record=False),   # <50%
+            dict(base, current=10, longest=16, prev_longest=16, record=False),  # >=50% chase
+            dict(base, current=16, longest=16, prev_longest=16, record=False),  # tied
+            dict(base, current=17, longest=17, prev_longest=16, record=True),   # beat by 1d
+            dict(base, current=20, longest=20, prev_longest=16, record=True),   # beat by 4d
+            dict(base, current=25, longest=25, prev_longest=16, record=True),   # beat by 9d
+            dict(base, current=41, longest=41, prev_longest=16, record=True),   # beat by 25d
+        ]
+        rec_vals = [pet.contrib_boost_bonus(m) for m in rec_seq]
+        self.assertEqual(rec_vals, sorted(rec_vals))
+        for prev, nxt in zip(rec_vals, rec_vals[1:]):
+            self.assertLess(prev, nxt)
+
+        # 3. Rolling 365-day daily average rises monotonically
+        avg_vals = [pet.contrib_boost_bonus(dict(base, avg_365=v)) for v in (0.5, 1.5, 4.0, 7.82, 20.0, 64.0)]
+        self.assertEqual(avg_vals, sorted(avg_vals))
+        for prev, nxt in zip(avg_vals, avg_vals[1:]):
+            self.assertLess(prev, nxt)
+
+        # 4. Last 30-day heatmap consistency + intensity rise monotonically
+        act_vals = [pet.contrib_boost_bonus(dict(base, active_30=a)) for a in (5, 12, 22, 27, 30)]
+        self.assertEqual(act_vals, sorted(act_vals))
+        for prev, nxt in zip(act_vals, act_vals[1:]):
+            self.assertLess(prev, nxt)
+        heat_vals = [pet.contrib_boost_bonus(dict(base, sum_30=s)) for s in (60, 150, 300, 600, 1200)]
+        self.assertEqual(heat_vals, sorted(heat_vals))
+        for prev, nxt in zip(heat_vals, heat_vals[1:]):
+            self.assertLess(prev, nxt)
+
+        # Realistic @wikiepeidia snapshot (10/16 streak, 27/30 INFERNO, 7.82/day avg) -> +12 bonus power
+        wiki = {"current": 10, "longest": 16, "prev_longest": 16, "record": False,
+                "active_30": 27, "sum_30": 250, "avg_365": 7.82}
+        self.assertEqual(pet.contrib_boost_bonus(wiki), 12)
+
+        # Corrupt / hostile inputs never crash and stay in [0, MAX_CONTRIB_BOOST_BONUS]
+        for bad in (
+            {"current": True, "longest": "nope", "avg_365": float("nan"), "sum_30": -50, "active_30": 999},
+            {"current": 10**50, "longest": 10**50, "prev_longest": 1, "record": True, "avg_365": float("inf"), "sum_30": 10**500},
+            {"avg_365": Decimal("1e999"), "current": -10, "active_30": False},
+        ):
+            val = pet.contrib_boost_bonus(bad)
+            self.assertGreaterEqual(val, 0)
+            self.assertLessEqual(val, pet.MAX_CONTRIB_BOOST_BONUS)
+
+    def test_record_activity_applies_contrib_bonus_without_cluttering_boost_bar(self):
+        day0 = 20_000 * self.DAY
+        # Decay recovery stays strictly +0.1/day even with a high contribution bonus
+        decayed = dict(new_pet(), decay=5, active_day=day0 // self.DAY)
+        pet.record_activity(decayed, day0 + self.DAY, boost_bonus=15)
+        self.assertEqual((decayed["decay"], decayed["streak"]), (4, 0))
+
+        # Active boost & consecutive Pet Streak scale up cleanly in the background
+        st = dict(new_pet(), decay=0, active_day=day0 // self.DAY)
+        pet.record_activity(st, day0 + self.DAY, boost_bonus=12)
+        self.assertEqual((st["decay"], st["streak"]), (-(pet.BOOST_STEP + 6), 1))
+        # Repeat same UTC day never double-steps
+        pet.record_activity(st, day0 + self.DAY + 3600, boost_bonus=12)
+        self.assertEqual((st["decay"], st["streak"]), (-(pet.BOOST_STEP + 6), 1))
+        # Consecutive day unlocks full STREAK_STEP + bonus
+        pet.record_activity(st, day0 + 2 * self.DAY, boost_bonus=12)
+        self.assertEqual((st["decay"], st["streak"]), (-(pet.BOOST_STEP + 6 + pet.STREAK_STEP + 12), 2))
+
+        # SVG Pet boost / Pet streak strip stays visually uncluttered (no extra text added!)
+        svg = pet.render(st, day0 + 2 * self.DAY)
+        ET.fromstring(svg)
+        self.assertIn("Pet streak", svg)
+        self.assertIn("2d Pet Streak", svg)
+        for forbidden in ("avg", "30d", "heatmap", "INFERNO", "record", "momentum"):
+            self.assertNotIn(forbidden, svg)
+
+    def test_fetch_contrib_history_filters_years_and_fails_cleanly(self):
+        from datetime import date
+        calls = []
+
+        def fake_gql(query, *variables):
+            calls.append(variables)
+            if "contributionYears" in query:
+                return {"createdAt": "2024-06-15T00:00:00Z", "contributionsCollection": {"contributionYears": [2026, 2024]}}
+            frm = dict(v.split("=", 1) for v in variables)["from"][:10]
+            yr = int(frm[:4])
+            # Include out-of-range week-padding days that must be ignored
+            return {"contributionsCollection": {"contributionCalendar": {"weeks": [{"contributionDays": [
+                {"date": f"{yr - 1}-12-31", "contributionCount": 99},
+                {"date": f"{yr}-06-15", "contributionCount": 7},
+                {"date": f"{yr + 1}-01-01", "contributionCount": 88},
+            ]}]}}}
+
+        got = pet.fetch_contrib_history("wikiepeidia", date(2026, 12, 23), graphql=fake_gql)
+        self.assertIsNotNone(got)
+        history, joined = got
+        self.assertEqual(joined, date(2024, 6, 15))
+        # Queries 2026, 2025 (last-year 365d coverage), and 2024 (active year)
+        self.assertEqual(len(calls), 4)  # 1 meta + 3 years
+        self.assertEqual(history[date(2026, 6, 15)], 7)
+        self.assertEqual(history[date(2024, 6, 15)], 7)
+        self.assertNotIn(date(2023, 12, 31), history)
+        self.assertNotIn(date(2027, 1, 1), history)
+
+        # Partial year failure returns None (never returns partial history that could fake a record break)
+        def fail_old_year(query, *variables):
+            if "contributionYears" in query:
+                return {"createdAt": "2024-01-01T00:00:00Z", "contributionsCollection": {"contributionYears": [2026, 2024]}}
+            if any("2024-" in v for v in variables):
+                raise RuntimeError("502")
+            return {"contributionsCollection": {"contributionCalendar": {"weeks": []}}}
+
+        with patch("builtins.print"):
+            self.assertIsNone(pet.fetch_contrib_history("wikiepeidia", date(2026, 12, 23), graphql=fail_old_year))
+            self.assertIsNone(pet.fetch_contrib_history("wikiepeidia", date(2026, 12, 23),
+                                                        graphql=fake_gql, budget=0.0, clock=lambda: 10.0))
+
+    def test_main_uses_contrib_momentum_without_leaking_calendar_into_pet_json(self):
+        from datetime import date, datetime, timedelta, timezone
+        day0 = 20_000 * self.DAY
+        d0 = datetime.fromtimestamp(day0, timezone.utc).date()
+        joined = d0 - timedelta(days=60)
+        # Old 10d record + active 12d record-breaking run with high 30d activity and daily avg
+        history = {joined + timedelta(days=i): 4 for i in range(10)}
+        for i in range(12):
+            history[d0 - timedelta(days=11 - i)] = 15
+        history[d0 + timedelta(days=1)] = 15
+
+        saved = dict(new_pet(), xp=100_000, owner="wikiepeidia", rank="B+", score=45.0,
+                     seen=[100, 10, 5, 10, 5, 2], decay=-2, streak=1, active_day=day0 // self.DAY,
+                     checked=time.strftime(pet.STAMP, time.gmtime(day0)))
+        next_day = day0 + self.DAY
+        next_stats = lambda login, full=True: ("B+", 45.0, [105, 10, 5, 10, 5, 2], "full")  # noqa: E731
+        expected_bonus = pet.contrib_boost_bonus(pa.contribution_metrics(history, joined, d0 + timedelta(days=1)))
+        self.assertGreater(expected_bonus, 0)
+
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                def fake_git(cmd, **kw):
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
+                        return pet.subprocess.CompletedProcess(cmd, 0, json.dumps(saved).encode(), b"")
+                    return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+
+                with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
+                    pet.main(stats=next_stats, since=lambda *a: 0, now=next_day,
+                             contrib=lambda owner, today: (history, joined))
+                st = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                raw_json = Path("images/pet.json").read_text(encoding="utf8")
+
+                # Error in contrib reader degrades gracefully to standard STREAK_STEP without failing the sweep
+                with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
+                    pet.main(stats=next_stats, since=lambda *a: 0, now=next_day,
+                             contrib=lambda owner, today: (_ for _ in ()).throw(RuntimeError("timeout")))
+                st_fallback = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+
+        self.assertEqual(st["streak"], 2)
+        self.assertEqual(st["decay"], -(2 + pet.STREAK_STEP + expected_bonus))
+        self.assertEqual(st_fallback["decay"], -(2 + pet.STREAK_STEP))
+        # No raw private contribution stats leak into public pet.json
+        for leak in ("avg_365", "active_30", "sum_30", "prev_longest", "contrib"):
+            self.assertNotIn(leak, raw_json)
+
+    def test_early_feed_reconciles_same_day_boost_when_owner_contributes_later(self):
+        # Devin Review regression: a morning visitor feed before the owner's first commit of the day
+        # must reconcile the higher momentum bonus on the afternoon sweep (never locking in a lower boost
+        # and never double-applying the base STREAK_STEP / BOOST_STEP).
+        from datetime import datetime, timedelta, timezone
+        day0 = 20_000 * self.DAY
+        d0 = datetime.fromtimestamp(day0, timezone.utc).date()
+        d1 = d0 + timedelta(days=1)
+        joined = d0 - timedelta(days=10)
+        # Morning on d1: owner contributed yesterday (d0) only -> 1-day streak so far (bonus=0)
+        morning_hist = {d0: 1}
+        # Afternoon on d1: owner commits today -> 2-day record streak (current=2, longest=2, record=True -> bonus=2)
+        afternoon_hist = {d0: 1, d1: 2}
+        self.assertEqual(pet.contrib_boost_bonus(pa.contribution_metrics(morning_hist, joined, d1)), 0)
+        after_bonus = pet.contrib_boost_bonus(pa.contribution_metrics(afternoon_hist, joined, d1))
+        self.assertEqual(after_bonus, 2)
+
+        saved = dict(new_pet(), xp=100_000, owner="wikiepeidia", rank="B+", score=45.0,
+                     seen=[100, 10, 5, 10, 5, 2], decay=-2, streak=1, active_day=day0 // self.DAY,
+                     checked=time.strftime(pet.STAMP, time.gmtime(day0)))
+        morning_ts = day0 + self.DAY + 3600
+        afternoon_ts = day0 + self.DAY + 6 * 3600
+        feed_issue = {"number": 77, "title": "pet: feed", "author": {"login": "alice"},
+                      "createdAt": time.strftime(pet.STAMP, time.gmtime(morning_ts)), "state": "OPEN"}
+
+        def stats_before(login, full=True):
+            return ("B+", 45.0, [100, 10, 5, 10, 5, 2], "full")
+
+        def stats_after(login, full=True):
+            if login == "wikiepeidia":
+                return ("B+", 45.0, [102, 10, 5, 10, 5, 2], "full")
+            return ("B+", 45.0, [100, 10, 5, 10, 5, 2], "full")
+
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                # Path A: two sweeps (morning feed before commit, then afternoon commit)
+                stored = [json.dumps(saved).encode()]
+
+                def fake_git(cmd, **kw):
+                    if cmd[:2] == ["git", "show"] and cmd[2].endswith("pet.json"):
+                        return pet.subprocess.CompletedProcess(cmd, 0, stored[0], b"")
+                    return pet.subprocess.CompletedProcess(cmd, 128, b"", b"")
+
+                Path("pet-issues.json").write_text(json.dumps([feed_issue]), encoding="utf8")
+                with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
+                    pet.main(stats=stats_before, since=lambda *a: 0, now=morning_ts,
+                             contrib=lambda o, t: (morning_hist, joined))
+                st_morning = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                self.assertEqual((st_morning["decay"], st_morning["streak"], st_morning["day_bonus"]),
+                                 (-(2 + pet.STREAK_STEP), 2, 0))
+
+                stored[0] = Path("images/pet.json").read_bytes()
+                Path("pet-issues.json").write_text("[]", encoding="utf8")
+                with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
+                    pet.main(stats=stats_after, since=lambda *a: 0, now=afternoon_ts,
+                             contrib=lambda o, t: (afternoon_hist, joined))
+                st_two_sweeps = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+
+                # Third sweep same day with unchanged afternoon_hist (and one with failed contrib=None) is a strict no-op
+                stored[0] = Path("images/pet.json").read_bytes()
+                with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
+                    pet.main(stats=stats_after, since=lambda *a: 0, now=afternoon_ts + 3600,
+                             contrib=lambda o, t: (afternoon_hist, joined))
+                st_repeat = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+                stored[0] = Path("images/pet.json").read_bytes()
+                with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
+                    pet.main(stats=stats_after, since=lambda *a: 0, now=afternoon_ts + 7200,
+                             contrib=lambda o, t: None)
+                st_outage = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+
+                # Path B: single sweep after both events already happened
+                stored[0] = json.dumps(saved).encode()
+                Path("pet-issues.json").write_text(json.dumps([feed_issue]), encoding="utf8")
+                with patch.object(pet.subprocess, "run", side_effect=fake_git), patch("builtins.print"):
+                    pet.main(stats=stats_after, since=lambda *a: 0, now=afternoon_ts,
+                             contrib=lambda o, t: (afternoon_hist, joined))
+                st_single_sweep = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+
+        # Both orderings finish on the EXACT same boost power and streak!
+        expected_decay = -(2 + pet.STREAK_STEP + after_bonus)
+        self.assertEqual(st_two_sweeps["decay"], expected_decay)
+        self.assertEqual(st_single_sweep["decay"], expected_decay)
+        self.assertEqual(st_two_sweeps["streak"], st_single_sweep["streak"])
+        self.assertEqual(st_repeat["decay"], expected_decay)
+        self.assertEqual(st_outage["decay"], expected_decay)
+
+        # Same-day reconciliation also works for 1-day Boost (bonus // 2), never touches decay recovery,
+        # and ignores legacy states without `day_bonus`
+        boost1 = dict(new_pet(), decay=0, active_day=day0 // self.DAY)
+        pet.record_activity(boost1, day0 + self.DAY, boost_bonus=0)
+        self.assertEqual((boost1["decay"], boost1["streak"], boost1["day_bonus"]), (-pet.BOOST_STEP, 1, 0))
+        pet.record_activity(boost1, day0 + self.DAY + 3600, boost_bonus=12)
+        self.assertEqual((boost1["decay"], boost1["streak"], boost1["day_bonus"]), (-(pet.BOOST_STEP + 6), 1, 6))
+        # Decay recovery day never gets topped up
+        rec = dict(new_pet(), decay=2, active_day=day0 // self.DAY)
+        pet.record_activity(rec, day0 + self.DAY, boost_bonus=0)
+        self.assertNotIn("day_bonus", rec)
+        pet.record_activity(rec, day0 + self.DAY + 3600, boost_bonus=12)
+        self.assertEqual(rec["decay"], 1)
+        # Legacy state without `day_bonus` is not double-topped on the same day
+        legacy = dict(new_pet(), decay=-7, streak=2, active_day=day0 // self.DAY)
+        pet.record_activity(legacy, day0 + 3600, boost_bonus=12)
+        self.assertEqual(legacy["decay"], -7)
+
+
 if __name__ == "__main__":
     unittest.main()

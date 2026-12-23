@@ -52,13 +52,16 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         self.assertIn("wikiepeidia", aq.SYSTEM_PROMPT)
         self.assertIn("Code is optional", aq.SYSTEM_PROMPT)
         self.assertIn("GPT OSS 120B", aq.SYSTEM_PROMPT)
-        for token in ("DOES NOT KNOW ENGLISH", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
-                      "mixes of languages", "last-resort fallback", "印刷()", "千问",
+        for token in ("DOES NOT KNOW ENGLISH", "ZERO English words", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
+                      "mixes of languages", "last-resort fallback", "git push --force", "rm -rf", "印刷()", "千问",
                       "localize/transliterate", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
                       'Import "pytorch" could not be resolved'):
             self.assertIn(token, aq.SYSTEM_PROMPT)
-        self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 15)
+        self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 45)
         self.assertTrue(all("English (" not in lang for lang in aq.TARGET_LANGUAGES))
+        # Expanded non-Latin scripts (Khmer, Myanmar, Amharic, Persian, Urdu) stay upright
+        for sample in ("ភាសាខ្មែរ", "မြန်မာ", "አማርኛ", "فارسی", "اردو"):
+            self.assertTrue(aq._needs_upright_font(sample))
         # Reasoning + multilingual + emoji/kaomoji need >= 1024 output tokens to avoid mid-JSON truncation
         for model_id, extra in aq.GROQ_MODELS:
             with self.subTest(model=model_id):
@@ -524,6 +527,63 @@ class TestBylineAndRotation(unittest.TestCase):
             if aq._is_non_english(quote):
                 picked_non_en += 1
         self.assertAlmostEqual(picked_non_en / 500, aq.NON_ENGLISH_ROTATE_CHANCE, delta=0.05)
+
+    def test_ascii_only_non_english_languages_keep_rotation_priority_via_lang_tag(self):
+        # Devin Review regression: ASCII-only Malay/Swahili/Dutch quotes require positive non-English evidence
+        # before receiving a language tag; low-stopword English fallbacks and uncertain ASCII text stay untagged.
+        malay = "Pelayan terus tidur selepas saya beri arahan bangun."
+        swahili = "Nilifuta hifadhidata ya uzalishaji na seva ikalala."
+        low_stopword_en = "I set a global MAX_WORKERS; pods keep spawning themselves and broke."
+        uncertain_en = "Shipped broken code, server died."
+        self.assertTrue(aq._has_verified_non_english_evidence(malay))
+        self.assertTrue(aq._has_verified_non_english_evidence(swahili))
+        self.assertFalse(aq._has_verified_non_english_evidence(low_stopword_en))
+        self.assertFalse(aq._has_verified_non_english_evidence(uncertain_en))
+
+        archive = []
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
+                patch.object(aq, "pick_target_language", return_value="Malay (Bahasa Melayu)"), \
+                patch.object(aq, "call_provider", return_value=(malay, "Tukang Kod (Q3)")):
+            aq.choose_quote(archive, None, random.Random(0))
+        self.assertEqual(archive[-1], (malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}))
+        self.assertTrue(aq._card_is_non_english(archive[-1]))
+
+        # Low-stopword English fallback and uncertain ASCII text stay untagged even when Malay was requested
+        for fallback_quote in (low_stopword_en, uncertain_en):
+            with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
+                    patch.object(aq, "pick_target_language", return_value="Malay (Bahasa Melayu)"), \
+                    patch.object(aq, "call_provider", return_value=(fallback_quote, "Fallback Bot (Q3)")):
+                aq.choose_quote(archive, None, random.Random(0))
+            self.assertEqual(archive[-1], (fallback_quote, "Fallback Bot (Q3)"))
+            self.assertFalse(aq._card_is_non_english(archive[-1]))
+
+        # load_archive preserves optional 3rd metadata dict alongside legacy 2-tuples
+        raw_saved = json.dumps([[malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}], [low_stopword_en, "Bot"]]).encode("utf8")
+        with patch.object(aq, "_git_show", return_value=raw_saved):
+            loaded = aq.load_archive()
+        self.assertEqual(loaded, [(malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}), (low_stopword_en, "Bot")])
+
+        # Rotation prioritizes the tagged ASCII-only Malay quote equally with Japanese over English legacy quotes
+        rot_archive = [(f"Plain English archived joke {n}.", f"Bot {n}") for n in range(30)] + [
+            (malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}),
+            (swahili, "Mhandisi (Q3)", {"lang": "Swahili (Kiswahili)"}),
+        ]
+        picked_non_en = 0
+        for seed in range(400):
+            rng = random.Random(seed)
+            orig_random = rng.random
+            first = [True]
+            def no_api():
+                if first[0]:
+                    first[0] = False
+                    return 0.99
+                return orig_random()
+            rng.random = no_api
+            quote, _, src = aq.choose_quote(list(rot_archive), None, rng)
+            self.assertEqual(src, "rotated")
+            if quote in (malay, swahili):
+                picked_non_en += 1
+        self.assertAlmostEqual(picked_non_en / 400, aq.NON_ENGLISH_ROTATE_CHANCE, delta=0.05)
 
     def test_prompt_shows_last_24_but_repeats_are_checked_against_all(self):
         history = [f"Old joke {n} about a very specific bug." for n in range(100)]

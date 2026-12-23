@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 import unicodedata
+from datetime import date, datetime, timezone
 from decimal import Decimal, localcontext
 from difflib import get_close_matches
 from pathlib import Path
@@ -147,8 +148,9 @@ DAY = 86400
 COOLDOWNS = {"feed": 3600, "play": 3600, "code": DAY}  # each visitor feeds and plays once an hour, and feeds code once a day
 DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0.0)
 BOOST_BASE = Decimal("1.10")  # ×1.10 per boost power unit; each idle day drops -1 power (/1.10) toward ×1.0, then -0.1/day decay
-BOOST_STEP = 2   # +2 boost power (×1.21) on a 1-day Boost (first boost day or returning after AFK)
-STREAK_STEP = 5  # +5 boost power (×1.61/day) on every consecutive Pet Streak day (2d+ Pet Streak!)
+BOOST_STEP = 2   # +2 base boost power (×1.21) on a 1-day Boost (first boost day or returning after AFK)
+STREAK_STEP = 5  # +5 base boost power (×1.61/day) on every consecutive Pet Streak day (2d+ Pet Streak!)
+MAX_CONTRIB_BOOST_BONUS = 120  # safety cap on background contribution-momentum bonus power per active day
 BOOST_SCALE = 10**6  # fixed-point precision for compounding Pet Boost / Pet Streak
 MAX_BOOST_XP_EXP = 15_003  # exact XP scaling up to Femtillion; text formats any exponent in O(1)
 EVO_NUM, EVO_DEN = 105, 100  # Evolution Mastery: ×1.05 compounding bonus per unlocked evolution stage
@@ -507,11 +509,109 @@ def decay_text(decay_pct):
     return f"×{named}"
 
 
-def record_activity(state, now):
+def _clean_boost_bonus(value):
+    if isinstance(value, bool):
+        return 0
+    try:
+        return min(MAX_CONTRIB_BOOST_BONUS, max(0, int(value or 0)))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def _clean_nonneg_int(value):
+    if isinstance(value, bool):
+        return 0
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def _avg_log2_bonus(value, cap):
+    """Return min(cap, floor(log2(1 + value))) for value >= 1 (0 for <1), overflow-safe on huge ints/Decimals."""
+    if isinstance(value, bool) or value is None:
+        return 0
+    try:
+        if isinstance(value, Decimal):
+            if not value.is_finite() or value < 1:
+                return 0
+            if value >= Decimal("1e30"):
+                return cap
+            whole = int(value)
+        elif isinstance(value, int):
+            if value < 1:
+                return 0
+            whole = value
+        else:
+            fval = float(value)
+            if not math.isfinite(fval) or fval < 1.0:
+                return 0
+            whole = int(fval)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return min(cap, (1 + whole).bit_length() - 1)
+
+
+def contrib_boost_bonus(metrics):
+    """Background boost-power bonus per active day driven by the owner's GitHub contribution stats:
+    - Current contribution streak length (longer streaks rise faster)
+    - Record chase / tie / beating & extending past the previous personal best
+    - Rolling 365-day daily average contributions
+    - Last 30-day heatmap active consistency (on fire / INFERNO / 30/30) and 30-day intensity
+    Returns a bounded non-negative integer power bonus (0 when unavailable)."""
+    if not isinstance(metrics, dict):
+        return 0
+    current = _clean_nonneg_int(metrics.get("current"))
+    longest = max(current, _clean_nonneg_int(metrics.get("longest")))
+    prev_longest = _clean_nonneg_int(metrics.get("prev_longest"))
+    record = bool(metrics.get("record")) and current >= longest and current >= 2
+    active_30 = min(30, _clean_nonneg_int(metrics.get("active_30")))
+    sum_30 = _clean_nonneg_int(metrics.get("sum_30"))
+
+    # 1. Contribution streak length (2-3d -> +1, 4-8d -> +2, 9-15d -> +3, 16-24d -> +4, 100d -> +10...)
+    streak_part = 0 if current < 2 else min(50, max(1, math.isqrt(current)))
+
+    # 2. Record chase, tie, and beat-and-continue surge
+    if current < 2:
+        record_part = 0
+    elif record and prev_longest > 0 and current > prev_longest:
+        record_part = 2 + min(30, math.isqrt(current - prev_longest))
+    elif record and prev_longest == 0:
+        record_part = 1 if current < 7 else 1 + min(20, math.isqrt(current - 6))
+    elif current >= longest:
+        record_part = 2
+    elif longest > 0 and 2 * current >= longest:
+        record_part = 1
+    else:
+        record_part = 0
+
+    # 3. Rolling 365-day daily average (1-2.9/d -> +1, 3-6.9/d -> +2, 7-14.9/d -> +3, 15+/d -> +4...)
+    avg_part = _avg_log2_bonus(metrics.get("avg_365"), 20)
+
+    # 4. Last 30-day heatmap consistency + intensity (aligned with streak-copy.json palette tiers)
+    if active_30 >= 30:
+        active_part = 4
+    elif active_30 >= 26:
+        active_part = 3
+    elif active_30 >= 20:
+        active_part = 2
+    elif active_30 >= 10:
+        active_part = 1
+    else:
+        active_part = 0
+    avg_30_whole = sum_30 // 30
+    heat_part = 0 if avg_30_whole < 4 else min(12, avg_30_whole.bit_length() - 2)
+
+    return min(MAX_CONTRIB_BOOST_BONUS, streak_part + record_part + avg_part + active_part + heat_part)
+
+
+def record_activity(state, now, *, boost_bonus=0):
     """Settle completed idle days up to `now`, then step 1 active UTC day:
     - Recovering from decay (×0.0..×0.9): +0.1/day toward ×1.0 (streak stays 0).
-    - First boost day (or first active day back after AFK): +BOOST_STEP (+2 power, ×1.21), streak = 1 ('Boost').
-    - Consecutive boost day (2d+): +STREAK_STEP (+5 power, ×1.61/day), streak += 1 ('{N}d Pet Streak').
+    - First boost day (or first active day back after AFK): +(BOOST_STEP + boost_bonus // 2), streak = 1 ('Boost').
+    - Consecutive boost day (2d+): +(STREAK_STEP + boost_bonus), streak += 1 ('{N}d Pet Streak').
+    - Same-day reconciliation: if `active_day` is already today on an active boost/streak day and later
+      contributions raise `boost_bonus`, top up only the positive delta without re-applying the base step.
     A brand-new pet's first active day establishes the ×1.0 baseline. Returns (decay_before, decay_after)."""
     before = current_decay(state, now)
     if now is None:
@@ -521,23 +621,39 @@ def record_activity(state, now):
     except (TypeError, ValueError, OverflowError):
         return before, before
     last = _clean_day(state.get("active_day"))
+    bonus = _clean_boost_bonus(boost_bonus)
     if last is not None and today <= last:
+        raw_applied = state.get("day_bonus")
+        if today == last and before < 0 and isinstance(raw_applied, int) and not isinstance(raw_applied, bool):
+            applied = _clean_boost_bonus(raw_applied)
+            target = bonus if current_streak(state, now) >= 2 else bonus // 2
+            if target > applied:
+                after = before - (target - applied)
+                state["decay"] = after
+                state["day_bonus"] = target
+                return before, after
         return before, before
     if last is None and before == 0:
-        after, new_streak = 0, 0
+        after, new_streak, applied = 0, 0, None
     elif before > 0:
-        after, new_streak = before - 1, 0
+        after, new_streak, applied = before - 1, 0, None
     else:
         cur_streak = current_streak(state, now)
         if cur_streak >= 1 and last is not None and today == last + 1:
             new_streak = cur_streak + 1
-            after = before - STREAK_STEP
+            applied = bonus
+            after = before - (STREAK_STEP + applied)
         else:
             new_streak = 1
-            after = before - BOOST_STEP
+            applied = bonus // 2
+            after = before - (BOOST_STEP + applied)
     state["decay"] = after
     state["streak"] = new_streak
     state["active_day"] = today
+    if applied is None:
+        state.pop("day_bonus", None)
+    else:
+        state["day_bonus"] = applied
     return before, after
 
 
@@ -741,7 +857,7 @@ def reviews_since(login, iso, until, *, by_day=None, active_days=None):
         return None
 
 
-def grow(state, counts, score, new_reviews=None, now=None):
+def grow(state, counts, score, new_reviews=None, now=None, *, boost_bonus=0):
     """XP for the owner's activity since the last check. Only counts above their best so far pay, so
     unstarring and restarring a repo farms nothing. The first check pays for all past activity.
     Reviews are a rolling year, so new ones can replace old ones without the total moving: when the caller
@@ -754,7 +870,7 @@ def grow(state, counts, score, new_reviews=None, now=None):
     state["seen"] = [max(current, best) for current, best in zip(counts, seen)]
     if units == 0:
         return 0
-    decay_before, _ = record_activity(state, now)
+    decay_before, _ = record_activity(state, now, boost_bonus=boost_bonus)
     gained = gain(units, multiplier(score, state["seen"]), level(state["xp"]), decay_before,
                   state.get("lines"), state.get("badges"))
     if gained > 0:
@@ -1220,7 +1336,7 @@ def dump_leaderboard(board_map, now, limit=LEADERBOARD_LIMIT, top_visits=None, r
     return out
 
 
-def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=True):
+def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=True, boost_bonus=0):
     """Update the pet for one issue and return the reply to post on it. code is the visitor's lines of code, for
     `pet: code`: 1–3 XP rolled for each line, all of them every time. Normal visitors get every multiplier; the
     owner's own visits pay only the raw roll (no multipliers) so they can't self-farm levels."""
@@ -1258,7 +1374,7 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
             what = f"🤷 GitHub didn't share your code this time, so the pet had a snack instead. {what}" if snack else f"🍽️ {what}"
         rows = [(what, f"{base} XP")]
     before = level(state["xp"])
-    decay_before, decay_after = record_activity(state, now)
+    decay_before, decay_after = record_activity(state, now, boost_bonus=boost_bonus)
     crit_label, crit_mult = None, 1
     if is_owner:
         # Owner's own visits pay the raw roll only (still 0 XP when dormant so dormancy can't be bypassed).
@@ -1295,7 +1411,7 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
         elif decay_before > 0 and decay_after < decay_before:
             rows.append((f"⏳ Activity decay restored +0.1 to {decay_text(decay_after)}", "—"))
         elif decay_after < decay_before and streak_after >= 2:
-            rows.append((f"🔥 {streak_days_text(streak_after)} Pet Streak! Boost surged to {decay_text(decay_after)} (×1.61/day on streak)", "—"))
+            rows.append((f"🔥 {streak_days_text(streak_after)} Pet Streak! Boost surged to {decay_text(decay_after)}!", "—"))
         elif decay_before == 0 and decay_after < 0:
             rows.append((f"⚡ Pet boost activated at {decay_text(decay_after)} (chain tomorrow for 2d Pet Streak!)", "—"))
         elif decay_before < 0 and decay_after < decay_before:
@@ -1357,14 +1473,16 @@ try:
     import pet_lines as _pet_lines  # noqa: E402
     _pet_lines.bind_exports(globals(), (
         "ACTIONS_BUDGET", "ACTIONS_CAP_PAGES", "ACTIONS_MAX_PAGES", "ACTIONS_MAX_SLICES", "ACTIONS_REPO_LIMIT",
-        "BRANCH_HISTORY_QUERY", "EXTRA_KEYS", "LINES_BUDGET", "LINES_STOP_AFTER", "PUSH_PERMISSIONS",
-        "REPO_REFS_QUERY", "VIEWER_ORGS_QUERY", "VIEWER_PROJECTS_QUERY", "VIEWER_REPOS_QUERY", "_cache_hash",
-        "fetch_action_runs", "fetch_badges", "fetch_code_lines",
+        "BRANCH_HISTORY_QUERY", "CONTRIB_BUDGET", "CONTRIB_CALENDAR_QUERY", "CONTRIB_YEARS_QUERY", "EXTRA_KEYS",
+        "LINES_BUDGET", "LINES_STOP_AFTER", "PUSH_PERMISSIONS", "REPO_REFS_QUERY", "VIEWER_ORGS_QUERY",
+        "VIEWER_PROJECTS_QUERY", "VIEWER_REPOS_QUERY", "_cache_hash", "fetch_action_runs", "fetch_badges",
+        "fetch_code_lines", "fetch_contrib_history",
     ))
 except ImportError:  # browser preview (Pyodide) doesn't ship CI-only GraphQL/REST scanning
     fetch_code_lines = None
     fetch_action_runs = None
     fetch_badges = None
+    fetch_contrib_history = None
 
 try:
     import pet_archive  # noqa: E402
@@ -1383,7 +1501,7 @@ def hydrate_state(loaded):
     return state
 
 
-def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=None, code=None, actions=None, badges=None):
+def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=None, code=None, actions=None, badges=None, contrib=None):
     now, started = int(time.time()) if now is None else int(now), clock()
     blob = subprocess.run(["git", "show", f"{OUTPUT_REF}:{STATE_PATH.as_posix()}"], capture_output=True)
     loaded_state = json.loads(blob.stdout) if blob.returncode == 0 else None
@@ -1423,6 +1541,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     lines_reader = lines if lines is not None else (fetch_code_lines if stats is fetch_stats else None)
     actions_reader = actions if actions is not None else (fetch_action_runs if stats is fetch_stats else None)
     badges_reader = badges if badges is not None else (fetch_badges if stats is fetch_stats else None)
+    contrib_reader = contrib if contrib is not None else (fetch_contrib_history if stats is fetch_stats else None)
     eat = code if code is not None else (code_lines if stats is fetch_stats else None)
     if badges_reader is not None:
         live_badges = badges_reader(owner)
@@ -1472,6 +1591,33 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             mine = (pa.readme_rank(*owner_counts), pa.rank_score(*owner_counts), owner_counts, *mine[3:])
     grown = 0
     today = utc_day(now)
+    contrib_data = None
+    if contrib_reader is not None:
+        try:
+            contrib_data = contrib_reader(owner, datetime.fromtimestamp(today * DAY, timezone.utc).date())
+        except Exception as error:
+            print(f"::warning::Couldn't evaluate contribution momentum for Pet boost ({type(error).__name__}).")
+            contrib_data = None
+    _bonus_cache = {}
+
+    def bonus_for(day_index):
+        if contrib_data is None:
+            return 0
+        if day_index not in _bonus_cache:
+            if isinstance(contrib_data, dict):
+                _bonus_cache[day_index] = contrib_boost_bonus(contrib_data)
+            elif (isinstance(contrib_data, (tuple, list)) and len(contrib_data) == 2
+                  and isinstance(contrib_data[0], dict) and isinstance(contrib_data[1], date)):
+                try:
+                    as_of = datetime.fromtimestamp(day_index * DAY, timezone.utc).date()
+                except (OverflowError, OSError, ValueError):
+                    _bonus_cache[day_index] = 0
+                else:
+                    _bonus_cache[day_index] = contrib_boost_bonus(pa.contribution_metrics(contrib_data[0], contrib_data[1], as_of))
+            else:
+                _bonus_cache[day_index] = 0
+        return _bonus_cache[day_index]
+
     reviews, owner_days = {}, set()
     owner_day = today
     prev_checked = state.get("checked")
@@ -1514,12 +1660,13 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         visited = min(created, now) if math.isfinite(created) else now
         events.append((utc_day(visited), issue["number"], (issue, visited)))
     for day, _, visit in sorted(events):
+        day_bonus = bonus_for(day)
         if visit is None:
             counts = mine[2] if day == owner_day else state.get("seen") or mine[2]
             if day == owner_day or reviews[day]:
-                grown += grow(state, counts, mine[1], reviews[day], now=day * DAY)
+                grown += grow(state, counts, mine[1], reviews[day], now=day * DAY, boost_bonus=day_bonus)
             else:
-                record_activity(state, day * DAY)
+                record_activity(state, day * DAY, boost_bonus=day_bonus)
             continue
         issue, visited = visit
         command = COMMAND.match(issue["title"])
@@ -1557,7 +1704,8 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             if action == "code" and login not in codes:
                 codes[login] = eat(login) if eat and clock() - started < QUICK_BUDGET else None
             visits_before = state["feeds"] + state["plays"]
-            reply = apply(state, login, action or word, visited, visitors.get(login), codes.get(login), owner=owner)
+            reply = apply(state, login, action or word, visited, visitors.get(login), codes.get(login), owner=owner,
+                          boost_bonus=day_bonus)
             # A close typo still counts: say how it was read, so nobody wonders why "fed" fed the pet
             replies.append([issue["number"], f"🤭 Reading `pet: {word}` as `pet: {action}`. {reply}" if action and word else reply])
             if action:  # only a paid visit must never be paid twice; a no is simply said again
@@ -1594,7 +1742,10 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                     })
     if lines_grew:
         # Pushing new lines to a private repo or non-default branch also keeps the activity streak alive.
-        record_activity(state, today * DAY)
+        record_activity(state, today * DAY, boost_bonus=bonus_for(today))
+    if _clean_day(state.get("active_day")) == today and contrib_data is not None:
+        # Top up today's momentum bonus if later contributions raised it after an earlier same-day sweep.
+        record_activity(state, today * DAY, boost_bonus=bonus_for(today))
     # Extra GitHub activity XP (releases, PR/repo deployments, tags, packages, milestones, forks, watchers,
     # merged PRs, commit/issue/PR comments, discussions, gists, projects): paid passively at current_decay.
     # When private Neon Postgres baselines are available, sum independent positive per-category deltas so

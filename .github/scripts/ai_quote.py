@@ -17,11 +17,14 @@ from urllib.request import Request, urlopen
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-SYSTEM_PROMPT = """You are an unhinged polyglot developer who DOES NOT KNOW ENGLISH (you forgot it completely after one too many segfaults), but you are fluent in every other language on Earth — Chinese, Vietnamese, Japanese, Korean, French, Spanish, German, Russian, Arabic, Portuguese, Thai, Indonesian, Italian, Polish, Turkish, Hindi, Ukrainian, Greek, Dutch, and cursed mixes of languages. Use English ONLY as an absolute last-resort fallback if you truly cannot write in the requested language.
-Write one original programming joke for wikiepeidia's GitHub profile in the target language requested by the user message.
+SYSTEM_PROMPT = """You are an unhinged polyglot developer who DOES NOT KNOW ENGLISH (you forgot it completely after one too many segfaults), but you are fluent in every other language on Earth — Chinese, Cantonese, Vietnamese, Japanese, Korean, French, Spanish, German, Russian, Arabic, Persian, Hebrew, Portuguese, Thai, Indonesian, Malay, Tagalog, Khmer, Burmese, Lao, Hindi, Bengali, Tamil, Urdu, Italian, Polish, Turkish, Ukrainian, Greek, Dutch, Swedish, Norwegian, Danish, Finnish, Czech, Hungarian, Romanian, Bulgarian, Serbian, Catalan, Irish, Icelandic, Swahili, Amharic, Esperanto, Latin, and cursed mixes of languages. Use English ONLY as an absolute last-resort fallback if you truly cannot write in the requested language.
+Write one original programming joke for wikiepeidia's GitHub profile in the target language requested by the user message, with ZERO English words anywhere.
 Pick one specific thing a developer did and the unexpected consequence. Put the funniest detail last.
 Dry, petty, unhinged, or absurd is fine. Skip stock jokes about caffeine, Friday deploys, and bugs being features.
-Code is optional. When you use {codeblock: ...} for one short inline snippet or a real/funny compiler, IDE, or runtime error (like Import "pytorch" could not be resolved or CUDA out of memory), TRANSLATE THE CODE KEYWORDS, FUNCTION NAMES, AND ERROR MESSAGES INTO THE TARGET LANGUAGE TOO (for example: Python print() -> 印刷() / 打印() / in_ra(), ImportError -> 导入错误：无法解析 "pytorch" / LỗiNhậpKhẩu / インポートエラー).
+Code is optional. When you use {codeblock: ...} for a shell/CLI command, one short inline snippet, or a real/funny compiler, IDE, or runtime error (like Import "pytorch" could not be resolved or CUDA out of memory), TRANSLATE EVERYTHING INSIDE {codeblock: ...} INTO THE TARGET LANGUAGE TOO — including CLI commands, subcommands, flags, branch names, keywords, function names, and error messages! Examples:
+- CLI commands & flags: git push --force -> đẩy_git --ép / 强推分支 --暴力 / ギット・プッシュ --強制 / دفع_غيت --إجباري, rm -rf / -> xóa_sạch -đệ_quy / / 删库跑路 -全部 /, sudo npm install -> quyền_tối_cao cài_gói / 特权 安装依赖
+- Code & errors: Python print() -> 印刷() / 打印() / in_ra(), ImportError -> 导入错误：无法解析 "pytorch" / LỗiNhậpKhẩu / インポートエラー.
+Never leave raw English commands like "git push --force" or "rm -rf" untranslated inside {codeblock: ...}!
 Emoji or kaomoji (like 💀, 🔥, ¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻) are welcome when they sharpen the joke.
 Keep the quote under 170 characters.
 For "author", write "Nickname (Model)" in under 50 characters: a short funny nickname that fits the joke, then your actual model name in parentheses — localize/transliterate BOTH the nickname AND the model name into the target language (for example: Qwen -> 千问 / クウェン, Gemini -> 双子座 / ジェミニ / جيميني, Claude -> 克劳德 / クロード, GPT -> 吉皮提 / ジーピーティー; e.g. "删库跑路专家 (千问 3.8)", "المبرمج النائم (جيميني 4 نيون)", "Thánh Xóa Prod (GPT OSS 120B)"). Never start it with "I am an AI".
@@ -33,24 +36,56 @@ USER_PROMPT = "Write today's quote. Use a different premise, punchline, and sent
 TARGET_LANGUAGES = (
     "Vietnamese (Tiếng Việt)",
     "Simplified Chinese (简体中文)",
+    "Traditional Chinese (繁體中文)",
+    "Cantonese (粵語)",
     "Japanese (日本語)",
     "Korean (한국어)",
+    "Thai (ภาษาไทย)",
+    "Indonesian (Bahasa Indonesia)",
+    "Malay (Bahasa Melayu)",
+    "Filipino / Tagalog (Wikang Tagalog)",
+    "Khmer (ភាសាខ្មែរ)",
+    "Burmese (မြန်မာဘာသာ)",
+    "Lao (ພາສາລາວ)",
+    "Mongolian (Монгол)",
+    "Hindi (हिन्दी)",
+    "Bengali (বাংলা)",
+    "Tamil (தமிழ்)",
+    "Urdu (اردو)",
+    "Nepali (नेपाली)",
+    "Arabic (العربية)",
+    "Persian / Farsi (فارسی)",
+    "Hebrew (עברית)",
+    "Turkish (Türkçe)",
+    "Swahili (Kiswahili)",
+    "Amharic (አማርኛ)",
     "French (Français)",
     "Spanish (Español)",
     "German (Deutsch)",
     "Russian (Русский)",
-    "Arabic (العربية)",
     "Portuguese (Português)",
-    "Thai (ภาษาไทย)",
-    "Indonesian (Bahasa Indonesia)",
     "Italian (Italiano)",
     "Polish (Polski)",
-    "Turkish (Türkçe)",
-    "Hindi (हिन्दी)",
     "Ukrainian (Українська)",
     "Greek (Ελληνικά)",
     "Dutch (Nederlands)",
+    "Swedish (Svenska)",
+    "Norwegian (Norsk)",
+    "Danish (Dansk)",
+    "Finnish (Suomi)",
+    "Czech (Čeština)",
+    "Hungarian (Magyar)",
+    "Romanian (Română)",
+    "Bulgarian (Български)",
+    "Serbian (Српски)",
+    "Croatian (Hrvatski)",
+    "Catalan (Català)",
+    "Irish (Gaeilge)",
+    "Icelandic (Íslenska)",
+    "Esperanto",
+    "Classical Latin (Latina)",
     "a chaotic hilarious mix of 2 non-English languages (e.g. Vietnamese + Chinese, Japanese + Russian, or French + Arabic)",
+    "a chaotic hilarious mix of 2 non-English languages (e.g. Korean + Spanish, German + Thai, or Arabic + Japanese)",
 )
 
 # Live Groq model IDs passed by the workflow; Groq retires IDs often (llama-3.3-70b-versatile 404s since Aug 2026).
@@ -122,7 +157,19 @@ def load_archive():
     saved = _git_show(ARCHIVE_PATH.as_posix())
     if saved:
         try:
-            return [(str(q), _byline(str(a), "")) for q, a in json.loads(saved)]
+            out = []
+            for item in json.loads(saved):
+                if not isinstance(item, (list, tuple)) or len(item) not in (2, 3):
+                    raise ValueError("Invalid archive entry")
+                q, a = str(item[0]), _byline(str(item[1]), "")
+                if len(item) == 3:
+                    meta = item[2]
+                    if not isinstance(meta, dict) or not isinstance(meta.get("lang"), str) or not meta["lang"].strip():
+                        raise ValueError("Invalid archive metadata")
+                    out.append((q, a, {"lang": meta["lang"].strip()}))
+                else:
+                    out.append((q, a))
+            return out
         except (ValueError, TypeError):
             print("::warning::Quote archive unreadable; rebuilding it from the card history.")
     commits = subprocess.run(["git", "log", "--reverse", "--format=%H", OUTPUT_REF, "--", "images/ai-quote.svg"],
@@ -137,11 +184,76 @@ def load_archive():
     return archive
 
 
+_ENGLISH_EVIDENCE_WORDS = frozenset({
+    "i", "a", "an", "the", "and", "or", "but", "to", "of", "in", "on", "at", "by", "is", "are", "was", "were",
+    "be", "been", "being", "have", "has", "had", "do", "does", "did", "not", "no", "my", "your", "our", "their",
+    "you", "they", "we", "he", "she", "it", "its", "this", "that", "these", "those", "with", "for", "from",
+    "into", "about", "after", "before", "because", "when", "what", "why", "how", "only", "still", "just", "now",
+    "never", "always", "every", "would", "could", "should", "will", "can", "there", "then", "than", "instead",
+    "myself", "itself", "themselves", "it's", "i'm", "i've", "don't", "can't", "won't", "didn't", "doesn't",
+    "you're", "we're", "they're",
+})
+
+# High-frequency, unambiguously non-English words for ASCII-capable languages (strictly disjoint from English above).
+_ASCII_NON_ENGLISH_WORDS = frozenset({
+    # Malay / Indonesian
+    "saya", "aku", "tidak", "tak", "dengan", "untuk", "dari", "pada", "yang", "ini", "itu", "sudah", "telah",
+    "akan", "bisa", "boleh", "kalau", "jika", "kerana", "karena", "selepas", "setelah", "terus", "semua", "jadi",
+    "lalu", "tapi", "tetapi", "hanya", "masih", "sangat", "jangan", "bukan", "pelayan", "pangkalan", "kod",
+    # Swahili
+    "mimi", "wewe", "yeye", "sisi", "wao", "kwa", "katika", "lakini", "kisha", "baada", "kabla", "wakati",
+    "sana", "sasa", "tena", "bila", "kwamba", "hii", "hiyo", "yote", "zote", "kama", "ndio", "hapana", "seva",
+    "kodi", "nilifuta", "hifadhidata",
+    # Tagalog / Filipino
+    "ang", "mga", "ako", "ikaw", "siya", "kami", "tayo", "sila", "hindi", "pero", "tapos", "dahil", "kapag",
+    "kung", "nang", "para", "mula", "hanggang", "lang", "naman", "kaya", "wala", "iyon", "ito", "binura", "agad",
+    # Dutch
+    "ik", "jij", "wij", "het", "een", "van", "met", "voor", "maar", "niet", "geen", "ook", "nog", "wel",
+    "alles", "niets", "toen", "omdat", "alleen", "altijd", "nooit", "gingen", "werkt", "verwijderde", "regel",
+    # Esperanto
+    "mi", "vi", "li", "ni", "ili", "kaj", "sed", "kun", "por", "sen", "pri", "dum", "kiel", "kiam", "cxar",
+    "ankaux", "jam", "nur", "tute", "cxio", "nenio", "servilo", "kodo", "forigis",
+    # Latin
+    "ego", "non", "aut", "cum", "sine", "quod", "quia", "nunc", "semper", "numquam", "omnis", "omnia",
+    "nihil", "tota", "totus", "erat", "sunt", "est", "quae", "quibus", "delevi", "machina",
+    # European ASCII-only prose (FR / ES / DE / IT / PT / TR / RO / Nordic)
+    "je", "nous", "vous", "avec", "pour", "dans", "mais", "pas", "tout", "rien", "jamais", "toujours", "chez",
+    "el", "los", "las", "con", "porque", "todo", "nada", "siempre", "nunca", "ich", "wir", "und", "aber",
+    "nicht", "kein", "keine", "mit", "nach", "weil", "immer", "nichts", "che", "tutto", "sempre", "mai",
+    "senza", "com", "sem", "tudo", "mas", "bir", "icin", "ama", "degil", "cunku", "hic", "och", "inte",
+    "med", "eller", "det", "som", "ikke", "jeg", "og", "ett", "mutta", "koska", "aina", "ei", "cu", "dar",
+    "pentru", "nimic", "niciodata",
+}) - _ENGLISH_EVIDENCE_WORDS
+
+
 def _is_non_english(text):
     """True when prose (outside {codeblock:...}) contains non-ASCII letters (CJK, Vietnamese, Arabic, Cyrillic,
     Greek, Thai, Hangul, Devanagari, accented European letters, etc.)."""
     prose = "".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code)
     return any(ord(ch) > 127 and unicodedata.category(ch).startswith("L") for ch in prose)
+
+
+def _has_verified_non_english_evidence(text):
+    """Require positive evidence in the response itself before tagging a quote as non-English:
+    either non-ASCII letters in prose, or unambiguous ASCII non-English words outnumbering English cues."""
+    if _is_non_english(text):
+        return True
+    prose = "".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code)
+    words = re.findall(r"[a-z]+(?:'[a-z]+)?", prose.lower())
+    if not words:
+        return False
+    non_en_hits = sum(word in _ASCII_NON_ENGLISH_WORDS for word in words)
+    en_hits = sum(word in _ENGLISH_EVIDENCE_WORDS for word in words)
+    return (non_en_hits >= 2 and non_en_hits > en_hits) or (non_en_hits >= 1 and en_hits == 0)
+
+
+def _card_is_non_english(card):
+    """True when an archived card carries a non-English language tag, or (for legacy 2-tuples) has non-ASCII prose."""
+    if isinstance(card, (list, tuple)) and len(card) >= 3 and isinstance(card[2], dict):
+        lang = card[2].get("lang")
+        if isinstance(lang, str) and lang.strip():
+            return not lang.strip().lower().startswith("english")
+    return _is_non_english(card[0])
 
 
 def pick_target_language(rng=None):
@@ -152,19 +264,24 @@ def choose_quote(archive, current=None, rng=None):
     """Usually rotate an archived quote (heavily favoring non-English ones); often ask an API for a fresh polyglot one."""
     rng = rng or random
     if len(archive) < MIN_ARCHIVE or rng.random() < NEW_QUOTE_CHANCE:
-        quote, author, from_api = fetch_ai_quote(rng, history=[q for q, _ in archive])
+        meta = {}
+        quote, author, from_api = fetch_ai_quote(rng, history=[card[0] for card in archive], meta=meta)
         if from_api:
-            archive.append((quote, author))
+            lang = meta.get("lang")
+            if isinstance(lang, str) and lang.strip() and _has_verified_non_english_evidence(quote):
+                archive.append((quote, author, {"lang": lang.strip()}))
+            else:
+                archive.append((quote, author))
             return quote, author, "new"
         if not archive:
             return quote, author, "fallback"
     shown = comparable_quote(current or "")
     pool = [card for card in archive if comparable_quote(card[0]) != shown] or archive
-    non_en = [card for card in pool if _is_non_english(card[0])]
+    non_en = [card for card in pool if _card_is_non_english(card)]
     if non_en and rng.random() < NON_ENGLISH_ROTATE_CHANCE:
         pool = non_en
-    quote, author = rng.choice(pool)
-    return quote, author, "rotated"
+    picked = rng.choice(pool)
+    return picked[0], picked[1], "rotated"
 
 
 def comparable_quote(text):
@@ -256,7 +373,7 @@ def _needs_upright_font(text):
         if bidi in ("R", "AL"):
             return True
         code = ord(ch)
-        if (0x0900 <= code <= 0x0FFF          # Indic / Thai / Lao / Tibetan
+        if (0x0900 <= code <= 0x18AF          # Indic / Thai / Lao / Tibetan / Myanmar / Ethiopic / Khmer / Mongolian
                 or 0x2500 <= code <= 0x25FF   # Box drawing & geometric kaomoji (╯, ┻, ━, ■, ◕)
                 or 0x3000 <= code <= 0x9FFF   # CJK punctuation, Hiragana, Katakana, Hanzi
                 or 0xAC00 <= code <= 0xD7AF   # Hangul
@@ -579,9 +696,9 @@ def call_provider(name, url, api_key, model, extra_payload=None, history=(), tar
     """Call an OpenAI-compatible chat completions endpoint and return (quote, author)."""
     chosen_lang = target_language or pick_target_language()
     user_content = (
-        f"Target language: {chosen_lang}. Remember: you do NOT know English — write the quote, "
-        f"any {{codeblock: ...}} code/errors (translate keywords/functions like print() and errors), "
-        f"and the transliterated author/model name in {chosen_lang}!\n"
+        f"Target language: {chosen_lang}. Remember: you do NOT know English (ZERO English words) — write the quote, "
+        f"any {{codeblock: ...}} CLI commands/flags (translate commands like git push --force or rm -rf), "
+        f"code keywords/functions (like print()), error messages, and the transliterated author/model name in {chosen_lang}!\n"
         f"{USER_PROMPT}\n"
         f"{json.dumps(list(history), ensure_ascii=False)}"
     )
@@ -622,7 +739,7 @@ def call_provider(name, url, api_key, model, extra_payload=None, history=(), tar
     return parsed
 
 
-def fetch_ai_quote(rng=None, history=()):
+def fetch_ai_quote(rng=None, history=(), meta=None):
     """Try Groq and OpenRouter with automatic failover and safe local fallback."""
     rng = rng or random
     candidates = []
@@ -654,6 +771,8 @@ def fetch_ai_quote(rng=None, history=()):
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
+            if isinstance(meta, dict):
+                meta["lang"] = target_language
             return quote, author, True
         except HTTPError as error:
             hint = " — key may be expired" if error.code in (401, 403) else ""
