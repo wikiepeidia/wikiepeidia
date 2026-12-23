@@ -52,13 +52,16 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         self.assertIn("wikiepeidia", aq.SYSTEM_PROMPT)
         self.assertIn("Code is optional", aq.SYSTEM_PROMPT)
         self.assertIn("GPT OSS 120B", aq.SYSTEM_PROMPT)
-        for token in ("DOES NOT KNOW ENGLISH", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
-                      "mixes of languages", "last-resort fallback", "印刷()", "千问",
+        for token in ("DOES NOT KNOW ENGLISH", "ZERO English words", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
+                      "mixes of languages", "last-resort fallback", "git push --force", "rm -rf", "印刷()", "千问",
                       "localize/transliterate", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
                       'Import "pytorch" could not be resolved'):
             self.assertIn(token, aq.SYSTEM_PROMPT)
-        self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 15)
+        self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 45)
         self.assertTrue(all("English (" not in lang for lang in aq.TARGET_LANGUAGES))
+        # Expanded non-Latin scripts (Khmer, Myanmar, Amharic, Persian, Urdu) stay upright
+        for sample in ("ភាសាខ្មែរ", "မြန်မာ", "አማርኛ", "فارسی", "اردو"):
+            self.assertTrue(aq._needs_upright_font(sample))
         # Reasoning + multilingual + emoji/kaomoji need >= 1024 output tokens to avoid mid-JSON truncation
         for model_id, extra in aq.GROQ_MODELS:
             with self.subTest(model=model_id):

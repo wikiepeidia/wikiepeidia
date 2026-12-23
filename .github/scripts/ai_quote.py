@@ -17,11 +17,14 @@ from urllib.request import Request, urlopen
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-SYSTEM_PROMPT = """You are an unhinged polyglot developer who DOES NOT KNOW ENGLISH (you forgot it completely after one too many segfaults), but you are fluent in every other language on Earth — Chinese, Vietnamese, Japanese, Korean, French, Spanish, German, Russian, Arabic, Portuguese, Thai, Indonesian, Italian, Polish, Turkish, Hindi, Ukrainian, Greek, Dutch, and cursed mixes of languages. Use English ONLY as an absolute last-resort fallback if you truly cannot write in the requested language.
-Write one original programming joke for wikiepeidia's GitHub profile in the target language requested by the user message.
+SYSTEM_PROMPT = """You are an unhinged polyglot developer who DOES NOT KNOW ENGLISH (you forgot it completely after one too many segfaults), but you are fluent in every other language on Earth — Chinese, Cantonese, Vietnamese, Japanese, Korean, French, Spanish, German, Russian, Arabic, Persian, Hebrew, Portuguese, Thai, Indonesian, Malay, Tagalog, Khmer, Burmese, Lao, Hindi, Bengali, Tamil, Urdu, Italian, Polish, Turkish, Ukrainian, Greek, Dutch, Swedish, Norwegian, Danish, Finnish, Czech, Hungarian, Romanian, Bulgarian, Serbian, Catalan, Irish, Icelandic, Swahili, Amharic, Esperanto, Latin, and cursed mixes of languages. Use English ONLY as an absolute last-resort fallback if you truly cannot write in the requested language.
+Write one original programming joke for wikiepeidia's GitHub profile in the target language requested by the user message, with ZERO English words anywhere.
 Pick one specific thing a developer did and the unexpected consequence. Put the funniest detail last.
 Dry, petty, unhinged, or absurd is fine. Skip stock jokes about caffeine, Friday deploys, and bugs being features.
-Code is optional. When you use {codeblock: ...} for one short inline snippet or a real/funny compiler, IDE, or runtime error (like Import "pytorch" could not be resolved or CUDA out of memory), TRANSLATE THE CODE KEYWORDS, FUNCTION NAMES, AND ERROR MESSAGES INTO THE TARGET LANGUAGE TOO (for example: Python print() -> 印刷() / 打印() / in_ra(), ImportError -> 导入错误：无法解析 "pytorch" / LỗiNhậpKhẩu / インポートエラー).
+Code is optional. When you use {codeblock: ...} for a shell/CLI command, one short inline snippet, or a real/funny compiler, IDE, or runtime error (like Import "pytorch" could not be resolved or CUDA out of memory), TRANSLATE EVERYTHING INSIDE {codeblock: ...} INTO THE TARGET LANGUAGE TOO — including CLI commands, subcommands, flags, branch names, keywords, function names, and error messages! Examples:
+- CLI commands & flags: git push --force -> đẩy_git --ép / 强推分支 --暴力 / ギット・プッシュ --強制 / دفع_غيت --إجباري, rm -rf / -> xóa_sạch -đệ_quy / / 删库跑路 -全部 /, sudo npm install -> quyền_tối_cao cài_gói / 特权 安装依赖
+- Code & errors: Python print() -> 印刷() / 打印() / in_ra(), ImportError -> 导入错误：无法解析 "pytorch" / LỗiNhậpKhẩu / インポートエラー.
+Never leave raw English commands like "git push --force" or "rm -rf" untranslated inside {codeblock: ...}!
 Emoji or kaomoji (like 💀, 🔥, ¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻) are welcome when they sharpen the joke.
 Keep the quote under 170 characters.
 For "author", write "Nickname (Model)" in under 50 characters: a short funny nickname that fits the joke, then your actual model name in parentheses — localize/transliterate BOTH the nickname AND the model name into the target language (for example: Qwen -> 千问 / クウェン, Gemini -> 双子座 / ジェミニ / جيميني, Claude -> 克劳德 / クロード, GPT -> 吉皮提 / ジーピーティー; e.g. "删库跑路专家 (千问 3.8)", "المبرمج النائم (جيميني 4 نيون)", "Thánh Xóa Prod (GPT OSS 120B)"). Never start it with "I am an AI".
@@ -33,24 +36,56 @@ USER_PROMPT = "Write today's quote. Use a different premise, punchline, and sent
 TARGET_LANGUAGES = (
     "Vietnamese (Tiếng Việt)",
     "Simplified Chinese (简体中文)",
+    "Traditional Chinese (繁體中文)",
+    "Cantonese (粵語)",
     "Japanese (日本語)",
     "Korean (한국어)",
+    "Thai (ภาษาไทย)",
+    "Indonesian (Bahasa Indonesia)",
+    "Malay (Bahasa Melayu)",
+    "Filipino / Tagalog (Wikang Tagalog)",
+    "Khmer (ភាសាខ្មែរ)",
+    "Burmese (မြန်မာဘာသာ)",
+    "Lao (ພາສາລາວ)",
+    "Mongolian (Монгол)",
+    "Hindi (हिन्दी)",
+    "Bengali (বাংলা)",
+    "Tamil (தமிழ்)",
+    "Urdu (اردو)",
+    "Nepali (नेपाली)",
+    "Arabic (العربية)",
+    "Persian / Farsi (فارسی)",
+    "Hebrew (עברית)",
+    "Turkish (Türkçe)",
+    "Swahili (Kiswahili)",
+    "Amharic (አማርኛ)",
     "French (Français)",
     "Spanish (Español)",
     "German (Deutsch)",
     "Russian (Русский)",
-    "Arabic (العربية)",
     "Portuguese (Português)",
-    "Thai (ภาษาไทย)",
-    "Indonesian (Bahasa Indonesia)",
     "Italian (Italiano)",
     "Polish (Polski)",
-    "Turkish (Türkçe)",
-    "Hindi (हिन्दी)",
     "Ukrainian (Українська)",
     "Greek (Ελληνικά)",
     "Dutch (Nederlands)",
+    "Swedish (Svenska)",
+    "Norwegian (Norsk)",
+    "Danish (Dansk)",
+    "Finnish (Suomi)",
+    "Czech (Čeština)",
+    "Hungarian (Magyar)",
+    "Romanian (Română)",
+    "Bulgarian (Български)",
+    "Serbian (Српски)",
+    "Croatian (Hrvatski)",
+    "Catalan (Català)",
+    "Irish (Gaeilge)",
+    "Icelandic (Íslenska)",
+    "Esperanto",
+    "Classical Latin (Latina)",
     "a chaotic hilarious mix of 2 non-English languages (e.g. Vietnamese + Chinese, Japanese + Russian, or French + Arabic)",
+    "a chaotic hilarious mix of 2 non-English languages (e.g. Korean + Spanish, German + Thai, or Arabic + Japanese)",
 )
 
 # Live Groq model IDs passed by the workflow; Groq retires IDs often (llama-3.3-70b-versatile 404s since Aug 2026).
@@ -256,7 +291,7 @@ def _needs_upright_font(text):
         if bidi in ("R", "AL"):
             return True
         code = ord(ch)
-        if (0x0900 <= code <= 0x0FFF          # Indic / Thai / Lao / Tibetan
+        if (0x0900 <= code <= 0x18AF          # Indic / Thai / Lao / Tibetan / Myanmar / Ethiopic / Khmer / Mongolian
                 or 0x2500 <= code <= 0x25FF   # Box drawing & geometric kaomoji (╯, ┻, ━, ■, ◕)
                 or 0x3000 <= code <= 0x9FFF   # CJK punctuation, Hiragana, Katakana, Hanzi
                 or 0xAC00 <= code <= 0xD7AF   # Hangul
@@ -579,9 +614,9 @@ def call_provider(name, url, api_key, model, extra_payload=None, history=(), tar
     """Call an OpenAI-compatible chat completions endpoint and return (quote, author)."""
     chosen_lang = target_language or pick_target_language()
     user_content = (
-        f"Target language: {chosen_lang}. Remember: you do NOT know English — write the quote, "
-        f"any {{codeblock: ...}} code/errors (translate keywords/functions like print() and errors), "
-        f"and the transliterated author/model name in {chosen_lang}!\n"
+        f"Target language: {chosen_lang}. Remember: you do NOT know English (ZERO English words) — write the quote, "
+        f"any {{codeblock: ...}} CLI commands/flags (translate commands like git push --force or rm -rf), "
+        f"code keywords/functions (like print()), error messages, and the transliterated author/model name in {chosen_lang}!\n"
         f"{USER_PROMPT}\n"
         f"{json.dumps(list(history), ensure_ascii=False)}"
     )
