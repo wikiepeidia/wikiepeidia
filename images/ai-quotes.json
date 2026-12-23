@@ -416,5 +416,12 @@
 {
 "lang": "Arabic (العربية)"
 }
+],
+[
+"J’ai renommé la branche `production` en `prod‑temporaire` et ajouté un hook pré‑receive qui exécute {codeblock: supprimer -rf ./*}. Le hook nettoie tout, le pipeline crie « Tout est propre », et le serveur, désormais vide, répond « Je brille dans le néant ».",
+"DestructeurDeBranch (吉皮提)",
+{
+"lang": "French (Français)"
+}
 ]
 ]
