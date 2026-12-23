@@ -184,13 +184,46 @@ def load_archive():
     return archive
 
 
-_ENGLISH_STOPWORDS = frozenset({
-    "the", "and", "that", "this", "with", "from", "have", "has", "were", "are", "not", "but",
-    "you", "your", "our", "they", "their", "just", "now", "when", "what", "why", "how", "into",
-    "after", "before", "because", "only", "still", "every", "never", "always", "would", "could",
-    "should", "been", "being", "does", "did", "there", "then", "than", "about", "my",
-    "it's", "i'm", "i've", "don't", "can't", "won't", "didn't", "doesn't", "you're", "we're", "they're",
+_ENGLISH_EVIDENCE_WORDS = frozenset({
+    "i", "a", "an", "the", "and", "or", "but", "to", "of", "in", "on", "at", "by", "is", "are", "was", "were",
+    "be", "been", "being", "have", "has", "had", "do", "does", "did", "not", "no", "my", "your", "our", "their",
+    "you", "they", "we", "he", "she", "it", "its", "this", "that", "these", "those", "with", "for", "from",
+    "into", "about", "after", "before", "because", "when", "what", "why", "how", "only", "still", "just", "now",
+    "never", "always", "every", "would", "could", "should", "will", "can", "there", "then", "than", "instead",
+    "myself", "itself", "themselves", "it's", "i'm", "i've", "don't", "can't", "won't", "didn't", "doesn't",
+    "you're", "we're", "they're",
 })
+
+# High-frequency, unambiguously non-English words for ASCII-capable languages (strictly disjoint from English above).
+_ASCII_NON_ENGLISH_WORDS = frozenset({
+    # Malay / Indonesian
+    "saya", "aku", "tidak", "tak", "dengan", "untuk", "dari", "pada", "yang", "ini", "itu", "sudah", "telah",
+    "akan", "bisa", "boleh", "kalau", "jika", "kerana", "karena", "selepas", "setelah", "terus", "semua", "jadi",
+    "lalu", "tapi", "tetapi", "hanya", "masih", "sangat", "jangan", "bukan", "pelayan", "pangkalan", "kod",
+    # Swahili
+    "mimi", "wewe", "yeye", "sisi", "wao", "kwa", "katika", "lakini", "kisha", "baada", "kabla", "wakati",
+    "sana", "sasa", "tena", "bila", "kwamba", "hii", "hiyo", "yote", "zote", "kama", "ndio", "hapana", "seva",
+    "kodi", "nilifuta", "hifadhidata",
+    # Tagalog / Filipino
+    "ang", "mga", "ako", "ikaw", "siya", "kami", "tayo", "sila", "hindi", "pero", "tapos", "dahil", "kapag",
+    "kung", "nang", "para", "mula", "hanggang", "lang", "naman", "kaya", "wala", "iyon", "ito", "binura", "agad",
+    # Dutch
+    "ik", "jij", "wij", "het", "een", "van", "met", "voor", "maar", "niet", "geen", "ook", "nog", "wel",
+    "alles", "niets", "toen", "omdat", "alleen", "altijd", "nooit", "gingen", "werkt", "verwijderde", "regel",
+    # Esperanto
+    "mi", "vi", "li", "ni", "ili", "kaj", "sed", "kun", "por", "sen", "pri", "dum", "kiel", "kiam", "cxar",
+    "ankaux", "jam", "nur", "tute", "cxio", "nenio", "servilo", "kodo", "forigis",
+    # Latin
+    "ego", "non", "aut", "cum", "sine", "quod", "quia", "nunc", "semper", "numquam", "omnis", "omnia",
+    "nihil", "tota", "totus", "erat", "sunt", "est", "quae", "quibus", "delevi", "machina",
+    # European ASCII-only prose (FR / ES / DE / IT / PT / TR / RO / Nordic)
+    "je", "nous", "vous", "avec", "pour", "dans", "mais", "pas", "tout", "rien", "jamais", "toujours", "chez",
+    "el", "los", "las", "con", "porque", "todo", "nada", "siempre", "nunca", "ich", "wir", "und", "aber",
+    "nicht", "kein", "keine", "mit", "nach", "weil", "immer", "nichts", "che", "tutto", "sempre", "mai",
+    "senza", "com", "sem", "tudo", "mas", "bir", "icin", "ama", "degil", "cunku", "hic", "och", "inte",
+    "med", "eller", "det", "som", "ikke", "jeg", "og", "ett", "mutta", "koska", "aina", "ei", "cu", "dar",
+    "pentru", "nimic", "niciodata",
+}) - _ENGLISH_EVIDENCE_WORDS
 
 
 def _is_non_english(text):
@@ -200,16 +233,18 @@ def _is_non_english(text):
     return any(ord(ch) > 127 and unicodedata.category(ch).startswith("L") for ch in prose)
 
 
-def _looks_english(text):
-    """True when ASCII-only prose reads as English (so an English fallback isn't mis-tagged as non-English)."""
+def _has_verified_non_english_evidence(text):
+    """Require positive evidence in the response itself before tagging a quote as non-English:
+    either non-ASCII letters in prose, or unambiguous ASCII non-English words outnumbering English cues."""
     if _is_non_english(text):
-        return False
+        return True
     prose = "".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code)
     words = re.findall(r"[a-z]+(?:'[a-z]+)?", prose.lower())
     if not words:
         return False
-    hits = sum(word in _ENGLISH_STOPWORDS for word in words)
-    return hits >= 2 or (len(words) <= 5 and hits >= 1)
+    non_en_hits = sum(word in _ASCII_NON_ENGLISH_WORDS for word in words)
+    en_hits = sum(word in _ENGLISH_EVIDENCE_WORDS for word in words)
+    return (non_en_hits >= 2 and non_en_hits > en_hits) or (non_en_hits >= 1 and en_hits == 0)
 
 
 def _card_is_non_english(card):
@@ -233,7 +268,7 @@ def choose_quote(archive, current=None, rng=None):
         quote, author, from_api = fetch_ai_quote(rng, history=[card[0] for card in archive], meta=meta)
         if from_api:
             lang = meta.get("lang")
-            if isinstance(lang, str) and lang.strip() and (_is_non_english(quote) or not _looks_english(quote)):
+            if isinstance(lang, str) and lang.strip() and _has_verified_non_english_evidence(quote):
                 archive.append((quote, author, {"lang": lang.strip()}))
             else:
                 archive.append((quote, author))

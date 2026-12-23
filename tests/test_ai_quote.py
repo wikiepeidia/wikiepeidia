@@ -529,14 +529,16 @@ class TestBylineAndRotation(unittest.TestCase):
         self.assertAlmostEqual(picked_non_en / 500, aq.NON_ENGLISH_ROTATE_CHANCE, delta=0.05)
 
     def test_ascii_only_non_english_languages_keep_rotation_priority_via_lang_tag(self):
-        # Devin Review regression: ASCII-only Malay/Swahili/Indonesian quotes are tagged with their target language
-        # so they keep the 90% non-English rotation priority, while English fallbacks are NOT tagged.
+        # Devin Review regression: ASCII-only Malay/Swahili/Dutch quotes require positive non-English evidence
+        # before receiving a language tag; low-stopword English fallbacks and uncertain ASCII text stay untagged.
         malay = "Pelayan terus tidur selepas saya beri arahan bangun."
         swahili = "Nilifuta hifadhidata ya uzalishaji na seva ikalala."
-        en_fallback = "The server crashed and my quick fix did not work."
-        self.assertFalse(aq._looks_english(malay))
-        self.assertFalse(aq._looks_english(swahili))
-        self.assertTrue(aq._looks_english(en_fallback))
+        low_stopword_en = "I set a global MAX_WORKERS; pods keep spawning themselves and broke."
+        uncertain_en = "Shipped broken code, server died."
+        self.assertTrue(aq._has_verified_non_english_evidence(malay))
+        self.assertTrue(aq._has_verified_non_english_evidence(swahili))
+        self.assertFalse(aq._has_verified_non_english_evidence(low_stopword_en))
+        self.assertFalse(aq._has_verified_non_english_evidence(uncertain_en))
 
         archive = []
         with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
@@ -546,19 +548,20 @@ class TestBylineAndRotation(unittest.TestCase):
         self.assertEqual(archive[-1], (malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}))
         self.assertTrue(aq._card_is_non_english(archive[-1]))
 
-        # English fallback response ignores the requested non-English language tag
-        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
-                patch.object(aq, "pick_target_language", return_value="Malay (Bahasa Melayu)"), \
-                patch.object(aq, "call_provider", return_value=(en_fallback, "Fallback Bot (Q3)")):
-            aq.choose_quote(archive, None, random.Random(0))
-        self.assertEqual(archive[-1], (en_fallback, "Fallback Bot (Q3)"))
-        self.assertFalse(aq._card_is_non_english(archive[-1]))
+        # Low-stopword English fallback and uncertain ASCII text stay untagged even when Malay was requested
+        for fallback_quote in (low_stopword_en, uncertain_en):
+            with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
+                    patch.object(aq, "pick_target_language", return_value="Malay (Bahasa Melayu)"), \
+                    patch.object(aq, "call_provider", return_value=(fallback_quote, "Fallback Bot (Q3)")):
+                aq.choose_quote(archive, None, random.Random(0))
+            self.assertEqual(archive[-1], (fallback_quote, "Fallback Bot (Q3)"))
+            self.assertFalse(aq._card_is_non_english(archive[-1]))
 
         # load_archive preserves optional 3rd metadata dict alongside legacy 2-tuples
-        raw_saved = json.dumps([[malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}], [en_fallback, "Bot"]]).encode("utf8")
+        raw_saved = json.dumps([[malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}], [low_stopword_en, "Bot"]]).encode("utf8")
         with patch.object(aq, "_git_show", return_value=raw_saved):
             loaded = aq.load_archive()
-        self.assertEqual(loaded, [(malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}), (en_fallback, "Bot")])
+        self.assertEqual(loaded, [(malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}), (low_stopword_en, "Bot")])
 
         # Rotation prioritizes the tagged ASCII-only Malay quote equally with Japanese over English legacy quotes
         rot_archive = [(f"Plain English archived joke {n}.", f"Bot {n}") for n in range(30)] + [
