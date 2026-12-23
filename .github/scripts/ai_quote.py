@@ -157,7 +157,19 @@ def load_archive():
     saved = _git_show(ARCHIVE_PATH.as_posix())
     if saved:
         try:
-            return [(str(q), _byline(str(a), "")) for q, a in json.loads(saved)]
+            out = []
+            for item in json.loads(saved):
+                if not isinstance(item, (list, tuple)) or len(item) not in (2, 3):
+                    raise ValueError("Invalid archive entry")
+                q, a = str(item[0]), _byline(str(item[1]), "")
+                if len(item) == 3:
+                    meta = item[2]
+                    if not isinstance(meta, dict) or not isinstance(meta.get("lang"), str) or not meta["lang"].strip():
+                        raise ValueError("Invalid archive metadata")
+                    out.append((q, a, {"lang": meta["lang"].strip()}))
+                else:
+                    out.append((q, a))
+            return out
         except (ValueError, TypeError):
             print("::warning::Quote archive unreadable; rebuilding it from the card history.")
     commits = subprocess.run(["git", "log", "--reverse", "--format=%H", OUTPUT_REF, "--", "images/ai-quote.svg"],
@@ -172,11 +184,41 @@ def load_archive():
     return archive
 
 
+_ENGLISH_STOPWORDS = frozenset({
+    "the", "and", "that", "this", "with", "from", "have", "has", "were", "are", "not", "but",
+    "you", "your", "our", "they", "their", "just", "now", "when", "what", "why", "how", "into",
+    "after", "before", "because", "only", "still", "every", "never", "always", "would", "could",
+    "should", "been", "being", "does", "did", "there", "then", "than", "about", "my",
+    "it's", "i'm", "i've", "don't", "can't", "won't", "didn't", "doesn't", "you're", "we're", "they're",
+})
+
+
 def _is_non_english(text):
     """True when prose (outside {codeblock:...}) contains non-ASCII letters (CJK, Vietnamese, Arabic, Cyrillic,
     Greek, Thai, Hangul, Devanagari, accented European letters, etc.)."""
     prose = "".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code)
     return any(ord(ch) > 127 and unicodedata.category(ch).startswith("L") for ch in prose)
+
+
+def _looks_english(text):
+    """True when ASCII-only prose reads as English (so an English fallback isn't mis-tagged as non-English)."""
+    if _is_non_english(text):
+        return False
+    prose = "".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code)
+    words = re.findall(r"[a-z]+(?:'[a-z]+)?", prose.lower())
+    if not words:
+        return False
+    hits = sum(word in _ENGLISH_STOPWORDS for word in words)
+    return hits >= 2 or (len(words) <= 5 and hits >= 1)
+
+
+def _card_is_non_english(card):
+    """True when an archived card carries a non-English language tag, or (for legacy 2-tuples) has non-ASCII prose."""
+    if isinstance(card, (list, tuple)) and len(card) >= 3 and isinstance(card[2], dict):
+        lang = card[2].get("lang")
+        if isinstance(lang, str) and lang.strip():
+            return not lang.strip().lower().startswith("english")
+    return _is_non_english(card[0])
 
 
 def pick_target_language(rng=None):
@@ -187,19 +229,24 @@ def choose_quote(archive, current=None, rng=None):
     """Usually rotate an archived quote (heavily favoring non-English ones); often ask an API for a fresh polyglot one."""
     rng = rng or random
     if len(archive) < MIN_ARCHIVE or rng.random() < NEW_QUOTE_CHANCE:
-        quote, author, from_api = fetch_ai_quote(rng, history=[q for q, _ in archive])
+        meta = {}
+        quote, author, from_api = fetch_ai_quote(rng, history=[card[0] for card in archive], meta=meta)
         if from_api:
-            archive.append((quote, author))
+            lang = meta.get("lang")
+            if isinstance(lang, str) and lang.strip() and (_is_non_english(quote) or not _looks_english(quote)):
+                archive.append((quote, author, {"lang": lang.strip()}))
+            else:
+                archive.append((quote, author))
             return quote, author, "new"
         if not archive:
             return quote, author, "fallback"
     shown = comparable_quote(current or "")
     pool = [card for card in archive if comparable_quote(card[0]) != shown] or archive
-    non_en = [card for card in pool if _is_non_english(card[0])]
+    non_en = [card for card in pool if _card_is_non_english(card)]
     if non_en and rng.random() < NON_ENGLISH_ROTATE_CHANCE:
         pool = non_en
-    quote, author = rng.choice(pool)
-    return quote, author, "rotated"
+    picked = rng.choice(pool)
+    return picked[0], picked[1], "rotated"
 
 
 def comparable_quote(text):
@@ -657,7 +704,7 @@ def call_provider(name, url, api_key, model, extra_payload=None, history=(), tar
     return parsed
 
 
-def fetch_ai_quote(rng=None, history=()):
+def fetch_ai_quote(rng=None, history=(), meta=None):
     """Try Groq and OpenRouter with automatic failover and safe local fallback."""
     rng = rng or random
     candidates = []
@@ -689,6 +736,8 @@ def fetch_ai_quote(rng=None, history=()):
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
+            if isinstance(meta, dict):
+                meta["lang"] = target_language
             return quote, author, True
         except HTTPError as error:
             hint = " — key may be expired" if error.code in (401, 403) else ""
