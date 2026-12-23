@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>Migration dosyasını &quot;güvenli.py&quot; diye adlandırdım; o gece tablolar birbirini tanımaz oldu, ve logun son satırı şöyleydi: Hata: &#x27;güven&#x27; tanımlı değil 💀 — Güveni Silinen Geliştirici (Klaud)</title>
+<title>Ubacio sam git push --force u crni kutak prodakcije; repozitorij je odmah zapeo, a bot na Slacku je slomio srpski dijalog i rekao: &quot;Nema više rešenja, samo čini.&quot; 💀 — Bacitelj Rep (GPT-4.0)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -15,8 +15,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>Migration dosyasını &quot;güvenli.py&quot; diye adlandırdım; o gece tablolar</text>
-<text x="26" y="66">birbirini tanımaz oldu, ve logun son satırı şöyleydi:</text>
-<text x="26" y="90"><tspan class="code">Hata: &#x27;güven&#x27; tanımlı değil</tspan> 💀<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- Güveni Silinen Geliştirici (Klaud)</text>
+<text x="26" y="42"><tspan class="mark">“</tspan>Ubacio sam <tspan class="code">git push --force</tspan> u crni kutak prodakcije; repozitorij</text>
+<text x="26" y="66">je odmah zapeo, a bot na Slacku je slomio srpski dijalog i rekao:</text>
+<text x="26" y="90">&quot;Nema više rešenja, samo čini.&quot; 💀<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- Bacitelj Rep (GPT-4.0)</text>
 </svg>
