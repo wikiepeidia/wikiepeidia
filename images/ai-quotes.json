@@ -441,5 +441,12 @@
 {
 "lang": "Hebrew (עברית)"
 }
+],
+[
+"我把 log 级别设成「debug」; 生产环境开始把所有请求当作日记，日志里只剩“今天我吃了一个鸡蛋”，然后系统崩溃，提示：{codeblock: 日志已满，无法再写入 100% 仍在 debug 里} 😂",
+"碎碎念 (ChatGPT 4.1)",
+{
+"lang": "a chaotic hilarious mix of 2 non-English languages (e.g. Vietnamese + Chinese, Japanese + Russian, or French + Arabic)"
+}
 ]
 ]
