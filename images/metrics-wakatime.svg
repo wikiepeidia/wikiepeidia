@@ -36,8 +36,8 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <rect width="480" height="86" rx="14" fill="url(#ink)"/>
 <path d="M335 85 L403 17 L471 85 M376 85 L443 18 L480 55" fill="none" stroke="#aba9ff" stroke-opacity=".26" stroke-width="3"/>
 <text x="18" y="28" class="kicker" text-anchor="start">WAKATIME  ·  ALL TIME</text>
-<text x="18" y="64" class="hero" text-anchor="start">215h 3m tracked</text>
-<text x="18" y="122" class="meta" text-anchor="start">25/12/2026  ·  as of 00:05</text>
+<text x="18" y="64" class="hero" text-anchor="start">215h 15m tracked</text>
+<text x="18" y="122" class="meta" text-anchor="start">25/12/2026  ·  as of 02:05</text>
 <text x="17" y="157" class="score" text-anchor="start">0 sec</text>
 <style>.heat { fill: #b91c1c } .heat-line { stroke: #b91c1c } @media (prefers-color-scheme: dark) { .heat { fill: #f87171 } .heat-line { stroke: #f87171 } }</style>
 <path d="M298 176A62 62 0 0 1 422 176" fill="none" class="gauge" stroke-width="2.5"/>
@@ -101,14 +101,14 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="30" y="272" class="meta" text-anchor="start">23 hrs 48 mins</text>
 <rect x="244" y="218" width="3" height="54" rx="1.5" fill="#8175d6"/>
 <text x="256" y="230" class="meta" text-anchor="start">Estimated AI spend</text>
-<text x="256" y="253" class="name number" text-anchor="start">2.340.784.979 VND</text>
+<text x="256" y="253" class="name number" text-anchor="start">2.333.022.541 VND</text>
 <text x="256" y="272" class="meta" text-anchor="start">$89.658</text>
 <rect x="18" y="294" width="3" height="35" rx="1.5" fill="#8175d6"/>
 <text x="30" y="306" class="meta" text-anchor="start">AI sessions</text>
-<text x="30" y="329" class="name number" text-anchor="start">1.611</text>
+<text x="30" y="329" class="name number" text-anchor="start">1.614</text>
 <rect x="244" y="294" width="3" height="35" rx="1.5" fill="#8175d6"/>
 <text x="256" y="306" class="meta" text-anchor="start">AI prompts</text>
-<text x="256" y="329" class="name number" text-anchor="start">2.374</text>
+<text x="256" y="329" class="name number" text-anchor="start">2.379</text>
 <rect x="18" y="351" width="3" height="35" rx="1.5" fill="#8175d6"/>
 <text x="30" y="363" class="meta" text-anchor="start">Total tokens</text>
 <text x="30" y="386" class="name number" text-anchor="start">73.506.153.238</text>
@@ -148,7 +148,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="16" y="658" class="name" text-anchor="start">Languages</text>
 <text x="16" y="680" class="" text-anchor="start">Markdown</text>
 <rect class="track" x="240" y="670" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="670" width="57.7" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="670" width="57.6" height="8" rx="4"/>
 <text x="464" y="680" class="meta" text-anchor="end">40%</text>
 <text x="16" y="702" class="" text-anchor="start">Python</text>
 <rect class="track" x="240" y="692" width="145" height="8" rx="4"/>
@@ -168,16 +168,16 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="464" y="768" class="meta" text-anchor="end">2%</text>
 <text x="16" y="790" class="" text-anchor="start">Other</text>
 <rect class="track" x="240" y="780" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="780" width="28.3" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="780" width="28.4" height="8" rx="4"/>
 <text x="464" y="790" class="meta" text-anchor="end">20%</text>
 <text x="16" y="826" class="name" text-anchor="start">Editors</text>
 <text x="16" y="848" class="" text-anchor="start">Codex Vscode</text>
 <rect class="track" x="240" y="838" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="838" width="62.8" height="8" rx="4"/>
+<rect fill="#895cc7" x="240" y="838" width="62.7" height="8" rx="4"/>
 <text x="464" y="848" class="meta" text-anchor="end">43%</text>
 <text x="16" y="870" class="" text-anchor="start">Claude Code</text>
 <rect class="track" x="240" y="860" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="860" width="50.2" height="8" rx="4"/>
+<rect fill="#895cc7" x="240" y="860" width="50.1" height="8" rx="4"/>
 <text x="464" y="870" class="meta" text-anchor="end">35%</text>
 <text x="16" y="892" class="" text-anchor="start">VS Code</text>
 <rect class="track" x="240" y="882" width="145" height="8" rx="4"/>
@@ -185,7 +185,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="464" y="892" class="meta" text-anchor="end">12%</text>
 <text x="16" y="914" class="" text-anchor="start">Antigravity Desktop</text>
 <rect class="track" x="240" y="904" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="904" width="13.9" height="8" rx="4"/>
+<rect fill="#895cc7" x="240" y="904" width="14.1" height="8" rx="4"/>
 <text x="464" y="914" class="meta" text-anchor="end">10%</text>
 <text x="16" y="936" class="" text-anchor="start">Opencode Cli</text>
 <rect class="track" x="240" y="926" width="145" height="8" rx="4"/>
@@ -214,7 +214,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="464" y="1082" class="meta" text-anchor="end">4%</text>
 <text x="16" y="1104" class="" text-anchor="start">Other projects</text>
 <rect class="track" x="240" y="1094" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="1094" width="48.3" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="1094" width="48.4" height="8" rx="4"/>
 <text x="464" y="1104" class="meta" text-anchor="end">33%</text>
 <text x="16" y="1140" class="name" text-anchor="start">Categories</text>
 <text x="16" y="1162" class="" text-anchor="start">AI Coding</text>
