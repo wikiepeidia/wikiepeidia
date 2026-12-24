@@ -434,5 +434,12 @@
 [
 "Hei al pipeline a `sudo apagar_tot`; el servidor va morir en silenci, el registre va cridar {codeblock: Disc ple}, i la pantalla final va dir: \"Moi, tranquil·litat absoluta.\" 💀",
 "Màrtir dels Ports (Claude)"
+],
+[
+"הגדרתי משתנה ‎ENV=מקסימום‎ ב‑prod; המערכת החלה לרקוד כמו ריקוד בוזק, הלוגים הפכו למנגינות של מצרף, ולבסוף השרת קפץ עם {codeblock: שגיאה: אין מקום ל‑הזנה} 💥",
+"מתקין‑קבצים (ג'ימיני 4 ניאון)",
+{
+"lang": "Hebrew (עברית)"
+}
 ]
 ]

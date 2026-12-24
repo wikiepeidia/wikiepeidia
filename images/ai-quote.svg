@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="152" viewBox="0 0 640 152" role="img">
-<title>غيّرتُ حجمَ الحصةَ إلى واحدٍ؛ التهمَ الخادمُ صحفَه بصمتٍ حتى آخرِ حرف، ثم رفضَ تجديدَ عقده مكتوباً: خطأ: الذاكرةُ الكاملةُ لا تُبقي على كرامةِ المهزومين 🚪 — تمّاسُه_الرقيق (تشيب_سوني_ونى)</title>
+<title>הגדרתי משתנה ‎ENV=מקסימום‎ ב‑prod; המערכת החלה לרקוד כמו ריקוד בוזק, הלוגים הפכו למנגינות של מצרף, ולבסוף השרת קפץ עם שגיאה: אין מקום ל‑הזנה 💥 — מתקין‑קבצים (ג&#x27;ימיני 4 ניאון)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -15,8 +15,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="151" rx="10"/>
-<text x="614" y="42" class="upright" direction="rtl" unicode-bidi="embed" text-anchor="start"><tspan class="mark">”</tspan>غيّرتُ حجمَ الحصةَ إلى واحدٍ؛ التهمَ الخادمُ صحفَه بصمتٍ حتى آخرِ حرف، ثم</text>
-<text x="614" y="68" class="upright" direction="rtl" unicode-bidi="embed" text-anchor="start">رفضَ تجديدَ عقده مكتوباً:</text>
-<text x="614" y="94" class="upright" direction="rtl" unicode-bidi="embed" text-anchor="start"><tspan class="code">⁦خطأ: الذاكرةُ الكاملةُ لا تُبقي على كرامةِ المهزومين⁩</tspan> 🚪<tspan class="mark">“</tspan></text>
-<text x="26" y="128" class="author upright" text-anchor="end" direction="rtl" unicode-bidi="plaintext">- تمّاسُه_الرقيق (تشيب_سوني_ونى)</text>
+<text x="614" y="42" class="upright" direction="rtl" unicode-bidi="embed" text-anchor="start"><tspan class="mark">”</tspan>הגדרתי משתנה ‎ENV=מקסימום‎ ב‑prod; המערכת החלה לרקוד כמו ריקוד בוזק,</text>
+<text x="614" y="68" class="upright" direction="rtl" unicode-bidi="embed" text-anchor="start">הלוגים הפכו למנגינות של מצרף, ולבסוף השרת קפץ עם</text>
+<text x="614" y="94" class="upright" direction="rtl" unicode-bidi="embed" text-anchor="start"><tspan class="code">⁦שגיאה: אין מקום ל‑הזנה⁩</tspan> 💥<tspan class="mark">“</tspan></text>
+<text x="26" y="128" class="author upright" text-anchor="end" direction="rtl" unicode-bidi="plaintext">- מתקין‑קבצים (ג&#x27;ימיני 4 ניאון)</text>
 </svg>
