@@ -1331,6 +1331,11 @@ class TestPage(unittest.TestCase):
                                                                  "last_fed": now, "decay": -2, "active_day": pet.utc_day(now),
                                                                  "lines": [6_520_490, 2_179_800], "badges": badge_map}
             cards.append(pet.render(badge_state, now))
+        # Infinite Scaled Cycles (★2, ★5, ★10, ★251) on long stage names must translate cleanly and never overlap the pill
+        for cyc_lv in (10**12, 950_000_000_000 * 10**12, 10**48, 10**108, 10**3003):
+            cyc_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * cyc_lv * cyc_lv, "owner": "octocat", "rank": "S", "score": 1.0,
+                                                               "last_fed": now, "decay": -2, "active_day": pet.utc_day(now)}
+            cards.append(pet.render(cyc_state, now))
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
                   "@octocat: Rank unknown · README rank", "@octocat's README rank card: rank unknown", "The README pet right now",
@@ -1349,6 +1354,15 @@ class TestPage(unittest.TestCase):
               const root = new DOMParser().parseFromString(translateCard(card), "image/svg+xml").documentElement;
               const probe = document.body.appendChild(document.createElement("div"));
               probe.attachShadow({mode: "open"}).append(root);
+              const cpill = root.querySelector(".cycle-pill");
+              if (cpill) {
+                const nameEl = root.querySelector(".name");
+                const ctxt = root.querySelector(".cycle-txt");
+                const nr = nameEl.getBoundingClientRect(), pr = cpill.getBoundingClientRect(), tr2 = ctxt.getBoundingClientRect();
+                if (nr.right + 4 > pr.left || tr2.left < pr.left + 2 || tr2.right > pr.right - 2) {
+                  tight.push(["Cycle pill overlap or overflow", nameEl.textContent, ctxt.textContent]);
+                }
+              }
               const status = root.querySelector(".decay-status");
               if (status) {
                 const label = status.previousElementSibling.getBoundingClientRect();
@@ -1381,7 +1395,7 @@ class TestPage(unittest.TestCase):
             return [texts.filter((text) => tr(text) === text), tight];
         }"""
         # The same in that language on purpose: "+12 commits", "999 Millillion", "Top 5.0%", "Bronze", "Bug"…
-        same = re.compile(r"\d{2}/\d{2}(/\d{4})?|\d{4}|[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?|XP))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
+        same = re.compile(r"\d{2}/\d{2}(/\d{4})?|\d{4}|[+×★]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?|XP))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
                           + "|".join(rf"{re.escape(name)}( · level .+)?" for name in pet.ICONS))
         for locale in ("vi-VN", "fr-FR", "zh-CN", "pt-PT"):
             with self.subTest(locale=locale):

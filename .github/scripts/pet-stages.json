@@ -1350,7 +1350,7 @@
       "icon": "flag:in"
     },
     {
-      "level": "1e8",
+      "level": "100000000",
       "emoji": "🛰️",
       "name": "Satellite Constellation",
       "colour": "#94a3b8",
@@ -1362,7 +1362,7 @@
       ]
     },
     {
-      "level": 120000000,
+      "level": "106000000",
       "emoji": "🇹🇭",
       "name": "ประเทศไทย",
       "colour": "#dc2626",
@@ -1376,7 +1376,7 @@
       "icon": "flag:th"
     },
     {
-      "level": 150000000,
+      "level": "112000000",
       "emoji": "🇮🇩",
       "name": "Indonesia",
       "colour": "#dc2626",
@@ -1390,7 +1390,7 @@
       "icon": "flag:id"
     },
     {
-      "level": 180000000,
+      "level": "119000000",
       "emoji": "🇵🇭",
       "name": "Pilipinas",
       "colour": "#2563eb",
@@ -1404,7 +1404,7 @@
       "icon": "flag:ph"
     },
     {
-      "level": 220000000,
+      "level": "126000000",
       "emoji": "🇲🇾",
       "name": "Malaysia",
       "colour": "#1d4ed8",
@@ -1418,7 +1418,7 @@
       "icon": "flag:my"
     },
     {
-      "level": 260000000,
+      "level": "133000000",
       "emoji": "🇸🇬",
       "name": "Singapore",
       "colour": "#dc2626",
@@ -1432,7 +1432,7 @@
       "icon": "flag:sg"
     },
     {
-      "level": 310000000,
+      "level": "141000000",
       "emoji": "🇹🇼",
       "name": "臺灣",
       "colour": "#2563eb",
@@ -1446,7 +1446,7 @@
       "icon": "flag:tw"
     },
     {
-      "level": 360000000,
+      "level": "149000000",
       "emoji": "🇰🇭",
       "name": "កម្ពុជា",
       "colour": "#1d4ed8",
@@ -1460,7 +1460,7 @@
       "icon": "flag:kh"
     },
     {
-      "level": 420000000,
+      "level": "158000000",
       "emoji": "🇱🇦",
       "name": "ລາວ",
       "colour": "#dc2626",
@@ -1474,7 +1474,7 @@
       "icon": "flag:la"
     },
     {
-      "level": 480000000,
+      "level": "167000000",
       "emoji": "🇲🇲",
       "name": "မြန်မာ",
       "colour": "#eab308",
@@ -1488,7 +1488,7 @@
       "icon": "flag:mm"
     },
     {
-      "level": 550000000,
+      "level": "177000000",
       "emoji": "🇵🇰",
       "name": "پاکستان",
       "colour": "#15803d",
@@ -1502,7 +1502,7 @@
       "icon": "flag:pk"
     },
     {
-      "level": 620000000,
+      "level": "188000000",
       "emoji": "🇧🇩",
       "name": "বাংলাদেশ",
       "colour": "#15803d",
@@ -1516,7 +1516,7 @@
       "icon": "flag:bd"
     },
     {
-      "level": 700000000,
+      "level": "199000000",
       "emoji": "🇱🇰",
       "name": "ශ්‍රී ලංකා",
       "colour": "#b45309",
@@ -1530,7 +1530,7 @@
       "icon": "flag:lk"
     },
     {
-      "level": 780000000,
+      "level": "211000000",
       "emoji": "🇳🇵",
       "name": "नेपाल",
       "colour": "#dc2626",
@@ -1544,7 +1544,7 @@
       "icon": "flag:np"
     },
     {
-      "level": 860000000,
+      "level": "223000000",
       "emoji": "🇲🇳",
       "name": "Монгол",
       "colour": "#2563eb",
@@ -1558,7 +1558,7 @@
       "icon": "flag:mn"
     },
     {
-      "level": 950000000,
+      "level": "236000000",
       "emoji": "🇦🇺",
       "name": "Australia",
       "colour": "#0284c7",
@@ -1572,7 +1572,7 @@
       "icon": "flag:au"
     },
     {
-      "level": "1e9",
+      "level": "250000000",
       "emoji": "🪐",
       "name": "Planet-Scale Service",
       "colour": "#f59e0b",
@@ -1584,7 +1584,7 @@
       ]
     },
     {
-      "level": "1.2e9",
+      "level": "266000000",
       "emoji": "🇵🇹",
       "name": "Portugal",
       "colour": "#15803d",
@@ -1598,7 +1598,7 @@
       "icon": "flag:pt"
     },
     {
-      "level": "1.5e9",
+      "level": "284000000",
       "emoji": "🇳🇱",
       "name": "Nederland",
       "colour": "#ea580c",
@@ -1612,7 +1612,7 @@
       "icon": "flag:nl"
     },
     {
-      "level": "1.8e9",
+      "level": "302000000",
       "emoji": "🇵🇱",
       "name": "Polska",
       "colour": "#dc2626",
@@ -1626,7 +1626,7 @@
       "icon": "flag:pl"
     },
     {
-      "level": "2.1e9",
+      "level": "322000000",
       "emoji": "🇺🇦",
       "name": "Україна",
       "colour": "#2563eb",
@@ -1640,7 +1640,7 @@
       "icon": "flag:ua"
     },
     {
-      "level": "2.5e9",
+      "level": "343000000",
       "emoji": "🇹🇷",
       "name": "Türkiye",
       "colour": "#dc2626",
@@ -1654,7 +1654,7 @@
       "icon": "flag:tr"
     },
     {
-      "level": "2.9e9",
+      "level": "365000000",
       "emoji": "🇲🇽",
       "name": "México",
       "colour": "#16a34a",
@@ -1668,7 +1668,7 @@
       "icon": "flag:mx"
     },
     {
-      "level": "3.3e9",
+      "level": "389000000",
       "emoji": "🇨🇦",
       "name": "Canada",
       "colour": "#dc2626",
@@ -1682,7 +1682,7 @@
       "icon": "flag:ca"
     },
     {
-      "level": "3.7e9",
+      "level": "414000000",
       "emoji": "🇬🇷",
       "name": "Ελλάδα",
       "colour": "#0284c7",
@@ -1696,7 +1696,7 @@
       "icon": "flag:gr"
     },
     {
-      "level": "4.1e9",
+      "level": "441000000",
       "emoji": "🇸🇪",
       "name": "Sverige",
       "colour": "#0284c7",
@@ -1710,7 +1710,7 @@
       "icon": "flag:se"
     },
     {
-      "level": "4.6e9",
+      "level": "469000000",
       "emoji": "🇳🇴",
       "name": "Norge",
       "colour": "#dc2626",
@@ -1724,7 +1724,7 @@
       "icon": "flag:no"
     },
     {
-      "level": "5e9",
+      "level": "500000000",
       "emoji": "🐐",
       "name": "The GOAT",
       "colour": "#a8a29e",
@@ -1736,7 +1736,7 @@
       ]
     },
     {
-      "level": "5.5e9",
+      "level": "535000000",
       "emoji": "🇫🇮",
       "name": "Suomi",
       "colour": "#1d4ed8",
@@ -1750,7 +1750,7 @@
       "icon": "flag:fi"
     },
     {
-      "level": "6.2e9",
+      "level": "572000000",
       "emoji": "🇩🇰",
       "name": "Danmark",
       "colour": "#dc2626",
@@ -1764,7 +1764,7 @@
       "icon": "flag:dk"
     },
     {
-      "level": "7e9",
+      "level": "612000000",
       "emoji": "🇪🇬",
       "name": "مصر",
       "colour": "#dc2626",
@@ -1778,7 +1778,7 @@
       "icon": "flag:eg"
     },
     {
-      "level": "7.8e9",
+      "level": "654000000",
       "emoji": "🇮🇷",
       "name": "ایران",
       "colour": "#16a34a",
@@ -1792,7 +1792,7 @@
       "icon": "flag:ir"
     },
     {
-      "level": "8.6e9",
+      "level": "699000000",
       "emoji": "🇮🇱",
       "name": "ישראל",
       "colour": "#2563eb",
@@ -1806,7 +1806,7 @@
       "icon": "flag:il"
     },
     {
-      "level": "9.5e9",
+      "level": "748000000",
       "emoji": "🇦🇪",
       "name": "الإمارات",
       "colour": "#16a34a",
@@ -1820,7 +1820,7 @@
       "icon": "flag:ae"
     },
     {
-      "level": "1e10",
+      "level": "800000000",
       "emoji": "☀️",
       "name": "Dyson Sphere Datacenter",
       "colour": "#dc2626",
@@ -1832,7 +1832,7 @@
       ]
     },
     {
-      "level": "1e11",
+      "level": "1000000000",
       "emoji": "🐧",
       "name": "QEMU",
       "icon": "qemu-tile.svg",
@@ -1845,7 +1845,7 @@
       ]
     },
     {
-      "level": "1.5e11",
+      "level": "1050000000",
       "emoji": "🇨🇭",
       "name": "Schweiz",
       "colour": "#dc2626",
@@ -1859,7 +1859,7 @@
       "icon": "flag:ch"
     },
     {
-      "level": "2e11",
+      "level": "1110000000",
       "emoji": "🇦🇹",
       "name": "Österreich",
       "colour": "#dc2626",
@@ -1873,7 +1873,7 @@
       "icon": "flag:at"
     },
     {
-      "level": "2.6e11",
+      "level": "1170000000",
       "emoji": "🇧🇪",
       "name": "België",
       "colour": "#ca8a04",
@@ -1887,7 +1887,7 @@
       "icon": "flag:be"
     },
     {
-      "level": "3.2e11",
+      "level": "1240000000",
       "emoji": "🇨🇿",
       "name": "Česko",
       "colour": "#2563eb",
@@ -1901,7 +1901,7 @@
       "icon": "flag:cz"
     },
     {
-      "level": "3.9e11",
+      "level": "1310000000",
       "emoji": "🇭🇺",
       "name": "Magyarország",
       "colour": "#16a34a",
@@ -1915,7 +1915,7 @@
       "icon": "flag:hu"
     },
     {
-      "level": "4.6e11",
+      "level": "1380000000",
       "emoji": "🇷🇴",
       "name": "România",
       "colour": "#2563eb",
@@ -1929,7 +1929,7 @@
       "icon": "flag:ro"
     },
     {
-      "level": "5.4e11",
+      "level": "1450000000",
       "emoji": "🇧🇬",
       "name": "България",
       "colour": "#16a34a",
@@ -1943,7 +1943,7 @@
       "icon": "flag:bg"
     },
     {
-      "level": "6.2e11",
+      "level": "1530000000",
       "emoji": "🇷🇸",
       "name": "Србија",
       "colour": "#dc2626",
@@ -1957,7 +1957,7 @@
       "icon": "flag:rs"
     },
     {
-      "level": "7e11",
+      "level": "1620000000",
       "emoji": "🇭🇷",
       "name": "Hrvatska",
       "colour": "#dc2626",
@@ -1971,7 +1971,7 @@
       "icon": "flag:hr"
     },
     {
-      "level": "7.8e11",
+      "level": "1700000000",
       "emoji": "🇮🇪",
       "name": "Éire",
       "colour": "#16a34a",
@@ -1985,7 +1985,7 @@
       "icon": "flag:ie"
     },
     {
-      "level": "8.6e11",
+      "level": "1800000000",
       "emoji": "🇮🇸",
       "name": "Ísland",
       "colour": "#2563eb",
@@ -1999,7 +1999,7 @@
       "icon": "flag:is"
     },
     {
-      "level": "9.5e11",
+      "level": "1900000000",
       "emoji": "🇳🇿",
       "name": "Aotearoa",
       "colour": "#0f766e",
@@ -2013,7 +2013,7 @@
       "icon": "flag:nz"
     },
     {
-      "level": "1e12",
+      "level": "2000000000",
       "emoji": "🌌",
       "name": "Galaxy-Brained Architecture",
       "colour": "#6366f1",
@@ -2025,7 +2025,7 @@
       ]
     },
     {
-      "level": "1.5e12",
+      "level": "2100000000",
       "emoji": "🇨🇴",
       "name": "Colombia",
       "colour": "#eab308",
@@ -2039,7 +2039,7 @@
       "icon": "flag:co"
     },
     {
-      "level": "2.5e12",
+      "level": "2200000000",
       "emoji": "🇨🇱",
       "name": "Chile",
       "colour": "#dc2626",
@@ -2053,7 +2053,7 @@
       "icon": "flag:cl"
     },
     {
-      "level": "4e12",
+      "level": "2310000000",
       "emoji": "🇵🇪",
       "name": "Perú",
       "colour": "#dc2626",
@@ -2067,7 +2067,7 @@
       "icon": "flag:pe"
     },
     {
-      "level": "6e12",
+      "level": "2430000000",
       "emoji": "🇻🇪",
       "name": "Venezuela",
       "colour": "#eab308",
@@ -2081,7 +2081,7 @@
       "icon": "flag:ve"
     },
     {
-      "level": "8.5e12",
+      "level": "2550000000",
       "emoji": "🇺🇾",
       "name": "Uruguay",
       "colour": "#0284c7",
@@ -2095,7 +2095,7 @@
       "icon": "flag:uy"
     },
     {
-      "level": "1.2e13",
+      "level": "2670000000",
       "emoji": "🇪🇨",
       "name": "Ecuador",
       "colour": "#eab308",
@@ -2109,7 +2109,7 @@
       "icon": "flag:ec"
     },
     {
-      "level": "2e13",
+      "level": "2800000000",
       "emoji": "🇨🇺",
       "name": "Cuba",
       "colour": "#2563eb",
@@ -2123,7 +2123,7 @@
       "icon": "flag:cu"
     },
     {
-      "level": "3.5e13",
+      "level": "2940000000",
       "emoji": "🇯🇲",
       "name": "Jamaica",
       "colour": "#16a34a",
@@ -2137,7 +2137,7 @@
       "icon": "flag:jm"
     },
     {
-      "level": "5.5e13",
+      "level": "3090000000",
       "emoji": "🇳🇬",
       "name": "Nigeria",
       "colour": "#15803d",
@@ -2151,7 +2151,7 @@
       "icon": "flag:ng"
     },
     {
-      "level": "8e13",
+      "level": "3240000000",
       "emoji": "🇰🇪",
       "name": "Kenya",
       "colour": "#dc2626",
@@ -2165,7 +2165,7 @@
       "icon": "flag:ke"
     },
     {
-      "level": "1.2e14",
+      "level": "3400000000",
       "emoji": "🇿🇦",
       "name": "South Africa",
       "colour": "#15803d",
@@ -2179,7 +2179,7 @@
       "icon": "flag:za"
     },
     {
-      "level": "1.8e14",
+      "level": "3570000000",
       "emoji": "🇲🇦",
       "name": "المغرب",
       "colour": "#dc2626",
@@ -2193,7 +2193,7 @@
       "icon": "flag:ma"
     },
     {
-      "level": "2.6e14",
+      "level": "3740000000",
       "emoji": "🇪🇹",
       "name": "ኢትዮጵያ",
       "colour": "#16a34a",
@@ -2207,7 +2207,7 @@
       "icon": "flag:et"
     },
     {
-      "level": "3.6e14",
+      "level": "3930000000",
       "emoji": "🇬🇭",
       "name": "Ghana",
       "colour": "#eab308",
@@ -2221,7 +2221,7 @@
       "icon": "flag:gh"
     },
     {
-      "level": "4.8e14",
+      "level": "4120000000",
       "emoji": "🇹🇿",
       "name": "Tanzania",
       "colour": "#0284c7",
@@ -2235,7 +2235,7 @@
       "icon": "flag:tz"
     },
     {
-      "level": "6.2e14",
+      "level": "4330000000",
       "emoji": "🇩🇿",
       "name": "الجزائر",
       "colour": "#16a34a",
@@ -2249,7 +2249,7 @@
       "icon": "flag:dz"
     },
     {
-      "level": "7.6e14",
+      "level": "4540000000",
       "emoji": "🇹🇳",
       "name": "تونس",
       "colour": "#dc2626",
@@ -2263,7 +2263,7 @@
       "icon": "flag:tn"
     },
     {
-      "level": "9e14",
+      "level": "4760000000",
       "emoji": "🇸🇳",
       "name": "Sénégal",
       "colour": "#16a34a",
@@ -2277,7 +2277,7 @@
       "icon": "flag:sn"
     },
     {
-      "level": "1e15",
+      "level": "5000000000",
       "emoji": "🌠",
       "name": "Multiverse Monorepo",
       "colour": "#2dd4bf",
@@ -2289,7 +2289,7 @@
       ]
     },
     {
-      "level": "1.8e15",
+      "level": "5270000000",
       "emoji": "🇶🇦",
       "name": "قطر",
       "colour": "#9d174d",
@@ -2303,7 +2303,7 @@
       "icon": "flag:qa"
     },
     {
-      "level": "2.5e15",
+      "level": "5550000000",
       "emoji": "🇰🇼",
       "name": "الكويت",
       "colour": "#16a34a",
@@ -2317,7 +2317,7 @@
       "icon": "flag:kw"
     },
     {
-      "level": "3.4e15",
+      "level": "5850000000",
       "emoji": "🇴🇲",
       "name": "عُمان",
       "colour": "#dc2626",
@@ -2331,7 +2331,7 @@
       "icon": "flag:om"
     },
     {
-      "level": "4.4e15",
+      "level": "6160000000",
       "emoji": "🇧🇭",
       "name": "البحرين",
       "colour": "#dc2626",
@@ -2345,7 +2345,7 @@
       "icon": "flag:bh"
     },
     {
-      "level": "5.5e15",
+      "level": "6490000000",
       "emoji": "🇯🇴",
       "name": "الأردن",
       "colour": "#dc2626",
@@ -2359,7 +2359,7 @@
       "icon": "flag:jo"
     },
     {
-      "level": "6.6e15",
+      "level": "6840000000",
       "emoji": "🇱🇧",
       "name": "لبنان",
       "colour": "#dc2626",
@@ -2373,7 +2373,7 @@
       "icon": "flag:lb"
     },
     {
-      "level": "7.8e15",
+      "level": "7210000000",
       "emoji": "🇵🇸",
       "name": "فلسطين",
       "colour": "#16a34a",
@@ -2387,7 +2387,7 @@
       "icon": "flag:ps"
     },
     {
-      "level": "9e15",
+      "level": "7590000000",
       "emoji": "🇮🇶",
       "name": "العراق",
       "colour": "#dc2626",
@@ -2401,7 +2401,7 @@
       "icon": "flag:iq"
     },
     {
-      "level": "1e16",
+      "level": "8000000000",
       "emoji": "💬",
       "name": "AI Chatbot",
       "icon": "games/ai-chatbot.svg",
@@ -2414,7 +2414,7 @@
       ]
     },
     {
-      "level": "2e17",
+      "level": "8370000000",
       "emoji": "🇰🇿",
       "name": "Қазақстан",
       "colour": "#0284c7",
@@ -2428,7 +2428,7 @@
       "icon": "flag:kz"
     },
     {
-      "level": "2.8e17",
+      "level": "8750000000",
       "emoji": "🇺🇿",
       "name": "Oʻzbekiston",
       "colour": "#0ea5e9",
@@ -2442,7 +2442,7 @@
       "icon": "flag:uz"
     },
     {
-      "level": "3.6e17",
+      "level": "9160000000",
       "emoji": "🇬🇪",
       "name": "საქართველო",
       "colour": "#dc2626",
@@ -2456,7 +2456,7 @@
       "icon": "flag:ge"
     },
     {
-      "level": "4.5e17",
+      "level": "9580000000",
       "emoji": "🇦🇲",
       "name": "Հայաստան",
       "colour": "#ea580c",
@@ -2470,7 +2470,7 @@
       "icon": "flag:am"
     },
     {
-      "level": "5.5e17",
+      "level": "10000000000",
       "emoji": "🇦🇿",
       "name": "Azərbaycan",
       "colour": "#0284c7",
@@ -2484,7 +2484,7 @@
       "icon": "flag:az"
     },
     {
-      "level": "6.6e17",
+      "level": "10500000000",
       "emoji": "🇰🇬",
       "name": "Кыргызстан",
       "colour": "#dc2626",
@@ -2498,7 +2498,7 @@
       "icon": "flag:kg"
     },
     {
-      "level": "7.8e17",
+      "level": "11000000000",
       "emoji": "🇹🇯",
       "name": "Тоҷикистон",
       "colour": "#16a34a",
@@ -2512,7 +2512,7 @@
       "icon": "flag:tj"
     },
     {
-      "level": "9e17",
+      "level": "11500000000",
       "emoji": "🇹🇲",
       "name": "Türkmenistan",
       "colour": "#16a34a",
@@ -2526,7 +2526,7 @@
       "icon": "flag:tm"
     },
     {
-      "level": "1e18",
+      "level": "12000000000",
       "emoji": "🕹️",
       "name": "Running the Simulation",
       "colour": "#10b981",
@@ -2538,7 +2538,7 @@
       ]
     },
     {
-      "level": "1e19",
+      "level": "15000000000",
       "emoji": "🏅",
       "name": "GitHub",
       "icon": "social/github.svg",
@@ -2551,7 +2551,7 @@
       ]
     },
     {
-      "level": "2e19",
+      "level": "15700000000",
       "emoji": "🇸🇰",
       "name": "Slovensko",
       "colour": "#2563eb",
@@ -2565,7 +2565,7 @@
       "icon": "flag:sk"
     },
     {
-      "level": "4e19",
+      "level": "16300000000",
       "emoji": "🇸🇮",
       "name": "Slovenija",
       "colour": "#2563eb",
@@ -2579,7 +2579,7 @@
       "icon": "flag:si"
     },
     {
-      "level": "7e19",
+      "level": "17000000000",
       "emoji": "🇱🇹",
       "name": "Lietuva",
       "colour": "#ca8a04",
@@ -2593,7 +2593,7 @@
       "icon": "flag:lt"
     },
     {
-      "level": "1.2e20",
+      "level": "17800000000",
       "emoji": "🇱🇻",
       "name": "Latvija",
       "colour": "#991b1b",
@@ -2607,7 +2607,7 @@
       "icon": "flag:lv"
     },
     {
-      "level": "2.2e20",
+      "level": "18600000000",
       "emoji": "🇪🇪",
       "name": "Eesti",
       "colour": "#2563eb",
@@ -2621,7 +2621,7 @@
       "icon": "flag:ee"
     },
     {
-      "level": "3.8e20",
+      "level": "19400000000",
       "emoji": "🇧🇾",
       "name": "Беларусь",
       "colour": "#16a34a",
@@ -2635,7 +2635,7 @@
       "icon": "flag:by"
     },
     {
-      "level": "6e20",
+      "level": "20200000000",
       "emoji": "🇲🇩",
       "name": "Moldova",
       "colour": "#2563eb",
@@ -2649,7 +2649,7 @@
       "icon": "flag:md"
     },
     {
-      "level": "8.5e20",
+      "level": "21100000000",
       "emoji": "🇦🇱",
       "name": "Shqipëria",
       "colour": "#dc2626",
@@ -2663,7 +2663,7 @@
       "icon": "flag:al"
     },
     {
-      "level": "1e21",
+      "level": "22000000000",
       "emoji": "👁️",
       "name": "Omniscient Linter",
       "colour": "#a855f7",
@@ -2675,7 +2675,7 @@
       ]
     },
     {
-      "level": "1e27",
+      "level": "25000000000",
       "emoji": "📜",
       "name": "LaTeX",
       "icon": "latex-tile.svg",
@@ -2688,7 +2688,7 @@
       ]
     },
     {
-      "level": "1e28",
+      "level": "26400000000",
       "emoji": "🇧🇦",
       "name": "Bosna i Hercegovina",
       "colour": "#2563eb",
@@ -2702,7 +2702,7 @@
       "icon": "flag:ba"
     },
     {
-      "level": "3e28",
+      "level": "27800000000",
       "emoji": "🇲🇰",
       "name": "Северна Македонија",
       "colour": "#dc2626",
@@ -2716,7 +2716,7 @@
       "icon": "flag:mk"
     },
     {
-      "level": "1e29",
+      "level": "29300000000",
       "emoji": "🇲🇪",
       "name": "Crna Gora",
       "colour": "#dc2626",
@@ -2730,7 +2730,7 @@
       "icon": "flag:me"
     },
     {
-      "level": "3e29",
+      "level": "30900000000",
       "emoji": "🇽🇰",
       "name": "Kosova",
       "colour": "#2563eb",
@@ -2744,7 +2744,7 @@
       "icon": "flag:xk"
     },
     {
-      "level": "1e30",
+      "level": "32600000000",
       "emoji": "🇨🇾",
       "name": "Κύπρος",
       "colour": "#ea580c",
@@ -2758,7 +2758,7 @@
       "icon": "flag:cy"
     },
     {
-      "level": "3e30",
+      "level": "34400000000",
       "emoji": "🇲🇹",
       "name": "Malta",
       "colour": "#dc2626",
@@ -2772,7 +2772,7 @@
       "icon": "flag:mt"
     },
     {
-      "level": "1e31",
+      "level": "36300000000",
       "emoji": "🇱🇺",
       "name": "Lëtzebuerg",
       "colour": "#0ea5e9",
@@ -2786,7 +2786,7 @@
       "icon": "flag:lu"
     },
     {
-      "level": "3e31",
+      "level": "38300000000",
       "emoji": "🇲🇨",
       "name": "Monaco",
       "colour": "#dc2626",
@@ -2800,7 +2800,7 @@
       "icon": "flag:mc"
     },
     {
-      "level": "1e32",
+      "level": "40400000000",
       "emoji": "🇱🇮",
       "name": "Liechtenstein",
       "colour": "#1d4ed8",
@@ -2814,7 +2814,7 @@
       "icon": "flag:li"
     },
     {
-      "level": "2e32",
+      "level": "42600000000",
       "emoji": "🇸🇲",
       "name": "San Marino",
       "colour": "#0ea5e9",
@@ -2828,7 +2828,7 @@
       "icon": "flag:sm"
     },
     {
-      "level": "4e32",
+      "level": "44900000000",
       "emoji": "🇦🇩",
       "name": "Andorra",
       "colour": "#2563eb",
@@ -2842,7 +2842,7 @@
       "icon": "flag:ad"
     },
     {
-      "level": "7e32",
+      "level": "47400000000",
       "emoji": "🇻🇦",
       "name": "Città del Vaticano",
       "colour": "#eab308",
@@ -2856,7 +2856,7 @@
       "icon": "flag:va"
     },
     {
-      "level": "1e33",
+      "level": "50000000000",
       "emoji": "⚫",
       "name": "Black Hole of Tech Debt",
       "colour": "#7c3aed",
@@ -2868,7 +2868,7 @@
       ]
     },
     {
-      "level": "1e34",
+      "level": "51800000000",
       "emoji": "🇦🇫",
       "name": "افغانستان",
       "colour": "#16a34a",
@@ -2882,7 +2882,7 @@
       "icon": "flag:af"
     },
     {
-      "level": "1e35",
+      "level": "53600000000",
       "emoji": "🇸🇾",
       "name": "سوريا",
       "colour": "#16a34a",
@@ -2896,7 +2896,7 @@
       "icon": "flag:sy"
     },
     {
-      "level": "1e36",
+      "level": "55500000000",
       "emoji": "🇾🇪",
       "name": "اليمن",
       "colour": "#dc2626",
@@ -2910,7 +2910,7 @@
       "icon": "flag:ye"
     },
     {
-      "level": "1e37",
+      "level": "57500000000",
       "emoji": "🇧🇳",
       "name": "Brunei",
       "colour": "#eab308",
@@ -2924,7 +2924,7 @@
       "icon": "flag:bn"
     },
     {
-      "level": "1e38",
+      "level": "59600000000",
       "emoji": "🇹🇱",
       "name": "Timor-Leste",
       "colour": "#dc2626",
@@ -2938,7 +2938,7 @@
       "icon": "flag:tl"
     },
     {
-      "level": "1e39",
+      "level": "61700000000",
       "emoji": "🇧🇹",
       "name": "འབྲུག་ཡུལ",
       "colour": "#ea580c",
@@ -2952,7 +2952,7 @@
       "icon": "flag:bt"
     },
     {
-      "level": "1e40",
+      "level": "63900000000",
       "emoji": "🇲🇻",
       "name": "ދިވެހިރާއްޖެ",
       "colour": "#dc2626",
@@ -2966,7 +2966,7 @@
       "icon": "flag:mv"
     },
     {
-      "level": "1e41",
+      "level": "66200000000",
       "emoji": "🇰🇵",
       "name": "조선",
       "colour": "#dc2626",
@@ -2980,7 +2980,7 @@
       "icon": "flag:kp"
     },
     {
-      "level": "1e42",
+      "level": "68500000000",
       "emoji": "🇬🇹",
       "name": "Guatemala",
       "colour": "#0ea5e9",
@@ -2994,7 +2994,7 @@
       "icon": "flag:gt"
     },
     {
-      "level": "1e43",
+      "level": "71000000000",
       "emoji": "🇭🇳",
       "name": "Honduras",
       "colour": "#0284c7",
@@ -3008,7 +3008,7 @@
       "icon": "flag:hn"
     },
     {
-      "level": "1e44",
+      "level": "73500000000",
       "emoji": "🇸🇻",
       "name": "El Salvador",
       "colour": "#2563eb",
@@ -3022,7 +3022,7 @@
       "icon": "flag:sv"
     },
     {
-      "level": "1e45",
+      "level": "76100000000",
       "emoji": "🇳🇮",
       "name": "Nicaragua",
       "colour": "#0284c7",
@@ -3036,7 +3036,7 @@
       "icon": "flag:ni"
     },
     {
-      "level": "1e46",
+      "level": "78800000000",
       "emoji": "🇨🇷",
       "name": "Costa Rica",
       "colour": "#2563eb",
@@ -3050,7 +3050,7 @@
       "icon": "flag:cr"
     },
     {
-      "level": "1e47",
+      "level": "81600000000",
       "emoji": "🇵🇦",
       "name": "Panamá",
       "colour": "#dc2626",
@@ -3064,7 +3064,7 @@
       "icon": "flag:pa"
     },
     {
-      "level": "1e48",
+      "level": "84500000000",
       "emoji": "🇧🇿",
       "name": "Belize",
       "colour": "#1d4ed8",
@@ -3078,7 +3078,7 @@
       "icon": "flag:bz"
     },
     {
-      "level": "1e49",
+      "level": "87600000000",
       "emoji": "🇩🇴",
       "name": "República Dominicana",
       "colour": "#2563eb",
@@ -3092,7 +3092,7 @@
       "icon": "flag:do"
     },
     {
-      "level": "1e50",
+      "level": "90700000000",
       "emoji": "🇭🇹",
       "name": "Ayiti",
       "colour": "#1d4ed8",
@@ -3106,7 +3106,7 @@
       "icon": "flag:ht"
     },
     {
-      "level": "1e51",
+      "level": "93900000000",
       "emoji": "🇧🇴",
       "name": "Bolivia",
       "colour": "#16a34a",
@@ -3120,7 +3120,7 @@
       "icon": "flag:bo"
     },
     {
-      "level": "1e52",
+      "level": "97300000000",
       "emoji": "🇵🇾",
       "name": "Paraguay",
       "colour": "#dc2626",
@@ -3134,7 +3134,7 @@
       "icon": "flag:py"
     },
     {
-      "level": "1e53",
+      "level": "101000000000",
       "emoji": "🇬🇾",
       "name": "Guyana",
       "colour": "#16a34a",
@@ -3148,7 +3148,7 @@
       "icon": "flag:gy"
     },
     {
-      "level": "1e55",
+      "level": "104000000000",
       "emoji": "🇸🇷",
       "name": "Suriname",
       "colour": "#16a34a",
@@ -3162,7 +3162,7 @@
       "icon": "flag:sr"
     },
     {
-      "level": "1e56",
+      "level": "108000000000",
       "emoji": "🇹🇹",
       "name": "Trinidad & Tobago",
       "colour": "#dc2626",
@@ -3176,7 +3176,7 @@
       "icon": "flag:tt"
     },
     {
-      "level": "1e58",
+      "level": "112000000000",
       "emoji": "🇧🇸",
       "name": "Bahamas",
       "colour": "#0ea5e9",
@@ -3190,7 +3190,7 @@
       "icon": "flag:bs"
     },
     {
-      "level": "1e59",
+      "level": "116000000000",
       "emoji": "🇧🇧",
       "name": "Barbados",
       "colour": "#2563eb",
@@ -3204,7 +3204,7 @@
       "icon": "flag:bb"
     },
     {
-      "level": "1e60",
+      "level": "120000000000",
       "emoji": "🌟",
       "name": "GitHub Rank S ★",
       "icon": "rank:S★",
@@ -3217,7 +3217,7 @@
       ]
     },
     {
-      "level": "1e62",
+      "level": "125000000000",
       "emoji": "🇨🇲",
       "name": "Cameroun",
       "colour": "#16a34a",
@@ -3231,7 +3231,7 @@
       "icon": "flag:cm"
     },
     {
-      "level": "1e64",
+      "level": "129000000000",
       "emoji": "🇨🇮",
       "name": "Côte d'Ivoire",
       "colour": "#ea580c",
@@ -3245,7 +3245,7 @@
       "icon": "flag:ci"
     },
     {
-      "level": "1e66",
+      "level": "134000000000",
       "emoji": "🇺🇬",
       "name": "Uganda",
       "colour": "#ca8a04",
@@ -3259,7 +3259,7 @@
       "icon": "flag:ug"
     },
     {
-      "level": "1e68",
+      "level": "139000000000",
       "emoji": "🇷🇼",
       "name": "Rwanda",
       "colour": "#0ea5e9",
@@ -3273,7 +3273,7 @@
       "icon": "flag:rw"
     },
     {
-      "level": "1e70",
+      "level": "144000000000",
       "emoji": "🇦🇴",
       "name": "Angola",
       "colour": "#dc2626",
@@ -3287,7 +3287,7 @@
       "icon": "flag:ao"
     },
     {
-      "level": "1e72",
+      "level": "150000000000",
       "emoji": "🇲🇿",
       "name": "Moçambique",
       "colour": "#16a34a",
@@ -3301,7 +3301,7 @@
       "icon": "flag:mz"
     },
     {
-      "level": "1e74",
+      "level": "155000000000",
       "emoji": "🇿🇼",
       "name": "Zimbabwe",
       "colour": "#16a34a",
@@ -3315,7 +3315,7 @@
       "icon": "flag:zw"
     },
     {
-      "level": "1e76",
+      "level": "161000000000",
       "emoji": "🇿🇲",
       "name": "Zambia",
       "colour": "#15803d",
@@ -3329,7 +3329,7 @@
       "icon": "flag:zm"
     },
     {
-      "level": "1e78",
+      "level": "167000000000",
       "emoji": "🇧🇼",
       "name": "Botswana",
       "colour": "#0ea5e9",
@@ -3343,7 +3343,7 @@
       "icon": "flag:bw"
     },
     {
-      "level": "1e80",
+      "level": "173000000000",
       "emoji": "🇳🇦",
       "name": "Namibia",
       "colour": "#2563eb",
@@ -3357,7 +3357,7 @@
       "icon": "flag:na"
     },
     {
-      "level": "1e82",
+      "level": "180000000000",
       "emoji": "🇲🇬",
       "name": "Madagasikara",
       "colour": "#dc2626",
@@ -3371,7 +3371,7 @@
       "icon": "flag:mg"
     },
     {
-      "level": "1e84",
+      "level": "187000000000",
       "emoji": "🇲🇺",
       "name": "Mauritius",
       "colour": "#dc2626",
@@ -3385,7 +3385,7 @@
       "icon": "flag:mu"
     },
     {
-      "level": "1e86",
+      "level": "194000000000",
       "emoji": "🇱🇾",
       "name": "ليبيا",
       "colour": "#16a34a",
@@ -3399,7 +3399,7 @@
       "icon": "flag:ly"
     },
     {
-      "level": "1e88",
+      "level": "201000000000",
       "emoji": "🇸🇩",
       "name": "السودان",
       "colour": "#dc2626",
@@ -3413,7 +3413,7 @@
       "icon": "flag:sd"
     },
     {
-      "level": "1e90",
+      "level": "209000000000",
       "emoji": "🇲🇱",
       "name": "Mali",
       "colour": "#16a34a",
@@ -3427,7 +3427,7 @@
       "icon": "flag:ml"
     },
     {
-      "level": "1e91",
+      "level": "216000000000",
       "emoji": "🇧🇫",
       "name": "Burkina Faso",
       "colour": "#dc2626",
@@ -3441,7 +3441,7 @@
       "icon": "flag:bf"
     },
     {
-      "level": "1e92",
+      "level": "224000000000",
       "emoji": "🇳🇪",
       "name": "Niger",
       "colour": "#ea580c",
@@ -3455,7 +3455,7 @@
       "icon": "flag:ne"
     },
     {
-      "level": "1e93",
+      "level": "233000000000",
       "emoji": "🇹🇩",
       "name": "Tchad",
       "colour": "#2563eb",
@@ -3469,7 +3469,7 @@
       "icon": "flag:td"
     },
     {
-      "level": "1e94",
+      "level": "242000000000",
       "emoji": "🇧🇯",
       "name": "Bénin",
       "colour": "#16a34a",
@@ -3483,7 +3483,7 @@
       "icon": "flag:bj"
     },
     {
-      "level": "1e96",
+      "level": "251000000000",
       "emoji": "🇹🇬",
       "name": "Togo",
       "colour": "#16a34a",
@@ -3497,7 +3497,7 @@
       "icon": "flag:tg"
     },
     {
-      "level": "1e97",
+      "level": "260000000000",
       "emoji": "🇨🇩",
       "name": "RD Congo",
       "colour": "#0284c7",
@@ -3511,7 +3511,7 @@
       "icon": "flag:cd"
     },
     {
-      "level": "1e98",
+      "level": "270000000000",
       "emoji": "🇨🇬",
       "name": "Congo",
       "colour": "#16a34a",
@@ -3525,7 +3525,7 @@
       "icon": "flag:cg"
     },
     {
-      "level": "1e100",
+      "level": "280000000000",
       "emoji": "🌀",
       "name": "Googol-Deep Recursion",
       "colour": "#14b8a6",
@@ -3537,7 +3537,7 @@
       ]
     },
     {
-      "level": "1e105",
+      "level": "289000000000",
       "emoji": "🇬🇦",
       "name": "Gabon",
       "colour": "#16a34a",
@@ -3551,7 +3551,7 @@
       "icon": "flag:ga"
     },
     {
-      "level": "1e115",
+      "level": "299000000000",
       "emoji": "🇬🇶",
       "name": "Guinea Ecuatorial",
       "colour": "#16a34a",
@@ -3565,7 +3565,7 @@
       "icon": "flag:gq"
     },
     {
-      "level": "1e125",
+      "level": "308000000000",
       "emoji": "🇨🇫",
       "name": "Centrafrique",
       "colour": "#2563eb",
@@ -3579,7 +3579,7 @@
       "icon": "flag:cf"
     },
     {
-      "level": "1e135",
+      "level": "318000000000",
       "emoji": "🇸🇸",
       "name": "South Sudan",
       "colour": "#2563eb",
@@ -3593,7 +3593,7 @@
       "icon": "flag:ss"
     },
     {
-      "level": "1e145",
+      "level": "329000000000",
       "emoji": "🇸🇴",
       "name": "Soomaaliya",
       "colour": "#0ea5e9",
@@ -3607,7 +3607,7 @@
       "icon": "flag:so"
     },
     {
-      "level": "1e155",
+      "level": "340000000000",
       "emoji": "🇩🇯",
       "name": "Djibouti",
       "colour": "#0ea5e9",
@@ -3621,7 +3621,7 @@
       "icon": "flag:dj"
     },
     {
-      "level": "1e165",
+      "level": "351000000000",
       "emoji": "🇪🇷",
       "name": "ኤርትራ",
       "colour": "#dc2626",
@@ -3635,7 +3635,7 @@
       "icon": "flag:er"
     },
     {
-      "level": "1e175",
+      "level": "362000000000",
       "emoji": "🇲🇷",
       "name": "موريتانيا",
       "colour": "#16a34a",
@@ -3649,7 +3649,7 @@
       "icon": "flag:mr"
     },
     {
-      "level": "1e185",
+      "level": "374000000000",
       "emoji": "🇬🇲",
       "name": "The Gambia",
       "colour": "#dc2626",
@@ -3663,7 +3663,7 @@
       "icon": "flag:gm"
     },
     {
-      "level": "1e195",
+      "level": "386000000000",
       "emoji": "🇬🇳",
       "name": "Guinée",
       "colour": "#dc2626",
@@ -3677,7 +3677,7 @@
       "icon": "flag:gn"
     },
     {
-      "level": "1e205",
+      "level": "399000000000",
       "emoji": "🇬🇼",
       "name": "Guiné-Bissau",
       "colour": "#ca8a04",
@@ -3691,7 +3691,7 @@
       "icon": "flag:gw"
     },
     {
-      "level": "1e215",
+      "level": "412000000000",
       "emoji": "🇸🇱",
       "name": "Sierra Leone",
       "colour": "#16a34a",
@@ -3705,7 +3705,7 @@
       "icon": "flag:sl"
     },
     {
-      "level": "1e225",
+      "level": "425000000000",
       "emoji": "🇱🇷",
       "name": "Liberia",
       "colour": "#dc2626",
@@ -3719,7 +3719,7 @@
       "icon": "flag:lr"
     },
     {
-      "level": "1e235",
+      "level": "439000000000",
       "emoji": "🇨🇻",
       "name": "Cabo Verde",
       "colour": "#2563eb",
@@ -3733,7 +3733,7 @@
       "icon": "flag:cv"
     },
     {
-      "level": "1e245",
+      "level": "454000000000",
       "emoji": "🇸🇹",
       "name": "São Tomé e Príncipe",
       "colour": "#16a34a",
@@ -3747,7 +3747,7 @@
       "icon": "flag:st"
     },
     {
-      "level": "1e255",
+      "level": "468000000000",
       "emoji": "🇰🇲",
       "name": "Comores",
       "colour": "#16a34a",
@@ -3761,7 +3761,7 @@
       "icon": "flag:km"
     },
     {
-      "level": "1e265",
+      "level": "484000000000",
       "emoji": "🇸🇨",
       "name": "Seychelles",
       "colour": "#0284c7",
@@ -3775,7 +3775,7 @@
       "icon": "flag:sc"
     },
     {
-      "level": "1e275",
+      "level": "499000000000",
       "emoji": "🇲🇼",
       "name": "Malawi",
       "colour": "#dc2626",
@@ -3789,7 +3789,7 @@
       "icon": "flag:mw"
     },
     {
-      "level": "1e285",
+      "level": "516000000000",
       "emoji": "🇱🇸",
       "name": "Lesotho",
       "colour": "#2563eb",
@@ -3803,7 +3803,7 @@
       "icon": "flag:ls"
     },
     {
-      "level": "1e295",
+      "level": "533000000000",
       "emoji": "🇸🇿",
       "name": "Eswatini",
       "colour": "#2563eb",
@@ -3817,7 +3817,7 @@
       "icon": "flag:sz"
     },
     {
-      "level": "1e303",
+      "level": "550000000000",
       "emoji": "♾️",
       "name": "The Infinite Loop",
       "colour": "#eab308",
@@ -3829,7 +3829,7 @@
       ]
     },
     {
-      "level": "1e320",
+      "level": "565000000000",
       "emoji": "🇧🇮",
       "name": "Burundi",
       "colour": "#16a34a",
@@ -3843,7 +3843,7 @@
       "icon": "flag:bi"
     },
     {
-      "level": "1e360",
+      "level": "580000000000",
       "emoji": "🇦🇬",
       "name": "Antigua & Barbuda",
       "colour": "#dc2626",
@@ -3857,7 +3857,7 @@
       "icon": "flag:ag"
     },
     {
-      "level": "1e400",
+      "level": "596000000000",
       "emoji": "🇩🇲",
       "name": "Dominica",
       "colour": "#15803d",
@@ -3871,7 +3871,7 @@
       "icon": "flag:dm"
     },
     {
-      "level": "1e450",
+      "level": "612000000000",
       "emoji": "🇬🇩",
       "name": "Grenada",
       "colour": "#ca8a04",
@@ -3885,7 +3885,7 @@
       "icon": "flag:gd"
     },
     {
-      "level": "1e500",
+      "level": "629000000000",
       "emoji": "🇰🇳",
       "name": "St. Kitts & Nevis",
       "colour": "#16a34a",
@@ -3899,7 +3899,7 @@
       "icon": "flag:kn"
     },
     {
-      "level": "1e560",
+      "level": "646000000000",
       "emoji": "🇱🇨",
       "name": "Saint Lucia",
       "colour": "#0ea5e9",
@@ -3913,7 +3913,7 @@
       "icon": "flag:lc"
     },
     {
-      "level": "1e620",
+      "level": "664000000000",
       "emoji": "🇻🇨",
       "name": "St. Vincent",
       "colour": "#2563eb",
@@ -3927,7 +3927,7 @@
       "icon": "flag:vc"
     },
     {
-      "level": "1e680",
+      "level": "682000000000",
       "emoji": "🇫🇯",
       "name": "Fiji",
       "colour": "#0ea5e9",
@@ -3941,7 +3941,7 @@
       "icon": "flag:fj"
     },
     {
-      "level": "1e740",
+      "level": "700000000000",
       "emoji": "🇵🇬",
       "name": "Papua New Guinea",
       "colour": "#dc2626",
@@ -3955,7 +3955,7 @@
       "icon": "flag:pg"
     },
     {
-      "level": "1e800",
+      "level": "720000000000",
       "emoji": "🇼🇸",
       "name": "Samoa",
       "colour": "#dc2626",
@@ -3969,7 +3969,7 @@
       "icon": "flag:ws"
     },
     {
-      "level": "1e880",
+      "level": "739000000000",
       "emoji": "🇹🇴",
       "name": "Tonga",
       "colour": "#dc2626",
@@ -3983,7 +3983,7 @@
       "icon": "flag:to"
     },
     {
-      "level": "1e960",
+      "level": "759000000000",
       "emoji": "🇻🇺",
       "name": "Vanuatu",
       "colour": "#16a34a",
@@ -3997,7 +3997,7 @@
       "icon": "flag:vu"
     },
     {
-      "level": "1e1000",
+      "level": "780000000000",
       "emoji": "🌾",
       "name": "Touched Grass",
       "colour": "#65a30d",
@@ -4009,7 +4009,7 @@
       ]
     },
     {
-      "level": "1e1100",
+      "level": "799000000000",
       "emoji": "🇸🇧",
       "name": "Solomon Islands",
       "colour": "#2563eb",
@@ -4023,7 +4023,7 @@
       "icon": "flag:sb"
     },
     {
-      "level": "1e1400",
+      "level": "819000000000",
       "emoji": "🇫🇲",
       "name": "Micronesia",
       "colour": "#0ea5e9",
@@ -4037,7 +4037,7 @@
       "icon": "flag:fm"
     },
     {
-      "level": "1e1700",
+      "level": "840000000000",
       "emoji": "🇲🇭",
       "name": "Marshall Islands",
       "colour": "#1d4ed8",
@@ -4051,7 +4051,7 @@
       "icon": "flag:mh"
     },
     {
-      "level": "1e2000",
+      "level": "861000000000",
       "emoji": "🇵🇼",
       "name": "Palau",
       "colour": "#0ea5e9",
@@ -4065,7 +4065,7 @@
       "icon": "flag:pw"
     },
     {
-      "level": "1e2300",
+      "level": "882000000000",
       "emoji": "🇰🇮",
       "name": "Kiribati",
       "colour": "#dc2626",
@@ -4079,7 +4079,7 @@
       "icon": "flag:ki"
     },
     {
-      "level": "1e2600",
+      "level": "904000000000",
       "emoji": "🇳🇷",
       "name": "Nauru",
       "colour": "#1d4ed8",
@@ -4093,7 +4093,7 @@
       "icon": "flag:nr"
     },
     {
-      "level": "1e2900",
+      "level": "927000000000",
       "emoji": "🇹🇻",
       "name": "Tuvalu",
       "colour": "#0ea5e9",
@@ -4107,7 +4107,7 @@
       "icon": "flag:tv"
     },
     {
-      "level": "1e3003",
+      "level": "950000000000",
       "emoji": "🫠",
       "name": "Heat Death of the Universe",
       "colour": "#f43f5e",

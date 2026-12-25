@@ -900,5 +900,6 @@
   "No matching visits.": ["Không tìm thấy lượt ghé nào khớp.", "Aucune visite correspondante.", "没有匹配的访问记录。", "Nenhuma visita correspondente."],
   "Showing {n1}–{n2} of {n3} visits": ["Hiển thị {n1}–{n2} trong {n3} lượt ghé", "Affichage de {n1}–{n2} sur {n3} visites", "显示第 {n1}–{n2} 条，共 {n3} 次访问", "A mostrar {n1}–{n2} de {n3} visitas"],
   "No visits yet. Feed the pet on GitHub to claim #1!": ["Chưa có lượt ghé nào. Cho thú cưng ăn trên GitHub để giành #1!", "Aucune visite pour l'instant. Nourris l'animal sur GitHub pour prendre la 1re place !", "还没有访问记录。去 GitHub 喂宠物抢占第 1 名吧！", "Ainda não há visitas. Alimenta o animal no GitHub para ficar em #1!"],
-  "Top 3 spotlight": ["Tiêu điểm Top 3", "Mise en avant Top 3", "前 3 名焦点", "Destaque Top 3"]
+  "Top 3 spotlight": ["Tiêu điểm Top 3", "Mise en avant Top 3", "前 3 名焦点", "Destaque Top 3"],
+  "★{n}": ["★{n}", "★{n}", "★{n}", "★{n}"]
 }

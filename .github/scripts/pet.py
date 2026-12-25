@@ -6,6 +6,7 @@ Rendering and CI-only GraphQL scanning live in sibling modules (re-exported here
   - pet_lines.py — CI-only all-repo, all-branch code-lines scanner (not bundled into the browser preview)
 """
 
+import bisect
 import calendar
 import json
 import math
@@ -19,6 +20,7 @@ import unicodedata
 from datetime import date, datetime, timezone
 from decimal import Decimal, localcontext
 from difflib import get_close_matches
+from functools import lru_cache
 from pathlib import Path
 
 import infinite_number
@@ -156,7 +158,10 @@ STREAK_STEP = 5  # +5 base boost power (×1.61/day) on every consecutive Pet Str
 MAX_CONTRIB_BOOST_BONUS = 200  # safety cap on background contribution-momentum bonus power per active day
 BOOST_SCALE = 10**6  # fixed-point precision for compounding Pet Boost / Pet Streak
 MAX_BOOST_XP_EXP = 15_003  # exact XP scaling up to Femtillion; text formats any exponent in O(1)
-EVO_NUM, EVO_DEN = 105, 100  # Evolution Mastery: ×1.05 compounding bonus per unlocked evolution stage
+EVO_NUM, EVO_DEN = 21, 20  # Evolution Mastery: ×1.05 compounding bonus per unlocked evolution stage
+CYCLE_SPAN = 10**12  # 1 Trillion levels per Infinite Scaled Cycle (0..<1T = Cycle 1, 1T..<1Sp = Cycle 2, ...)
+CYCLE_STAGES = max(1, len(STAGES) - 1)  # active stages per cycle (Bug..Heat Death, excluding Unhatched Ticket)
+EVO_MAX_STAGES = CYCLE_STAGES  # cap Evolution Mastery at 1 full cycle (×1.05^304 ≈ ×2.77M) so Cycles never explode XP digits
 # Special Pet Streak color & FX tiers by consecutive active boost days (2d+):
 # (min consecutive streak days, CSS class, bar effects)
 STREAK_TIERS = (
@@ -304,20 +309,87 @@ def badges_bonus_text(badges):
 
 
 BONUS_ONE = 10**10
+_STAGE_CACHE = (None, 0, ())
+with localcontext() as _c2:
+    _c2.prec = 60
+    _LN10 = Decimal(10).ln()
+    _LOG10_2 = Decimal(2).ln() / _LN10
+
+
+@lru_cache(maxsize=512)
+def _evo_ratio(s):
+    return EVO_NUM ** s, EVO_DEN ** s
+
+
+def _stage_levels():
+    global _STAGE_CACHE
+    if _STAGE_CACHE[0] is not STAGES or _STAGE_CACHE[1] != len(STAGES):
+        _STAGE_CACHE = (STAGES, len(STAGES), tuple(s[0] for s in STAGES))
+    return _STAGE_CACHE[2]
+
+
+def stage_cycle(lv):
+    """Return (cycle, local_idx) for Infinite Scaled Cycles (×1 Trillion per cycle, zero XP reset).
+    Cycle 1 covers levels 0..999,999,999,999; Cycle c >= 2 scales every active stage (1..N-1, Bug..Heat Death)
+    by CYCLE_SPAN**(c - 1) so level 1T is Bug ★2, level 1Sp is Bug ★3, etc. Pure integer/Decimal math (no str/float limit)."""
+    levels = _stage_levels()
+    if lv <= 0 or len(levels) <= 1:
+        return 1, 0
+    if lv < CYCLE_SPAN:
+        return 1, max(0, bisect.bisect_right(levels, lv) - 1)
+    bits = lv.bit_length()
+    if bits > 40_000:
+        # Past ~12,000 digits, compute log10(lv) from the top 128 bits (38 decimal digits precision) in O(1).
+        shift = bits - 128
+        top = lv >> shift
+        with localcontext() as ctx:
+            ctx.prec = 60
+            log10_lv = Decimal(top).ln() / _LN10 + Decimal(shift) * _LOG10_2
+            k = int(log10_lv) // 12
+            rem = log10_lv - Decimal(12 * k)
+            scaled = max(1, min(CYCLE_SPAN - 1, int(Decimal(10) ** rem)))
+        return k + 1, max(1, bisect.bisect_right(levels, scaled) - 1)
+    # Exact k >= 1 such that CYCLE_SPAN**k <= lv < CYCLE_SPAN**(k + 1)
+    k = max(1, ((bits - 1) * 3010299956639812 // 10**16) // 12)
+    scale = CYCLE_SPAN ** k
+    while scale > lv:
+        k -= 1
+        scale //= CYCLE_SPAN
+    while scale * CYCLE_SPAN <= lv:
+        k += 1
+        scale *= CYCLE_SPAN
+    scaled = lv // scale  # guaranteed 1 <= scaled < CYCLE_SPAN
+    local_idx = max(1, bisect.bisect_right(levels, scaled) - 1)
+    return k + 1, local_idx
+
+
+def cycle_of(lv):
+    """1-based Infinite Cycle number (1 for <1T, 2 for 1T..<1Sp, 3 for 1Sp..<1Ud, ...)."""
+    return stage_cycle(lv)[0]
+
+
+def cycle_badge(lv):
+    """Compact cycle badge: '' on Cycle 1, else '★2', '★251', '★1,234', or '★1.5 Million'."""
+    c = cycle_of(lv)
+    if c <= 1:
+        return ""
+    return f"★{c:,}" if c < 1_000_000 else f"★{number(c)}"
 
 
 def stage_index(lv):
-    """0-based index of the highest evolution stage unlocked at level `lv` (0..len(STAGES)-1)."""
-    return max(0, sum(1 for s in STAGES if s[0] <= lv) - 1)
+    """Strictly monotonic 0-based count of unlocked evolutions across all cycles (0..304 in Cycle 1, 305..608 in Cycle 2, ...)."""
+    cycle, local_idx = stage_cycle(lv)
+    per_cycle = max(1, len(STAGES) - 1)
+    return (cycle - 1) * per_cycle + local_idx
 
 
 def level_bonus(lv):
-    """Level + Evolution Mastery XP bonus in 1/10^10ths: (1 + lv/1,000 + lv²/10^10) × 1.05^stage_index(lv).
-    Each unlocked evolution adds a permanent +5% compounding mastery multiplier, eliminating the mid-game stall
-    while staying exact integer arithmetic even at astronomic levels."""
-    s = stage_index(lv)
+    """Level + Evolution Mastery XP bonus in 1/10^10ths: (1 + lv/1,000 + lv²/10^10) × 1.05^min(stage_index(lv), EVO_MAX_STAGES).
+    Each unlocked evolution across Cycle 1 adds a permanent +5% compounding mastery multiplier (up to ×2.77M),
+    staying fast exact integer arithmetic even at astronomic levels."""
+    num, den = _evo_ratio(min(stage_index(lv), EVO_MAX_STAGES))
     base = BONUS_ONE + 10**7 * lv + lv * lv
-    return base * (EVO_NUM ** s) // (EVO_DEN ** s)
+    return base * num // den
 
 
 def bonus_text(lv):
@@ -326,9 +398,9 @@ def bonus_text(lv):
     bonus = level_bonus(lv)
     if bonus >= 10**12 * BONUS_ONE:
         return f"×{number(bonus // BONUS_ONE)}"
-    s = stage_index(lv)
+    num, den = _evo_ratio(min(stage_index(lv), EVO_MAX_STAGES))
     # Use the intra-stage step so places transitions monotonically (3->2->1->0) and never drops at a stage boundary.
-    step = (10**7 + 2 * lv + 1) * (EVO_NUM ** s) // (EVO_DEN ** s)
+    step = (10**7 + 2 * lv + 1) * num // den
     places = 0
     while places < 3 and step * 10**places < BONUS_ONE:
         places += 1
@@ -346,7 +418,7 @@ def level(xp):
 
 
 def stage(lv):
-    return [s for s in STAGES if s[0] <= lv][-1][1:]
+    return STAGES[stage_cycle(lv)[1]][1:]
 
 
 def hunger(state, now):
@@ -1453,6 +1525,8 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
         record_top(state, entry)
     lv = level(state["xp"])
     emoji, name = stage(lv)
+    badge = cycle_badge(lv)
+    shown_stage = f"{name} {badge}" if badge else name
     sounds = SOUNDS[action]
     # The reply is a receipt: what the visitor gave, one row per thing that multiplied it, and the XP it came to
     streak_after = current_streak(state, now)
@@ -1505,16 +1579,21 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
             rows.append(("🏅 Pure XP (leaderboard score, without pet multipliers)", f"+{number(pure_xp)} XP"))
     rows.append(("**Total**", f"**+{number(gained)} XP**"))
     table = "\n".join(["| 🧾 How your visit added up | |", "|:--|--:|", *(f"| {what} | {value} |" for what, value in rows)])
-    after = f"The pet is now level {level_number(lv)} {emoji} {name}. The card on the profile updates in a minute."
+    after = f"The pet is now level {level_number(lv)} {emoji} {shown_stage}. The card on the profile updates in a minute."
     if lv > before:
         gained_lvs = lv - before
         lv_word = "level" if gained_lvs == 1 else "levels"
         callout = [
             "> [!TIP]",
-            f"> **⬆️ LEVEL UP!** You leveled the pet by **+{level_number(gained_lvs)} {lv_word}** — current pet level is **{level_number(lv)}** ({emoji} **{name}**)!",
+            f"> **⬆️ LEVEL UP!** You leveled the pet by **+{level_number(gained_lvs)} {lv_word}** — current pet level is **{level_number(lv)}** ({emoji} **{shown_stage}**)!",
         ]
-        if stage(before) != (emoji, name):
-            callout.append(f"> ✨ **New evolution: {name}!** ({emoji})")
+        if stage_cycle(before) != stage_cycle(lv):
+            c_now = cycle_of(lv)
+            if c_now > cycle_of(before):
+                c_txt = f"{c_now:,}" if c_now < 1_000_000 else number(c_now)
+                callout.append(f"> 🌟 **Ascended to Cycle {c_txt} ({badge})! New evolution: {shown_stage}!** ({emoji})")
+            else:
+                callout.append(f"> ✨ **New evolution: {shown_stage}!** ({emoji})")
         after += "\n\n" + "\n".join(callout)
     count = state["plays" if action == "play" else "feeds"]
     crit_shout = f" {crit_label}" if crit_mult > 1 and crit_label else ""
@@ -1526,7 +1605,7 @@ import pet_card as _pet_card  # noqa: E402
 _pet_card.bind_exports(globals(), (
     "BAR_FX", "DECAY_WIDTH", "DECAY_Y", "GROWS_Y", "LINES_H", "LINES_RATIOS", "LINES_Y", "PET_X", "PET_Y",
     "BOARD_ROW", "BOARD_W", "DATE_W", "GAVE_W", "RAINBOW", "RANK_CSS", "STYLE", "TILE_GAP", "TILE_W", "TILES_X", "TILES_Y", "VISITORS_Y",
-    "decay_meter", "grade_class", "icon", "line", "lines_meter", "lines_ratio_class", "meter", "portrait",
+    "cycle_pill", "decay_meter", "grade_class", "icon", "line", "lines_meter", "lines_ratio_class", "meter", "portrait",
     "rank_ring", "render", "short", "visit_date",
 ))
 
