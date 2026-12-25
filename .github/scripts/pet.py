@@ -36,6 +36,7 @@ LEADERBOARD_LIMIT = 1000
 ARCHIVE_QUEUE_UNCONFIGURED_LIMIT = 200
 LINES_CACHE_PATH = Path("images/pet-lines-cache.json")
 BASELINES_PATH = Path("pet-baselines.json")  # runner-only private per-type baselines flushed to Neon after publish
+MERGED_STATE_PATH = Path("pet-merged-state.json")  # runner-only private merged-PR cursors/hashes flushed to Neon only
 SVG_PATH = Path("images/pet.svg")
 ISSUES_PATH = Path("pet-issues.json")
 ISSUE_LIMIT = 100  # pet.yml lists at most this many open issues
@@ -1598,6 +1599,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         state["active_day"] = utc_day(now)
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
     lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras, merged_other_stamps = None, False, [], None, {}, []
+    merged_state = None
     lines_reader = lines if lines is not None else (fetch_code_lines if stats is fetch_stats else None)
     actions_reader = actions if actions is not None else (fetch_action_runs if stats is fetch_stats else None)
     badges_reader = badges if badges is not None else (fetch_badges if stats is fetch_stats else None)
@@ -1625,6 +1627,10 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             raw_fn = getattr(lines_reader, "__wrapped__", lines_reader)
             if "merged_others_out" in raw_fn.__code__.co_varnames:
                 scan_kwargs["merged_others_out"] = merged_other_stamps
+            if "merged_state" in raw_fn.__code__.co_varnames:
+                loaded_ms = pet_archive.load_state("merged_others") if pet_archive is not None else None
+                merged_state = dict(loaded_ms) if isinstance(loaded_ms, dict) else {}
+                scan_kwargs["merged_state"] = merged_state
             scanned = lines_reader(owner, prev_cache, **scan_kwargs)
         else:
             scanned = lines_reader(owner, prev_cache)
@@ -1948,6 +1954,10 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         BASELINES_PATH.write_text(json.dumps(pending_baselines, separators=(",", ":")) + "\n", encoding="utf8")
     elif BASELINES_PATH.exists():
         BASELINES_PATH.unlink()
+    if isinstance(merged_state, dict) and merged_state.get("owner"):
+        MERGED_STATE_PATH.write_text(json.dumps(merged_state, separators=(",", ":")) + "\n", encoding="utf8")
+    elif MERGED_STATE_PATH.exists():
+        MERGED_STATE_PATH.unlink()
     SVG_PATH.write_text(pa.localize_svg_numbers(render(state, now)), encoding="utf8")
     REPLIES_PATH.write_text(json.dumps(replies, ensure_ascii=False) + "\n", encoding="utf8")
     crit_note = f" ({action_crit})" if action_crit else ""

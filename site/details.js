@@ -1,6 +1,7 @@
 // More stats for whoever wants them, private work included, without this page ever holding a token: they run GitHub's
 // own tool themselves and paste the one line it prints. That line is read here, and never sent or saved (the page's
 // content policy wouldn't let it).
+import { restoreBrand } from "./brand.js";
 import { finishTranslate, mountLanguageSwitcher, onLanguageChange, tr, translate } from "./i18n.js";
 import { ignite } from "./ignition.js";
 
@@ -68,6 +69,7 @@ function show(stats) {
 
 translate(document.documentElement);
 mountLanguageSwitcher();
+restoreBrand();
 finishTranslate();
 clear();
 onLanguageChange(() => {

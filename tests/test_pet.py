@@ -3629,19 +3629,23 @@ class TestIssue63Revamp(unittest.TestCase):
         day0 = 20_000 * self.DAY
         merged_iso = time.strftime(pet.STAMP, time.gmtime(day0 + self.DAY - 600))  # 23:50 UTC on day 0
         # Direct repo pullRequests(states: MERGED) scan catches merge-only PRs (no comment/review/involves)
-        pr_nodes = [
-            {"id": "PR_1", "mergedAt": merged_iso, "author": {"login": "teammate"}, "mergedBy": {"login": "wikiepeidia"}},
-            {"id": "PR_2", "mergedAt": merged_iso, "author": {"login": "dependabot"}, "mergedBy": {"login": "wikiepeidia"}},
-            {"id": "PR_3", "mergedAt": merged_iso, "author": {"login": "wikiepeidia"}, "mergedBy": {"login": "wikiepeidia"}},  # own PR
-            {"id": "PR_4", "mergedAt": merged_iso, "author": {"login": "teammate"}, "mergedBy": {"login": "someone_else"}},
-        ]
+        repo_name = ["org/team-repo"]
+        pr_pages = {
+            None: {
+                "pageInfo": {"hasNextPage": False, "endCursor": None},
+                "nodes": [
+                    {"id": "PR_1", "mergedAt": merged_iso, "updatedAt": merged_iso, "author": {"login": "teammate"}, "mergedBy": {"login": "wikiepeidia"}},
+                    {"id": "PR_2", "mergedAt": merged_iso, "updatedAt": merged_iso, "author": {"login": "dependabot"}, "mergedBy": {"login": "wikiepeidia"}},
+                    {"id": "PR_3", "mergedAt": merged_iso, "updatedAt": merged_iso, "author": {"login": "wikiepeidia"}, "mergedBy": {"login": "wikiepeidia"}},  # own PR
+                    {"id": "PR_4", "mergedAt": merged_iso, "updatedAt": merged_iso, "author": {"login": "teammate"}, "mergedBy": {"login": "someone_else"}},
+                ],
+            }
+        }
 
         def fake_gql(query, *variables):
             if query == pet.REPO_MERGED_PRS_QUERY:
-                return {"repository": {"pullRequests": {
-                    "pageInfo": {"hasNextPage": False, "endCursor": None},
-                    "nodes": pr_nodes,
-                }}}
+                cur = next((v.split("=", 1)[1] for v in variables if v.startswith("cursor=")), None)
+                return {"repository": {"pullRequests": pr_pages[cur]}}
             if "projectsV2" in query:
                 return {"viewer": {"projectsV2": {"totalCount": 0}}}
             if "organizations(" in query:
@@ -3654,7 +3658,7 @@ class TestIssue63Revamp(unittest.TestCase):
                     "issueComments": {"totalCount": 0}, "gists": {"totalCount": 0}, "gistComments": {"totalCount": 0},
                     "repositoriesContributedTo": {"totalCount": 1},
                     "repositories": {"pageInfo": {"hasNextPage": False}, "nodes": [{
-                        "nameWithOwner": "org/team-repo", "viewerPermission": "WRITE", "stargazerCount": 0,
+                        "id": "R_TEAM_1", "nameWithOwner": repo_name[0], "viewerPermission": "WRITE", "stargazerCount": 0,
                         "pushedAt": merged_iso, "mergedPrs": {"totalCount": 4},
                         "releases": {"totalCount": 0}, "deployments": {"totalCount": 0},
                         "tags": {"totalCount": 0}, "packages": {"totalCount": 0}, "milestones": {"totalCount": 0},
@@ -3664,47 +3668,106 @@ class TestIssue63Revamp(unittest.TestCase):
                 }}
             return {}
 
-        extras, merged_stamps = {}, []
+        extras, merged_stamps, merged_state = {}, [], {}
         with patch("builtins.print"):
             lines_pair, cache = pet.fetch_code_lines(
-                "wikiepeidia", None, graphql=fake_gql, extras_out=extras, merged_others_out=merged_stamps,
+                "wikiepeidia", None, graphql=fake_gql, extras_out=extras,
+                merged_others_out=merged_stamps, merged_state=merged_state,
             )
         self.assertEqual(lines_pair, [0, 0])
         self.assertEqual(extras["merged_others_prs"], 2)  # excludes own PR and someone_else!
-        self.assertEqual(len(cache["merged_oids"]), 2)
+        self.assertEqual(len(merged_state["oids"]), 2)
         self.assertEqual(len(merged_stamps), 2)
         self.assertEqual(cache["extras_count"], 8)  # 5 merged_prs + 1 contributed_repos + 2 merged_others_prs
-        # Privacy check: no raw PR ID or repo name in published cache
-        self.assertNotIn("PR_1", json.dumps(cache))
-        self.assertNotIn("team-repo", json.dumps(cache))
+        # Privacy check (Devin Review SEC): public cache MUST NOT expose `merged_oids`, `merged_done`, PR IDs, or repo names!
+        pub_json = json.dumps(cache)
+        self.assertNotIn("merged_oids", cache)
+        self.assertNotIn("merged_done", cache)
+        self.assertNotIn("PR_1", pub_json)
+        self.assertNotIn("team-repo", pub_json)
 
-        # Devin Review regression: a late-discovered merge (merged at 23:50 Day 1, missed during 23:55 Day 1 sweep
-        # which advanced `prev_checked` to 23:55 Day 1, then discovered on Day 2 at 03:00 via unseen PR ID hash)
-        # MUST still credit Day 1 so the streak never breaks!
+        # Devin Review regression #4 (Repo rename): renaming `org/team-repo` -> `org/renamed-repo` must NOT duplicate PRs!
+        repo_name[0] = "org/renamed-repo"
+        extras_ren, stamps_ren = {}, []
+        with patch("builtins.print"):
+            pet.fetch_code_lines("wikiepeidia", cache, graphql=fake_gql, extras_out=extras_ren,
+                                 merged_others_out=stamps_ren, merged_state=merged_state)
+        self.assertEqual(extras_ren["merged_others_prs"], 2)
+        self.assertEqual(stamps_ren, [])
+
+        # Devin Review regression #1 (Edited PRs above unseen merge): 25 older cached PRs updated AFTER a new unseen merge
+        # MUST NOT hide the unseen merge via any known-ID streak — monotonic `updatedAt < since` scans all of them!
         late_merge_day1 = day0 + 2 * self.DAY - 600  # Day 1 23:50 UTC
         late_iso = time.strftime(pet.STAMP, time.gmtime(late_merge_day1))
-        pr_nodes_sweep2 = list(pr_nodes) + [
-            {"id": "PR_LATE", "mergedAt": late_iso, "author": {"login": "teammate"}, "mergedBy": {"login": "wikiepeidia"}},
+        edited_iso = time.strftime(pet.STAMP, time.gmtime(late_merge_day1 + 120))
+        edited_cached = [
+            {"id": f"PR_OLD_{i}", "mergedAt": merged_iso, "updatedAt": edited_iso,
+             "author": {"login": "teammate"}, "mergedBy": {"login": "wikiepeidia"}}
+            for i in range(25)
         ]
-        # Sweep 1 at Day 1 23:55 saw only the 2 older PRs (seed cache); Sweep 2 at Day 2 03:00 discovers PR_LATE
-        pr_nodes[:] = pr_nodes_sweep2
+        # Seed those 25 older PR IDs into merged_state first so they are cached, then place them ABOVE PR_LATE!
+        for n in edited_cached:
+            merged_state["oids"].append(pet._cache_hash(f"mpr:{n['id']}"))
+        pr_pages[None] = {
+            "pageInfo": {"hasNextPage": False, "endCursor": None},
+            "nodes": edited_cached + [
+                {"id": "PR_LATE", "mergedAt": late_iso, "updatedAt": late_iso,
+                 "author": {"login": "teammate"}, "mergedBy": {"login": "wikiepeidia"}},
+            ] + pr_pages[None]["nodes"],
+        }
         extras2, stamps2 = {}, []
         with patch("builtins.print"):
             _, cache2 = pet.fetch_code_lines(
-                "wikiepeidia", cache, graphql=fake_gql, extras_out=extras2, merged_others_out=stamps2,
+                "wikiepeidia", cache, graphql=fake_gql, extras_out=extras2,
+                merged_others_out=stamps2, merged_state=merged_state,
             )
-        self.assertEqual(extras2["merged_others_prs"], 3)
+        self.assertEqual(extras2["merged_others_prs"], 28)  # 2 + 25 + PR_LATE
         self.assertEqual(len(stamps2), 1)
         self.assertEqual((stamps2[0][1], stamps2[0][2]), (late_iso, True))
 
-        def fake_fetch_lines(login, prev_cache, *, repo_out=None, extras_out=None, merged_others_out=None):
+        # Devin Review regression #2 (Resumable backfill across sweep budget): page 1 cut short by budget resumes at page 2!
+        paged_state = {}
+        t_p1 = time.strftime(pet.STAMP, time.gmtime(day0 + 3 * self.DAY))
+        t_p2 = time.strftime(pet.STAMP, time.gmtime(day0 - 10 * self.DAY))
+        pr_pages.clear()
+        pr_pages[None] = {
+            "pageInfo": {"hasNextPage": True, "endCursor": "CUR_P2"},
+            "nodes": [{"id": "PR_P1", "mergedAt": t_p1, "updatedAt": t_p1, "author": {"login": "teammate"}, "mergedBy": {"login": "wikiepeidia"}}],
+        }
+        pr_pages["CUR_P2"] = {
+            "pageInfo": {"hasNextPage": False, "endCursor": None},
+            "nodes": [{"id": "PR_P2", "mergedAt": t_p2, "updatedAt": t_p2, "author": {"login": "teammate"}, "mergedBy": {"login": "wikiepeidia"}}],
+        }
+        ticks = iter([0.0, 0.1, 0.2, 0.3, 999.0, 999.0, 999.0])  # exhaust budget right after page 1
+        ex_p1 = {}
+        with patch("builtins.print"):
+            pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql, clock=lambda: next(ticks, 999.0),
+                                 budget=10.0, extras_out=ex_p1, merged_state=paged_state)
+        self.assertEqual(ex_p1["merged_others_prs"], 1)
+        repo_slot = next(iter(paged_state["repos"].values()))
+        self.assertFalse(repo_slot["done"])
+        self.assertEqual(repo_slot["cursor"], "CUR_P2")
+        # Next sweep resumes at CUR_P2 and finishes the backfill cleanly!
+        ex_p2 = {}
+        with patch("builtins.print"):
+            pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql, clock=lambda: 0.0,
+                                 budget=10.0, extras_out=ex_p2, merged_state=paged_state)
+        self.assertEqual(ex_p2["merged_others_prs"], 2)
+        repo_slot2 = next(iter(paged_state["repos"].values()))
+        self.assertTrue(repo_slot2["done"])
+        self.assertIsNone(repo_slot2["cursor"])
+
+        # End-to-end pet.main(): late-discovered merge (23:50 Day 1, discovered Day 2 after prev_checked=23:55 Day 1)
+        # STILL credits Day 1 so the streak never breaks!
+        def fake_fetch_lines(login, prev_cache, *, repo_out=None, extras_out=None, merged_others_out=None, merged_state=None):
             if extras_out is not None:
                 extras_out["merged_others_prs"] = 3
             if merged_others_out is not None:
                 merged_others_out.append((stamps2[0][0], late_iso, True))
+            if isinstance(merged_state, dict):
+                merged_state.update({"owner": login.lower(), "oids": [stamps2[0][0]], "repos": {}})
             return [100, 50], cache2
 
-        # Saved state after Sweep 1 at Day 1 23:55: active_day is still Day 0, checked already moved to Day 1 23:55!
         saved = dict(new_pet(), xp=100_000, owner="wikiepeidia", rank="B+", score=45.0,
                      seen=[100, 10, 5, 10, 5, 2],
                      checked=time.strftime(pet.STAMP, time.gmtime(day0 + 2 * self.DAY - 300)),  # 23:55 Day 1 > 23:50!
@@ -3728,9 +3791,9 @@ class TestIssue63Revamp(unittest.TestCase):
                              since=lambda *a: 0, now=day0 + 2 * self.DAY + 3 * 3600,  # Day 2 03:00 UTC
                              lines=fake_fetch_lines, actions=lambda *a: None, badges=lambda *a: None, contrib=lambda *a: None)
                 out = json.loads(Path(pet.STATE_PATH).read_text(encoding="utf8"))
+                self.assertTrue(Path(pet.MERGED_STATE_PATH).exists())
             finally:
                 os.chdir(cwd)
-        # Day 1 got credited cleanly despite prev_checked being 23:55 Day 1 -> streak climbed to 2!
         self.assertEqual(out["active_day"], (day0 + self.DAY) // self.DAY)
         self.assertEqual(out["streak"], 2)
         self.assertLess(out["decay"], saved["decay"])

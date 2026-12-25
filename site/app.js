@@ -1,4 +1,5 @@
 // Reads public GitHub data without a login, then hands it to the README's own Python (py/) to draw the cards.
+import { restoreBrand, syncBrand } from "./brand.js";
 import { countLookup } from "./counter.js";
 import { finishTranslate, mountLanguageSwitcher, onLanguageChange, tr, translate, translateCard } from "./i18n.js";
 import { ignite } from "./ignition.js";
@@ -343,6 +344,7 @@ function show(result, isExample = false) {
   const lbHref = example ? "leaderboard/" : `leaderboard/?user=${encodeURIComponent(result.login)}`;
   if ($("more-lb")) $("more-lb").href = lbHref;
   if ($("nav-lb")) $("nav-lb").href = lbHref;
+  syncBrand({ rank: result.rank ?? null, score: result.score, conquered: Boolean(result.conquered || result.tier === "Conqueror") });
 }
 
 let latest = 0;
@@ -354,7 +356,15 @@ async function showExample() {
   const [card, pet, state] = await Promise.all([optional(`${PUBLISHED}/metrics-output/images/metrics-activity.svg`, "text"),
     optional(`${PUBLISHED}/pet-output/images/pet.svg`, "text"), optional(PET_STATE)]);
   const notes = state?.board ? ["Owner visits pay the raw roll only (no multipliers), since the owner's GitHub activity already grows the pet."] : [];
-  if (card && pet && turn === latest) show({ ...state?.board, login: "wikiepeidia", card, pet, notes, ladders: {}, giants: [] }, true);
+  if (card && pet && turn === latest) {
+    show({
+      ...state?.board,
+      rank: state?.board?.rank ?? state?.rank ?? null,
+      score: state?.score ?? null,
+      conquered: state?.board?.tier === "Conqueror",
+      login: "wikiepeidia", card, pet, notes, ladders: {}, giants: [],
+    }, true);
+  }
 }
 
 function setStatus(text, { failed = false, sr = false } = {}) {
@@ -428,6 +438,7 @@ $("user").addEventListener("input", showQuota);
 
 translate(document.documentElement);
 mountLanguageSwitcher();
+restoreBrand();
 finishTranslate();
 onLanguageChange(() => {
   showQuota();

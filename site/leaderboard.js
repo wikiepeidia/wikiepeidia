@@ -1,5 +1,6 @@
 // Dedicated pet leaderboard page: Latest 1,000 visits (with Latest 3 visitors spotlight) and Top 1,000 Highest XP visits (Hall of Fame).
 // Fetches only pet-leaderboard.json (zero GitHub API calls and zero Pyodide download).
+import { readSavedBrand, restoreBrand, syncBrand } from "./brand.js";
 import { finishTranslate, mountLanguageSwitcher, onLanguageChange, tr, translate } from "./i18n.js";
 
 const PUBLISHED = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia";
@@ -521,11 +522,12 @@ async function boot() {
   translate(document.documentElement);
   document.title = tr(document.title);
   mountLanguageSwitcher();
+  restoreBrand();
   finishTranslate();
   onLanguageChange(() => {
     if (recentVisits.length || topVisits.length) {
       $("lb-stat-count").textContent = tr(recentVisits.length.toLocaleString("en-US"));
-      $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].pure_xp_text ?? topVisits[0].xp_text} XP`) : "–";
+      $("lb-stat-top").textContent = topVisits[0]?.pure_xp_text ? tr(`+${topVisits[0].pure_xp_text} XP`) : "–";
       $("lb-stat-updated").textContent = formatIsoDate(lastUpdated);
       renderAll();
     } else if (lastEmpty) {
@@ -583,9 +585,15 @@ async function boot() {
     const rawTop = Array.isArray(payload?.top_visits) ? payload.top_visits : null;
     const rawEntries = Array.isArray(payload?.entries) ? payload.entries : [];
 
-    topVisits = (rawTop ?? [])
+    const isPureTopEligible = (row) => (
+      row.xp > 0n && row.pure_xp !== null && row.pure_xp > 0n && !(row.action === "code" && row.treat && row.treat !== "🍝")
+    );
+    const normalizedRawTop = (rawTop ?? [])
       .filter((item) => item && typeof item.login === "string" && item.login.trim())
       .map(normalizeVisit);
+    topVisits = normalizedRawTop
+      .filter(isPureTopEligible)
+      .map((row, idx) => ({ ...row, place: idx + 1 }));
 
     if (rawRecent !== null) {
       recentVisits = rawRecent
@@ -607,7 +615,7 @@ async function boot() {
         .sort((a, b) => (b.when - a.when) || compareBigDesc(parseBig(a.xp), parseBig(b.xp)))
         .map(normalizeVisit);
     } else {
-      recentVisits = [...topVisits]
+      recentVisits = [...normalizedRawTop]
         .sort((a, b) => (b.when - a.when) || compareBigDesc(a.xp, b.xp))
         .map((row, idx) => ({ ...row, place: idx + 1 }));
     }
@@ -616,7 +624,7 @@ async function boot() {
     // an explicit `top_visits: []` from the server is authoritative (e.g. only fallback snacks or 0-XP visits so far).
     if (rawTop === null && recentVisits.length) {
       topVisits = recentVisits
-        .filter((row) => row.xp > 0n && row.pure_xp !== null && row.pure_xp > 0n && !(row.action === "code" && row.treat && row.treat !== "🍝"))
+        .filter(isPureTopEligible)
         .sort((a, b) => comparePureDesc(a.pure_xp, b.pure_xp) || compareBigDesc(a.xp, b.xp) || (a.when - b.when))
         .map((row, idx) => ({ ...row, place: idx + 1 }));
     }
@@ -629,12 +637,21 @@ async function boot() {
     lastEmpty = null;
     lastUpdated = payload?.updated ?? null;
     $("lb-stat-count").textContent = tr(recentVisits.length.toLocaleString("en-US"));
-    $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].pure_xp_text ?? topVisits[0].xp_text} XP`) : "–";
+    $("lb-stat-top").textContent = topVisits[0]?.pure_xp_text ? tr(`+${topVisits[0].pure_xp_text} XP`) : "–";
     $("lb-stat-updated").textContent = formatIsoDate(lastUpdated);
     $("lb-stats").hidden = false;
 
     jumpToActive();
     renderAll();
+
+    // Sync the dynamic logo/favicon to the highlighted ?user= (if ranked), preserving exact needle from index.html.
+    const savedBrand = readSavedBrand();
+    if (activeLogin) {
+      const matched = [...recentVisits, ...topVisits].find((r) => r.login.toLowerCase() === activeLogin && r.rank);
+      if (matched && (!savedBrand || savedBrand.rank !== matched.rank)) syncBrand({ rank: matched.rank }, { persist: false });
+    } else if (!savedBrand && topVisits[0]?.rank) {
+      syncBrand({ rank: topVisits[0].rank }, { persist: false });
+    }
 
     const hit = $("lb-body")?.querySelector("tr.lb-you");
     if (hit) hit.scrollIntoView({ block: "nearest" });

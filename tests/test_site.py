@@ -1871,6 +1871,8 @@ class TestPage(unittest.TestCase):
                  "xp": "999999999", "xp_text": "999.9 Million", "treat": "🍕"},
             ],
             "top_visits": [
+                {"login": "old_legacy", "action": "feed", "when": 1_796_000_000, "rank": "C",
+                 "xp": "999999999", "xp_text": "999.9 Million", "treat": "🍕"},
                 {"login": "early_s", "action": "feed", "when": 1_797_000_000, "rank": "S",
                  "xp": "5000000", "xp_text": "5 Million", "pure_xp": "5000000", "pure_xp_text": "5 Million", "treat": "🍖"},
                 {"login": "late_b", "action": "feed", "when": 1_798_000_000, "rank": "B",
@@ -1879,6 +1881,8 @@ class TestPage(unittest.TestCase):
         }
         self.github.leaderboard = inflated
         fair_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
+        # Devin Review regression: even if a legacy snapshot puts an unmeasured visit first in `top_visits`,
+        # the browser filters it out of Highest Pure XP & #lb-stat-top while keeping it labeled in Latest 1,000!
         expect(fair_page.locator("#lb-stat-top")).to_have_text("+5 Million XP")
         expect(fair_page.locator("#lb-body tr")).to_have_count(2)
         expect(fair_page.locator("#lb-body tr").first).to_contain_text("@early_s")
@@ -1887,6 +1891,20 @@ class TestPage(unittest.TestCase):
         fair_page.locator("#lb-tab-recent").click()
         expect(fair_page.locator("#lb-body tr").nth(2)).to_contain_text("@old_legacy")
         expect(fair_page.locator("#lb-body tr").nth(2)).to_contain_text("Legacy Pet XP")
+        # Snapshot whose explicit top_visits contains ONLY unmeasured legacy visits shows "–" for Top Pure XP!
+        legacy_only = {
+            "version": 2, "updated": "2026-12-25T00:00:00Z", "total_visitors": 1, "entries": [],
+            "recent_visits": [{"login": "old_legacy", "action": "feed", "when": 1_796_000_000, "rank": "C", "xp": "989", "xp_text": "989", "treat": ""}],
+            "top_visits": [{"login": "old_legacy", "action": "feed", "when": 1_796_000_000, "rank": "C", "xp": "989", "xp_text": "989", "treat": ""}],
+        }
+        self.github.leaderboard = legacy_only
+        leg_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
+        expect(leg_page.locator("#lb-stat-top")).to_have_text("–")
+        expect(leg_page.locator("#lb-podium")).to_be_hidden()
+        expect(leg_page.locator("#lb-body tr.empty")).to_have_count(1)
+        leg_page.locator("#lb-tab-recent").click()
+        expect(leg_page.locator("#lb-body tr")).to_have_count(1)
+        expect(leg_page.locator("#lb-body tr").first).to_contain_text("Legacy Pet XP")
         self.assertLessEqual(vi_page.evaluate("document.documentElement.scrollWidth"), 390)
 
         # Legacy v1 JSON (entries + top_visits, no recent_visits) + single named grade + unranked still works and shows rank filter
@@ -2129,6 +2147,45 @@ class TestPage(unittest.TestCase):
         expect(page.locator("h1")).to_have_text("Thống kê chi tiết của bạn")
         expect(page.locator("#lang-select")).to_have_value("auto")
         self.assertIsNone(page.evaluate("localStorage.getItem('wikiepeidia-rank-lang')"))
+        self.assertEqual(page.errors, [])
+
+    def test_dynamic_rank_logo_and_favicon_sync_across_users_and_pages(self):
+        self.github.published = "all"
+        ctx = self.new_context("en-US")
+        page = self.open(context=ctx)
+        expect(page.locator("#result")).to_be_visible()
+        # Initial load syncs both navbar brand SVG and <link rel="icon"> to wikiepeidia's published rank (B)
+        expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "B")
+        fav_owner = page.locator('link[rel="icon"]').get_attribute("href")
+        self.assertTrue(fav_owner.startswith("data:image/svg+xml,"))
+        self.assertIn("%2322c55e", fav_owner)  # B emerald needle
+
+        # Looking up a different user updates BOTH favicon & navbar gauge needle dynamically
+        self.github.user = {"login": "conqueror", "type": "User", "created_at": "2014-01-01T00:00:00Z", "public_repos": 2, "followers": 90_000}
+        self.github.stars = [600_000, 600_000]
+        self.github.search = {"commits": 250_000, "prs": 3_000, "issues": 5_000, "reviews": 5_000}
+        page.get_by_label("GitHub username").fill("conqueror")
+        page.get_by_role("button", name="Show my rank").click()
+        expect(page.locator("#who")).to_have_text("@conqueror", timeout=90_000)
+        expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "S★")
+        fav_conq = page.locator('link[rel="icon"]').get_attribute("href")
+        self.assertNotEqual(fav_conq, fav_owner)
+        self.assertIn("bg-prism", fav_conq)
+        self.assertIn("%23fde047", fav_conq)  # Conqueror golden crown star
+
+        # Navigating to /leaderboard/ and details.html preserves the synced rank logo & favicon via sessionStorage
+        page.goto(self.url + "details.html")
+        expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "S★")
+        self.assertIn("%23fde047", page.locator('link[rel="icon"]').get_attribute("href"))
+
+        # Unknown-rank sync resets needle to muted grey resting flat on the left
+        unknown_label = page.evaluate("""async () => {
+            const { syncBrand } = await import("./brand.js");
+            return syncBrand({ rank: null });
+        }""")
+        self.assertEqual(unknown_label, "?")
+        expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "?")
+        self.assertIn("%2394a3b8", page.locator('link[rel="icon"]').get_attribute("href"))
         self.assertEqual(page.errors, [])
 
 

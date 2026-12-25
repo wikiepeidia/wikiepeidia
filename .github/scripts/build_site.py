@@ -18,7 +18,7 @@ def build(target):
     (target / "py").mkdir(parents=True, exist_ok=True)
     (target / "leaderboard").mkdir(parents=True, exist_ok=True)
     (target / "fonts").mkdir(parents=True, exist_ok=True)
-    for name in ("index.html", "details.html", "style.css", "app.js", "i18n.js", "i18n-boot.js", "counter.js", "ignition.js", "leaderboard.js", "details.js", "sw.js", "translations.json"):
+    for name in ("index.html", "details.html", "style.css", "app.js", "brand.js", "i18n.js", "i18n-boot.js", "counter.js", "ignition.js", "leaderboard.js", "details.js", "sw.js", "translations.json"):
         shutil.copy(ROOT / "site" / name, target / name)
     shutil.copy(ROOT / "site" / "leaderboard" / "index.html", target / "leaderboard" / "index.html")
     for font in (ROOT / "site" / "fonts").glob("*.woff2"):
