@@ -329,38 +329,51 @@ def _stage_levels():
 
 
 def stage_cycle(lv):
-    """Return (cycle, local_idx) for Infinite Scaled Cycles (×1 Trillion per cycle, zero XP reset).
-    Cycle 1 covers levels 0..999,999,999,999; Cycle c >= 2 scales every active stage (1..N-1, Bug..Heat Death)
-    by CYCLE_SPAN**(c - 1) so level 1T is Bug ★2, level 1Sp is Bug ★3, etc. Pure integer/Decimal math (no str/float limit)."""
+    """Return (cycle, local_idx) for Expanding Infinite Scaled Cycles (zero XP reset, strictly monotonic).
+    - Cycle 1 (0..10^12-1): exact pet-stages.json thresholds (preserving every early stage & birthdate).
+    - Cycle c >= 2: expanding digit width W_c = 12 * 2^(c-1) starting at E_c = 12 * (2^(c-1) - 1):
+        Cycle 2 = 10^12..10^36 (24 digits), Cycle 3 = 10^36..10^84 (48 digits), Cycle 4 = 10^84..10^180 (96 digits)...
+      Mapped smoothly in log10-space across all active stages (1..N-1, Bug..Heat Death) so accelerating multipliers
+      never blow past entire cycles in a single push."""
     levels = _stage_levels()
     if lv <= 0 or len(levels) <= 1:
         return 1, 0
     if lv < CYCLE_SPAN:
         return 1, max(0, bisect.bisect_right(levels, lv) - 1)
     bits = lv.bit_length()
-    if bits > 40_000:
-        # Past ~12,000 digits, compute log10(lv) from the top 128 bits (38 decimal digits precision) in O(1).
+    if bits <= 40_000:
+        # Exact integer exp10 = floor(log10(lv)) + 18-digit exact mantissa (zero boundary drift at 10^36-1 vs 10^36)
+        exp10 = max(12, (bits - 1) * 3010299956639812 // 10**16)
+        p10 = 10 ** exp10
+        while p10 > lv:
+            exp10 -= 1
+            p10 //= 10
+        while p10 * 10 <= lv:
+            exp10 += 1
+            p10 *= 10
+        shift10 = max(0, exp10 - 18)
+        top_scaled = lv // (10 ** shift10) if shift10 else lv
+        with localcontext() as ctx:
+            ctx.prec = 40
+            mant = Decimal(top_scaled).scaleb(-(exp10 - shift10))
+            log10_lv = Decimal(exp10) + mant.ln() / _LN10
+    else:
         shift = bits - 128
         top = lv >> shift
         with localcontext() as ctx:
             ctx.prec = 60
             log10_lv = Decimal(top).ln() / _LN10 + Decimal(shift) * _LOG10_2
-            k = int(log10_lv) // 12
-            rem = log10_lv - Decimal(12 * k)
-            scaled = max(1, min(CYCLE_SPAN - 1, int(Decimal(10) ** rem)))
-        return k + 1, max(1, bisect.bisect_right(levels, scaled) - 1)
-    # Exact k >= 1 such that CYCLE_SPAN**k <= lv < CYCLE_SPAN**(k + 1)
-    k = max(1, ((bits - 1) * 3010299956639812 // 10**16) // 12)
-    scale = CYCLE_SPAN ** k
-    while scale > lv:
-        k -= 1
-        scale //= CYCLE_SPAN
-    while scale * CYCLE_SPAN <= lv:
-        k += 1
-        scale *= CYCLE_SPAN
-    scaled = lv // scale  # guaranteed 1 <= scaled < CYCLE_SPAN
-    local_idx = max(1, bisect.bisect_right(levels, scaled) - 1)
-    return k + 1, local_idx
+        exp10 = int(log10_lv)
+    # Closed-form cycle c >= 2: exp10 in [12*(2^(c-1)-1), 12*(2^c-1)) <=> c = (exp10 // 12 + 1).bit_length()
+    cycle = (exp10 // 12 + 1).bit_length()
+    start = 12 * ((1 << (cycle - 1)) - 1)
+    width = 12 << (cycle - 1)
+    with localcontext() as ctx:
+        ctx.prec = 40
+        frac = max(Decimal(0), (log10_lv - Decimal(start)) / Decimal(width))
+        per_cycle = max(1, len(levels) - 1)
+        local_idx = 1 + min(per_cycle - 1, int(frac * per_cycle))
+    return cycle, local_idx
 
 
 def cycle_of(lv):

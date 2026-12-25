@@ -358,7 +358,7 @@ def cycle_pill(lv):
     if c <= 1:
         return [], 0
     badge = p.cycle_badge(lv)
-    tier = 4 if c >= 50 else 3 if c >= 10 else 2 if c >= 5 else 1
+    tier = 4 if c >= 8 else 3 if c >= 6 else 2 if c >= 4 else 1
     est_w = sum((13.0 if ch in "MWmw★" else 10.2 if "A" <= ch <= "Z" else 4.8 if ch in pa._NARROW else 8.4) * (11.0 / 16.0)
                 for ch in badge)
     pill_w = max(40, min(116, math.ceil(est_w + 18)))

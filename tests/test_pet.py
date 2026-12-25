@@ -97,12 +97,13 @@ class TestPet(unittest.TestCase):
         self.assertEqual(pet.stage(30_112_022)[1], "ChatGPT Codex")
         self.assertEqual(pet.stage(550_000_000_000)[1], "The Infinite Loop")
         self.assertEqual(pet.stage(950_000_000_000)[1], "Heat Death of the Universe")
-        # Infinite Scaled Cycles (×1T per cycle): 1T wraps to Bug ★2, 1Sp wraps to Bug ★3, 10^303 & 10^9999 keep looping!
+        # Expanding Infinite Scaled Cycles (12, 24, 48, 96... digits/cycle): zero XP reset, never bypassed by snowballs!
         self.assertEqual((pet.cycle_of(10**12), pet.stage(10**12)[1]), (2, "Bug"))
-        self.assertEqual((pet.cycle_of(26_112_016 * 10**12), pet.stage(26_112_016 * 10**12)[1]), (2, "wikiepeidia"))
-        self.assertEqual((pet.cycle_of(10**24), pet.stage(10**24)[1]), (3, "Bug"))
-        self.assertEqual((pet.cycle_of(10**303), pet.stage(10**303)[1]), (26, "Unicorn Startup"))
-        self.assertEqual((pet.cycle_of(10**9999), pet.stage(10**9999)[1]), (834, "Unicorn Startup"))
+        self.assertEqual((pet.cycle_of(10**36 - 1), pet.stage(10**36 - 1)[1]), (2, "Heat Death of the Universe"))
+        self.assertEqual((pet.cycle_of(10**36), pet.stage(10**36)[1]), (3, "Bug"))
+        self.assertEqual((pet.cycle_of(10**84), pet.stage(10**84)[1]), (4, "Bug"))
+        self.assertEqual((pet.cycle_of(10**303), pet.stage(10**303)[1]), (5, "Latvija"))
+        self.assertEqual((pet.cycle_of(10**9999), pet.stage(10**9999)[1]), (10, "Slovensko"))
 
     def test_mood_drops_over_time(self):
         state = dict(new_pet(), last_fed=0)
@@ -170,7 +171,7 @@ class TestPet(unittest.TestCase):
             ET.fromstring(svg)
             bar = float(re.search(r'class="bar" x="128" y="76" width="(-?[\d.]+)"', svg)[1])
             self.assertTrue(0 <= bar <= 300, (xp, bar))
-        self.assertIn("★292", svg)  # 10^7000 XP -> lv ~3.16e3499 -> Cycle 292 (never stuck on one stage!)
+        self.assertIn("★9", svg)  # 10^7000 XP -> lv ~3.16e3499 -> Cycle 9 (Expanding 2x Cycles)
         state["xp"] = 10 * 950_000_000_000**2
         self.assertIn("Heat Death of the Universe", pet.render(state, 5000 * 60))
 
@@ -934,15 +935,15 @@ class TestRankXP(unittest.TestCase):
         expect = {"chuchoagaran": (1, "Copy-Paste Parrot"), "wikiepeidia": (1, "GitHub Rank B+"),
                   "ruanyf": (1, "Open Source Shark"), "karpathy": (1, "BeamNG.drive"),
                   "torvalds": (1, "Bee Swarm Simulator"), "yyx990803": (1, "سوريا"),
-                  "antfu": (2, "Open Source Shark"), "sindresorhus": (2, "عُمان"),
-                  "kentcdodds": (2, "GitHub Rank A+")}
+                  "antfu": (2, "Open Source Shark"), "sindresorhus": (2, "Polska"),
+                  "kentcdodds": (2, "Dependency Kraken")}
         self.assertEqual(found, expect)
-        # The busiest real account sits cleanly in Cycle 2 (×1T scaled stages) without jumping straight to Cycle 3
+        # The busiest real account sits cleanly in Cycle 2 (10^12..10^36) without jumping straight to Cycle 3
         best = max(self.TOP_ACCOUNTS.values(), key=self.owner_level)
         top = self.scaled(best)
         xp = 10 * self.owner_level(best) ** 2 + 100 * int(10 * pet.multiplier(pa.rank_score(*top), best))
         self.assertEqual(pet.cycle_of(pet.level(xp)), 2)
-        self.assertLess(pet.level(xp), 10**24)
+        self.assertLess(pet.level(xp), 10**36)
 
     def test_icon_stages_show_their_icon(self):
         self.assertLessEqual(set(pet.ICONS), {name for _, _, name in pet.STAGES})
@@ -1004,10 +1005,10 @@ class TestRankXP(unittest.TestCase):
     def test_stress_level_999_centillion_and_beyond(self):
         lv = 999 * 10**303
         cases = [
-            (10 * lv * lv, "999 Centillion", "chuchoagaran", "★26"),
-            (10 * (10**3003) ** 2, "1 Millillion", "Unicorn Startup", "★251"),
-            (10 * (5 * 10**3003) ** 2 + 7, "5 Millillion", "GitHub Rank A", "★251"),
-            (10 * (10**33) ** 2, "1 Decillion", "QEMU", "★3"),
+            (10 * lv * lv, "999 Centillion", "Omniscient Linter", "★5"),
+            (10 * (10**3003) ** 2, "1 Millillion", "Samoa", "★8"),
+            (10 * (5 * 10**3003) ** 2 + 7, "5 Millillion", "Samoa", "★8"),
+            (10 * (10**33) ** 2, "1 Decillion", "Soomaaliya", "★2"),
         ]
         for xp, level_text, name, badge in cases:
             with self.subTest(level=level_text):
@@ -3909,14 +3910,15 @@ class TestIssue63Revamp(unittest.TestCase):
         levels = [s[0] for s in pet.STAGES]
         self.assertEqual(levels, sorted(set(levels)))
         self.assertLess(levels[-1], pet.CYCLE_SPAN)
-        for sample_lv in (35_000_000, 40_000_000, 45_000_000, 50_000_000, 55_000_000, 927_000_000_000, 35_000_000 * 10**12):
+        for sample_lv in (35_000_000, 40_000_000, 45_000_000, 50_000_000, 55_000_000, 927_000_000_000, 10**33, 10**3003):
             lv_state = dict(new_pet(), xp=10 * sample_lv * sample_lv, last_fed=1_700_000_000)
             svg = pet.render(lv_state, 1_700_000_100)
             ET.fromstring(svg)
             self.assertIn('translate="no"', svg)
 
     def test_infinite_scaled_cycles_1t_progression_ascension_and_extremes(self):
-        # Cycle 1 spans 0..<1T; Cycle 2 scales all 304 active stages (Bug..Heat Death) by ×1T; Cycle 3 by ×1Sp; etc.
+        # Expanding 2x Cycles: Cycle 1 = 0..<10^12, Cycle 2 = 10^12..<10^36 (24d), Cycle 3 = 10^36..<10^84 (48d),
+        # Cycle 4 = 10^84..<10^180 (96d), ..., Cycle c spans 12*2^(c-1) digits across all 304 active stages.
         self.assertEqual(pet.stage_cycle(-5), (1, 0))
         self.assertEqual(pet.stage_cycle(0), (1, 0))
         self.assertEqual(pet.stage_cycle(1), (1, 1))
@@ -3929,32 +3931,32 @@ class TestIssue63Revamp(unittest.TestCase):
         self.assertEqual(pet.stage(10**12)[1], "Bug")
         self.assertEqual(pet.stage_index(10**12), 305)
         self.assertEqual(pet.cycle_badge(10**12), "★2")
-        self.assertEqual(pet.stage(2 * 10**12)[1], "HTML5")
-        self.assertEqual(pet.stage(10 * 10**12)[1], "Legacy System")
-        self.assertEqual(pet.stage(26_112_016 * 10**12)[1], "wikiepeidia")
-        self.assertEqual(pet.stage(35_000_000 * 10**12)[1], "Việt Nam")
-        self.assertEqual(pet.stage_cycle(10**24 - 1), (2, 304))
-        self.assertEqual(pet.stage_index(10**24 - 1), 608)
-        self.assertEqual(pet.stage_cycle(10**24), (3, 1))
-        self.assertEqual(pet.stage_index(10**24), 609)
-        self.assertEqual(pet.cycle_badge(10**24), "★3")
+        self.assertEqual(pet.stage_cycle(10**36 - 1), (2, 304))
+        self.assertEqual(pet.stage_index(10**36 - 1), 608)
+        self.assertEqual(pet.stage_cycle(10**36), (3, 1))
+        self.assertEqual(pet.stage_index(10**36), 609)
+        self.assertEqual(pet.cycle_badge(10**36), "★3")
+        self.assertEqual(pet.stage_cycle(10**84 - 1), (3, 304))
+        self.assertEqual(pet.stage_cycle(10**84), (4, 1))
+        self.assertEqual(pet.cycle_badge(10**84), "★4")
 
         # Strict monotonicity of stage_index and level_bonus across Cycle boundaries & astronomic levels
-        checkpoints = [0, 1, 950_000_000_000, 10**12 - 1, 10**12, 2 * 10**12, 10**24 - 1, 10**24,
-                       10**60, 10**120, 10**300, 10**3003, 10**9999, 10**100_000]
+        checkpoints = [0, 1, 950_000_000_000, 10**12 - 1, 10**12, 10**24, 10**36 - 1, 10**36,
+                       10**84 - 1, 10**84, 10**180, 10**372, 10**3003, 10**9999, 10**100_000]
         indices = [pet.stage_index(lv) for lv in checkpoints]
         self.assertEqual(indices, sorted(indices))
-        self.assertGreater(indices[-1], 2_500_000)
+        self.assertGreater(indices[-1], 3_900)
         with patch.object(pet, "level_bonus", REAL_LEVEL_BONUS):
             bonuses = [pet.level_bonus(lv) for lv in checkpoints[:-1]]  # up to 10^9999 exact fast ints
             self.assertEqual(bonuses, sorted(bonuses))
             self.assertTrue(all(bonuses[i] < bonuses[i + 1] for i in range(len(bonuses) - 1)))
 
-        # All 4 Cycle pill visual tiers render valid SVG with zero overlap against the title
-        for c, cls, expect_prism in ((2, "cycle-1-bg", False), (5, "cycle-2-bg", False),
-                                     (10, "cycle-3-bg", False), (50, "cycle-4-bg", True),
-                                     (251, "cycle-4-bg", True)):
-            lv = 950_000_000_000 * (10 ** (12 * (c - 1)))  # longest stage name ("Heat Death of the Universe")
+        # All 4 Cycle pill visual tiers (★2 Gold, ★4 Amethyst, ★6 Crimson, ★8+ Cosmic Prismatic) render cleanly
+        for c, cls, expect_prism in ((2, "cycle-1-bg", False), (4, "cycle-2-bg", False),
+                                     (6, "cycle-3-bg", False), (8, "cycle-4-bg", True),
+                                     (10, "cycle-4-bg", True)):
+            end_exp = 12 * ((1 << c) - 1)
+            lv = 10 ** end_exp - 1  # Heat Death of the Universe (longest stage name) at end of Cycle c!
             svg = pet.render(dict(new_pet(), xp=10 * lv * lv, last_fed=1_700_000_000), 1_700_000_100)
             ET.fromstring(svg)
             self.assertIn(cls, svg)

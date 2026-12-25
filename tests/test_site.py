@@ -1331,8 +1331,8 @@ class TestPage(unittest.TestCase):
                                                                  "last_fed": now, "decay": -2, "active_day": pet.utc_day(now),
                                                                  "lines": [6_520_490, 2_179_800], "badges": badge_map}
             cards.append(pet.render(badge_state, now))
-        # Infinite Scaled Cycles (★2, ★5, ★10, ★251) on long stage names must translate cleanly and never overlap the pill
-        for cyc_lv in (10**12, 950_000_000_000 * 10**12, 10**48, 10**108, 10**3003):
+        # Expanding Infinite Scaled Cycles (★2, ★4, ★6, ★8) on long stage names must translate cleanly & never overlap the pill
+        for cyc_lv in (10**12, 10**36 - 1, 10**84, 10**372, 10**3060 - 1):
             cyc_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * cyc_lv * cyc_lv, "owner": "octocat", "rank": "S", "score": 1.0,
                                                                "last_fed": now, "decay": -2, "active_day": pet.utc_day(now)}
             cards.append(pet.render(cyc_state, now))
