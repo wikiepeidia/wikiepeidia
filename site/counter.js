@@ -26,7 +26,10 @@ function show(value) {
 }
 
 let stream = null, missing = false;
-const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("wikiepeidia-rank-counter") : null;
+let channel = null;
+try {
+  if (typeof BroadcastChannel === "function") channel = new BroadcastChannel("wikiepeidia-rank-counter");
+} catch { /* cross-tab updates are optional when site storage is blocked */ }
 if (channel) {
   channel.onmessage = ({ data }) => {
     if (Number.isSafeInteger(data)) { show(data); subscribe(); }
