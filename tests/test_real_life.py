@@ -44,6 +44,8 @@ def scan(asked=None):
             return SCAN["listing"] if query == pet.VIEWER_REPOS_QUERY else SCAN["orgs"]
         if query == pet.VIEWER_PROJECTS_QUERY:
             return {"viewer": {"projectsV2": {"totalCount": 0}}}
+        if query == pet.VIEWER_MERGED_OTHERS_QUERY:
+            return {"search": {"pageInfo": {"hasNextPage": False}, "nodes": []}}
         kind = "refs" if query == pet.REPO_REFS_QUERY else "history"
         if asked is not None:
             asked.append(kind)

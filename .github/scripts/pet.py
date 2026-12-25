@@ -69,6 +69,7 @@ EXTRA_ACTIVITY_ROLLS = {
     "milestones":          (6, 18),
     "projects_v2":         (6, 18),
     "merged_prs":          (6, 20),
+    "merged_others_prs":   (8, 24),
     "contributed_repos":   (8, 24),
     "deployments":         (10, 30),
     "packages":            (12, 36),
@@ -116,6 +117,7 @@ _STAGES = json.loads(Path(__file__).with_name("pet-stages.json").read_text(encod
 STAGES = [(int(Decimal(s["level"])), s["emoji"], s["name"]) for s in _STAGES]
 LOOKS = {s["name"]: (s["colour"], tuple(s["moods"])) for s in _STAGES}  # bar colour, then full, content, hungry, starving
 ICONS = {s["name"]: s["icon"] for s in _STAGES if "icon" in s}
+NATIVE_STAGES = frozenset(s["name"] for s in _STAGES if s.get("native"))
 # Hours since the last feed: under 6 is full, under 24 content, under 72 hungry, after that starving
 HUNGER = [6, 24, 72, math.inf]
 # Rotated so a run of visits doesn't read like a form letter
@@ -150,7 +152,7 @@ DECAY_MAX = 10  # -0.1 off the XP multiplier per idle UTC day (×1.0 down to ×0
 BOOST_BASE = Decimal("1.10")  # ×1.10 per boost power unit; each idle day drops -1 power (/1.10) toward ×1.0, then -0.1/day decay
 BOOST_STEP = 2   # +2 base boost power (×1.21) on a 1-day Boost (first boost day or returning after AFK)
 STREAK_STEP = 5  # +5 base boost power (×1.61/day) on every consecutive Pet Streak day (2d+ Pet Streak!)
-MAX_CONTRIB_BOOST_BONUS = 120  # safety cap on background contribution-momentum bonus power per active day
+MAX_CONTRIB_BOOST_BONUS = 200  # safety cap on background contribution-momentum bonus power per active day
 BOOST_SCALE = 10**6  # fixed-point precision for compounding Pet Boost / Pet Streak
 MAX_BOOST_XP_EXP = 15_003  # exact XP scaling up to Femtillion; text formats any exponent in O(1)
 EVO_NUM, EVO_DEN = 105, 100  # Evolution Mastery: ×1.05 compounding bonus per unlocked evolution stage
@@ -554,10 +556,10 @@ def _avg_log2_bonus(value, cap):
 
 def contrib_boost_bonus(metrics):
     """Background boost-power bonus per active day driven by the owner's GitHub contribution stats:
-    - Current contribution streak length (longer streaks rise faster)
-    - Record chase / tie / beating & extending past the previous personal best
+    - Current contribution streak length (0d -> normal boost; longer streaks scale steadily faster)
+    - Record chase (25%/50%/75%), tie (16/16), and high-acceleration beat-and-extend surge (17/17+)
     - Rolling 365-day daily average contributions
-    - Last 30-day heatmap active consistency (on fire / INFERNO / 30/30) and 30-day intensity
+    - Last 30-day heatmap type (meh / on fire / INFERNO / 30/30), 5-level square darkness, & intensity
     Returns a bounded non-negative integer power bonus (0 when unavailable)."""
     if not isinstance(metrics, dict):
         return 0
@@ -568,41 +570,58 @@ def contrib_boost_bonus(metrics):
     active_30 = min(30, _clean_nonneg_int(metrics.get("active_30")))
     sum_30 = _clean_nonneg_int(metrics.get("sum_30"))
 
-    # 1. Contribution streak length (2-3d -> +1, 4-8d -> +2, 9-15d -> +3, 16-24d -> +4, 100d -> +10...)
-    streak_part = 0 if current < 2 else min(50, max(1, math.isqrt(current)))
+    # 1. Contribution streak length (0d -> 0, 1d -> +1, 3d -> +3, 10d -> +6, 16d -> +8, 100d -> +20, 365d -> +38)
+    if current <= 0:
+        streak_part = 0
+    elif current == 1:
+        streak_part = 1
+    else:
+        streak_part = min(60, math.isqrt(current * 4))
 
-    # 2. Record chase, tie, and beat-and-continue surge
+    # 2. Record chase -> tie (16/16) -> high-speed beat-and-extend surge (17/17+)
     if current < 2:
         record_part = 0
     elif record and prev_longest > 0 and current > prev_longest:
-        record_part = 2 + min(30, math.isqrt(current - prev_longest))
+        record_part = 10 + min(45, math.isqrt((current - prev_longest) * 9))
     elif record and prev_longest == 0:
-        record_part = 1 if current < 7 else 1 + min(20, math.isqrt(current - 6))
+        record_part = (2 + (current - 2)) if current < 7 else (7 + min(35, math.isqrt((current - 6) * 4)))
     elif current >= longest:
-        record_part = 2
-    elif longest > 0 and 2 * current >= longest:
-        record_part = 1
+        record_part = 8
+    elif longest > 0:
+        ratio_pct = (current * 100) // longest
+        record_part = 5 if ratio_pct >= 75 else 3 if ratio_pct >= 50 else 1 if ratio_pct >= 25 else 0
     else:
         record_part = 0
 
     # 3. Rolling 365-day daily average (1-2.9/d -> +1, 3-6.9/d -> +2, 7-14.9/d -> +3, 15+/d -> +4...)
     avg_part = _avg_log2_bonus(metrics.get("avg_365"), 20)
 
-    # 4. Last 30-day heatmap consistency + intensity (aligned with streak-copy.json palette tiers)
+    # 4. Last 30-day heatmap: palette tier (meh / on fire / INFERNO), 5-level darkness, and 30d volume intensity
+    heat_type = str(metrics.get("heat_type") or "").strip().lower()
     if active_30 >= 30:
-        active_part = 4
-    elif active_30 >= 26:
-        active_part = 3
-    elif active_30 >= 20:
-        active_part = 2
-    elif active_30 >= 10:
-        active_part = 1
+        palette_part = 7
+    elif active_30 >= 26 or heat_type == "inferno":
+        palette_part = 5
+    elif active_30 >= 18:
+        palette_part = 3
+    elif active_30 >= 10 or heat_type == "on fire":
+        palette_part = 2
     else:
-        active_part = 0
+        palette_part = 0
+    raw_darkness = metrics.get("heat_darkness_30")
+    if isinstance(raw_darkness, int) and not isinstance(raw_darkness, bool) and raw_darkness >= 0:
+        darkness = min(120, raw_darkness)
+    elif isinstance(metrics.get("counts_30"), (list, tuple)) and metrics["counts_30"]:
+        cleaned_30 = [_clean_nonneg_int(c) for c in metrics["counts_30"][:30]]
+        dark_peak = max(max(cleaned_30, default=0), 4)
+        darkness = sum(0 if c == 0 else 1 + min(3, (4 * c - 1) // dark_peak) for c in cleaned_30)
+    else:
+        darkness = 0
+    darkness_part = min(10, darkness // 12)
     avg_30_whole = sum_30 // 30
     heat_part = 0 if avg_30_whole < 4 else min(12, avg_30_whole.bit_length() - 2)
 
-    return min(MAX_CONTRIB_BOOST_BONUS, streak_part + record_part + avg_part + active_part + heat_part)
+    return min(MAX_CONTRIB_BOOST_BONUS, streak_part + record_part + avg_part + palette_part + darkness_part + heat_part)
 
 
 def record_activity(state, now, *, boost_bonus=0):
@@ -995,6 +1014,15 @@ def gain(base, mult, lv, decay_pct=0, lines=None, badges=None):
                // (BONUS_ONE * decay_den * LINES_ONE * BADGE_ONE))
 
 
+def pure_gain(base, mult, decay_pct=0):
+    """Fair uninflated visitor-only XP: roll × visitor multiplier (0 when dormant or base <= 0).
+    Excludes pet level bonus, pet boost, owner code lines, and owner badges so leaderboard rankings
+    reflect each visitor's own GitHub strength rather than when they happened to visit."""
+    if _clean_decay(decay_pct) == DECAY_MAX or base <= 0:
+        return 0
+    return max(1, int(base * mult))
+
+
 def total_multiplier_text(score, counts, lv, decay_pct=0, lines=None, badges=None):
     """Combined effective multiplier across Rank × Contributions × Level × Decay/Boost × Code lines × GitHub badges."""
     decay_num, decay_den = decay_multiplier_pair(decay_pct)
@@ -1084,8 +1112,21 @@ def _valid_when(value):
     return value
 
 
+def _entry_pure_xp(entry):
+    """Uninflated Pure XP for a recent/top list entry (index 7 when saved, else legacy index 4)."""
+    if isinstance(entry, (list, tuple)) and len(entry) >= 8:
+        val = _clean_xp(entry[7], allow_zero=True)
+        if val is not None:
+            return val
+    if isinstance(entry, (list, tuple)) and len(entry) >= 5:
+        val = _clean_xp(entry[4], allow_zero=True)
+        if val is not None:
+            return val
+    return 0
+
+
 def _seed_top(state):
-    """Return sanitized top visits list, seeding once from existing `recent` when migrating older pet.json files."""
+    """Return sanitized top visits list, ranked fairly by Pure XP (falling back to XP for legacy entries)."""
     if "top" in state and isinstance(state["top"], list):
         raw = state["top"]
     else:
@@ -1095,18 +1136,18 @@ def _seed_top(state):
         if isinstance(r, (list, tuple)) and len(r) >= 5 and _clean_xp(r[4]) is not None
         and not _is_fallback_snack(r[1], r[5] if len(r) > 5 else "")
     ]
-    valid.sort(key=lambda r: (-_clean_xp(r[4]), _valid_when(r[2])))
+    valid.sort(key=lambda r: (-_entry_pure_xp(r), -_clean_xp(r[4]), _valid_when(r[2])))
     return valid[:RECENT]
 
 
 def record_top(state, entry):
-    """Keep the top RECENT highest-XP single visits; ties keep the earlier visit above."""
+    """Keep the top RECENT highest Pure-XP single visits; ties break by pet XP then earlier visit."""
     if (not isinstance(entry, (list, tuple)) or len(entry) < 5 or _clean_xp(entry[4]) is None
             or _is_fallback_snack(entry[1], entry[5] if len(entry) > 5 else "")):
         return
     rows = _seed_top(state)
     rows.append(list(entry))
-    rows.sort(key=lambda r: (-_clean_xp(r[4]), _valid_when(r[2])))
+    rows.sort(key=lambda r: (-_entry_pure_xp(r), -_clean_xp(r[4]), _valid_when(r[2])))
     state["top"] = rows[:RECENT]
 
 
@@ -1195,6 +1236,7 @@ def _clean_visit(entry):
         when = entry.get("when")
         rank = entry.get("rank")
         xp = _clean_xp(entry.get("xp"), allow_zero=True)
+        pure_raw = _clean_xp(entry.get("pure_xp"), allow_zero=True)
         treat = entry.get("treat")
         issue = entry.get("issue")
         crit = _clean_crit(entry.get("crit"))
@@ -1202,17 +1244,20 @@ def _clean_visit(entry):
         login, action, when, rank, xp = entry[0], entry[1], entry[2], entry[3], _clean_xp(entry[4], allow_zero=True)
         treat = entry[5] if len(entry) > 5 else ""
         crit = _clean_crit(entry[6]) if len(entry) > 6 else 1
+        pure_raw = _clean_xp(entry[7], allow_zero=True) if len(entry) > 7 else None
         issue = None
     else:
         return None
     if not isinstance(login, str) or not login.strip() or xp is None:
         return None
+    pure_xp = xp if pure_raw is None else pure_raw
     when = int(when) if isinstance(when, (int, float)) and not isinstance(when, bool) and math.isfinite(when) else 0
     action = action if isinstance(action, str) and action in ACTIONS else "feed"
     rank = rank if isinstance(rank, str) and rank in pa.RANK_THEMES else None
     treat = treat if isinstance(treat, str) else ""
     issue = issue if isinstance(issue, int) and not isinstance(issue, bool) and issue > 0 else None
-    return {"login": login.strip(), "action": action, "when": when, "rank": rank, "xp": xp, "treat": treat, "issue": issue, "crit": crit}
+    return {"login": login.strip(), "action": action, "when": when, "rank": rank, "xp": xp, "pure_xp": pure_xp,
+            "treat": treat, "issue": issue, "crit": crit}
 
 
 def merge_visits(*sources):
@@ -1246,6 +1291,8 @@ def merge_visits(*sources):
                     existing["treat"] = visit["treat"]
                 if visit["crit"] > existing["crit"]:
                     existing["crit"] = visit["crit"]
+                if existing["pure_xp"] == existing["xp"] and visit["pure_xp"] != visit["xp"]:
+                    existing["pure_xp"] = visit["pure_xp"]
                 existing["login"] = visit["login"]
     return merged
 
@@ -1254,16 +1301,16 @@ def sort_recent_visits(visits, limit=LEADERBOARD_LIMIT):
     """Return visits sorted newest-first, capped at `limit` (or all when limit is None)."""
     ordered = sorted(
         merge_visits(visits),
-        key=lambda v: (-v["when"], -v["xp"], -(v["issue"] or 0), v["login"].lower()),
+        key=lambda v: (-v["when"], -v["pure_xp"], -v["xp"], -(v["issue"] or 0), v["login"].lower()),
     )
     return ordered if limit is None else ordered[:limit]
 
 
 def sort_top_visits(visits, limit=LEADERBOARD_LIMIT):
-    """Return eligible (positive-XP, non-snack) visits sorted highest-XP-first (ties keep earlier visit above)."""
+    """Return eligible (positive-XP, non-snack) visits ranked fairly by Pure XP (ties break by pet XP then earlier)."""
     ordered = sorted(
         (v for v in merge_visits(visits) if _is_top_eligible(v)),
-        key=lambda v: (-v["xp"], v["when"], v["issue"] or 0, v["login"].lower()),
+        key=lambda v: (-v["pure_xp"], -v["xp"], v["when"], v["issue"] or 0, v["login"].lower()),
     )
     return ordered if limit is None else ordered[:limit]
 
@@ -1288,6 +1335,7 @@ def load_visit_lists(raw=None, fallback_recent=(), fallback_top=()):
 
 
 def _serialize_visit(v, include_issue=False):
+    pure_xp = v.get("pure_xp", v["xp"])
     row = {
         "login": v["login"],
         "action": v["action"],
@@ -1295,6 +1343,8 @@ def _serialize_visit(v, include_issue=False):
         "rank": v["rank"],
         "xp": str(v["xp"]),
         "xp_text": number(v["xp"]),
+        "pure_xp": str(pure_xp),
+        "pure_xp_text": number(pure_xp),
         "treat": v["treat"],
     }
     if v.get("crit", 1) > 1:
@@ -1379,11 +1429,14 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
     if is_owner:
         # Owner's own visits pay the raw roll only (still 0 XP when dormant so dormancy can't be bypassed).
         gained = 0 if decay_before == DECAY_MAX or base <= 0 else int(base)
+        pure_xp = gained
     else:
         gained = gain(base, mult, before, decay_before, state.get("lines"), state.get("badges"))
+        pure_xp = pure_gain(base, mult, decay_before)
         if gained > 0 and crit:
             crit_label, crit_mult = roll_crit()
             gained *= crit_mult
+            pure_xp *= crit_mult
     state["xp"] += gained
     if not snack:  # a snack because GitHub didn't share the code: they can try the code again right away
         state["cooldowns"][user.lower()] = clocks | {action: max(int(now), last or 0)}  # the later visit starts the clock
@@ -1393,8 +1446,12 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
     # Seed `top` before adding the new entry to `recent` so an unmigrated state doesn't record `entry` twice.
     if "top" not in state:
         state["top"] = _seed_top(state)
-    # The visitor board shows what each visitor gave: the food, the toy, or 🍝 for code (plus optional crit multiplier)
-    entry = [user, action, now, stats[0] if stats else None, gained, treat] + ([crit_mult] if crit_mult > 1 else [])
+    # Visitor board entry: [login, action, when, rank, gained_xp, treat, optional crit_mult, optional pure_xp]
+    entry = [user, action, now, stats[0] if stats else None, gained, treat]
+    if pure_xp != gained:
+        entry.extend([crit_mult, pure_xp])
+    elif crit_mult > 1:
+        entry.append(crit_mult)
     state["recent"] = ([entry] + state["recent"])[:RECENT]
     if not snack:  # fallback snacks when GitHub didn't share code don't enter the Top 10 board
         record_top(state, entry)
@@ -1448,16 +1505,24 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
             rows.append((f"🏆 GitHub badges ({len(clean_badges)} unlocked)", badges_bonus_text(clean_badges)))
         if crit_mult > 1 and crit_label:
             rows.append((f"{crit_label} Lucky roll!", f"×{crit_mult:,}"))
+        if pure_xp != gained and gained > 0:
+            rows.append(("🏅 Pure XP (leaderboard score, without pet multipliers)", f"+{number(pure_xp)} XP"))
     rows.append(("**Total**", f"**+{number(gained)} XP**"))
     table = "\n".join(["| 🧾 How your visit added up | |", "|:--|--:|", *(f"| {what} | {value} |" for what, value in rows)])
-    after = f"The pet is now level {level_number(lv)} {emoji} {name}."
+    after = f"The pet is now level {level_number(lv)} {emoji} {name}. The card on the profile updates in a minute."
     if lv > before:
-        after += " ⬆️ LEVEL UP!"
-    if stage(before) != (emoji, name):
-        after += f" New evolution: {name}!"
+        gained_lvs = lv - before
+        lv_word = "level" if gained_lvs == 1 else "levels"
+        callout = [
+            "> [!TIP]",
+            f"> **⬆️ LEVEL UP!** You leveled the pet by **+{level_number(gained_lvs)} {lv_word}** — current pet level is **{level_number(lv)}** ({emoji} **{name}**)!",
+        ]
+        if stage(before) != (emoji, name):
+            callout.append(f"> ✨ **New evolution: {name}!** ({emoji})")
+        after += "\n\n" + "\n".join(callout)
     count = state["plays" if action == "play" else "feeds"]
     crit_shout = f" {crit_label}" if crit_mult > 1 and crit_label else ""
-    return f"{sounds[(count - 1) % len(sounds)]}!{crit_shout} +{number(gained)} XP.\n\n{table}\n\n{after} The card on the profile updates in a minute."
+    return f"{sounds[(count - 1) % len(sounds)]}!{crit_shout} +{number(gained)} XP.\n\n{table}\n\n{after}"
 
 
 # Bind sibling modules to this module instance's live dict so mocks, module_from_spec, and __main__ stay isolated.
@@ -1474,9 +1539,9 @@ try:
     _pet_lines.bind_exports(globals(), (
         "ACTIONS_BUDGET", "ACTIONS_CAP_PAGES", "ACTIONS_MAX_PAGES", "ACTIONS_MAX_SLICES", "ACTIONS_REPO_LIMIT",
         "BRANCH_HISTORY_QUERY", "CONTRIB_BUDGET", "CONTRIB_CALENDAR_QUERY", "CONTRIB_YEARS_QUERY", "EXTRA_KEYS",
-        "LINES_BUDGET", "LINES_STOP_AFTER", "PUSH_PERMISSIONS", "REPO_REFS_QUERY", "VIEWER_ORGS_QUERY",
-        "VIEWER_PROJECTS_QUERY", "VIEWER_REPOS_QUERY", "_cache_hash", "fetch_action_runs", "fetch_badges",
-        "fetch_code_lines", "fetch_contrib_history",
+        "LINES_BUDGET", "LINES_STOP_AFTER", "PUSH_PERMISSIONS", "REPO_REFS_QUERY", "VIEWER_MERGED_OTHERS_QUERY",
+        "VIEWER_ORGS_QUERY", "VIEWER_PROJECTS_QUERY", "VIEWER_REPOS_QUERY", "_cache_hash", "fetch_action_runs",
+        "fetch_badges", "fetch_code_lines", "fetch_contrib_history",
     ))
 except ImportError:  # browser preview (Pyodide) doesn't ship CI-only GraphQL/REST scanning
     fetch_code_lines = None
@@ -1537,7 +1602,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
     if has_activity and _clean_day(state.get("active_day")) is None and not _clean_decay(state.get("decay")):
         state["active_day"] = utc_day(now)
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
-    lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras = None, False, [], None, {}
+    lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras, merged_other_stamps = None, False, [], None, {}, []
     lines_reader = lines if lines is not None else (fetch_code_lines if stats is fetch_stats else None)
     actions_reader = actions if actions is not None else (fetch_action_runs if stats is fetch_stats else None)
     badges_reader = badges if badges is not None else (fetch_badges if stats is fetch_stats else None)
@@ -1560,10 +1625,14 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             except ValueError:
                 prev_cache = None
         prev_extras_count = _cache_extras_count(prev_cache)
-        scanned = (
-            lines_reader(owner, prev_cache, repo_out=active_repos, extras_out=scanned_extras)
-            if lines_reader is fetch_code_lines else lines_reader(owner, prev_cache)
-        )
+        if lines_reader is fetch_code_lines:
+            scan_kwargs = {"repo_out": active_repos, "extras_out": scanned_extras}
+            raw_fn = getattr(lines_reader, "__wrapped__", lines_reader)
+            if "merged_others_out" in raw_fn.__code__.co_varnames:
+                scan_kwargs["merged_others_out"] = merged_other_stamps
+            scanned = lines_reader(owner, prev_cache, **scan_kwargs)
+        else:
+            scanned = lines_reader(owner, prev_cache)
         if scanned is not None:
             new_lines, lines_cache = scanned
             new_add, new_del = _clean_lines(new_lines)
@@ -1651,6 +1720,17 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         if social_grew and owner_day != today:
             reviews.setdefault(today, 0)
         reviews[owner_day] = reviews.get(owner_day, 0) if reviews else new_reviews
+    # Merging other people's PRs inside (prev_checked, now] is real timestamped owner activity on that UTC day.
+    merged_other_days = set()
+    if mine and prev_checked and merged_other_stamps:
+        prev_ts = stamp_time(prev_checked)
+        if math.isfinite(prev_ts):
+            for iso in merged_other_stamps:
+                ts = stamp_time(iso)
+                if prev_ts < ts <= now:
+                    day = utc_day(ts)
+                    merged_other_days.add(day)
+                    reviews.setdefault(day, 0)
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
     replies, visitors, codes, answered, paid_visits, new_recent_visits, new_top_visits = [], {}, {}, state.get("answered", []), [], [], []
     # Merge delayed visits and owner/review days in chronological UTC day order.
@@ -1664,7 +1744,10 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         if visit is None:
             counts = mine[2] if day == owner_day else state.get("seen") or mine[2]
             if day == owner_day or reviews[day]:
-                grown += grow(state, counts, mine[1], reviews[day], now=day * DAY, boost_bonus=day_bonus)
+                day_grown = grow(state, counts, mine[1], reviews[day], now=day * DAY, boost_bonus=day_bonus)
+                grown += day_grown
+                if day_grown == 0 and day in merged_other_days:
+                    record_activity(state, day * DAY, boost_bonus=day_bonus)
             else:
                 record_activity(state, day * DAY, boost_bonus=day_bonus)
             continue
@@ -1717,6 +1800,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                     if xp > 0:
                         record_leaderboard(leaderboard, entry[0], xp, entry[2], entry[3])
                     crit_val = _clean_crit(entry[6]) if len(entry) > 6 else 1
+                    pure_val = _entry_pure_xp(entry)
                     visit_rec = {
                         "issue": issue["number"],
                         "login": entry[0],
@@ -1724,6 +1808,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                         "when": int(entry[2]),
                         "rank": entry[3],
                         "xp": xp,
+                        "pure_xp": pure_val,
                         "treat": entry[5],
                         "crit": crit_val,
                     }
@@ -1735,6 +1820,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                         "login": entry[0],
                         "action": entry[1],
                         "xp": str(xp),
+                        "pure_xp": str(pure_val),
                         "treat": entry[5],
                         "rank": entry[3],
                         "visited_at": time.strftime(STAMP, time.gmtime(int(entry[2]))),

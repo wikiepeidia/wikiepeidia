@@ -28,7 +28,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 .meta { font-size: 14px; fill: #59636e }
 .capped { font-size: 14px; font-weight: 500; fill: #59636e }
 .tight { font-size: 13.5px } .xtight { font-size: 11.5px }
-.surface { fill: #f6f8fa } .track { fill: #dce4ed }
+.surface { fill: #f6f8fa; stroke: #d0d7de; stroke-width: 1 } .track { fill: #dce4ed }
 .bar-track { fill: #dce4ed; stroke: #7b8794; stroke-width: 1 }
 .divider { stroke: #d0d7de; stroke-width: 1 }
 .stat-strip { fill: #eef2f6; stroke: #d0d7de; stroke-width: 1 }
@@ -42,9 +42,17 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 .comparison { font-weight: 650; fill: #a13068 }
 .gauge { stroke: #dce4ed }
 .grade { font-size: 12px; font-weight: 650; fill: #59636e }
+.bar-gloss { fill: #fff; opacity: .34 }
+.bar-shine { animation-name: bar-glint; animation-duration: 3.2s; animation-timing-function: ease-in-out; animation-iteration-count: infinite }
+.streak-flow { animation-name: streak-scroll; animation-duration: 4.5s; animation-timing-function: linear; animation-iteration-count: infinite }
+.flame-glow { animation-name: flame-pulse; animation-duration: 2.6s; animation-timing-function: ease-in-out; animation-iteration-count: infinite }
+@keyframes bar-glint { 0% { transform: translateX(-80px) } 70%, 100% { transform: translateX(340px) } }
+@keyframes streak-scroll { from { transform: translateX(0) } to { transform: translateX(-245px) } }
+@keyframes flame-pulse { 50% { opacity: .65 } }
+@media (prefers-reduced-motion: reduce) { .bar-shine, .streak-flow, .flame-glow { animation-name: none } }
 @media (prefers-color-scheme: dark) {
   text { fill: #f0f6fc } .meta, .capped { fill: #b2becb }
-  .surface { fill: #161b22 } .track { fill: #303b48 }
+  .surface { fill: #161b22; stroke: #30363d } .track { fill: #303b48 }
   .bar-track { fill: #303b48; stroke: #6e7b8b }
   .divider { stroke: #30363d }
   .stat-strip { fill: #1d242e; stroke: #30363d }
@@ -67,7 +75,7 @@ def save(filename, title, body, height, gradient=("#153f78", "#55328b")):
            f'<style>{STYLE}</style>',
            '<defs><linearGradient id="ink" x2="1" y2="1" gradientUnits="objectBoundingBox">'
            f'<stop stop-color="{gradient[0]}"/><stop offset="1" stop-color="{gradient[1]}"/></linearGradient></defs>',
-           f'<rect class="surface" width="480" height="{height}" rx="14"/>', *body, '</svg>']
+           f'<rect class="surface" x="0.5" y="0.5" width="479" height="{height - 1}" rx="14"/>', *body, '</svg>']
     Path("images", filename).write_bytes(("\n".join(svg) + "\n").encode())
 
 
@@ -555,6 +563,12 @@ def contribution_metrics(history, joined, today):
     counts_30 = [_clean_day_count(history.get(today - timedelta(days=29 - i), 0)) for i in range(30)]
     active_30 = sum(c > 0 for c in counts_30)
     sum_30 = sum(counts_30)
+    peak_30 = max(counts_30) if counts_30 else 0
+    # Exact 5 square levels (0=quiet, 1..4=e0..e3) + anti-cheese darkness score (peak>=4 floor).
+    heat_levels_30 = [0 if c == 0 else 1 + min(3, (4 * c - 1) // max(peak_30, 1)) for c in counts_30]
+    dark_peak = max(peak_30, 4)
+    heat_darkness_30 = sum(0 if c == 0 else 1 + min(3, (4 * c - 1) // dark_peak) for c in counts_30)
+    heat_type = heat_palette(active_30)[1]
     since = max(start, today - timedelta(days=364))
     span = max((today - since).days + 1, 1)
     span_sum = sum(_clean_day_count(history.get(since + timedelta(days=i), 0)) for i in range(span))
@@ -575,6 +589,9 @@ def contribution_metrics(history, joined, today):
         "counts_30": counts_30,
         "active_30": active_30,
         "sum_30": sum_30,
+        "heat_levels_30": heat_levels_30,
+        "heat_darkness_30": heat_darkness_30,
+        "heat_type": heat_type,
         "span": span,
         "span_sum": span_sum,
         "avg_365": avg_365,

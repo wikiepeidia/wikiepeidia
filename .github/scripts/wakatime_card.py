@@ -148,10 +148,53 @@ def summary_stats(days):
     return stats
 
 
+WAKA_GRADIENT = ("#091d26", "#0f5c5c")  # deep obsidian-teal telemetry banner, distinct from README Rank's mountain cards
+WAKA_STYLE = (
+    "<style>"
+    ".surface { fill: #f7faf9; stroke: #c6ded9; stroke-width: 1 } "
+    ".track { fill: #d7e6e3 } .gauge { stroke: #d7e6e3 } "
+    ".waka-tick { fill: #0f766e } .waka-orb { stop-color: #14b8a6; stop-opacity: .09 } "
+    ".waka-pulse { stroke-dasharray: 180; stroke-dashoffset: 0; animation: waka-scan 5s linear infinite } "
+    "@keyframes waka-scan { from { stroke-dashoffset: 360 } to { stroke-dashoffset: 0 } } "
+    "@media (prefers-reduced-motion: reduce) { .waka-pulse { animation: none } } "
+    "@media (prefers-color-scheme: dark) { "
+    ".surface { fill: #0c1418; stroke: #20363e } "
+    ".track { fill: #1f333b } .gauge { stroke: #1f333b } "
+    ".waka-tick { fill: #2dd4bf } .waka-orb { stop-color: #2dd4bf; stop-opacity: .14 } "
+    "}</style>"
+)
+
+
+def waka_banner(caption, value):
+    """Telemetry & chronograph header for WakaTime: crisp radial dial arcs + live coding pulse wave."""
+    pa = _pa()
+    text = str(value)
+    return [
+        WAKA_STYLE,
+        '<defs><radialGradient id="waka-ambient" cx="88%" cy="14%" r="65%">'
+        '<stop offset="0" class="waka-orb"/><stop offset="1" stop-color="#14b8a6" stop-opacity="0"/>'
+        '</radialGradient></defs>',
+        '<rect class="fx" x="1" y="86" width="478" height="48" fill="url(#waka-ambient)" aria-hidden="true"/>',
+        '<rect width="480" height="86" rx="14" fill="url(#ink)"/>',
+        # Geometric chronograph rings + subtle telemetry pulse wave (WakaTime's own visual world, never mountains)
+        '<g class="fx" fill="none" aria-hidden="true">'
+        '<circle cx="426" cy="43" r="34" stroke="#5eead4" stroke-opacity=".18" stroke-width="1.5"/>'
+        '<circle cx="426" cy="43" r="24" stroke="#99f6e4" stroke-opacity=".26" stroke-width="1.5" stroke-dasharray="6 5"/>'
+        '<path d="M426 17v6M426 63v6M400 43h6M446 43h6" stroke="#5eead4" stroke-opacity=".35" stroke-width="1.6" stroke-linecap="round"/>'
+        '<path d="M426 43 L440 31" stroke="#fbbf24" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/>'
+        '<circle cx="426" cy="43" r="2.8" fill="#5eead4" fill-opacity=".85"/>'
+        '<path class="waka-pulse" d="M292 64 L322 64 L334 46 L346 74 L358 34 L370 64 L394 64" '
+        'stroke="#5eead4" stroke-opacity=".42" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+        '</g>',
+        pa.label(18, 28, caption, "kicker"),
+        pa.label(18, 64, text, "hero", max_width=pa._fit_width(text, 28, 376)),
+    ]
+
+
 def render_wakatime(public_repos=frozenset()):
     pa = _pa()
     title = "WakaTime · all time"
-    body = pa.banner("WAKATIME", "All-time coding")
+    body = waka_banner("WAKATIME", "All-time coding")
     token = (os.environ.get("WAKATIME_TOKEN") or "").strip()
     y = 118
     if not token:
@@ -181,7 +224,7 @@ def render_wakatime(public_repos=frozenset()):
         if lifetime_seconds or observed:
             lagging = observed > lifetime_seconds
             caption = " or more tracked" if lagging else " tracked"
-            body = pa.banner("WAKATIME  ·  ALL TIME", duration(max(lifetime_seconds, observed)) + caption)
+            body = waka_banner("WAKATIME  ·  ALL TIME", duration(max(lifetime_seconds, observed)) + caption)
         recent_tokens = None
         if observed and (aggregate < observed or not stats.get("languages")):
             stats = summary_stats(days)
@@ -204,7 +247,7 @@ def render_wakatime(public_repos=frozenset()):
                 y += 24
         y = waka_today_gauge(body, y, days, today, now)
         y = waka_breakdown(body, y, stats, recent_tokens, public_repos)
-    pa.save("metrics-wakatime.svg", title, body, y+20)
+    pa.save("metrics-wakatime.svg", title, body, y+20, WAKA_GRADIENT)
 
 
 def archive_history(token, today):
@@ -341,7 +384,7 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
             val_text = str(value)
             val_class = "name number" + (" xtight" if len(val_text) > 26 else (" tight" if len(val_text) > 19 else ""))
             val_px = 11.5 if "xtight" in val_class else (13.5 if "tight" in val_class else 17.0)
-            body.extend([f'<rect x="{x}" y="{y-12}" width="3" height="{height}" rx="1.5" fill="#8175d6"/>',
+            body.extend([f'<rect class="waka-tick" x="{x}" y="{y-12}" width="3" height="{height}" rx="1.5"/>',
                          pa.label(x+12, y, caption, "meta"),
                          pa.label(x+12, y+23, val_text, val_class, max_width=pa._fit_width(val_text, val_px, 208))])
             if detail:
@@ -409,5 +452,7 @@ def waka_bars(body, y, heading, rows):
         body.extend([pa.label(16, y, pa.clipped(name, name_limit)),
                      f'<rect class="track" x="{bar_x}" y="{y-10}" width="{bar_max}" height="8" rx="4"/>',
                      f'<rect fill="{color}" x="{bar_x}" y="{y-10}" width="{width:.1f}" height="8" rx="4"/>',
+                     *([f'<rect class="fx" x="{bar_x + 1}" y="{y-9}" width="{width - 2:.1f}" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>']
+                       if width >= 6 else []),
                      pa.label(464, y, disp_text, val_style, "end", max_width=fit)])
     return y+24

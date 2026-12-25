@@ -352,6 +352,8 @@ class TestTranslations(unittest.TestCase):
 
     def test_every_pet_stage_and_mood_is_translated(self):
         for _, _, name in pet.STAGES:
+            if name in pet.NATIVE_STAGES:
+                continue  # world country stages keep their authentic native-language names & memes untranslated
             self.assertIn(name, self.table)
             for mood in pet.LOOKS[name][1]:
                 self.assertIn(mood, self.table)
@@ -1293,7 +1295,9 @@ class TestPage(unittest.TestCase):
                     pa.render_rank_streak(histories[1], joined, TODAY, "B", levels[3])
                 cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
         now = time.time()
-        for start, _, _ in pet.STAGES:
+        for start, _, name in pet.STAGES:
+            if name in pet.NATIVE_STAGES:
+                continue  # native country stages stay untranslated on purpose (verified in test_native_country_stages)
             state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * start * start, "owner": "octocat", "rank": "B", "score": 50.0}
             pet.apply(state, "octocat", "feed", now, ("B", 50.0, COUNTS, "full"))
             cards += [pet.render(state, now + hours * 3600) for hours in (0, 10, 30, 100)]  # full to starving
@@ -1795,11 +1799,11 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#lb-body tr").first).to_contain_text("+999 Quinmillillion XP")
         expect(page.locator("#lb-page")).to_have_text("Page 1 of 3")
 
-        # Sort by Oldest hides spotlight and puts oldest visit first; returning to Highest XP restores Hall of Fame
+        # Sort by Oldest hides spotlight and puts oldest visit first; returning to Highest Pure XP restores Hall of Fame
         page.locator("#lb-sort").select_option("oldest")
         expect(page.locator("#lb-podium")).to_be_hidden()
         expect(page.locator("#lb-body tr").first).to_contain_text("@visitor-000")
-        page.locator("#lb-sort").select_option("xp")
+        page.locator("#lb-sort").select_option("pure")
         expect(page.locator("#lb-podium")).to_be_visible()
 
         # Rank filter pills keep keyboard focus when toggled twice with Space (Devin Review regression)
@@ -1850,9 +1854,32 @@ class TestPage(unittest.TestCase):
         vi_page.set_viewport_size({"width": 390, "height": 844})
         expect(vi_page.locator("h1")).to_have_text("Bảng xếp hạng thú cưng")
         expect(vi_page.locator("#lb-tab-recent")).to_have_text("1.000 mới nhất")
-        expect(vi_page.locator("#lb-tab-top")).to_have_text("XP cao nhất")
+        expect(vi_page.locator("#lb-tab-top")).to_have_text("Pure XP cao nhất")
         expect(vi_page.locator("#lb-podium")).to_contain_text("3 khách ghé gần nhất")
         expect(vi_page.locator("#lb-page")).to_have_text("Trang 1/3")
+
+        # Pure XP sub-line appears when boosted Pet XP differs from fair Pure XP
+        inflated = {
+            "version": 2, "updated": "2026-12-25T00:00:00Z", "total_visitors": 2, "entries": [],
+            "recent_visits": [
+                {"login": "late_b", "action": "feed", "when": 1_798_000_000, "rank": "B",
+                 "xp": "9000000000", "xp_text": "9 Billion", "pure_xp": "300", "pure_xp_text": "300", "treat": "🍕"},
+                {"login": "early_s", "action": "feed", "when": 1_797_000_000, "rank": "S",
+                 "xp": "5000000", "xp_text": "5 Million", "pure_xp": "5000000", "pure_xp_text": "5 Million", "treat": "🍖"},
+            ],
+            "top_visits": [
+                {"login": "early_s", "action": "feed", "when": 1_797_000_000, "rank": "S",
+                 "xp": "5000000", "xp_text": "5 Million", "pure_xp": "5000000", "pure_xp_text": "5 Million", "treat": "🍖"},
+                {"login": "late_b", "action": "feed", "when": 1_798_000_000, "rank": "B",
+                 "xp": "9000000000", "xp_text": "9 Billion", "pure_xp": "300", "pure_xp_text": "300", "treat": "🍕"},
+            ],
+        }
+        self.github.leaderboard = inflated
+        fair_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
+        expect(fair_page.locator("#lb-stat-top")).to_have_text("+5 Million XP")
+        expect(fair_page.locator("#lb-body tr").first).to_contain_text("@early_s")
+        expect(fair_page.locator("#lb-body tr").nth(1)).to_contain_text("+300 XP")
+        expect(fair_page.locator("#lb-body tr").nth(1)).to_contain_text("Pet got +9 Billion XP")
         self.assertLessEqual(vi_page.evaluate("document.documentElement.scrollWidth"), 390)
 
         # Legacy v1 JSON (entries + top_visits, no recent_visits) + single named grade + unranked still works and shows rank filter
@@ -1923,7 +1950,26 @@ class TestPage(unittest.TestCase):
         expect(legacy_lb.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
         legacy_home = self.open("", context=legacy_ctx)
         expect(legacy_home.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
-        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + snack_page.errors + crit_page.errors + vi_crit.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
+        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + fair_page.errors + one_page.errors + snack_page.errors + crit_page.errors + vi_crit.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
+
+    def test_native_country_stages_stay_untranslated_in_browser(self):
+        now = time.time()
+        samples = [(35_000_000, "Việt Nam"), (40_000_000, "السعودية"), (45_000_000, "Argentina"), (50_000_000, "日本")]
+        cards = []
+        for lv, expected_name in samples:
+            st = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * lv * lv, "owner": "octocat", "rank": "B", "score": 50.0, "last_fed": now}
+            cards.append((expected_name, pet.LOOKS[expected_name][1][0], pet.render(st, now)))
+        page = self.open(context=self.new_context("fr-FR"))
+        check = """async (cards) => {
+            const { translateCard } = await import("./i18n.js");
+            return cards.map(([name, mood, svg]) => {
+              const out = translateCard(svg);
+              return [out.includes(name), out.includes(mood)];
+            });
+        }"""
+        results = page.evaluate(check, cards)
+        self.assertEqual(results, [[True, True]] * len(samples))
+        self.assertEqual(page.errors, [])
 
     def test_mobile_ui_stress_across_widths_locales_and_routes(self):
         self.github.published = "all"

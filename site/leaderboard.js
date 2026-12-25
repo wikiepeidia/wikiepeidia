@@ -93,14 +93,21 @@ function normalizeVisit(item, idx) {
   const action = typeof item.action === "string" && item.action in ACTION_LABELS ? item.action : "feed";
   const when = typeof item.when === "number" && Number.isFinite(item.when) ? item.when : 0;
   const crit = Number.isInteger(item.crit) && item.crit > 1 ? item.crit : 1;
+  const xp = parseBig(item.xp);
+  const xpText = String(item.xp_text ?? item.xp ?? "0");
+  const hasPure = item.pure_xp !== undefined && item.pure_xp !== null && String(item.pure_xp).trim() !== "";
+  const pureXp = hasPure ? parseBig(item.pure_xp) : xp;
+  const pureText = hasPure ? String(item.pure_xp_text ?? item.pure_xp) : xpText;
   return {
     place: idx + 1,
     login: item.login.trim(),
     action,
     when,
     rank: typeof item.rank === "string" && VALID_RANKS.has(item.rank) ? item.rank : null,
-    xp: parseBig(item.xp),
-    xp_text: String(item.xp_text ?? item.xp ?? "0"),
+    xp,
+    xp_text: xpText,
+    pure_xp: pureXp,
+    pure_xp_text: pureText,
     treat: typeof item.treat === "string" ? item.treat : "",
     crit,
   };
@@ -157,7 +164,7 @@ function currentSource() {
 }
 
 function defaultSortFor(tab) {
-  return tab === "top" ? "xp" : "recent";
+  return tab === "top" ? "pure" : "recent";
 }
 
 function visibleRows() {
@@ -168,13 +175,16 @@ function visibleRows() {
   if (needle) rows = rows.filter((row) => row.login.toLowerCase().includes(needle));
   if (sortBy === defaultSortFor(view)) return rows;
   return [...rows].sort((a, b) => {
+    if (sortBy === "pure") {
+      return compareBigDesc(a.pure_xp, b.pure_xp) || compareBigDesc(a.xp, b.xp) || (a.when - b.when) || a.place - b.place;
+    }
     if (sortBy === "xp") {
-      return compareBigDesc(a.xp, b.xp) || (a.when - b.when) || a.place - b.place;
+      return compareBigDesc(a.xp, b.xp) || compareBigDesc(a.pure_xp, b.pure_xp) || (a.when - b.when) || a.place - b.place;
     }
     if (sortBy === "oldest") {
-      return (a.when - b.when) || compareBigDesc(a.xp, b.xp) || a.place - b.place;
+      return (a.when - b.when) || compareBigDesc(a.pure_xp, b.pure_xp) || a.place - b.place;
     }
-    return (b.when - a.when) || compareBigDesc(a.xp, b.xp) || a.place - b.place;
+    return (b.when - a.when) || compareBigDesc(a.pure_xp, b.pure_xp) || a.place - b.place;
   });
 }
 
@@ -210,7 +220,7 @@ function renderSpotlight() {
   title.append(isTop ? makeMedalIcon(1) : makeClockIcon(), document.createTextNode(tr(isTop ? "Hall of Fame · Top 3" : "Latest 3 visitors")));
   const note = document.createElement("span");
   note.className = "lb-spotlight-note";
-  note.textContent = tr(isTop ? "Highest single visits" : "Newest first");
+  note.textContent = tr(isTop ? "Ranked by Pure XP" : "Newest first");
   head.append(title, note);
 
   const grid = document.createElement("div");
@@ -272,13 +282,14 @@ function renderSpotlight() {
     const xp = document.createElement("p");
     xp.className = cInfo ? `lb-pod-xp lb-crit-${cInfo.tier}` : "lb-pod-xp";
     const prefix = row.treat ? `${row.treat} ` : "";
-    xp.append(document.createTextNode(`${prefix}${tr(`+${row.xp_text} XP`)}`));
+    xp.append(document.createTextNode(`${prefix}${tr(`+${row.pure_xp_text} XP`)}`));
     const critBadge = makeCritBadge(row.crit);
     if (critBadge) xp.append(document.createTextNode(" "), critBadge);
 
     const meta = document.createElement("p");
     meta.className = "lb-pod-meta small";
-    meta.textContent = `${actionLabel(row.action)} · ${formatDate(row.when)}`;
+    const boostedNote = row.xp !== row.pure_xp ? ` · ${tr(`Pet got +${row.xp_text} XP`)}` : "";
+    meta.textContent = `${actionLabel(row.action)} · ${formatDate(row.when)}${boostedNote}`;
 
     card.append(top, who, xp, meta);
     grid.append(card);
@@ -394,7 +405,7 @@ function renderTable() {
     trEl.append(td);
     tbody.replaceChildren(trEl);
   } else {
-    const showMedals = view === "top" && sortBy === "xp";
+    const showMedals = view === "top" && sortBy === "pure";
     const frag = document.createDocumentFragment();
     slice.forEach((row, offset) => {
       const trEl = document.createElement("tr");
@@ -410,9 +421,16 @@ function renderTable() {
       const xpTd = document.createElement("td");
       xpTd.className = rowCrit ? `lb-xp lb-crit-${rowCrit.tier}` : "lb-xp";
       const prefix = row.treat ? `${row.treat} ` : "";
-      xpTd.append(document.createTextNode(`${prefix}${tr(`+${row.xp_text} XP`)}`));
+      const primaryText = sortBy === "xp" ? row.xp_text : row.pure_xp_text;
+      xpTd.append(document.createTextNode(`${prefix}${tr(`+${primaryText} XP`)}`));
       const rowCritBadge = makeCritBadge(row.crit);
       if (rowCritBadge) xpTd.append(document.createTextNode(" "), rowCritBadge);
+      if (row.xp !== row.pure_xp) {
+        const sub = document.createElement("span");
+        sub.className = "lb-xp-sub";
+        sub.textContent = sortBy === "xp" ? tr(`Pure +${row.pure_xp_text} XP`) : tr(`Pet got +${row.xp_text} XP`);
+        xpTd.append(sub);
+      }
 
       const actionTd = document.createElement("td");
       actionTd.className = "lb-action";
@@ -491,7 +509,7 @@ async function boot() {
   onLanguageChange(() => {
     if (recentVisits.length || topVisits.length) {
       $("lb-stat-count").textContent = tr(recentVisits.length.toLocaleString("en-US"));
-      $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].xp_text} XP`) : "–";
+      $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].pure_xp_text} XP`) : "–";
       $("lb-stat-updated").textContent = formatIsoDate(lastUpdated);
       renderAll();
     } else if (lastEmpty) {
@@ -537,7 +555,7 @@ async function boot() {
   activeLogin = (params.get("user") || "").trim().replace(/^@/, "").toLowerCase();
   if (params.get("view") === "top" || location.hash === "#top-visits") {
     view = "top";
-    sortBy = "xp";
+    sortBy = "pure";
   }
 
   try {
@@ -583,7 +601,7 @@ async function boot() {
     if (rawTop === null && recentVisits.length) {
       topVisits = recentVisits
         .filter((row) => row.xp > 0n && !(row.action === "code" && row.treat && row.treat !== "🍝"))
-        .sort((a, b) => compareBigDesc(a.xp, b.xp) || (a.when - b.when))
+        .sort((a, b) => compareBigDesc(a.pure_xp, b.pure_xp) || compareBigDesc(a.xp, b.xp) || (a.when - b.when))
         .map((row, idx) => ({ ...row, place: idx + 1 }));
     }
 
@@ -595,7 +613,7 @@ async function boot() {
     lastEmpty = null;
     lastUpdated = payload?.updated ?? null;
     $("lb-stat-count").textContent = tr(recentVisits.length.toLocaleString("en-US"));
-    $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].xp_text} XP`) : "–";
+    $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].pure_xp_text} XP`) : "–";
     $("lb-stat-updated").textContent = formatIsoDate(lastUpdated);
     $("lb-stats").hidden = false;
 

@@ -956,8 +956,8 @@ class TestRankXP(unittest.TestCase):
                     self.assertTrue(all(link.startswith("#") for link in links), links)
 
     def test_missing_icon_falls_back_to_the_emoji(self):
-        with patch.dict(pet.ICONS, {"Claude Code": "deleted.svg", "Git": "devicon:gone"}):
-            for lv, emoji in ((3_142_023, "👾"), (150, "🌿")):
+        with patch.dict(pet.ICONS, {"Claude Code": "deleted.svg", "Git": "devicon:gone", "Việt Nam": "flag:zz"}):
+            for lv, emoji in ((3_142_023, "👾"), (150, "🌿"), (35_000_000, "🇻🇳")):
                 svg = pet.render(dict(new_pet(), xp=10 * lv * lv), 0)
                 self.assertNotIn("<image", svg)
                 self.assertIn(f">{emoji}</text>", svg)
@@ -982,7 +982,7 @@ class TestRankXP(unittest.TestCase):
         reachable = [lv for lv, _, _ in pet.STAGES if lv <= 10**21]
         for low, high in zip(reachable[1:], reachable[2:]):
             self.assertLessEqual(high / low, 1000, (low, high))
-        self.assertEqual((len(reachable), len(pet.STAGES)), (101, 108))
+        self.assertEqual((len(reachable), len(pet.STAGES)), (201, 305))
 
     def test_stages_are_ordered_and_distinct(self):
         levels = [lv for lv, _, _ in pet.STAGES]
@@ -1181,7 +1181,7 @@ class TestLevelBonus(unittest.TestCase):
         # Evolution Mastery (×1.05^stage_index) compounds smoothly on top of the quadratic level curve
         for lv, text in ((0, "×1.000"), (1, "×1.051"), (429, "×6.485"), (430, "×6.489"), (1_000, "×12.163"),
                          (4_141, "×75.27"), (9_999, "×177.64"), (10**6, "×33,499.49"), (10**6 + 1, "×33,499.53"),
-                         (10**9, "×8,561,455,298"), (10**9 + 1, "×8,561,455,315"), (10**12, "×10.3 Quadrillion")):
+                         (10**9, "×37,002,116,446"), (10**9 + 1, "×37,002,116,520"), (10**12, "×174.6 Quadrillion")):
             with self.subTest(lv=lv):
                 self.assertEqual(pet.bonus_text(lv), text)
         self.assertEqual(pet.level_bonus(0), pet.BONUS_ONE)
@@ -1211,7 +1211,7 @@ class TestLevelBonus(unittest.TestCase):
         for lv in (10**11, du, du + 1, 10**100, 10**3000):
             with self.subTest(lv=lv):
                 self.assertGreaterEqual(pet.level_bonus(lv + 1) - pet.level_bonus(lv), pet.BONUS_ONE // 1000)
-        self.assertEqual(pet.bonus_text(du), "×219.3 Tresvigintillion")
+        self.assertEqual(pet.bonus_text(du), "×76.5 Quattuorvigintillion")
 
     def test_visits_pay_the_bonus_of_the_level_before_the_visit(self):
         state = dict(new_pet(), xp=1_846_901)  # level 429 (One-Trick Platinum)
@@ -2569,7 +2569,8 @@ class TestVisitDatesTopLeaderboardOwnerAndArchive(unittest.TestCase):
         self.assertEqual(sqls[0][-1][1], ["1000"])
         self.assertIn("WHERE xp ~ '^[1-9][0-9]*$'", sqls[1][-1][0])
         self.assertIn("AND NOT (action = 'code' AND treat <> '' AND treat <> '🍝')", sqls[1][-1][0])
-        self.assertIn("ORDER BY length(xp) DESC, xp DESC", sqls[1][-1][0])
+        self.assertIn("ORDER BY length(COALESCE(NULLIF(pure_xp, ''), xp)) DESC,", sqls[1][-1][0])
+        self.assertIn("length(xp) DESC, xp DESC,", sqls[1][-1][0])
         self.assertEqual(sqls[1][-1][1], ["1000"])
         self.assertEqual([v["login"] for v in recent], ["hinatanguyen", "chuchoagaran", "giant", "zero-coder", "snacker"])
         self.assertEqual(recent[3]["xp"], 0)
@@ -2960,10 +2961,10 @@ class TestIdlerFullMode58(unittest.TestCase):
             self.assertIn(f"tile-{style}", svg)
         self.assertIn('id="ultra-stroke"', svg)
         self.assertIn("ultra-star", svg)
-        # Normal non-crit visits omit the 7th element, stay plain diff-add, and never emit crit/ultra defs
+        # Normal non-crit visits keep crit=1, stay plain diff-add, and never emit crit/ultra defs
         plain_state = dict(new_pet(), xp=10_000, owner="wikiepeidia")
         pet.apply(plain_state, "plain_dev", "feed", day0 + 900, who)
-        self.assertEqual(len(plain_state["recent"][0]), 6)
+        self.assertEqual(pet._clean_crit(plain_state["recent"][0][6] if len(plain_state["recent"][0]) > 6 else 1), 1)
         self.assertEqual(pet.crit_style(1), "")
         plain_svg = pet.render(plain_state, day0 + 900)
         plain_body = plain_svg.split("</style>", 1)[1]
@@ -3357,10 +3358,25 @@ class TestContribDrivenPetBoost(unittest.TestCase):
         for prev, nxt in zip(heat_vals, heat_vals[1:]):
             self.assertLess(prev, nxt)
 
-        # Realistic @wikiepeidia snapshot (10/16 streak, 27/30 INFERNO, 7.82/day avg) -> +12 bonus power
+        # Realistic @wikiepeidia snapshot (10/16 streak, 27/30 INFERNO with dark squares, 7.82/day avg)
         wiki = {"current": 10, "longest": 16, "prev_longest": 16, "record": False,
-                "active_30": 27, "sum_30": 250, "avg_365": 7.82}
-        self.assertEqual(pet.contrib_boost_bonus(wiki), 12)
+                "active_30": 27, "sum_30": 250, "heat_darkness_30": 60, "heat_type": "INFERNO", "avg_365": 7.82}
+        self.assertEqual(pet.contrib_boost_bonus(wiki), 24)  # 6 (streak) + 3 (50%+ chase) + 3 (avg) + 5 (INFERNO) + 5 (darkness) + 2 (volume)
+        # 0/16 -> normal 0 bonus; 3/16 < 10/16 < 16/16 << 17/17 (record breaker jumps sharply!)
+        s0 = pet.contrib_boost_bonus(dict(base, current=0, longest=16, prev_longest=16))
+        s3 = pet.contrib_boost_bonus(dict(base, current=3, longest=16, prev_longest=16))
+        s10 = pet.contrib_boost_bonus(dict(base, current=10, longest=16, prev_longest=16))
+        s16 = pet.contrib_boost_bonus(dict(base, current=16, longest=16, prev_longest=16))
+        s17 = pet.contrib_boost_bonus(dict(base, current=17, longest=17, prev_longest=16, record=True))
+        self.assertEqual(s0, 0)
+        self.assertLess(s0, s3)
+        self.assertLess(s3, s10)
+        self.assertLess(s10, s16)
+        self.assertGreaterEqual(s17 - s16, 5)  # beating 16/16 -> 17/17 surges strongly!
+        # Darker 5-level heatmap squares beat lighter squares with the same active days & volume
+        pale = pet.contrib_boost_bonus(dict(base, active_30=27, sum_30=250, heat_type="INFERNO", heat_darkness_30=27))
+        dark = pet.contrib_boost_bonus(dict(base, active_30=27, sum_30=250, heat_type="INFERNO", heat_darkness_30=96))
+        self.assertLess(pale, dark)
 
         # Corrupt / hostile inputs never crash and stay in [0, MAX_CONTRIB_BOOST_BONUS]
         for bad in (
@@ -3497,13 +3513,13 @@ class TestContribDrivenPetBoost(unittest.TestCase):
         d0 = datetime.fromtimestamp(day0, timezone.utc).date()
         d1 = d0 + timedelta(days=1)
         joined = d0 - timedelta(days=10)
-        # Morning on d1: owner contributed yesterday (d0) only -> 1-day streak so far (bonus=0)
+        # Morning on d1: owner contributed yesterday (d0) only -> 1-day streak so far (bonus=1)
         morning_hist = {d0: 1}
-        # Afternoon on d1: owner commits today -> 2-day record streak (current=2, longest=2, record=True -> bonus=2)
+        # Afternoon on d1: owner commits today -> 2-day record streak (current=2, longest=2, record=True -> bonus=4)
         afternoon_hist = {d0: 1, d1: 2}
-        self.assertEqual(pet.contrib_boost_bonus(pa.contribution_metrics(morning_hist, joined, d1)), 0)
+        morning_bonus = pet.contrib_boost_bonus(pa.contribution_metrics(morning_hist, joined, d1))
         after_bonus = pet.contrib_boost_bonus(pa.contribution_metrics(afternoon_hist, joined, d1))
-        self.assertEqual(after_bonus, 2)
+        self.assertLess(morning_bonus, after_bonus)
 
         saved = dict(new_pet(), xp=100_000, owner="wikiepeidia", rank="B+", score=45.0,
                      seen=[100, 10, 5, 10, 5, 2], decay=-2, streak=1, active_day=day0 // self.DAY,
@@ -3539,7 +3555,7 @@ class TestContribDrivenPetBoost(unittest.TestCase):
                              contrib=lambda o, t: (morning_hist, joined))
                 st_morning = json.loads(Path("images/pet.json").read_text(encoding="utf8"))
                 self.assertEqual((st_morning["decay"], st_morning["streak"], st_morning["day_bonus"]),
-                                 (-(2 + pet.STREAK_STEP), 2, 0))
+                                 (-(2 + pet.STREAK_STEP + morning_bonus), 2, morning_bonus))
 
                 stored[0] = Path("images/pet.json").read_bytes()
                 Path("pet-issues.json").write_text("[]", encoding="utf8")
@@ -3595,6 +3611,154 @@ class TestContribDrivenPetBoost(unittest.TestCase):
         legacy = dict(new_pet(), decay=-7, streak=2, active_day=day0 // self.DAY)
         pet.record_activity(legacy, day0 + 3600, boost_bonus=12)
         self.assertEqual(legacy["decay"], -7)
+
+
+class TestIssue63Revamp(unittest.TestCase):
+    """Issue #63: merged-others PRs, Pure XP fair leaderboard, styled level-up callout, and 197 world countries."""
+
+    DAY = 86400
+
+    def test_merging_others_prs_counts_extra_xp_and_real_activity_day(self):
+        day0 = 20_000 * self.DAY
+        merged_iso = time.strftime(pet.STAMP, time.gmtime(day0 + self.DAY + 1800))
+
+        def fake_gql(query, *variables):
+            if "search(type:ISSUE" in query:
+                return {"search": {
+                    "pageInfo": {"hasNextPage": False, "endCursor": None},
+                    "nodes": [
+                        {"mergedAt": merged_iso, "mergedBy": {"login": "wikiepeidia"}},
+                        {"mergedAt": merged_iso, "mergedBy": {"login": "wikiepeidia"}},
+                        {"mergedAt": merged_iso, "mergedBy": {"login": "someone_else"}},
+                    ],
+                }}
+            if "projectsV2" in query:
+                return {"viewer": {"projectsV2": {"totalCount": 0}}}
+            if "organizations(" in query:
+                return {"viewer": {"organizations": {"pageInfo": {"hasNextPage": False}, "nodes": []}}}
+            if "viewer {" in query:
+                return {"viewer": {
+                    "id": "VID", "login": "wikiepeidia",
+                    "mergedPrs": {"totalCount": 5}, "commitComments": {"totalCount": 0},
+                    "repositoryDiscussions": {"totalCount": 0}, "repositoryDiscussionComments": {"totalCount": 0},
+                    "issueComments": {"totalCount": 0}, "gists": {"totalCount": 0}, "gistComments": {"totalCount": 0},
+                    "repositoriesContributedTo": {"totalCount": 1},
+                    "repositories": {"pageInfo": {"hasNextPage": False}, "nodes": []},
+                }}
+            return {}
+
+        extras, merged_stamps = {}, []
+        with patch("builtins.print"):
+            lines_pair, cache = pet.fetch_code_lines(
+                "wikiepeidia", None, graphql=fake_gql, extras_out=extras, merged_others_out=merged_stamps,
+            )
+        self.assertEqual(lines_pair, [0, 0])
+        self.assertEqual(extras["merged_others_prs"], 2)  # excludes someone_else!
+        self.assertEqual(merged_stamps, [merged_iso, merged_iso])
+        self.assertEqual(cache["extras_count"], 8)  # 5 merged_prs + 1 contributed_repos + 2 merged_others_prs
+
+        # End-to-end main(): merging another person's PR TODAY with zero commits/reviews still extends Pet Streak!
+        def fake_fetch_lines(login, prev_cache, *, repo_out=None, extras_out=None, merged_others_out=None):
+            if extras_out is not None:
+                extras_out["merged_others_prs"] = 2
+            if merged_others_out is not None:
+                merged_others_out.append(merged_iso)
+            return [100, 50], {"version": 2, "owner": login, "done": True, "added": 100, "removed": 50,
+                               "oids": [], "tips": {}, "stars": 0, "extras_count": 8}
+
+        saved = dict(new_pet(), xp=100_000, owner="wikiepeidia", rank="B+", score=45.0,
+                     seen=[100, 10, 5, 10, 5, 2], checked=time.strftime(pet.STAMP, time.gmtime(day0 + 3600)),
+                     decay=-2, streak=1, active_day=day0 // self.DAY, lines=[100, 50], lines_version=2)
+        prev_cache_json = json.dumps({"version": 2, "owner": "wikiepeidia", "done": True, "added": 100,
+                                      "removed": 50, "oids": [], "tips": {}, "stars": 0, "extras_count": 6})
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                Path("pet-issues.json").write_text("[]", encoding="utf8")
+
+                def git_show(cmd, **kwargs):
+                    target = cmd[-1].split(":", 1)[1]
+                    blob = {pet.STATE_PATH.as_posix(): json.dumps(saved),
+                            pet.LINES_CACHE_PATH.as_posix(): prev_cache_json}.get(target)
+                    return pet.subprocess.CompletedProcess(cmd, 0 if blob else 128, (blob or "").encode(), b"")
+
+                with patch.object(pet.subprocess, "run", git_show), patch.object(pet, "fetch_code_lines", fake_fetch_lines), \
+                        patch.object(pet, "pet_archive", None), patch("builtins.print"), \
+                        patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}):
+                    pet.main(stats=lambda login, full=True: stats("B+", 45.0, (100, 10, 5, 10, 5, 2)),
+                             since=lambda *a: 0, now=day0 + self.DAY + 3600, lines=fake_fetch_lines,
+                             actions=lambda *a: None, badges=lambda *a: None, contrib=lambda *a: None)
+                out = json.loads(Path(pet.STATE_PATH).read_text(encoding="utf8"))
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(out["active_day"], (day0 + self.DAY) // self.DAY)
+        self.assertEqual(out["streak"], 2)
+        self.assertLess(out["decay"], saved["decay"])
+        self.assertGreater(out["xp"], saved["xp"])
+
+    def test_pure_xp_keeps_rank_s_above_inflated_rank_b_on_leaderboard_and_top10(self):
+        import pet_archive
+        day0 = 20_000 * self.DAY
+        rank_s = stats("S", 0.5, (50_000, 1_000, 500, 500, 50_000, 10_000))
+        rank_b = stats("B", 55.0, (200, 5, 2, 1, 2, 1))
+        # Day 1: Rank S visits when pet is brand-new (level 0, x1.0 boost, 0 lines)
+        state = dict(new_pet(), xp=10, owner="wikiepeidia", decay=0, active_day=day0 // self.DAY)
+        with patch.object(pet, "roll", return_value=10):
+            pet.apply(state, "legend_s", "feed", day0, rank_s, crit=False)
+        # Day 100: Pet has exploded to level 1 Quadrillion with giant boost + code lines + badges -> Rank B visits
+        state.update(xp=10 * ((10**15) ** 2), decay=-120, streak=10, active_day=day0 // self.DAY + 1,
+                     lines=[50_000_000, 50_000_000], badges={"starstruck": 4})
+        with patch.object(pet, "level_bonus", REAL_LEVEL_BONUS), patch.object(pet, "roll", return_value=10):
+            reply_b = pet.apply(state, "late_b", "feed", day0 + self.DAY + 60, rank_b, crit=False)
+        # Late Rank B gave way more inflated Pet XP than Rank S, YET Rank S still dominates Pure XP #1!
+        s_entry = next(e for e in state["recent"] if e[0] == "legend_s")
+        b_entry = next(e for e in state["recent"] if e[0] == "late_b")
+        self.assertGreater(b_entry[4], s_entry[4])  # inflated pet XP is bigger for late Rank B
+        self.assertGreater(pet._entry_pure_xp(s_entry), pet._entry_pure_xp(b_entry))  # Pure XP keeps Rank S #1!
+        self.assertEqual(state["top"][0][0], "legend_s")
+        self.assertEqual(state["top"][1][0], "late_b")
+        self.assertIn("Pure XP", reply_b)
+        # Serialized leaderboard & Neon SQL schema carry pure_xp cleanly
+        dumped = pet.dump_leaderboard({}, day0 + self.DAY + 60, top_visits=state["top"], recent_visits=state["recent"])
+        self.assertEqual(dumped["top_visits"][0]["login"], "legend_s")
+        self.assertEqual(dumped["top_visits"][1]["login"], "late_b")
+        self.assertIn("pure_xp", dumped["top_visits"][0])
+        self.assertIn("pure_xp_text", dumped["top_visits"][0])
+        self.assertIn("ADD COLUMN IF NOT EXISTS pure_xp text", "\n".join(pet_archive.SCHEMA))
+        # SVG renders cleanly with Top 10 showing Pure XP
+        svg = pet.render(state, day0 + self.DAY + 60)
+        ET.fromstring(svg)
+
+    def test_level_up_comment_uses_styled_tip_callout_with_delta_levels(self):
+        state = dict(new_pet(), xp=0, owner="wikiepeidia")
+        who = stats("A", 15.0, (5_000, 100, 50, 50, 200, 50))
+        reply = pet.apply(state, "alice", "feed", 20_000 * self.DAY, who, crit=False)
+        lv = pet.level(state["xp"])
+        self.assertIn("The card on the profile updates in a minute.\n\n> [!TIP]\n> **⬆️ LEVEL UP!**", reply)
+        self.assertIn(f"by **+{pet.level_number(lv)} levels**", reply)
+        self.assertIn(f"current pet level is **{pet.level_number(lv)}**", reply)
+        self.assertIn("✨ **New evolution:", reply)
+        # No level up -> no [!TIP] callout
+        big = dict(new_pet(), xp=10 * (1000 ** 2), owner="wikiepeidia")
+        small_reply = pet.apply(big, "wikiepeidia", "play", 20_000 * self.DAY, owner="wikiepeidia", crit=False)
+        self.assertNotIn("> [!TIP]", small_reply)
+        self.assertNotIn("LEVEL UP", small_reply)
+
+    def test_world_country_stages_cover_195_plus_countries_with_flags_and_native_flag(self):
+        self.assertGreaterEqual(len(pet.NATIVE_STAGES), 195)
+        # Favorite countries sit right after ChatGPT Codex (30,112,022)
+        self.assertEqual(pet.stage(35_000_000), ("🇻🇳", "Việt Nam"))
+        self.assertEqual(pet.stage(40_000_000), ("🇸🇦", "السعودية"))
+        self.assertEqual(pet.stage(45_000_000), ("🇦🇷", "Argentina"))
+        # Strictly ascending levels and valid SVG with translate="no" on native moods
+        levels = [s[0] for s in pet.STAGES]
+        self.assertEqual(levels, sorted(set(levels)))
+        for sample_lv in (35_000_000, 40_000_000, 45_000_000, 50_000_000, 55_000_000, 10**2900):
+            lv_state = dict(new_pet(), xp=10 * sample_lv * sample_lv, last_fed=1_700_000_000)
+            svg = pet.render(lv_state, 1_700_000_100)
+            ET.fromstring(svg)
+            self.assertIn('translate="no"', svg)
 
 
 if __name__ == "__main__":

@@ -2232,6 +2232,36 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
         self.assertIn("v3.12.1 on 127.0.0.1 in 2026", out)
         self.assertIn("@user1,234", out)
 
+    def test_wakatime_distinct_theme_and_rank_streak_bar_animations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            Path("images").mkdir()
+            try:
+                # 1) README Rank & Contribution Streak cards include animated gloss/shimmer + reduced-motion guard
+                joined = date(2025, 1, 1)
+                today = date(2026, 12, 25)
+                hist = {today - timedelta(days=i): 5 for i in range(17)}
+                pa.render_rank_streak(hist, joined, today, "B+", (3500, 95, 32, 120, 35, 3))
+                rank_svg = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+                _parse_svg(Path("images/metrics-activity.svg"))
+                self.assertIn('class="bar-shine"', rank_svg)
+                self.assertIn('class="streak-flow"', rank_svg)
+                self.assertIn("prefers-reduced-motion: reduce", rank_svg)
+
+                # 2) WakaTime uses its own obsidian-teal chronograph theme, distinct from Rank's mountains
+                with patch.dict(os.environ, {}, clear=False):
+                    os.environ.pop("WAKATIME_TOKEN", None)
+                    pa.render_wakatime()
+                waka_svg = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
+                _parse_svg(Path("images/metrics-wakatime.svg"))
+                self.assertIn("#091d26", waka_svg)
+                self.assertIn("#0f5c5c", waka_svg)
+                self.assertIn("waka-pulse", waka_svg)
+                self.assertNotIn("M335 85 L403 17", waka_svg)  # no borrowed mountain peaks
+            finally:
+                os.chdir(cwd)
+
 
 if __name__ == "__main__":
     unittest.main()

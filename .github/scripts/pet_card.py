@@ -275,18 +275,29 @@ def visit_date(when):
     return f"{t.tm_mday:02d}/{t.tm_mon:02d}/{t.tm_year:04d}"
 
 
-def line(x, y, text, cls="", width=490, px=13, lead="", lead_cls=""):
+def line(x, y, text, cls="", width=490, px=13, lead="", lead_cls="", no_translate=False):
     """One line of text, squeezed only if it won't fit; `lead` goes in front in the highlight colour."""
     fit = pa._fit_width(lead + text, px, width)
     fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
     lead = f'<tspan class="{" ".join(filter(None, ("owner", lead_cls)))}">{escape(lead)}</tspan>' if lead else ""
-    return f'<text class="{cls}" x="{x}" y="{y}"{fit}>{lead}{escape(text)}</text>'
+    tr_attr = ' translate="no"' if no_translate else ""
+    return f'<text class="{cls}" x="{x}" y="{y}"{tr_attr}{fit}>{lead}{escape(text)}</text>'
 
 
 def short(text, px=12, width=84):  # a little under the 100px left in a cell: real glyphs run wider than the estimate
     while pa._fit_width(text, px, width):
         text = text[:-2] + "…"
     return text
+
+
+_FLAGS = None
+
+
+def _flags(here):
+    global _FLAGS
+    if _FLAGS is None:
+        _FLAGS = json.loads((here / "flags.json").read_text(encoding="utf8"))["flags"]
+    return _FLAGS
 
 
 def icon(name):
@@ -298,6 +309,8 @@ def icon(name):
     try:
         if source.startswith("devicon:"):
             kind, data = "svg+xml", json.loads((here / "devicons.json").read_text(encoding="utf8"))[source[8:]].encode()
+        elif source.startswith("flag:"):
+            kind, data = "svg+xml", _flags(here)[source[5:]].encode()
         else:
             kind, data = "png" if source.endswith(".png") else "svg+xml", (here.parents[1] / "images" / source).read_bytes()
     except (OSError, KeyError):
@@ -569,7 +582,8 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         grade = entry[3] if len(entry) > 3 else None
         grade = grade or (state.get("rank") if user == owner else None)
         tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
-        given = entry[4] if len(entry) > 4 and type(entry[4]) is int and entry[4] >= 0 else None
+        given = (p._entry_pure_xp(entry) if ranked else
+                 (entry[4] if len(entry) > 4 and type(entry[4]) is int and entry[4] >= 0 else None))
         crit_cls = p.crit_style(entry[6]) if len(entry) > 6 else ""
         # What they gave (saved since the pet started handing out random food and toys); older visits get the default
         if ranked:
@@ -677,7 +691,7 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         x = TILES_X + i * (TILE_W + TILE_GAP)
         tiles += [f'<rect class="tile" x="{x + .5}" y="{TILES_Y + .5}" width="{TILE_W - 1}" height="45" rx="6"/>',
                   line(x + 10, TILES_Y + 17, key, "key", width=TILE_W - 20, px=11),
-                  line(x + 10, TILES_Y + 37, value, "value", width=TILE_W - 20, px=16)]
+                  line(x + 10, TILES_Y + 37, value, "value", width=TILE_W - 20, px=17)]
     # The card ends just under the board's last row, never a blank strip (Top 10 shares the exact same height)
     board_rows = max((len(shown) + 1) // 2, (len(top_shown) + 1) // 2 if has_top else 0)
     height = VISITORS_Y + BOARD_ROW * board_rows + 20 if shown else VISITORS_Y + 20
@@ -708,14 +722,14 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
     ] if has_ultra else []
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
-        f"<title>README pet: {name}, level {escape(lv_txt)}. {escape(feeling)}{decay_note}</title>",
+        f"<title>README pet: {escape(name)}, level {escape(lv_txt)}. {escape(feeling)}{decay_note}</title>",
         f"<style>{p.STYLE}{p.RANK_CSS}</style>",
         *ultra_defs,
         f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
         # Centred on the title-to-progress block (y 24-110) and the 26-110 left column, whatever the glyph's width
         *portrait(emoji, name),
         line(128, 38, f"{name} · level {lv_txt}", "name", px=18),
-        line(128, 62, feeling, px=15),
+        line(128, 62, feeling, px=15, no_translate=(name in p.NATIVE_STAGES and tier is not None)),
         *meter(lv, done, glow),
         line(440, 86, f"{exact(high - state['xp'])} XP to {target}", "muted", width=174),
         line(128, 106, f"Level {lv_txt} progress: {exact(state['xp'] - low)} / {exact(high - low)} XP", "muted", px=12),

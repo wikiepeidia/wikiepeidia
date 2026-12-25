@@ -17,11 +17,13 @@ SCHEMA = [
          login text NOT NULL,
          action text NOT NULL,
          xp text NOT NULL,
+         pure_xp text,
          treat text NOT NULL DEFAULT '',
          rank text,
          visited_at timestamptz NOT NULL,
          crit integer NOT NULL DEFAULT 1)""",
     """ALTER TABLE pet_visits ADD COLUMN IF NOT EXISTS crit integer NOT NULL DEFAULT 1""",
+    """ALTER TABLE pet_visits ADD COLUMN IF NOT EXISTS pure_xp text""",
     """CREATE INDEX IF NOT EXISTS pet_visits_visited_at_idx
          ON pet_visits (visited_at DESC, issue_number DESC)""",
     """CREATE TABLE IF NOT EXISTS pet_baselines (
@@ -33,8 +35,9 @@ UPSERT_BASELINES = """INSERT INTO pet_baselines (key, value)
   FROM jsonb_each_text($1::jsonb) b
   WHERE b.value ~ '^[0-9]+$'
   ON CONFLICT (key) DO UPDATE SET value = GREATEST(pet_baselines.value, EXCLUDED.value)"""
-UPSERT_VISITS = """INSERT INTO pet_visits (issue_number, login, action, xp, treat, rank, visited_at, crit)
+UPSERT_VISITS = """INSERT INTO pet_visits (issue_number, login, action, xp, pure_xp, treat, rank, visited_at, crit)
   SELECT (v->>'issue')::integer, v->>'login', v->>'action', v->>'xp',
+         NULLIF(v->>'pure_xp', ''),
          COALESCE(v->>'treat', ''), NULLIF(v->>'rank', ''), (v->>'visited_at')::timestamptz,
          GREATEST(1, COALESCE(NULLIF(v->>'crit', '')::integer, 1))
   FROM jsonb_array_elements($1::jsonb) v
@@ -92,11 +95,20 @@ def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False):
                 crit = max(1, int(row[7]))
             except (TypeError, ValueError):
                 crit = 1
+        pure_xp = xp
+        if len(row) >= 9 and row[8] is not None and str(row[8]).strip():
+            try:
+                parsed_pure = int(row[8])
+                if parsed_pure >= 0:
+                    pure_xp = parsed_pure
+            except (TypeError, ValueError):
+                pass
         out.append({
             "issue": issue,
             "login": row[1],
             "action": action,
             "xp": xp,
+            "pure_xp": pure_xp,
             "treat": treat,
             "rank": row[5] or None,
             "when": _parse_ts(row[6]),
@@ -110,7 +122,7 @@ def load_recent_visits(limit=1000):
     cap = max(1, int(limit))
     results = wakatime_archive.query([
         *((sql, []) for sql in SCHEMA),
-        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit
+        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit, pure_xp
             FROM pet_visits
             WHERE xp ~ '^(0|[1-9][0-9]*)$'
             ORDER BY visited_at DESC, issue_number DESC
@@ -122,15 +134,19 @@ def load_recent_visits(limit=1000):
 
 
 def load_top_visits(limit=1000):
-    """Return up to `limit` highest-XP eligible archived visits from Neon (exact decimal ordering), or None if unavailable."""
+    """Return up to `limit` highest Pure-XP eligible archived visits from Neon (exact decimal ordering), or None if unavailable."""
     cap = max(1, int(limit))
     results = wakatime_archive.query([
         *((sql, []) for sql in SCHEMA),
-        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit
+        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit, pure_xp
             FROM pet_visits
             WHERE xp ~ '^[1-9][0-9]*$'
+              AND COALESCE(NULLIF(pure_xp, ''), xp) ~ '^(0|[1-9][0-9]*)$'
               AND NOT (action = 'code' AND treat <> '' AND treat <> '🍝')
-            ORDER BY length(xp) DESC, xp DESC, visited_at ASC, issue_number ASC
+            ORDER BY length(COALESCE(NULLIF(pure_xp, ''), xp)) DESC,
+                     COALESCE(NULLIF(pure_xp, ''), xp) DESC,
+                     length(xp) DESC, xp DESC,
+                     visited_at ASC, issue_number ASC
             LIMIT $1::integer""", [str(cap)]),
     ])
     if results is None:

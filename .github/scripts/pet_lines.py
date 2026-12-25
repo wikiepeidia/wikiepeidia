@@ -67,7 +67,7 @@ PUSH_PERMISSIONS = frozenset({"ADMIN", "MAINTAIN", "WRITE"})
 CACHE_VERSION = 2  # 2: merges have no lines of their own (version 1 counted the merged branch's changes again)
 EXTRA_KEYS = (
     "releases", "deployments", "tags", "packages", "milestones", "forks", "watchers",
-    "merged_prs", "commit_comments", "discussions", "discussion_comments",
+    "merged_prs", "merged_others_prs", "commit_comments", "discussions", "discussion_comments",
     "issue_comments", "gists", "gist_comments", "projects_v2", "contributed_repos",
 )
 _ACHIEVEMENT_ANCHOR = re.compile(r"achievement=([a-z0-9-]+)[^>]*>([\s\S]{0,800}?)</a>", re.IGNORECASE)
@@ -113,6 +113,14 @@ VIEWER_REPOS_QUERY = """query($cursor:String) { viewer {
 # Optional separate query: projectsV2 requires the `read:project` token scope, so querying it independently
 # ensures a token with `repo` + `read:org` never loses code-line or other activity XP on a scope error.
 VIEWER_PROJECTS_QUERY = """query { viewer { projectsV2 { totalCount } } }"""
+
+# Counts merged PRs authored by OTHER users that `login` merged (viewer.pullRequests only lists authored PRs).
+VIEWER_MERGED_OTHERS_QUERY = """query($q:String!, $cursor:String) {
+  search(type:ISSUE, query:$q, first:100, after:$cursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest { mergedAt mergedBy { login } } }
+  }
+}"""
 
 VIEWER_ORGS_QUERY = """query($cursor:String) { viewer {
   organizations(first:20, after:$cursor) {
@@ -162,7 +170,7 @@ BRANCH_HISTORY_QUERY = """query($owner:String!, $name:String!, $oid:GitObjectID!
 
 
 def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, budget=LINES_BUDGET,
-                     repo_out=None, extras_out=None):
+                     repo_out=None, extras_out=None, merged_others_out=None):
     """Count total lines added & removed by `login` across every push-accessible repo (public, private, collaborator,
     org) and every branch, deduplicating commits by OID and caching privacy-safe SHA-256 hashes incrementally.
     Returns ([added, removed], updated_cache), or None if the token cannot read `login`'s viewer inventory.
@@ -207,6 +215,38 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                         viewer_extras["projects_v2"] = p._clean_count(proj_node.get("totalCount"))
                 except Exception as error:
                     print(f"::warning::Skipping Projects V2 count ({type(error).__name__}); add read:project scope to include it.")
+                # Track PRs authored by OTHER people that `login` merged (counts + exact mergedAt timestamps).
+                try:
+                    q = f"is:pr is:merged involves:{login} -author:{login} sort:updated-desc"
+                    m_after, m_cursors, merged_others, saw_search = None, set(), 0, False
+                    for _ in range(10):  # GitHub Search caps at 1,000 results (10 x 100)
+                        if clock() - started >= budget:
+                            break
+                        m_vars = [f"q={q}"] + ([f"cursor={m_after}"] if m_after else [])
+                        m_data = run_gql(VIEWER_MERGED_OTHERS_QUERY, *m_vars)
+                        s_conn = (m_data or {}).get("search") if isinstance(m_data, dict) else None
+                        if not isinstance(s_conn, dict):
+                            break
+                        saw_search = True
+                        for node in s_conn.get("nodes") or ():
+                            if not isinstance(node, dict):
+                                continue
+                            by = (node.get("mergedBy") or {}).get("login") or ""
+                            if by.lower() == login.lower():
+                                merged_others += 1
+                                if merged_others_out is not None and isinstance(node.get("mergedAt"), str):
+                                    merged_others_out.append(node["mergedAt"])
+                        m_info = s_conn.get("pageInfo") or {}
+                        if not m_info.get("hasNextPage"):
+                            break
+                        m_after = m_info.get("endCursor")
+                        if not m_after or m_after in m_cursors:
+                            break
+                        m_cursors.add(m_after)
+                    if saw_search:
+                        viewer_extras["merged_others_prs"] = merged_others
+                except Exception as error:
+                    print(f"::warning::Skipping merged-others PR scan ({type(error).__name__}).")
             conn = viewer.get("repositories") or {}
             for repo in conn.get("nodes") or ():
                 if repo and repo.get("viewerPermission") in PUSH_PERMISSIONS:

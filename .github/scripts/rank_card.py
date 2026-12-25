@@ -307,16 +307,26 @@ def rank_panel(body, y, rank, counts):
     bar_defs = (
         f'<defs><linearGradient id="rank-bar" x1="0" y1="0" x2="1" y2="0">'
         f'<stop offset="0" class="pb0"/><stop offset="1" class="pb1"/></linearGradient>'
-        f'<clipPath id="rank-bar-clip"><rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="12" rx="6"/></clipPath></defs>'
+        f'<linearGradient id="bar-shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+        f'<stop offset=".5" stop-color="#fff" stop-opacity=".55"/>'
+        f'<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        f'<clipPath id="rank-bar-clip"><rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="12" rx="6"/></clipPath>'
+        f'<clipPath id="rank-fill-clip"><rect x="{bar_x}" y="{bar_y}" width="{fill_w:.1f}" height="12" rx="6"/></clipPath></defs>'
         f'<style>.pb0 {{ stop-color: {start_light} }} .pb1 {{ stop-color: {end_light} }} '
         f'@media (prefers-color-scheme: dark) {{ .pb0 {{ stop-color: {start_dark} }} .pb1 {{ stop-color: {end_dark} }} }}</style>'
     )
     dial_cy = y + 112
+    bar_fx = ([
+        f'<g class="fx" clip-path="url(#rank-fill-clip)">'
+        f'<rect class="bar-gloss" x="{bar_x}" y="{bar_y + 1}" width="{fill_w:.1f}" height="3.5" rx="1.75"/>'
+        f'<rect class="bar-shine" x="{bar_x}" y="{bar_y}" width="64" height="12" fill="url(#bar-shine)"/></g>'
+    ] if fill_w > 0 else [])
     body.extend([tint, bar_defs, pa.label(18, y+4, f"Progress to {goal}", "meta"),
                  pa.label(17, y+39, f"{progress}%", "score progress"),
                  f'<rect class="bar-track" x="{bar_x}" y="{bar_y}" width="{bar_w}" height="12" rx="6"/>',
                  f'<rect class="bar-fill" x="{bar_x}" y="{bar_y}" width="{fill_w:.1f}" height="12" rx="6" '
                  f'fill="url(#rank-bar)" clip-path="url(#rank-bar-clip)"/>',
+                 *bar_fx,
                  *grade_dial(376, dial_cy, rank, within),
                  pa.label(376, dial_cy + 22, f"Top {score:.2f}%" if not upcoming else
                           f"Top {pa.shown_top(score, target):.1f}%  ·  {upcoming} at {target:g}%", "meta", "middle")])
@@ -343,9 +353,11 @@ def quest_box(body, top, counts, quest, tasks, title):
              pa.label(30, top + 19, title, "meta", max_width=pa._fit_width(title, 13, 240))]
     for i, (index, text) in enumerate(tasks):
         line = top + 39 + 19 * i
+        q_w = max(3, 72 * counts[index] / (counts[index] + quest[index]))
         body += [pa.label(30, line, text, "comparison progress", max_width=pa._fit_width(text, 15, 158)),
                  f'<rect class="bar-track" x="198" y="{line - 9}" width="72" height="8" rx="4"/>',
-                 f'<rect class="bar-fill progress" x="198" y="{line - 9}" width="{max(3, 72 * counts[index] / (counts[index] + quest[index])):.1f}" height="8" rx="4"/>']
+                 f'<rect class="bar-fill progress" x="198" y="{line - 9}" width="{q_w:.1f}" height="8" rx="4"/>',
+                 f'<rect class="fx bar-gloss" x="199" y="{line - 8}" width="{max(0, q_w - 2):.1f}" height="2.2" rx="1.1"/>']
     return top + height
 
 
@@ -470,29 +482,63 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         body += [pa.label(18, top, "Contribution streak", "heading"), pa.label(462, top - 2, "Didn't load. Try again", "meta", "end"),
                  *(f'<rect x="{18 + i * 14.8:.1f}" y="{top + 18}" width="12" height="12" rx="3" class="track"/>' for i in range(30))]
         return finish_rank_card(body, top + 48, rank, counts, gradient, progress_note)
-    # A record in progress (current = longest) turns both bars rainbow. Otherwise the record keeps the tier
-    # colour and the current bar warms from slate toward it as it closes in.
-    if current and current >= longest:
-        body.append('<defs><linearGradient id="rainbow">' + "".join(
-            f'<stop offset="{i / 5:g}" stop-color="{c}"/>' for i, c in enumerate(RAINBOW_BAR)) +
-            '</linearGradient></defs>')
+    # A record in progress (current = longest) turns both bars rainbow with smooth flow. Otherwise the record keeps
+    # the tier colour and the current bar warms from slate toward it as it closes in, with Pet-style gloss & shimmer.
+    on_record = bool(current and current >= longest)
+    streak_defs = [
+        '<linearGradient id="streak-shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+        '<stop offset=".5" stop-color="#fff" stop-opacity=".55"/>'
+        '<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+    ]
+    if on_record:
+        static_stops = "".join(f'<stop offset="{i / (len(RAINBOW_BAR) - 1):.3f}" stop-color="{c}"/>'
+                               for i, c in enumerate(RAINBOW_BAR))
+        rb_stops = "".join(f'<stop offset="{i / len(RAINBOW_BAR):.3f}" stop-color="{c}"/>'
+                           for i, c in enumerate(RAINBOW_BAR)) + f'<stop offset="1" stop-color="{RAINBOW_BAR[0]}"/>'
+        streak_defs.append(f'<linearGradient id="rainbow">{static_stops}</linearGradient>')
+        streak_defs.append(
+            f'<linearGradient id="rainbow-flow" gradientUnits="userSpaceOnUse" x1="109" y1="0" x2="354" y2="0" '
+            f'spreadMethod="repeat">{rb_stops}</linearGradient>'
+        )
         current_color = longest_color = "url(#rainbow)"
     else:
         current_color = mix("#8995a6", longest_color, current / max(longest, 1))
-    for y, caption, days, color in ((top+33, "Current", current, current_color),
-                                    (top+66, "Longest", longest, longest_color)):
+    body.append(f'<defs>{"".join(streak_defs)}</defs>')
+    for idx, (y, caption, days, color) in enumerate(((top+33, "Current", current, current_color),
+                                                     (top+66, "Longest", longest, longest_color))):
         body.append(pa.label(18, y, caption))
         body.append(f'<rect class="track" x="109" y="{y-11}" width="245" height="9" rx="4"/>')
         width = 245 * days / max(longest, 1)
-        body.append(f'<rect fill="{color}" x="109" y="{y-11}" width="{width:.1f}" height="9" rx="4"/>')
+        cid = f"streak-bar-{idx}"
+        if width > 0:
+            body.append(f'<defs><clipPath id="{cid}"><rect x="109" y="{y-11}" width="{width:.1f}" height="9" rx="4"/></clipPath></defs>')
+        if on_record and width > 0:
+            body.append(f'<rect fill="{color}" x="109" y="{y-11}" width="{width:.1f}" height="9" rx="4"/>')
+            body.append(
+                f'<g class="fx" clip-path="url(#{cid})">'
+                f'<rect class="streak-flow" x="109" y="{y-11}" width="490" height="9" fill="url(#rainbow-flow)"/>'
+                f'<rect class="bar-gloss" x="109" y="{y-10}" width="{width:.1f}" height="2.6" rx="1.3"/>'
+                f'<rect class="bar-shine" x="109" y="{y-11}" width="56" height="9" fill="url(#streak-shine)"'
+                f'{" style=\"animation-delay:-1.2s\"" if idx else ""}/></g>'
+            )
+        else:
+            body.append(f'<rect fill="{color}" x="109" y="{y-11}" width="{width:.1f}" height="9" rx="4"/>')
+            if width > 0:
+                body.append(
+                    f'<g class="fx" clip-path="url(#{cid})">'
+                    f'<rect class="bar-gloss" x="109" y="{y-10}" width="{width:.1f}" height="2.6" rx="1.3"/>'
+                    f'<rect class="bar-shine" x="109" y="{y-11}" width="56" height="9" fill="url(#streak-shine)"'
+                    f'{" style=\"animation-delay:-1.2s\"" if idx else ""}/></g>'
+                )
         body.append(pa.label(462, y, f"{days:,} day" if days == 1 else f"{days:,} days", "number", "end"))
     # The flame wears the current streak's colour: slate when cold, the tier colour near the record, rainbow on it.
     # best_end only moves when a run beats the record, so a tie leaves it on the older run.
     status = pa.streak_status(current, longest, metrics["record"], (today - last).days if last else None)
     chip_w = len(status) * 6.6 + 24
+    flame_cls = ' class="fx flame-glow"' if on_record else ""
     body.extend([
         themed("strip-accent", badge, accent),
-        f'<path transform="translate(14,{top - 22}) scale(.95)" fill="{current_color}" aria-hidden="true" '
+        f'<path transform="translate(14,{top - 22}) scale(.95)" fill="{current_color}" aria-hidden="true"{flame_cls} '
         'd="M12 23c-4.4 0-8-3.1-8-7.7 0-3.2 1.9-5.7 3.6-7.6.4 1.6 1.4 2.9 2.6 3.4C10 7.5 11.5 3.6 15 1c-.6 3 '
         '.5 5.4 2.1 7.4C18.8 10.4 20 12.6 20 15.3 20 19.9 16.4 23 12 23z"/>',
         pa.label(42, top, "Contribution streak", "heading"),
