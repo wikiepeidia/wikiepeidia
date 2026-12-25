@@ -1629,8 +1629,9 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                 scan_kwargs["merged_others_out"] = merged_other_stamps
             if "merged_state" in raw_fn.__code__.co_varnames:
                 loaded_ms = pet_archive.load_state("merged_others") if pet_archive is not None else None
-                merged_state = dict(loaded_ms) if isinstance(loaded_ms, dict) else {}
-                scan_kwargs["merged_state"] = merged_state
+                if isinstance(loaded_ms, dict):
+                    merged_state = dict(loaded_ms)
+                    scan_kwargs["merged_state"] = merged_state
             scanned = lines_reader(owner, prev_cache, **scan_kwargs)
         else:
             scanned = lines_reader(owner, prev_cache)
@@ -1648,6 +1649,9 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             lines_grew = (old_add + old_del > 0) and (state["lines"][0] > old_add or state["lines"][1] > old_del)
         elif prev_cache is not None:
             lines_cache = prev_cache  # never wipe the cache on pet-output after a transient API hiccup
+            merged_state = None
+        else:
+            merged_state = None
     mine = stats(owner)
     if mine and isinstance(lines_cache, dict):
         # The Pet counts every push-accessible repo (public, private, collaborator, org) and every branch,

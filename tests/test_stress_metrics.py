@@ -342,6 +342,106 @@ class TestArchiveStress(unittest.TestCase):
                                       {"status": "pending_update", "is_up_to_date": False}, [], 0)
         self.assertGreaterEqual(lifetime["total_seconds"], 1000 * 3600)
 
+    def test_wakatime_activity_graph_scaling_3h_to_8h_and_extreme_outliers(self):
+        import wakatime_card as wc
+        from decimal import Decimal
+
+        # 1) Dynamic scaling: Day 1 (3h) -> scales against 4h floor; Day 2 (today=8h, yesterday=3h) -> rescales to 8h!
+        cap_day1 = wc.waka_activity_scale([3 * 3600])
+        self.assertEqual(cap_day1, 4 * 3600)
+        self.assertEqual(wc.waka_activity_level(3 * 3600, cap_day1), 4)
+
+        cap_day2 = wc.waka_activity_scale([3 * 3600, 8 * 3600])
+        self.assertEqual(cap_day2, 8 * 3600)
+        self.assertEqual(wc.waka_activity_level(1 * 3600, cap_day2), 1)
+        self.assertEqual(wc.waka_activity_level(3 * 3600, cap_day2), 2)
+        self.assertEqual(wc.waka_activity_level(5 * 3600, cap_day2), 3)
+        self.assertEqual(wc.waka_activity_level(8 * 3600, cap_day2), 4)
+
+        # 2) Anti-cheese floor: 20 tiny 10-minute sessions stay dim level 1 (never pretend to be 8h marathons)
+        cap_tiny = wc.waka_activity_scale([600] * 20)
+        self.assertEqual(cap_tiny, 4 * 3600)
+        self.assertEqual(wc.waka_activity_level(600, cap_tiny), 1)
+
+        # 3) Outlier immunity (P90 + 24h cap): one 24h marathon + one corrupted 10^400s glitch MUST NOT crush 3h-8h days!
+        normal_60 = [((i % 8) + 1) * 3600 for i in range(60)]  # 1h..8h evenly spread
+        polluted = normal_60 + [24 * 3600, 500 * 3600, 10**400, Decimal("1e500"), float("inf"), float("nan"), -9999, None, True, "bad"]
+        cap_robust = wc.waka_activity_scale(polluted)
+        self.assertLessEqual(cap_robust, 8 * 3600)
+        self.assertGreaterEqual(wc.waka_activity_level(3 * 3600, cap_robust), 2)
+        self.assertEqual(wc.waka_activity_level(8 * 3600, cap_robust), 4)
+        self.assertEqual(wc.waka_activity_level(10**400, cap_robust), 4)
+        self.assertEqual(wc.waka_activity_level(Decimal("1e500"), cap_robust), 4)
+        self.assertEqual(wc.waka_activity_level(-5000, cap_robust), 0)
+        self.assertEqual(wc.waka_activity_level(float("nan"), cap_robust), 0)
+        self.assertEqual(wc.waka_activity_level(float("inf"), cap_robust), 0)
+        self.assertEqual(wc.waka_activity_level(True, cap_robust), 0)
+
+        # 4) waka_theme_for handles huge ints, Decimals, NaN, Inf, negatives, subnormals, and corrupted prior spikes
+        d = date(2024, 2, 29)  # leap day!
+        for weird_today, expected in (
+            (10**400, wc.WAKA_THEMES["overload"]),
+            (Decimal("1e500"), wc.WAKA_THEMES["overload"]),
+            (0, wc.WAKA_THEMES["standby"]),
+            (-3600, wc.WAKA_THEMES["standby"]),
+            (float("nan"), wc.WAKA_THEMES["standby"]),
+            (float("inf"), wc.WAKA_THEMES["standby"]),
+        ):
+            days = [{"range": {"date": (d - timedelta(days=i)).isoformat()},
+                     "grand_total": {"total_seconds": weird_today if i == 0 else 7200}}
+                    for i in range(6, -1, -1)]
+            self.assertEqual(wc.waka_theme_for(days, d), expected)
+        # Corrupted 500h / 10^400 prior-day spike caps at 24h so 12h today stays flow (not crushed to standby)
+        spiked_prior = [
+            {"range": {"date": (d - timedelta(days=1)).isoformat()}, "grand_total": {"total_seconds": 10**400}},
+            {"range": {"date": d.isoformat()}, "grand_total": {"total_seconds": 12 * 3600}},
+        ]
+        self.assertEqual(wc.waka_theme_for(spiked_prior, d), wc.WAKA_THEMES["flow"])
+        # Subnormal prior (1e-320) vs 1h today never overflows float division -> overload
+        subnormal_prior = [
+            {"range": {"date": (d - timedelta(days=1)).isoformat()}, "grand_total": {"total_seconds": 1e-320}},
+            {"range": {"date": d.isoformat()}, "grand_total": {"total_seconds": 3600}},
+        ]
+        self.assertEqual(wc.waka_theme_for(subnormal_prior, d), wc.WAKA_THEMES["overload"])
+
+        # 5) Full graph & banner render across leap day, future dates, malformed keys, and 10^400/NaN/Inf values
+        messy_history = {
+            d.isoformat(): 8 * 3600,
+            (d - timedelta(days=1)).isoformat(): 3 * 3600,
+            (d - timedelta(days=2)).isoformat(): 10**400,
+            (d - timedelta(days=3)).isoformat(): Decimal("1e500"),
+            (d - timedelta(days=4)).isoformat(): float("nan"),
+            (d - timedelta(days=5)).isoformat(): float("inf"),
+            (d - timedelta(days=6)).isoformat(): -7200,
+            (d + timedelta(days=3)).isoformat(): 99_999,  # future date ignored
+            "not-a-date": 12_345,
+            "1990-01-01": 12_345,
+        }
+        banner_parts = wc.waka_banner("WAKATIME  ·  ALL TIME", "482h 30m tracked",
+                                      daily_seconds=messy_history, today=d, theme=wc.WAKA_THEMES["fire"])
+        svg_doc = f'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="120">{"".join(banner_parts)}</svg>'
+        root = ET.fromstring(svg_doc)
+        self.assertNotRegex(svg_doc, r"(?i)\b(?:nan|inf|infinity)\b")
+        # Rightmost week ends cleanly on Thursday (leap day 2024-02-29: weekday=3 -> Sun=0..Thu=4 -> 5 cells in col 19)
+        self.assertEqual(len([el for el in root.iter(SVG + "rect") if el.get("rx") == "1.8"]), 19 * 7 + 5)
+
+        # Out-of-window / invalid-only history does NOT render an empty grid or squeeze hero text
+        out_of_window = {"1990-01-01": 9999, "not-a-date": 9999, (d + timedelta(days=5)).isoformat(): 9999}
+        self.assertEqual(wc.waka_activity_graph(out_of_window, d, wc.WAKA_THEMES["flow"]), "")
+        no_grid_banner = "".join(wc.waka_banner("WAKATIME  ·  ALL TIME", "482h 30m tracked",
+                                                daily_seconds=out_of_window, today=d, theme=wc.WAKA_THEMES["flow"]))
+        self.assertNotIn('rx="1.8"', no_grid_banner)
+
+        # 6) recent_totals rejects Infinity, NaN, negative, None, and garbage from Neon cleanly
+        bad_rows = [
+            ["2026-12-20", "10800"], ["2026-12-21", "28800.5"], ["2026-12-22", "1.44e+04"],
+            ["2026-12-23", "Infinity"], ["2026-12-24", "NaN"], ["2026-12-25", "-500"],
+            ["2026-12-26", None], ["2026-12-27", "corrupt"], ["2026-12-28", "1e999"],
+        ]
+        with patch.object(wa, "query", return_value=[[], [], bad_rows]):
+            parsed = wa.recent_totals(140, date(2026, 12, 28))
+        self.assertEqual(parsed, {"2026-12-20": 10800.0, "2026-12-21": 28800.5, "2026-12-22": 14400.0})
+
 
 class TestRepositoryStatsAndWorkflow(unittest.TestCase):
     def test_stats_with_empty_pages_and_unknown_licenses(self):

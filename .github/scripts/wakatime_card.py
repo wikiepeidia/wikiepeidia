@@ -188,21 +188,84 @@ WAKA_THEMES = {
 }
 
 
+WAKA_MIN_SCALE_SECONDS = 14_400.0  # 4h floor so brief 5m sessions never saturate the hottest square
+WAKA_MAX_DAY_SECONDS = 86_400.0    # 24h physical day cap so multi-IDE glitches / huge outliers can't crush normal days
+
+
+def _clean_waka_seconds(value, *, cap_day=False):
+    """Sanitize a WakaTime daily seconds value into a finite non-negative float (never overflows on 10^400/Decimal)."""
+    pa = _pa()
+    finite = pa._finite_number(value, None)
+    if finite is None or finite <= 0:
+        return 0.0
+    if isinstance(finite, Decimal):
+        if finite >= Decimal(str(WAKA_MAX_DAY_SECONDS)) and cap_day:
+            return WAKA_MAX_DAY_SECONDS
+        try:
+            val = float(finite)
+        except OverflowError:
+            return WAKA_MAX_DAY_SECONDS if cap_day else 1e300
+        return min(val, WAKA_MAX_DAY_SECONDS) if cap_day else (val if math.isfinite(val) else 1e300)
+    if isinstance(finite, int):
+        if cap_day and finite >= WAKA_MAX_DAY_SECONDS:
+            return WAKA_MAX_DAY_SECONDS
+        try:
+            val = float(finite)
+        except OverflowError:
+            return WAKA_MAX_DAY_SECONDS if cap_day else 1e300
+        return min(val, WAKA_MAX_DAY_SECONDS) if cap_day else val
+    val = float(finite)
+    if not math.isfinite(val) or val <= 0:
+        return 0.0
+    return min(val, WAKA_MAX_DAY_SECONDS) if cap_day else val
+
+
+def waka_activity_scale(daily_values):
+    """Compute the outlier-resistant reference cap (in seconds) for WakaTime heatmap intensity scaling.
+    - Uses P90 across active days (each capped at 24h) when >= 5 active days exist, so a single 24h marathon
+      or corrupted WakaTime double-count never crushes normal 3h-8h days into dim squares.
+    - Uses the true peak when < 5 active days exist (e.g. today 3h, tomorrow 8h -> scales straight to 8h).
+    - Enforces a 4h minimum floor so tiny 10m sessions stay honest low-intensity squares."""
+    active = sorted(v for raw in (daily_values or ()) for v in (_clean_waka_seconds(raw, cap_day=True),) if v > 0)
+    if not active:
+        return WAKA_MIN_SCALE_SECONDS
+    ref = active[int(0.9 * (len(active) - 1))] if len(active) >= 5 else active[-1]
+    return max(ref, WAKA_MIN_SCALE_SECONDS)
+
+
+def waka_activity_level(seconds, scale_cap):
+    """Map one day's WakaTime coding seconds to heatmap level 0 (empty) or 1..4 (dimmest..hottest)."""
+    secs = _clean_waka_seconds(seconds, cap_day=True)
+    if secs <= 0:
+        return 0
+    cap = max(_clean_waka_seconds(scale_cap, cap_day=True), WAKA_MIN_SCALE_SECONDS)
+    ratio = min(secs, cap) / cap
+    return 1 + min(3, int(4 * ratio))
+
+
 def waka_theme_for(days, today=None):
     """Select the dynamic WakaTime banner/heatmap theme from today's coding pace vs the prior 6 active days."""
-    pa = _pa()
     if not days or today is None:
         return WAKA_THEMES["flow"] if days else WAKA_THEMES["standby"]
-    by_date = {day.get("range", {}).get("date"): pa._finite_number(day["grand_total"].get("total_seconds"), None)
-               for day in days if isinstance(day, dict) and isinstance(day.get("grand_total"), dict)}
-    sec = by_date.get(today.isoformat())
-    if sec is None or sec <= 0:
+    by_date = {}
+    for day in days:
+        if not isinstance(day, dict) or not isinstance(day.get("grand_total"), dict):
+            continue
+        d_str = (day.get("range") or {}).get("date")
+        if not d_str:
+            continue
+        cleaned = _clean_waka_seconds(day["grand_total"].get("total_seconds"), cap_day=True)
+        if cleaned > 0:
+            by_date[str(d_str)[:10]] = cleaned
+    sec = by_date.get(today.isoformat(), 0.0)
+    if sec <= 0:
         return WAKA_THEMES["standby"]
-    prior = [by_date.get((today - timedelta(days=i)).isoformat()) for i in range(1, 7)]
-    active = [v for v in prior if v is not None and v > 0]
+    prior = [by_date.get((today - timedelta(days=i)).isoformat(), 0.0) for i in range(1, 7)]
+    active = [v for v in prior if v > 0]
     if not active:
         return WAKA_THEMES["flow"]
-    pct = round(100 * sec / (sum(active) / len(active)))
+    avg = sum(active) / len(active)
+    pct = 200 if sec >= 2 * avg else round(100 * sec / avg)
     if pct >= 200:
         return WAKA_THEMES["overload"]
     if pct >= 150:
@@ -234,11 +297,9 @@ def waka_style(theme):
 
 
 def waka_activity_graph(daily_seconds, today, theme, weeks=20):
-    """Draw a live miniature GitHub-contribution-graph heatmap inside the banner from real WakaTime daily totals.
-    Aligned by weekday (Sun=0..Sat=6, ending on `today` in the rightmost column with future days omitted)."""
-    pa = _pa()
+    """Draw a live miniature GitHub-contribution-graph heatmap inside the banner strictly from WakaTime daily
+    coding hours (never GitHub contributions). Aligned Sun=0..Sat=6 ending on `today` with P90 outlier-safe scaling."""
     levels = theme["levels"]
-    # GitHub contribution grid layout: Sunday = row 0 .. Saturday = row 6
     today_row = (today.weekday() + 1) % 7
     grid_start = today - timedelta(days=(weeks - 1) * 7 + today_row)
     cleaned = {}
@@ -247,10 +308,10 @@ def waka_activity_graph(daily_seconds, today, theme, weeks=20):
             day = grid_start + timedelta(days=col * 7 + row)
             if day > today:
                 continue
-            secs = pa._finite_number((daily_seconds or {}).get(day.isoformat()), 0)
-            cleaned[day] = max(0.0, float(secs))
-    # Anti-cheese 4h floor so brief 5-minute sessions never saturate the hottest level.
-    peak = max(max(cleaned.values(), default=0.0), 14_400.0)
+            cleaned[day] = _clean_waka_seconds((daily_seconds or {}).get(day.isoformat()), cap_day=True)
+    if not any(v > 0 for v in cleaned.values()):
+        return ""
+    scale_cap = waka_activity_scale(cleaned.values())
     x0, y0, size, step = 286.0, 12.5, 7.0, 9.0
     cells = ['<g class="fx" aria-hidden="true">']
     for col in range(weeks):
@@ -262,11 +323,10 @@ def waka_activity_graph(daily_seconds, today, theme, weeks=20):
             if day > today:
                 continue
             y = y0 + row * step
-            secs = cleaned.get(day, 0.0)
+            lvl = waka_activity_level(cleaned.get(day, 0.0), scale_cap)
             is_today = day == today
-            if secs > 0:
-                idx = min(3, int(4 * secs / peak))
-                fill = levels[idx]
+            if lvl > 0:
+                fill = levels[lvl - 1]
                 cls = ' class="waka-today"' if is_today else ""
                 cells.append(f'<rect{cls} x="{x:.1f}" y="{y:.1f}" width="{size:.0f}" height="{size:.0f}" '
                              f'rx="1.8" fill="{fill}"/>')
@@ -281,12 +341,13 @@ def waka_activity_graph(daily_seconds, today, theme, weeks=20):
 
 
 def waka_banner(caption, value, daily_seconds=None, today=None, theme=None):
-    """Dynamic WakaTime header: pace-reactive gradient + live GitHub-style coding contribution graph."""
+    """Dynamic WakaTime header: pace-reactive gradient + live WakaTime coding contribution graph."""
     pa = _pa()
     active_theme = theme or WAKA_THEMES["standby"]
     text = str(value)
-    has_graph = today is not None and any(pa._finite_number(v, 0) > 0 for v in (daily_seconds or {}).values())
-    graph_svg = [waka_activity_graph(daily_seconds, today, active_theme)] if has_graph else []
+    graph = waka_activity_graph(daily_seconds, today, active_theme) if today is not None and daily_seconds else ""
+    has_graph = bool(graph)
+    graph_svg = [graph] if has_graph else []
     hero_max = 256 if has_graph else 444
     return [
         waka_style(active_theme),
@@ -330,9 +391,9 @@ def render_wakatime(public_repos=frozenset()):
                 daily_seconds.update(recent_fn(140, today) or {})
         for day in days:
             d_str = (day.get("range") or {}).get("date")
-            secs = pa._finite_number(day["grand_total"].get("total_seconds"), None)
-            if d_str and secs is not None and secs >= 0:
-                daily_seconds[str(d_str)[:10]] = float(secs)
+            raw_sec = pa._finite_number(day["grand_total"].get("total_seconds"), None)
+            if d_str and raw_sec is not None and raw_sec >= 0:
+                daily_seconds[str(d_str)[:10]] = _clean_waka_seconds(raw_sec, cap_day=True)
         theme = waka_theme_for(days, today)
         aggregate = stats.get("total_seconds_including_other_language") or stats.get("total_seconds") or 0
         lifetime_seconds = max(lifetime.get("total_seconds") or 0, aggregate)

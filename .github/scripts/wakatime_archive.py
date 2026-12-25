@@ -5,6 +5,7 @@ Everything is a no-op without DATABASE_URL, and a database error never breaks th
 """
 
 import json
+import math
 import os
 from datetime import date, timedelta
 from urllib.error import HTTPError, URLError
@@ -126,7 +127,7 @@ def recent_totals(days_back=140, today=None):
     start = end - timedelta(days=max(1, int(days_back)) - 1)
     results = query([
         *((sql, []) for sql in SCHEMA),
-        ("""SELECT day::text, COALESCE((summary->'grand_total'->>'total_seconds')::double precision, 0)
+        ("""SELECT day::text, summary->'grand_total'->>'total_seconds'
             FROM wakatime_days
             WHERE day BETWEEN $1::date AND $2::date
             ORDER BY day ASC""", [start.isoformat(), end.isoformat()]),
@@ -135,12 +136,12 @@ def recent_totals(days_back=140, today=None):
         return {}
     totals = {}
     for row in results[-1]:
-        if len(row) < 2 or not row[0]:
+        if len(row) < 2 or not row[0] or row[1] is None:
             continue
         try:
             secs = float(row[1])
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
-        if secs >= 0:
+        if math.isfinite(secs) and secs >= 0:
             totals[str(row[0])[:10]] = secs
     return totals

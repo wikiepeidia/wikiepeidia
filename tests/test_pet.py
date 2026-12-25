@@ -3784,14 +3784,46 @@ class TestIssue63Revamp(unittest.TestCase):
                             pet.LINES_CACHE_PATH.as_posix(): json.dumps(cache)}.get(target)
                     return pet.subprocess.CompletedProcess(cmd, 0 if blob else 128, (blob or "").encode(), b"")
 
+                import pet_archive
                 with patch.object(pet.subprocess, "run", git_show), patch.object(pet, "fetch_code_lines", fake_fetch_lines), \
-                        patch.object(pet, "pet_archive", None), patch("builtins.print"), \
+                        patch.object(pet_archive, "load_state", return_value={}), \
+                        patch.object(pet_archive, "load_baselines", return_value=None), \
+                        patch.object(pet_archive, "load_recent_visits", return_value=None), \
+                        patch.object(pet_archive, "load_top_visits", return_value=None), \
+                        patch.object(pet_archive, "load_all_visits", return_value=None), \
+                        patch("builtins.print"), \
                         patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}):
                     pet.main(stats=lambda login, full=True: stats("B+", 45.0, (100, 10, 5, 10, 5, 2)),
                              since=lambda *a: 0, now=day0 + 2 * self.DAY + 3 * 3600,  # Day 2 03:00 UTC
                              lines=fake_fetch_lines, actions=lambda *a: None, badges=lambda *a: None, contrib=lambda *a: None)
                 out = json.loads(Path(pet.STATE_PATH).read_text(encoding="utf8"))
                 self.assertTrue(Path(pet.MERGED_STATE_PATH).exists())
+
+                # Regression (Devin Review): if load_state("merged_others") fails (returns None), pet.main()
+                # MUST NOT stage a replacement snapshot — even if a stale file existed and save_state would succeed!
+                seen_ms_arg = []
+
+                def track_lines(login, prev_cache, *, repo_out=None, extras_out=None, merged_others_out=None, merged_state=None):
+                    seen_ms_arg.append(merged_state)
+                    return fake_fetch_lines(login, prev_cache, repo_out=repo_out, extras_out=extras_out,
+                                            merged_others_out=merged_others_out, merged_state=merged_state)
+
+                with patch.object(pet.subprocess, "run", git_show), patch.object(pet, "fetch_code_lines", track_lines), \
+                        patch.object(pet_archive, "load_state", return_value=None), \
+                        patch.object(pet_archive, "load_baselines", return_value=None), \
+                        patch.object(pet_archive, "load_recent_visits", return_value=None), \
+                        patch.object(pet_archive, "load_top_visits", return_value=None), \
+                        patch.object(pet_archive, "load_all_visits", return_value=None), \
+                        patch.object(pet_archive, "save_state", return_value=True) as mock_save_state, \
+                        patch("builtins.print"), \
+                        patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}):
+                    pet.main(stats=lambda login, full=True: stats("B+", 45.0, (100, 10, 5, 10, 5, 2)),
+                             since=lambda *a: 0, now=day0 + 2 * self.DAY + 3 * 3600,
+                             lines=track_lines, actions=lambda *a: None, badges=lambda *a: None, contrib=lambda *a: None)
+                    self.assertEqual(seen_ms_arg, [None])
+                    self.assertFalse(Path(pet.MERGED_STATE_PATH).exists())
+                    self.assertFalse(pet_archive.flush_state("merged_others", pet.MERGED_STATE_PATH))
+                    mock_save_state.assert_not_called()
             finally:
                 os.chdir(cwd)
         self.assertEqual(out["active_day"], (day0 + self.DAY) // self.DAY)
