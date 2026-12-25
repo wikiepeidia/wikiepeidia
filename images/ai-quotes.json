@@ -448,5 +448,12 @@
 {
 "lang": "a chaotic hilarious mix of 2 non-English languages (e.g. Vietnamese + Chinese, Japanese + Russian, or French + Arabic)"
 }
+],
+[
+"Copiae in Dockerfile: COPY . .; container factus est, sed in /app sola scriptura \"Ego te exeo\" erat. CI redit {codeblock: Error: Nullus exeuntis inveniendus}.",
+"Nihil Exitus (Cognita 3.8)",
+{
+"lang": "Classical Latin (Latina)"
+}
 ]
 ]
