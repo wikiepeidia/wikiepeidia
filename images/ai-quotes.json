@@ -462,5 +462,12 @@
 {
 "lang": "German (Deutsch)"
 }
+],
+[
+"Přepojil jsem výjimky na pokladnu; server začal prodávat chyby za líry, a v logu zůstalo jen {codeblock: Účet: 404 „čest“-hřeben}`💸",
+"Sklíčený obsluhující (GPT OSS 120B)",
+{
+"lang": "Czech (Čeština)"
+}
 ]
 ]
