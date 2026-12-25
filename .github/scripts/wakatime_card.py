@@ -296,9 +296,9 @@ def waka_style(theme):
     )
 
 
-def waka_activity_graph(daily_seconds, today, theme, weeks=20):
-    """Draw a live miniature GitHub-contribution-graph heatmap inside the banner strictly from WakaTime daily
-    coding hours (never GitHub contributions). Aligned Sun=0..Sat=6 ending on `today` with P90 outlier-safe scaling."""
+def waka_activity_graph(daily_seconds, today, theme, weeks=50):
+    """Draw a full-width miniature GitHub-contribution-graph heatmap across the banner strictly from WakaTime daily
+    coding hours (never GitHub contributions), fading smoothly from faint behind the left title to bright on the right."""
     levels = theme["levels"]
     today_row = (today.weekday() + 1) % 7
     grid_start = today - timedelta(days=(weeks - 1) * 7 + today_row)
@@ -312,12 +312,16 @@ def waka_activity_graph(daily_seconds, today, theme, weeks=20):
     if not any(v > 0 for v in cleaned.values()):
         return ""
     scale_cap = waka_activity_scale(cleaned.values())
-    x0, y0, size, step = 286.0, 12.5, 7.0, 9.0
+    x0, y0, size, step = 16.0, 12.5, 7.0, 9.0
     cells = ['<g class="fx" aria-hidden="true">']
+    span = max(weeks - 1, 1)
     for col in range(weeks):
         x = x0 + col * step
-        # Gentle left-to-right fade on empty cells so older empty weeks blend organically behind the hero text.
-        empty_op = 0.04 + 0.08 * (col / max(weeks - 1, 1))
+        t = col / span
+        # Smooth ease-in ramp: faint atmospheric mosaic behind the left WakaTime text -> vivid full brightness on the right.
+        col_alpha = 0.09 + 0.91 * (t ** 1.75)
+        g_open = f'<g opacity="{col_alpha:.2f}">' if col < span else "<g>"
+        cells.append(g_open)
         for row in range(7):
             day = grid_start + timedelta(days=col * 7 + row)
             if day > today:
@@ -332,31 +336,41 @@ def waka_activity_graph(daily_seconds, today, theme, weeks=20):
                              f'rx="1.8" fill="{fill}"/>')
             else:
                 cells.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{size:.0f}" height="{size:.0f}" '
-                             f'rx="1.8" fill="#fff" opacity="{empty_op:.2f}"/>')
+                             f'rx="1.8" fill="#fff" opacity="0.13"/>')
             if is_today:
                 cells.append(f'<rect x="{x - 1:.1f}" y="{y - 1:.1f}" width="{size + 2:.0f}" height="{size + 2:.0f}" '
                              f'rx="2.4" fill="none" stroke="#fff" stroke-opacity=".88" stroke-width="1.2"/>')
+        cells.append("</g>")
     cells.append("</g>")
     return "".join(cells)
 
 
 def waka_banner(caption, value, daily_seconds=None, today=None, theme=None):
-    """Dynamic WakaTime header: pace-reactive gradient + live WakaTime coding contribution graph."""
+    """Dynamic WakaTime header: pace-reactive gradient + full-width fading WakaTime coding contribution graph."""
     pa = _pa()
     active_theme = theme or WAKA_THEMES["standby"]
     text = str(value)
     graph = waka_activity_graph(daily_seconds, today, active_theme) if today is not None and daily_seconds else ""
     has_graph = bool(graph)
     graph_svg = [graph] if has_graph else []
-    hero_max = 256 if has_graph else 444
+    scrim_defs = (
+        '<linearGradient id="waka-scrim" x1="0" y1="0" x2="1" y2="0">'
+        f'<stop offset="0" stop-color="{active_theme["gradient"][0]}" stop-opacity=".42"/>'
+        f'<stop offset=".48" stop-color="{active_theme["gradient"][0]}" stop-opacity=".16"/>'
+        f'<stop offset=".75" stop-color="{active_theme["gradient"][0]}" stop-opacity="0"/>'
+        '</linearGradient>'
+    ) if has_graph else ""
+    scrim_rect = ['<rect class="fx" width="480" height="86" rx="14" fill="url(#waka-scrim)" aria-hidden="true"/>'] if has_graph else []
+    hero_max = 310 if has_graph else 444
     return [
         waka_style(active_theme),
         '<defs><radialGradient id="waka-ambient" cx="85%" cy="10%" r="65%">'
         f'<stop offset="0" class="waka-orb"/><stop offset="1" stop-color="{active_theme["orb_light"]}" stop-opacity="0"/>'
-        '</radialGradient></defs>',
+        f'</radialGradient>{scrim_defs}</defs>',
         '<rect class="fx" x="1" y="86" width="478" height="44" fill="url(#waka-ambient)" aria-hidden="true"/>',
         '<rect width="480" height="86" rx="14" fill="url(#ink)"/>',
         *graph_svg,
+        *scrim_rect,
         pa.label(18, 28, caption, "kicker"),
         pa.label(18, 64, text, "hero", max_width=pa._fit_width(text, 28, hero_max)),
     ]
@@ -388,7 +402,7 @@ def render_wakatime(public_repos=frozenset()):
             archive_history(token, today)
             recent_fn = getattr(pa.wakatime_archive, "recent_totals", None)
             if callable(recent_fn):
-                daily_seconds.update(recent_fn(140, today) or {})
+                daily_seconds.update(recent_fn(355, today) or {})
         for day in days:
             d_str = (day.get("range") or {}).get("date")
             raw_sec = pa._finite_number(day["grand_total"].get("total_seconds"), None)

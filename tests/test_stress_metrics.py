@@ -422,8 +422,14 @@ class TestArchiveStress(unittest.TestCase):
         svg_doc = f'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="120">{"".join(banner_parts)}</svg>'
         root = ET.fromstring(svg_doc)
         self.assertNotRegex(svg_doc, r"(?i)\b(?:nan|inf|infinity)\b")
-        # Rightmost week ends cleanly on Thursday (leap day 2024-02-29: weekday=3 -> Sun=0..Thu=4 -> 5 cells in col 19)
-        self.assertEqual(len([el for el in root.iter(SVG + "rect") if el.get("rx") == "1.8"]), 19 * 7 + 5)
+        # Rightmost week (col 49 of 50) ends cleanly on Thursday (leap day 2024-02-29: Sun=0..Thu=4 -> 5 cells in col 49)
+        self.assertEqual(len([el for el in root.iter(SVG + "rect") if el.get("rx") == "1.8"]), 49 * 7 + 5)
+        # Left-to-right fade: leftmost column behind the WakaTime text is faint, monotonically brightening toward the right
+        col_ops = [float(el.get("opacity")) for el in root.iter(SVG + "g") if el.get("opacity")]
+        self.assertEqual(len(col_ops), 49)
+        self.assertLess(col_ops[0], 0.15)
+        self.assertGreater(col_ops[-1], 0.90)
+        self.assertEqual(col_ops, sorted(col_ops))
 
         # Out-of-window / invalid-only history does NOT render an empty grid or squeeze hero text
         out_of_window = {"1990-01-01": 9999, "not-a-date": 9999, (d + timedelta(days=5)).isoformat(): 9999}

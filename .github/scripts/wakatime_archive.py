@@ -121,8 +121,8 @@ def store_days(days, start, end):
         print(f"::notice::WakaTime archive: backfilled {len(days)} days ({start} to {end}).")
 
 
-def recent_totals(days_back=140, today=None):
-    """Return {YYYY-MM-DD: total_seconds} for the last `days_back` days from Neon, or {} if unavailable."""
+def recent_totals(days_back=355, today=None):
+    """Return {YYYY-MM-DD: total_seconds} for the last `days_back` days (~50 weeks) from Neon, or {} if unavailable."""
     end = today or date.today()
     start = end - timedelta(days=max(1, int(days_back)) - 1)
     results = query([

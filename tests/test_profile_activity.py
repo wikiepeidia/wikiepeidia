@@ -2270,8 +2270,8 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
                     ]
                     self.assertEqual(wakatime_card.waka_theme_for(sample_days, today), wakatime_card.WAKA_THEMES[want_key])
 
-                # Live render with Neon daily history draws real active heatmap squares + pulsing today cell
-                fake_hist = {(today - timedelta(days=i)).isoformat(): (3600 * (1 + (i % 7))) for i in range(140) if i % 5 != 0}
+                # Live render with Neon daily history draws full-width fading 50-week heatmap + pulsing today cell
+                fake_hist = {(today - timedelta(days=i)).isoformat(): (3600 * (1 + (i % 7))) for i in range(355) if i % 5 != 0}
                 fire_days = [
                     {"range": {"date": (today - timedelta(days=i)).isoformat()},
                      "grand_total": {"total_seconds": 24_000 if i == 0 else 14_400}}
@@ -2292,7 +2292,9 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
                 self.assertIn(wakatime_card.WAKA_THEMES["fire"]["gradient"][0], fire_svg)
                 self.assertIn('class="waka-today"', fire_svg)
                 self.assertIn(wakatime_card.WAKA_THEMES["fire"]["levels"][3], fire_svg)
-                self.assertGreaterEqual(fire_svg.count('rx="1.8"'), 130)  # full 20-week contribution grid
+                self.assertIn('x="16.0"', fire_svg)  # stretches all the way to the left edge of the WakaTime text
+                self.assertIn('opacity="0.09"', fire_svg)  # faint left edge -> full brightness on the right
+                self.assertGreaterEqual(fire_svg.count('rx="1.8"'), 340)  # full 50-week edge-to-edge contribution grid
 
                 # wakatime_archive.recent_totals parses Neon rows safely and returns {} when unavailable
                 with patch.object(wakatime_archive, "query", return_value=[[], [], [["2026-12-24", "7200"], ["2026-12-25", "18000"], ["bad", "nope"]]]):
