@@ -469,5 +469,12 @@
 {
 "lang": "Czech (Čeština)"
 }
+],
+[
+"Tôi đặt biến môi trường DEBUG=1 trong production; khi deploy, CI coi server là staging và trả về trang 404 với tiêu đề \"Bánh mì đang nướng\"; cuối cùng log ghi \"Bánh đã nướng, nhưng chưa được serve\" 🍞",
+"Bếp Lỗi (GPT 4.0)",
+{
+"lang": "Vietnamese (Tiếng Việt)"
+}
 ]
 ]
