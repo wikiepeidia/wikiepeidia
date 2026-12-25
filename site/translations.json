@@ -878,6 +878,7 @@
   "Pure XP": ["Pure XP", "XP pur", "纯粹 XP", "XP Puro"],
   "Pet got +{n} XP": ["Thú cưng nhận +{n} XP", "L'animal a reçu +{n} XP", "宠物获得 +{n} 经验", "O animal recebeu +{n} XP"],
   "Pure +{n} XP": ["Pure +{n} XP", "Pur +{n} XP", "纯粹 +{n} 经验", "Puro +{n} XP"],
+  "Legacy Pet XP": ["XP thú cưng cũ", "Ancien XP animal", "旧版宠物经验", "XP legado do animal"],
   "Ranked by Pure XP": ["Xếp theo Pure XP", "Classé par XP pur", "按纯粹 XP 排名", "Ordenado por XP Puro"],
   "Highest Pure XP": ["Pure XP cao nhất", "Plus haut XP pur", "最高纯粹 XP", "Maior XP Puro"],
   "Sort: Highest Pure XP": ["Sắp xếp: Pure XP cao nhất", "Tri : Plus haut XP pur", "排序：最高纯粹 XP", "Ordenar: Maior XP Puro"],

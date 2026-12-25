@@ -102,6 +102,7 @@ VIEWER_REPOS_QUERY = """query($cursor:String) { viewer {
       milestones { totalCount }
       forks { totalCount }
       watchers { totalCount }
+      mergedPrs: pullRequests(states:MERGED) { totalCount }
       refs(refPrefix:"refs/heads/", first:100) {
         pageInfo { hasNextPage endCursor }
         nodes { name target { ... on Commit { oid } } }
@@ -114,11 +115,14 @@ VIEWER_REPOS_QUERY = """query($cursor:String) { viewer {
 # ensures a token with `repo` + `read:org` never loses code-line or other activity XP on a scope error.
 VIEWER_PROJECTS_QUERY = """query { viewer { projectsV2 { totalCount } } }"""
 
-# Counts merged PRs authored by OTHER users that `login` merged (viewer.pullRequests only lists authored PRs).
-VIEWER_MERGED_OTHERS_QUERY = """query($q:String!, $cursor:String) {
-  search(type:ISSUE, query:$q, first:100, after:$cursor) {
-    pageInfo { hasNextPage endCursor }
-    nodes { ... on PullRequest { mergedAt mergedBy { login } } }
+# Authoritative per-repo merged-PR scan: catches merge-only PRs (never misses PRs without comments/reviews
+# like GitHub Search `involves:`), has zero Search indexing lag, and handles >1,000 merged PRs with no cap.
+REPO_MERGED_PRS_QUERY = """query($owner:String!, $name:String!, $cursor:String) {
+  repository(owner:$owner, name:$name) {
+    pullRequests(states:MERGED, first:100, orderBy:{field:UPDATED_AT, direction:DESC}, after:$cursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id mergedAt author { login } mergedBy { login } }
+    }
   }
 }"""
 
@@ -136,6 +140,7 @@ VIEWER_ORGS_QUERY = """query($cursor:String) { viewer {
           milestones { totalCount }
           forks { totalCount }
           watchers { totalCount }
+          mergedPrs: pullRequests(states:MERGED) { totalCount }
           refs(refPrefix:"refs/heads/", first:100) {
             pageInfo { hasNextPage endCursor }
             nodes { name target { ... on Commit { oid } } }
@@ -215,38 +220,6 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                         viewer_extras["projects_v2"] = p._clean_count(proj_node.get("totalCount"))
                 except Exception as error:
                     print(f"::warning::Skipping Projects V2 count ({type(error).__name__}); add read:project scope to include it.")
-                # Track PRs authored by OTHER people that `login` merged (counts + exact mergedAt timestamps).
-                try:
-                    q = f"is:pr is:merged involves:{login} -author:{login} sort:updated-desc"
-                    m_after, m_cursors, merged_others, saw_search = None, set(), 0, False
-                    for _ in range(10):  # GitHub Search caps at 1,000 results (10 x 100)
-                        if clock() - started >= budget:
-                            break
-                        m_vars = [f"q={q}"] + ([f"cursor={m_after}"] if m_after else [])
-                        m_data = run_gql(VIEWER_MERGED_OTHERS_QUERY, *m_vars)
-                        s_conn = (m_data or {}).get("search") if isinstance(m_data, dict) else None
-                        if not isinstance(s_conn, dict):
-                            break
-                        saw_search = True
-                        for node in s_conn.get("nodes") or ():
-                            if not isinstance(node, dict):
-                                continue
-                            by = (node.get("mergedBy") or {}).get("login") or ""
-                            if by.lower() == login.lower():
-                                merged_others += 1
-                                if merged_others_out is not None and isinstance(node.get("mergedAt"), str):
-                                    merged_others_out.append(node["mergedAt"])
-                        m_info = s_conn.get("pageInfo") or {}
-                        if not m_info.get("hasNextPage"):
-                            break
-                        m_after = m_info.get("endCursor")
-                        if not m_after or m_after in m_cursors:
-                            break
-                        m_cursors.add(m_after)
-                    if saw_search:
-                        viewer_extras["merged_others_prs"] = merged_others
-                except Exception as error:
-                    print(f"::warning::Skipping merged-others PR scan ({type(error).__name__}).")
             conn = viewer.get("repositories") or {}
             for repo in conn.get("nodes") or ():
                 if repo and repo.get("viewerPermission") in PUSH_PERMISSIONS:
@@ -287,11 +260,15 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
     added, removed = p._clean_lines([cache.get("added", 0), cache.get("removed", 0)]) if fresh else [0, 0]
     known_tips = dict(cache.get("tips") or {}) if fresh else {}
     seen_hashes = set(cache.get("oids") or ()) if fresh else set()
+    had_merged_cache = fresh and isinstance(cache.get("merged_oids"), list)
+    known_merged_oids = set(cache.get("merged_oids") or ()) if had_merged_cache else set()
+    merged_previously_done = had_merged_cache and bool(cache.get("merged_done"))
+    merged_done = True
 
     def scan_repo(repo):
-        """(new commits, branch tips now fully counted, whether every branch got counted)"""
+        """(new commits, branch tips counted, commits done, new merged-other PRs, merged PRs done)"""
         if clock() - started >= budget:
-            return {}, {}, False
+            return {}, {}, False, {}, False
         full_name = repo["nameWithOwner"]
         r_owner, r_name = full_name.split("/", 1)
         refs_conn = repo.get("refs") or {}
@@ -382,21 +359,72 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                 for branch_key, tip_hash in branch_entries:
                     completed_tips[branch_key] = tip_hash
             whole = whole and finished
-        return found_oids, completed_tips, whole
+        # Scan merged PRs authored by OTHER people that `login` merged directly via repository.pullRequests
+        # (catches merge-only PRs without comments/reviews and has zero Search indexing delay).
+        found_merged, merged_ok = {}, True
+        if p._clean_count((repo.get("mergedPrs") or {}).get("totalCount")) > 0:
+            pr_after, pr_cursors, seen_streak = None, set(), 0
+            while True:
+                if clock() - started >= budget:
+                    merged_ok = False
+                    break
+                pr_vars = [f"owner={r_owner}", f"name={r_name}"] + ([f"cursor={pr_after}"] if pr_after else [])
+                try:
+                    pr_conn = ((run_gql(REPO_MERGED_PRS_QUERY, *pr_vars) or {}).get("repository") or {}).get("pullRequests") or {}
+                except Exception as error:
+                    print(f"::warning::Skipping merged-PR scan for one repository ({type(error).__name__}).")
+                    merged_ok = False
+                    break
+                for node in pr_conn.get("nodes") or ():
+                    if not isinstance(node, dict):
+                        continue
+                    pr_id = node.get("id")
+                    if not pr_id:
+                        continue
+                    pr_h = _cache_hash(f"mpr:{full_name}:{pr_id}")
+                    by = (node.get("mergedBy") or {}).get("login") or ""
+                    author = (node.get("author") or {}).get("login") or ""
+                    if by.lower() == login.lower() and author.lower() != login.lower():
+                        if pr_h in known_merged_oids:
+                            seen_streak += 1
+                            if merged_previously_done and seen_streak >= LINES_STOP_AFTER:
+                                break
+                        else:
+                            seen_streak = 0
+                            found_merged[pr_h] = node.get("mergedAt") if isinstance(node.get("mergedAt"), str) else ""
+                if merged_previously_done and seen_streak >= LINES_STOP_AFTER:
+                    break
+                pr_info = pr_conn.get("pageInfo") or {}
+                if not pr_info.get("hasNextPage"):
+                    break
+                pr_after = pr_info.get("endCursor")
+                if not pr_after or pr_after in pr_cursors:
+                    merged_ok = False
+                    break
+                pr_cursors.add(pr_after)
+        return found_oids, completed_tips, whole, found_merged, merged_ok
 
     repos = list(repos_by_name.values())
     if isinstance(repo_out, list):
         active = sorted(repos, key=lambda r: r.get("pushedAt") or "", reverse=True)
         repo_out[:] = [r["nameWithOwner"] for r in active[:ACTIONS_REPO_LIMIT] if r.get("nameWithOwner")]
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, max(1, len(repos)))) as pool:
-        for found_oids, completed_tips, whole in pool.map(scan_repo, repos):
+        for found_oids, completed_tips, whole, found_merged, merged_ok in pool.map(scan_repo, repos):
             done = done and whole
+            merged_done = merged_done and merged_ok
             for oid_h, (c_add, c_del) in found_oids.items():
                 if oid_h not in seen_hashes:
                     seen_hashes.add(oid_h)
                     added += c_add
                     removed += c_del
             known_tips.update(completed_tips)
+            for pr_h, merged_iso in found_merged.items():
+                if pr_h not in known_merged_oids:
+                    known_merged_oids.add(pr_h)
+                    if merged_others_out is not None and merged_iso:
+                        merged_others_out.append((pr_h, merged_iso, had_merged_cache))
+    if known_merged_oids or any(p._clean_count((r.get("mergedPrs") or {}).get("totalCount")) > 0 for r in repos) or had_merged_cache:
+        viewer_extras["merged_others_prs"] = len(known_merged_oids)
 
     total_stars = sum(p._clean_count(r.get("stargazerCount")) for r in repos)
     # Build per-category activity counts in memory (for private Neon high-water-mark tracking), while
@@ -431,6 +459,8 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
         "extras_count": max(prev_extras_count, scanned_extras_count),
         "tips": known_tips,
         "oids": sorted(seen_hashes),
+        "merged_done": merged_done,
+        "merged_oids": sorted(known_merged_oids),
     }
     return [added, removed], updated
 

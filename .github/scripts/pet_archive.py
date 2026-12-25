@@ -73,7 +73,7 @@ def _parse_ts(text):
         return 0
 
 
-def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False):
+def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False, require_pure=False):
     out = []
     for row in rows:
         if len(row) < 7 or not row[1]:
@@ -95,7 +95,7 @@ def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False):
                 crit = max(1, int(row[7]))
             except (TypeError, ValueError):
                 crit = 1
-        pure_xp = xp
+        pure_xp = None
         if len(row) >= 9 and row[8] is not None and str(row[8]).strip():
             try:
                 parsed_pure = int(row[8])
@@ -103,6 +103,8 @@ def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False):
                     pure_xp = parsed_pure
             except (TypeError, ValueError):
                 pass
+        if require_pure and (pure_xp is None or pure_xp <= 0):
+            continue
         out.append({
             "issue": issue,
             "login": row[1],
@@ -134,24 +136,24 @@ def load_recent_visits(limit=1000):
 
 
 def load_top_visits(limit=1000):
-    """Return up to `limit` highest Pure-XP eligible archived visits from Neon (exact decimal ordering), or None if unavailable."""
+    """Return up to `limit` highest measured Pure-XP eligible archived visits from Neon (excluding legacy rows
+    whose unboosted Pure XP is unknown), or None if unavailable."""
     cap = max(1, int(limit))
     results = wakatime_archive.query([
         *((sql, []) for sql in SCHEMA),
         ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit, pure_xp
             FROM pet_visits
             WHERE xp ~ '^[1-9][0-9]*$'
-              AND COALESCE(NULLIF(pure_xp, ''), xp) ~ '^(0|[1-9][0-9]*)$'
+              AND pure_xp ~ '^[1-9][0-9]*$'
               AND NOT (action = 'code' AND treat <> '' AND treat <> '🍝')
-            ORDER BY length(COALESCE(NULLIF(pure_xp, ''), xp)) DESC,
-                     COALESCE(NULLIF(pure_xp, ''), xp) DESC,
+            ORDER BY length(pure_xp) DESC, pure_xp DESC,
                      length(xp) DESC, xp DESC,
                      visited_at ASC, issue_number ASC
             LIMIT $1::integer""", [str(cap)]),
     ])
     if results is None:
         return None
-    return _rows_to_visits(results[-1], min_xp=1, exclude_snacks=True)
+    return _rows_to_visits(results[-1], min_xp=1, exclude_snacks=True, require_pure=True)
 
 
 def load_all_visits():

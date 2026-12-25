@@ -148,53 +148,164 @@ def summary_stats(days):
     return stats
 
 
-WAKA_GRADIENT = ("#091d26", "#0f5c5c")  # deep obsidian-teal telemetry banner, distinct from README Rank's mountain cards
-WAKA_STYLE = (
-    "<style>"
-    ".surface { fill: #f7faf9; stroke: #c6ded9; stroke-width: 1 } "
-    ".track { fill: #d7e6e3 } .gauge { stroke: #d7e6e3 } "
-    ".waka-tick { fill: #0f766e } .waka-orb { stop-color: #14b8a6; stop-opacity: .09 } "
-    ".waka-pulse { stroke-dasharray: 180; stroke-dashoffset: 0; animation: waka-scan 5s linear infinite } "
-    "@keyframes waka-scan { from { stroke-dashoffset: 360 } to { stroke-dashoffset: 0 } } "
-    "@media (prefers-reduced-motion: reduce) { .waka-pulse { animation: none } } "
-    "@media (prefers-color-scheme: dark) { "
-    ".surface { fill: #0c1418; stroke: #20363e } "
-    ".track { fill: #1f333b } .gauge { stroke: #1f333b } "
-    ".waka-tick { fill: #2dd4bf } .waka-orb { stop-color: #2dd4bf; stop-opacity: .14 } "
-    "}</style>"
-)
+# Dynamic banner & activity-heatmap themes driven by live WakaTime coding pace (today vs 6-day active average).
+WAKA_THEMES = {
+    "standby": {
+        "gradient": ("#0b1926", "#16384c"),
+        "levels": ("#1e4b66", "#0284c7", "#38bdf8", "#bae6fd"),
+        "tick_light": "#0369a1", "tick_dark": "#38bdf8",
+        "orb_light": "#0ea5e9", "orb_dark": "#38bdf8",
+        "border_light": "#c8dae6", "border_dark": "#1f3445",
+    },
+    "flow": {
+        "gradient": ("#06261f", "#0f5c4d"),
+        "levels": ("#0f6e56", "#10b981", "#34d399", "#a7f3d0"),
+        "tick_light": "#0f766e", "tick_dark": "#2dd4bf",
+        "orb_light": "#14b8a6", "orb_dark": "#2dd4bf",
+        "border_light": "#c4ddd7", "border_dark": "#1e3a36",
+    },
+    "zone": {
+        "gradient": ("#042f2e", "#0e7490"),
+        "levels": ("#0e7490", "#06b6d4", "#2dd4bf", "#ccfbf1"),
+        "tick_light": "#0e7490", "tick_dark": "#22d3ee",
+        "orb_light": "#06b6d4", "orb_dark": "#22d3ee",
+        "border_light": "#bfe0e5", "border_dark": "#1c3b44",
+    },
+    "fire": {
+        "gradient": ("#2a0e18", "#9a3412"),
+        "levels": ("#9a3412", "#ea580c", "#fb923c", "#fde047"),
+        "tick_light": "#c2410c", "tick_dark": "#fb923c",
+        "orb_light": "#f97316", "orb_dark": "#fb923c",
+        "border_light": "#e6cfc4", "border_dark": "#45241c",
+    },
+    "overload": {
+        "gradient": ("#1e0a3c", "#86198f"),
+        "levels": ("#7e22ce", "#c026d3", "#f472b6", "#fde047"),
+        "tick_light": "#9333ea", "tick_dark": "#e879f9",
+        "orb_light": "#c026d3", "orb_dark": "#e879f9",
+        "border_light": "#dcc8e8", "border_dark": "#3d224d",
+    },
+}
 
 
-def waka_banner(caption, value):
-    """Telemetry & chronograph header for WakaTime: crisp radial dial arcs + live coding pulse wave."""
+def waka_theme_for(days, today=None):
+    """Select the dynamic WakaTime banner/heatmap theme from today's coding pace vs the prior 6 active days."""
     pa = _pa()
+    if not days or today is None:
+        return WAKA_THEMES["flow"] if days else WAKA_THEMES["standby"]
+    by_date = {day.get("range", {}).get("date"): pa._finite_number(day["grand_total"].get("total_seconds"), None)
+               for day in days if isinstance(day, dict) and isinstance(day.get("grand_total"), dict)}
+    sec = by_date.get(today.isoformat())
+    if sec is None or sec <= 0:
+        return WAKA_THEMES["standby"]
+    prior = [by_date.get((today - timedelta(days=i)).isoformat()) for i in range(1, 7)]
+    active = [v for v in prior if v is not None and v > 0]
+    if not active:
+        return WAKA_THEMES["flow"]
+    pct = round(100 * sec / (sum(active) / len(active)))
+    if pct >= 200:
+        return WAKA_THEMES["overload"]
+    if pct >= 150:
+        return WAKA_THEMES["fire"]
+    if pct >= 100:
+        return WAKA_THEMES["zone"]
+    if pct >= 50:
+        return WAKA_THEMES["flow"]
+    return WAKA_THEMES["standby"]
+
+
+def waka_style(theme):
+    return (
+        "<style>"
+        f".surface {{ fill: #f7faf9; stroke: {theme['border_light']}; stroke-width: 1 }} "
+        ".track { fill: #dce4e8 } .gauge { stroke: #dce4e8 } "
+        f".waka-tick {{ fill: {theme['tick_light']} }} "
+        f".waka-orb {{ stop-color: {theme['orb_light']}; stop-opacity: .10 }} "
+        ".waka-today { animation: waka-breathe 2.6s ease-in-out infinite } "
+        "@keyframes waka-breathe { 50% { opacity: .62 } } "
+        "@media (prefers-reduced-motion: reduce) { .waka-today { animation: none } } "
+        "@media (prefers-color-scheme: dark) { "
+        f".surface {{ fill: #0d1318; stroke: {theme['border_dark']} }} "
+        ".track { fill: #1f2d38 } .gauge { stroke: #1f2d38 } "
+        f".waka-tick {{ fill: {theme['tick_dark']} }} "
+        f".waka-orb {{ stop-color: {theme['orb_dark']}; stop-opacity: .16 }} "
+        "}</style>"
+    )
+
+
+def waka_activity_graph(daily_seconds, today, theme, weeks=20):
+    """Draw a live miniature GitHub-contribution-graph heatmap inside the banner from real WakaTime daily totals.
+    Aligned by weekday (Sun=0..Sat=6, ending on `today` in the rightmost column with future days omitted)."""
+    pa = _pa()
+    levels = theme["levels"]
+    # GitHub contribution grid layout: Sunday = row 0 .. Saturday = row 6
+    today_row = (today.weekday() + 1) % 7
+    grid_start = today - timedelta(days=(weeks - 1) * 7 + today_row)
+    cleaned = {}
+    for col in range(weeks):
+        for row in range(7):
+            day = grid_start + timedelta(days=col * 7 + row)
+            if day > today:
+                continue
+            secs = pa._finite_number((daily_seconds or {}).get(day.isoformat()), 0)
+            cleaned[day] = max(0.0, float(secs))
+    # Anti-cheese 4h floor so brief 5-minute sessions never saturate the hottest level.
+    peak = max(max(cleaned.values(), default=0.0), 14_400.0)
+    x0, y0, size, step = 286.0, 12.5, 7.0, 9.0
+    cells = ['<g class="fx" aria-hidden="true">']
+    for col in range(weeks):
+        x = x0 + col * step
+        # Gentle left-to-right fade on empty cells so older empty weeks blend organically behind the hero text.
+        empty_op = 0.04 + 0.08 * (col / max(weeks - 1, 1))
+        for row in range(7):
+            day = grid_start + timedelta(days=col * 7 + row)
+            if day > today:
+                continue
+            y = y0 + row * step
+            secs = cleaned.get(day, 0.0)
+            is_today = day == today
+            if secs > 0:
+                idx = min(3, int(4 * secs / peak))
+                fill = levels[idx]
+                cls = ' class="waka-today"' if is_today else ""
+                cells.append(f'<rect{cls} x="{x:.1f}" y="{y:.1f}" width="{size:.0f}" height="{size:.0f}" '
+                             f'rx="1.8" fill="{fill}"/>')
+            else:
+                cells.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{size:.0f}" height="{size:.0f}" '
+                             f'rx="1.8" fill="#fff" opacity="{empty_op:.2f}"/>')
+            if is_today:
+                cells.append(f'<rect x="{x - 1:.1f}" y="{y - 1:.1f}" width="{size + 2:.0f}" height="{size + 2:.0f}" '
+                             f'rx="2.4" fill="none" stroke="#fff" stroke-opacity=".88" stroke-width="1.2"/>')
+    cells.append("</g>")
+    return "".join(cells)
+
+
+def waka_banner(caption, value, daily_seconds=None, today=None, theme=None):
+    """Dynamic WakaTime header: pace-reactive gradient + live GitHub-style coding contribution graph."""
+    pa = _pa()
+    active_theme = theme or WAKA_THEMES["standby"]
     text = str(value)
+    has_graph = today is not None and any(pa._finite_number(v, 0) > 0 for v in (daily_seconds or {}).values())
+    graph_svg = [waka_activity_graph(daily_seconds, today, active_theme)] if has_graph else []
+    hero_max = 256 if has_graph else 444
     return [
-        WAKA_STYLE,
-        '<defs><radialGradient id="waka-ambient" cx="88%" cy="14%" r="65%">'
-        '<stop offset="0" class="waka-orb"/><stop offset="1" stop-color="#14b8a6" stop-opacity="0"/>'
+        waka_style(active_theme),
+        '<defs><radialGradient id="waka-ambient" cx="85%" cy="10%" r="65%">'
+        f'<stop offset="0" class="waka-orb"/><stop offset="1" stop-color="{active_theme["orb_light"]}" stop-opacity="0"/>'
         '</radialGradient></defs>',
-        '<rect class="fx" x="1" y="86" width="478" height="48" fill="url(#waka-ambient)" aria-hidden="true"/>',
+        '<rect class="fx" x="1" y="86" width="478" height="44" fill="url(#waka-ambient)" aria-hidden="true"/>',
         '<rect width="480" height="86" rx="14" fill="url(#ink)"/>',
-        # Geometric chronograph rings + subtle telemetry pulse wave (WakaTime's own visual world, never mountains)
-        '<g class="fx" fill="none" aria-hidden="true">'
-        '<circle cx="426" cy="43" r="34" stroke="#5eead4" stroke-opacity=".18" stroke-width="1.5"/>'
-        '<circle cx="426" cy="43" r="24" stroke="#99f6e4" stroke-opacity=".26" stroke-width="1.5" stroke-dasharray="6 5"/>'
-        '<path d="M426 17v6M426 63v6M400 43h6M446 43h6" stroke="#5eead4" stroke-opacity=".35" stroke-width="1.6" stroke-linecap="round"/>'
-        '<path d="M426 43 L440 31" stroke="#fbbf24" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/>'
-        '<circle cx="426" cy="43" r="2.8" fill="#5eead4" fill-opacity=".85"/>'
-        '<path class="waka-pulse" d="M292 64 L322 64 L334 46 L346 74 L358 34 L370 64 L394 64" '
-        'stroke="#5eead4" stroke-opacity=".42" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
-        '</g>',
+        *graph_svg,
         pa.label(18, 28, caption, "kicker"),
-        pa.label(18, 64, text, "hero", max_width=pa._fit_width(text, 28, 376)),
+        pa.label(18, 64, text, "hero", max_width=pa._fit_width(text, 28, hero_max)),
     ]
 
 
 def render_wakatime(public_repos=frozenset()):
     pa = _pa()
     title = "WakaTime · all time"
-    body = waka_banner("WAKATIME", "All-time coding")
+    theme = WAKA_THEMES["standby"]
+    body = waka_banner("WAKATIME", "All-time coding", theme=theme)
     token = (os.environ.get("WAKATIME_TOKEN") or "").strip()
     y = 118
     if not token:
@@ -210,9 +321,19 @@ def render_wakatime(public_repos=frozenset()):
         days = [day for day in days if isinstance(day, dict) and isinstance(day.get("grand_total"), dict)]
         observed = sum((day["grand_total"].get("total_seconds") or 0) for day in days)
         # Archive everything in Neon (when DATABASE_URL is set); a half-calculated all-time falls back to the last good one.
+        daily_seconds = {}
         if pa.wakatime_archive is not None:
             lifetime, stats = pa.wakatime_archive.remember(lifetime, stats, days, observed)
             archive_history(token, today)
+            recent_fn = getattr(pa.wakatime_archive, "recent_totals", None)
+            if callable(recent_fn):
+                daily_seconds.update(recent_fn(140, today) or {})
+        for day in days:
+            d_str = (day.get("range") or {}).get("date")
+            secs = pa._finite_number(day["grand_total"].get("total_seconds"), None)
+            if d_str and secs is not None and secs >= 0:
+                daily_seconds[str(d_str)[:10]] = float(secs)
+        theme = waka_theme_for(days, today)
         aggregate = stats.get("total_seconds_including_other_language") or stats.get("total_seconds") or 0
         lifetime_seconds = max(lifetime.get("total_seconds") or 0, aggregate)
         # WakaTime recalculates all-time stats in the background; log its state so a drop can be explained.
@@ -224,7 +345,10 @@ def render_wakatime(public_repos=frozenset()):
         if lifetime_seconds or observed:
             lagging = observed > lifetime_seconds
             caption = " or more tracked" if lagging else " tracked"
-            body = waka_banner("WAKATIME  ·  ALL TIME", duration(max(lifetime_seconds, observed)) + caption)
+            body = waka_banner("WAKATIME  ·  ALL TIME", duration(max(lifetime_seconds, observed)) + caption,
+                               daily_seconds=daily_seconds, today=today, theme=theme)
+        else:
+            body = waka_banner("WAKATIME", "All-time coding", daily_seconds=daily_seconds, today=today, theme=theme)
         recent_tokens = None
         if observed and (aggregate < observed or not stats.get("languages")):
             stats = summary_stats(days)
@@ -247,7 +371,7 @@ def render_wakatime(public_repos=frozenset()):
                 y += 24
         y = waka_today_gauge(body, y, days, today, now)
         y = waka_breakdown(body, y, stats, recent_tokens, public_repos)
-    pa.save("metrics-wakatime.svg", title, body, y+20, WAKA_GRADIENT)
+    pa.save("metrics-wakatime.svg", title, body, y+20, theme["gradient"])
 
 
 def archive_history(token, today):

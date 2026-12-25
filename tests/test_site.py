@@ -333,6 +333,7 @@ def card_texts(svg):
     """Every piece of text a visitor can read in a card, without what is the same in every language."""
     root = ET.fromstring(svg)
     texts = {piece.strip() for element in root.iter() if element.tag.endswith(("}text", "}tspan"))
+             and element.get("translate") != "no"
              for piece in (element.text, element.tail if element.tag.endswith("tspan") else None) if piece and piece.strip()}
     return {text for text in texts if not text.startswith("@") and text not in pa.TIERS and re.search("[A-Za-z]", text)}
 
@@ -1755,9 +1756,9 @@ class TestPage(unittest.TestCase):
             treat = ("🍕", "🎾", "🍝")[i % 3]
             when = t0 + i * 60
             pet.record_leaderboard(board_map, login, xp, when, rank)
-            visits.append({"login": login, "action": action, "when": when, "rank": rank, "xp": xp, "treat": treat})
+            visits.append({"login": login, "action": action, "when": when, "rank": rank, "xp": xp, "pure_xp": xp, "treat": treat})
         # Repeat latest visit from visitor-119 so Latest 3 spotlight proves it deduplicates distinct visitors
-        visits.append({"login": "visitor-119", "action": "play", "when": t0 + 9_000, "rank": "B+", "xp": 555, "treat": "🎾"})
+        visits.append({"login": "visitor-119", "action": "play", "when": t0 + 9_000, "rank": "B+", "xp": 555, "pure_xp": 555, "treat": "🎾"})
         self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999, top_visits=visits, recent_visits=visits)
 
         # Main page does NOT fetch pet-leaderboard.json, and links to /leaderboard/
@@ -1858,14 +1859,16 @@ class TestPage(unittest.TestCase):
         expect(vi_page.locator("#lb-podium")).to_contain_text("3 khách ghé gần nhất")
         expect(vi_page.locator("#lb-page")).to_have_text("Trang 1/3")
 
-        # Pure XP sub-line appears when boosted Pet XP differs from fair Pure XP
+        # Pure XP sub-line appears when boosted Pet XP differs from fair Pure XP, and legacy visits stay labeled honestly
         inflated = {
-            "version": 2, "updated": "2026-12-25T00:00:00Z", "total_visitors": 2, "entries": [],
+            "version": 2, "updated": "2026-12-25T00:00:00Z", "total_visitors": 3, "entries": [],
             "recent_visits": [
                 {"login": "late_b", "action": "feed", "when": 1_798_000_000, "rank": "B",
                  "xp": "9000000000", "xp_text": "9 Billion", "pure_xp": "300", "pure_xp_text": "300", "treat": "🍕"},
                 {"login": "early_s", "action": "feed", "when": 1_797_000_000, "rank": "S",
                  "xp": "5000000", "xp_text": "5 Million", "pure_xp": "5000000", "pure_xp_text": "5 Million", "treat": "🍖"},
+                {"login": "old_legacy", "action": "feed", "when": 1_796_000_000, "rank": "C",
+                 "xp": "999999999", "xp_text": "999.9 Million", "treat": "🍕"},
             ],
             "top_visits": [
                 {"login": "early_s", "action": "feed", "when": 1_797_000_000, "rank": "S",
@@ -1877,9 +1880,13 @@ class TestPage(unittest.TestCase):
         self.github.leaderboard = inflated
         fair_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
         expect(fair_page.locator("#lb-stat-top")).to_have_text("+5 Million XP")
+        expect(fair_page.locator("#lb-body tr")).to_have_count(2)
         expect(fair_page.locator("#lb-body tr").first).to_contain_text("@early_s")
         expect(fair_page.locator("#lb-body tr").nth(1)).to_contain_text("+300 XP")
         expect(fair_page.locator("#lb-body tr").nth(1)).to_contain_text("Pet got +9 Billion XP")
+        fair_page.locator("#lb-tab-recent").click()
+        expect(fair_page.locator("#lb-body tr").nth(2)).to_contain_text("@old_legacy")
+        expect(fair_page.locator("#lb-body tr").nth(2)).to_contain_text("Legacy Pet XP")
         self.assertLessEqual(vi_page.evaluate("document.documentElement.scrollWidth"), 390)
 
         # Legacy v1 JSON (entries + top_visits, no recent_visits) + single named grade + unranked still works and shows rank filter
@@ -1910,11 +1917,11 @@ class TestPage(unittest.TestCase):
 
         # Top 3 Hall of Fame spotlight and table rows apply crit colors (lucky/mega/mythic/ultra ×240,905) and classify code as Fed
         crit_visits = [
-            {"login": "ultra-winner", "action": "code", "when": t0 + 500, "rank": "S", "xp": 9_999_999_999, "treat": "🍝", "crit": 240905},
-            {"login": "mythic-winner", "action": "feed", "when": t0 + 400, "rank": "A+", "xp": 5_000_000, "treat": "🍕", "crit": 1000},
-            {"login": "lucky-winner", "action": "play", "when": t0 + 300, "rank": "B+", "xp": 50_000, "treat": "🎾", "crit": 5},
-            {"login": "mega-winner", "action": "feed", "when": t0 + 200, "rank": "B", "xp": 25_000, "treat": "🍪", "crit": 50},
-            {"login": "plain-visitor", "action": "feed", "when": t0 + 100, "rank": "C", "xp": 500, "treat": "🍖", "crit": 1},
+            {"login": "ultra-winner", "action": "code", "when": t0 + 500, "rank": "S", "xp": 9_999_999_999, "pure_xp": 9_999_999_999, "treat": "🍝", "crit": 240905},
+            {"login": "mythic-winner", "action": "feed", "when": t0 + 400, "rank": "A+", "xp": 5_000_000, "pure_xp": 5_000_000, "treat": "🍕", "crit": 1000},
+            {"login": "lucky-winner", "action": "play", "when": t0 + 300, "rank": "B+", "xp": 50_000, "pure_xp": 50_000, "treat": "🎾", "crit": 5},
+            {"login": "mega-winner", "action": "feed", "when": t0 + 200, "rank": "B", "xp": 25_000, "pure_xp": 25_000, "treat": "🍪", "crit": 50},
+            {"login": "plain-visitor", "action": "feed", "when": t0 + 100, "rank": "C", "xp": 500, "pure_xp": 500, "treat": "🍖", "crit": 1},
         ]
         self.github.leaderboard = pet.dump_leaderboard(pet.load_leaderboard(), t0 + 600, top_visits=crit_visits, recent_visits=crit_visits)
         crit_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
@@ -1979,9 +1986,9 @@ class TestPage(unittest.TestCase):
         pet.record_leaderboard(board, "super-long-name-with-hyphens-and-999999", 999 * 10**303, t0 - 86400, "A+")
         pet.record_leaderboard(board, "octocat", 420_000, t0 - 172800, "B+")
         visits = [
-            ["the-longest-possible-github-username-39", "code", t0, "S", 999 * 10**15_003, "🍝"],
-            ["super-long-name-with-hyphens-and-999999", "feed", t0 - 86400, "A+", 999 * 10**303, "🍕"],
-            ["octocat", "play", t0 - 172800, "B+", 420_000, "🎾"],
+            ["the-longest-possible-github-username-39", "code", t0, "S", 999 * 10**15_003, "🍝", 1, 999 * 10**15_003],
+            ["super-long-name-with-hyphens-and-999999", "feed", t0 - 86400, "A+", 999 * 10**303, "🍕", 1, 999 * 10**303],
+            ["octocat", "play", t0 - 172800, "B+", 420_000, "🎾", 1, 420_000],
         ]
         self.github.leaderboard = pet.dump_leaderboard(board, t0, top_visits=visits, recent_visits=visits)
         audit = """(width) => {
@@ -2052,7 +2059,7 @@ class TestPage(unittest.TestCase):
             xp = (65 - i) * 1000
             rank = "S" if i < 5 else "B+"
             pet.record_leaderboard(board_map, login, xp, t0 + i * 60, rank)
-            visits.append({"login": login, "action": "feed", "when": t0 + i * 60, "rank": rank, "xp": xp, "treat": "🍕"})
+            visits.append({"login": login, "action": "feed", "when": t0 + i * 60, "rank": rank, "xp": xp, "pure_xp": xp, "treat": "🍕"})
         self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999, top_visits=visits, recent_visits=visits)
 
         ctx = self.new_context("vi-VN")

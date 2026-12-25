@@ -118,3 +118,29 @@ def missing_ranges(first, last, limit=4, span=30):
 def store_days(days, start, end):
     if days and query([*((sql, []) for sql in SCHEMA), (UPSERT_DAYS, [json.dumps(days)])]) is not None:
         print(f"::notice::WakaTime archive: backfilled {len(days)} days ({start} to {end}).")
+
+
+def recent_totals(days_back=140, today=None):
+    """Return {YYYY-MM-DD: total_seconds} for the last `days_back` days from Neon, or {} if unavailable."""
+    end = today or date.today()
+    start = end - timedelta(days=max(1, int(days_back)) - 1)
+    results = query([
+        *((sql, []) for sql in SCHEMA),
+        ("""SELECT day::text, COALESCE((summary->'grand_total'->>'total_seconds')::double precision, 0)
+            FROM wakatime_days
+            WHERE day BETWEEN $1::date AND $2::date
+            ORDER BY day ASC""", [start.isoformat(), end.isoformat()]),
+    ])
+    if not results:
+        return {}
+    totals = {}
+    for row in results[-1]:
+        if len(row) < 2 or not row[0]:
+            continue
+        try:
+            secs = float(row[1])
+        except (TypeError, ValueError):
+            continue
+        if secs >= 0:
+            totals[str(row[0])[:10]] = secs
+    return totals

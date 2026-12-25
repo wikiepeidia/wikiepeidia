@@ -1102,8 +1102,9 @@ def _is_fallback_snack(action, treat):
 
 
 def _is_top_eligible(visit):
-    """Only positive-XP non-snack visits belong in Highest XP."""
-    return visit["xp"] > 0 and not _is_fallback_snack(visit["action"], visit["treat"])
+    """Only positive-XP non-snack visits with measured Pure XP belong in Highest Pure XP rankings."""
+    return (visit["xp"] > 0 and visit.get("pure_xp") is not None and visit["pure_xp"] > 0
+            and not _is_fallback_snack(visit["action"], visit["treat"]))
 
 
 def _valid_when(value):
@@ -1113,27 +1114,22 @@ def _valid_when(value):
 
 
 def _entry_pure_xp(entry):
-    """Uninflated Pure XP for a recent/top list entry (index 7 when saved, else legacy index 4)."""
+    """Measured uninflated Pure XP for a recent/top list entry (index 7), or None for legacy pre-Pure-XP records."""
     if isinstance(entry, (list, tuple)) and len(entry) >= 8:
-        val = _clean_xp(entry[7], allow_zero=True)
-        if val is not None:
-            return val
-    if isinstance(entry, (list, tuple)) and len(entry) >= 5:
-        val = _clean_xp(entry[4], allow_zero=True)
-        if val is not None:
-            return val
-    return 0
+        return _clean_xp(entry[7], allow_zero=True)
+    return None
 
 
 def _seed_top(state):
-    """Return sanitized top visits list, ranked fairly by Pure XP (falling back to XP for legacy entries)."""
+    """Return sanitized top visits list, ranked strictly by measured Pure XP (excluding legacy unmeasured scores)."""
     if "top" in state and isinstance(state["top"], list):
         raw = state["top"]
     else:
         raw = state.get("recent") or []
     valid = [
         list(r) for r in raw
-        if isinstance(r, (list, tuple)) and len(r) >= 5 and _clean_xp(r[4]) is not None
+        if isinstance(r, (list, tuple)) and len(r) >= 8 and _clean_xp(r[4]) is not None
+        and _entry_pure_xp(r) is not None and _entry_pure_xp(r) > 0
         and not _is_fallback_snack(r[1], r[5] if len(r) > 5 else "")
     ]
     valid.sort(key=lambda r: (-_entry_pure_xp(r), -_clean_xp(r[4]), _valid_when(r[2])))
@@ -1141,8 +1137,10 @@ def _seed_top(state):
 
 
 def record_top(state, entry):
-    """Keep the top RECENT highest Pure-XP single visits; ties break by pet XP then earlier visit."""
-    if (not isinstance(entry, (list, tuple)) or len(entry) < 5 or _clean_xp(entry[4]) is None
+    """Keep the top RECENT highest measured Pure-XP single visits; ties break by pet XP then earlier visit."""
+    pure = _entry_pure_xp(entry)
+    if (not isinstance(entry, (list, tuple)) or len(entry) < 8 or _clean_xp(entry[4]) is None
+            or pure is None or pure <= 0
             or _is_fallback_snack(entry[1], entry[5] if len(entry) > 5 else "")):
         return
     rows = _seed_top(state)
@@ -1250,13 +1248,12 @@ def _clean_visit(entry):
         return None
     if not isinstance(login, str) or not login.strip() or xp is None:
         return None
-    pure_xp = xp if pure_raw is None else pure_raw
     when = int(when) if isinstance(when, (int, float)) and not isinstance(when, bool) and math.isfinite(when) else 0
     action = action if isinstance(action, str) and action in ACTIONS else "feed"
     rank = rank if isinstance(rank, str) and rank in pa.RANK_THEMES else None
     treat = treat if isinstance(treat, str) else ""
     issue = issue if isinstance(issue, int) and not isinstance(issue, bool) and issue > 0 else None
-    return {"login": login.strip(), "action": action, "when": when, "rank": rank, "xp": xp, "pure_xp": pure_xp,
+    return {"login": login.strip(), "action": action, "when": when, "rank": rank, "xp": xp, "pure_xp": pure_raw,
             "treat": treat, "issue": issue, "crit": crit}
 
 
@@ -1291,7 +1288,7 @@ def merge_visits(*sources):
                     existing["treat"] = visit["treat"]
                 if visit["crit"] > existing["crit"]:
                     existing["crit"] = visit["crit"]
-                if existing["pure_xp"] == existing["xp"] and visit["pure_xp"] != visit["xp"]:
+                if existing["pure_xp"] is None and visit["pure_xp"] is not None:
                     existing["pure_xp"] = visit["pure_xp"]
                 existing["login"] = visit["login"]
     return merged
@@ -1301,13 +1298,14 @@ def sort_recent_visits(visits, limit=LEADERBOARD_LIMIT):
     """Return visits sorted newest-first, capped at `limit` (or all when limit is None)."""
     ordered = sorted(
         merge_visits(visits),
-        key=lambda v: (-v["when"], -v["pure_xp"], -v["xp"], -(v["issue"] or 0), v["login"].lower()),
+        key=lambda v: (-v["when"], -(v["pure_xp"] if v["pure_xp"] is not None else -1),
+                       -v["xp"], -(v["issue"] or 0), v["login"].lower()),
     )
     return ordered if limit is None else ordered[:limit]
 
 
 def sort_top_visits(visits, limit=LEADERBOARD_LIMIT):
-    """Return eligible (positive-XP, non-snack) visits ranked fairly by Pure XP (ties break by pet XP then earlier)."""
+    """Return eligible visits with measured Pure XP sorted highest-Pure-XP-first (ties break by pet XP then earlier)."""
     ordered = sorted(
         (v for v in merge_visits(visits) if _is_top_eligible(v)),
         key=lambda v: (-v["pure_xp"], -v["xp"], v["when"], v["issue"] or 0, v["login"].lower()),
@@ -1335,7 +1333,7 @@ def load_visit_lists(raw=None, fallback_recent=(), fallback_top=()):
 
 
 def _serialize_visit(v, include_issue=False):
-    pure_xp = v.get("pure_xp", v["xp"])
+    pure_xp = v.get("pure_xp")
     row = {
         "login": v["login"],
         "action": v["action"],
@@ -1343,10 +1341,11 @@ def _serialize_visit(v, include_issue=False):
         "rank": v["rank"],
         "xp": str(v["xp"]),
         "xp_text": number(v["xp"]),
-        "pure_xp": str(pure_xp),
-        "pure_xp_text": number(pure_xp),
         "treat": v["treat"],
     }
+    if pure_xp is not None:
+        row["pure_xp"] = str(pure_xp)
+        row["pure_xp_text"] = number(pure_xp)
     if v.get("crit", 1) > 1:
         row["crit"] = v["crit"]
     if include_issue and v.get("issue") is not None:
@@ -1446,12 +1445,8 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
     # Seed `top` before adding the new entry to `recent` so an unmigrated state doesn't record `entry` twice.
     if "top" not in state:
         state["top"] = _seed_top(state)
-    # Visitor board entry: [login, action, when, rank, gained_xp, treat, optional crit_mult, optional pure_xp]
-    entry = [user, action, now, stats[0] if stats else None, gained, treat]
-    if pure_xp != gained:
-        entry.extend([crit_mult, pure_xp])
-    elif crit_mult > 1:
-        entry.append(crit_mult)
+    # Visitor board entry: always persist explicit pure_xp at index 7 so new visits stay distinct from legacy records.
+    entry = [user, action, now, stats[0] if stats else None, gained, treat, crit_mult, pure_xp]
     state["recent"] = ([entry] + state["recent"])[:RECENT]
     if not snack:  # fallback snacks when GitHub didn't share code don't enter the Top 10 board
         record_top(state, entry)
@@ -1539,7 +1534,7 @@ try:
     _pet_lines.bind_exports(globals(), (
         "ACTIONS_BUDGET", "ACTIONS_CAP_PAGES", "ACTIONS_MAX_PAGES", "ACTIONS_MAX_SLICES", "ACTIONS_REPO_LIMIT",
         "BRANCH_HISTORY_QUERY", "CONTRIB_BUDGET", "CONTRIB_CALENDAR_QUERY", "CONTRIB_YEARS_QUERY", "EXTRA_KEYS",
-        "LINES_BUDGET", "LINES_STOP_AFTER", "PUSH_PERMISSIONS", "REPO_REFS_QUERY", "VIEWER_MERGED_OTHERS_QUERY",
+        "LINES_BUDGET", "LINES_STOP_AFTER", "PUSH_PERMISSIONS", "REPO_MERGED_PRS_QUERY", "REPO_REFS_QUERY",
         "VIEWER_ORGS_QUERY", "VIEWER_PROJECTS_QUERY", "VIEWER_REPOS_QUERY", "_cache_hash", "fetch_action_runs",
         "fetch_badges", "fetch_code_lines", "fetch_contrib_history",
     ))
@@ -1720,17 +1715,24 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         if social_grew and owner_day != today:
             reviews.setdefault(today, 0)
         reviews[owner_day] = reviews.get(owner_day, 0) if reviews else new_reviews
-    # Merging other people's PRs inside (prev_checked, now] is real timestamped owner activity on that UTC day.
+    # Merging other people's PRs is real timestamped owner activity on that UTC day.
+    # Newly-discovered PR IDs (from incremental `merged_oids` diff) use a 7-day overlap window instead of
+    # `prev_checked` so a late/previously-missed merge can never lose streak credit when the review checkpoint moves.
     merged_other_days = set()
-    if mine and prev_checked and merged_other_stamps:
-        prev_ts = stamp_time(prev_checked)
-        if math.isfinite(prev_ts):
-            for iso in merged_other_stamps:
-                ts = stamp_time(iso)
-                if prev_ts < ts <= now:
-                    day = utc_day(ts)
-                    merged_other_days.add(day)
-                    reviews.setdefault(day, 0)
+    if mine and merged_other_stamps:
+        prev_ts = stamp_time(prev_checked) if prev_checked else float("inf")
+        for item in merged_other_stamps:
+            if isinstance(item, (tuple, list)) and len(item) >= 3:
+                iso, is_new = item[1], bool(item[2])
+            else:
+                iso, is_new = item, False
+            ts = stamp_time(iso)
+            if not math.isfinite(ts) or ts > now:
+                continue
+            if (is_new and ts >= now - 7 * DAY) or (math.isfinite(prev_ts) and ts > prev_ts):
+                day = utc_day(ts)
+                merged_other_days.add(day)
+                reviews.setdefault(day, 0)
     issues = json.loads(ISSUES_PATH.read_text(encoding="utf8")) if ISSUES_PATH.exists() else []
     replies, visitors, codes, answered, paid_visits, new_recent_visits, new_top_visits = [], {}, {}, state.get("answered", []), [], [], []
     # Merge delayed visits and owner/review days in chronological UTC day order.
@@ -1820,7 +1822,7 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
                         "login": entry[0],
                         "action": entry[1],
                         "xp": str(xp),
-                        "pure_xp": str(pure_val),
+                        "pure_xp": "" if pure_val is None else str(pure_val),
                         "treat": entry[5],
                         "rank": entry[3],
                         "visited_at": time.strftime(STAMP, time.gmtime(int(entry[2]))),

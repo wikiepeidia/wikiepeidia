@@ -89,6 +89,13 @@ function compareBigDesc(a, b) {
   return a === b ? 0 : a > b ? -1 : 1;
 }
 
+function comparePureDesc(a, b) {
+  if (a === null && b === null) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return compareBigDesc(a, b);
+}
+
 function normalizeVisit(item, idx) {
   const action = typeof item.action === "string" && item.action in ACTION_LABELS ? item.action : "feed";
   const when = typeof item.when === "number" && Number.isFinite(item.when) ? item.when : 0;
@@ -96,8 +103,8 @@ function normalizeVisit(item, idx) {
   const xp = parseBig(item.xp);
   const xpText = String(item.xp_text ?? item.xp ?? "0");
   const hasPure = item.pure_xp !== undefined && item.pure_xp !== null && String(item.pure_xp).trim() !== "";
-  const pureXp = hasPure ? parseBig(item.pure_xp) : xp;
-  const pureText = hasPure ? String(item.pure_xp_text ?? item.pure_xp) : xpText;
+  const pureXp = hasPure ? parseBig(item.pure_xp) : null;
+  const pureText = hasPure ? String(item.pure_xp_text ?? item.pure_xp) : null;
   return {
     place: idx + 1,
     login: item.login.trim(),
@@ -176,15 +183,15 @@ function visibleRows() {
   if (sortBy === defaultSortFor(view)) return rows;
   return [...rows].sort((a, b) => {
     if (sortBy === "pure") {
-      return compareBigDesc(a.pure_xp, b.pure_xp) || compareBigDesc(a.xp, b.xp) || (a.when - b.when) || a.place - b.place;
+      return comparePureDesc(a.pure_xp, b.pure_xp) || compareBigDesc(a.xp, b.xp) || (a.when - b.when) || a.place - b.place;
     }
     if (sortBy === "xp") {
-      return compareBigDesc(a.xp, b.xp) || compareBigDesc(a.pure_xp, b.pure_xp) || (a.when - b.when) || a.place - b.place;
+      return compareBigDesc(a.xp, b.xp) || comparePureDesc(a.pure_xp, b.pure_xp) || (a.when - b.when) || a.place - b.place;
     }
     if (sortBy === "oldest") {
-      return (a.when - b.when) || compareBigDesc(a.pure_xp, b.pure_xp) || a.place - b.place;
+      return (a.when - b.when) || comparePureDesc(a.pure_xp, b.pure_xp) || a.place - b.place;
     }
-    return (b.when - a.when) || compareBigDesc(a.pure_xp, b.pure_xp) || a.place - b.place;
+    return (b.when - a.when) || comparePureDesc(a.pure_xp, b.pure_xp) || a.place - b.place;
   });
 }
 
@@ -282,13 +289,16 @@ function renderSpotlight() {
     const xp = document.createElement("p");
     xp.className = cInfo ? `lb-pod-xp lb-crit-${cInfo.tier}` : "lb-pod-xp";
     const prefix = row.treat ? `${row.treat} ` : "";
-    xp.append(document.createTextNode(`${prefix}${tr(`+${row.pure_xp_text} XP`)}`));
+    const podPrimary = row.pure_xp_text ?? row.xp_text;
+    xp.append(document.createTextNode(`${prefix}${tr(`+${podPrimary} XP`)}`));
     const critBadge = makeCritBadge(row.crit);
     if (critBadge) xp.append(document.createTextNode(" "), critBadge);
 
     const meta = document.createElement("p");
     meta.className = "lb-pod-meta small";
-    const boostedNote = row.xp !== row.pure_xp ? ` · ${tr(`Pet got +${row.xp_text} XP`)}` : "";
+    const boostedNote = row.pure_xp === null
+      ? ` · ${tr("Legacy Pet XP")}`
+      : (row.xp !== row.pure_xp ? ` · ${tr(`Pet got +${row.xp_text} XP`)}` : "");
     meta.textContent = `${actionLabel(row.action)} · ${formatDate(row.when)}${boostedNote}`;
 
     card.append(top, who, xp, meta);
@@ -421,11 +431,17 @@ function renderTable() {
       const xpTd = document.createElement("td");
       xpTd.className = rowCrit ? `lb-xp lb-crit-${rowCrit.tier}` : "lb-xp";
       const prefix = row.treat ? `${row.treat} ` : "";
-      const primaryText = sortBy === "xp" ? row.xp_text : row.pure_xp_text;
+      const hasPure = row.pure_xp !== null;
+      const primaryText = (sortBy === "xp" || !hasPure) ? row.xp_text : row.pure_xp_text;
       xpTd.append(document.createTextNode(`${prefix}${tr(`+${primaryText} XP`)}`));
       const rowCritBadge = makeCritBadge(row.crit);
       if (rowCritBadge) xpTd.append(document.createTextNode(" "), rowCritBadge);
-      if (row.xp !== row.pure_xp) {
+      if (!hasPure) {
+        const sub = document.createElement("span");
+        sub.className = "lb-xp-sub";
+        sub.textContent = tr("Legacy Pet XP");
+        xpTd.append(sub);
+      } else if (row.xp !== row.pure_xp) {
         const sub = document.createElement("span");
         sub.className = "lb-xp-sub";
         sub.textContent = sortBy === "xp" ? tr(`Pure +${row.pure_xp_text} XP`) : tr(`Pet got +${row.xp_text} XP`);
@@ -509,7 +525,7 @@ async function boot() {
   onLanguageChange(() => {
     if (recentVisits.length || topVisits.length) {
       $("lb-stat-count").textContent = tr(recentVisits.length.toLocaleString("en-US"));
-      $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].pure_xp_text} XP`) : "–";
+      $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].pure_xp_text ?? topVisits[0].xp_text} XP`) : "–";
       $("lb-stat-updated").textContent = formatIsoDate(lastUpdated);
       renderAll();
     } else if (lastEmpty) {
@@ -600,8 +616,8 @@ async function boot() {
     // an explicit `top_visits: []` from the server is authoritative (e.g. only fallback snacks or 0-XP visits so far).
     if (rawTop === null && recentVisits.length) {
       topVisits = recentVisits
-        .filter((row) => row.xp > 0n && !(row.action === "code" && row.treat && row.treat !== "🍝"))
-        .sort((a, b) => compareBigDesc(a.pure_xp, b.pure_xp) || compareBigDesc(a.xp, b.xp) || (a.when - b.when))
+        .filter((row) => row.xp > 0n && row.pure_xp !== null && row.pure_xp > 0n && !(row.action === "code" && row.treat && row.treat !== "🍝"))
+        .sort((a, b) => comparePureDesc(a.pure_xp, b.pure_xp) || compareBigDesc(a.xp, b.xp) || (a.when - b.when))
         .map((row, idx) => ({ ...row, place: idx + 1 }));
     }
 
@@ -613,7 +629,7 @@ async function boot() {
     lastEmpty = null;
     lastUpdated = payload?.updated ?? null;
     $("lb-stat-count").textContent = tr(recentVisits.length.toLocaleString("en-US"));
-    $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].pure_xp_text} XP`) : "–";
+    $("lb-stat-top").textContent = topVisits[0] ? tr(`+${topVisits[0].pure_xp_text ?? topVisits[0].xp_text} XP`) : "–";
     $("lb-stat-updated").textContent = formatIsoDate(lastUpdated);
     $("lb-stats").hidden = false;
 

@@ -2249,16 +2249,56 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
                 self.assertIn('class="streak-flow"', rank_svg)
                 self.assertIn("prefers-reduced-motion: reduce", rank_svg)
 
-                # 2) WakaTime uses its own obsidian-teal chronograph theme, distinct from Rank's mountains
+                # 2) WakaTime dynamically draws a GitHub-style 20-week coding contribution graph & pace-reactive theme
+                import wakatime_card, wakatime_archive
                 with patch.dict(os.environ, {}, clear=False):
                     os.environ.pop("WAKATIME_TOKEN", None)
                     pa.render_wakatime()
-                waka_svg = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
+                standby_svg = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
                 _parse_svg(Path("images/metrics-wakatime.svg"))
-                self.assertIn("#091d26", waka_svg)
-                self.assertIn("#0f5c5c", waka_svg)
-                self.assertIn("waka-pulse", waka_svg)
-                self.assertNotIn("M335 85 L403 17", waka_svg)  # no borrowed mountain peaks
+                self.assertIn(wakatime_card.WAKA_THEMES["standby"]["gradient"][0], standby_svg)
+                self.assertNotIn("M335 85 L403 17", standby_svg)  # no borrowed mountain peaks
+
+                # Pace-driven theme shifts cleanly across standby -> flow -> zone -> fire -> overload
+                prior_avg = 10_000
+                for today_sec, want_key in ((0, "standby"), (7_000, "flow"), (12_000, "zone"),
+                                            (16_000, "fire"), (22_000, "overload")):
+                    sample_days = [
+                        {"range": {"date": (today - timedelta(days=i)).isoformat()},
+                         "grand_total": {"total_seconds": today_sec if i == 0 else prior_avg}}
+                        for i in range(6, -1, -1)
+                    ]
+                    self.assertEqual(wakatime_card.waka_theme_for(sample_days, today), wakatime_card.WAKA_THEMES[want_key])
+
+                # Live render with Neon daily history draws real active heatmap squares + pulsing today cell
+                fake_hist = {(today - timedelta(days=i)).isoformat(): (3600 * (1 + (i % 7))) for i in range(140) if i % 5 != 0}
+                fire_days = [
+                    {"range": {"date": (today - timedelta(days=i)).isoformat()},
+                     "grand_total": {"total_seconds": 24_000 if i == 0 else 14_400}}
+                    for i in range(6, -1, -1)
+                ]
+                with patch.dict(os.environ, {"WAKATIME_TOKEN": "demo"}, clear=False), \
+                     patch.object(pa, "waka_data", side_effect=lambda ep, tok: (
+                         {"total_seconds": 3600 * 482, "is_up_to_date": True} if ep == "all_time_since_today"
+                         else {"total_seconds": 3600 * 482, "languages": [{"name": "Python", "percent": 100}]} if ep == "stats/all_time"
+                         else fire_days
+                     )), \
+                     patch.object(pa.wakatime_archive, "remember", side_effect=lambda l, s, d, o: (l, s)), \
+                     patch.object(pa.wakatime_archive, "missing_ranges", return_value=[]), \
+                     patch.object(pa.wakatime_archive, "recent_totals", return_value=fake_hist):
+                    pa.render_wakatime()
+                fire_svg = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
+                _parse_svg(Path("images/metrics-wakatime.svg"))
+                self.assertIn(wakatime_card.WAKA_THEMES["fire"]["gradient"][0], fire_svg)
+                self.assertIn('class="waka-today"', fire_svg)
+                self.assertIn(wakatime_card.WAKA_THEMES["fire"]["levels"][3], fire_svg)
+                self.assertGreaterEqual(fire_svg.count('rx="1.8"'), 130)  # full 20-week contribution grid
+
+                # wakatime_archive.recent_totals parses Neon rows safely and returns {} when unavailable
+                with patch.object(wakatime_archive, "query", return_value=[[], [], [["2026-12-24", "7200"], ["2026-12-25", "18000"], ["bad", "nope"]]]):
+                    self.assertEqual(wakatime_archive.recent_totals(140, today), {"2026-12-24": 7200.0, "2026-12-25": 18000.0})
+                with patch.object(wakatime_archive, "query", return_value=None):
+                    self.assertEqual(wakatime_archive.recent_totals(140, today), {})
             finally:
                 os.chdir(cwd)
 
