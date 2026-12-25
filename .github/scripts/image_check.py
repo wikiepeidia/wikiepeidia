@@ -37,13 +37,15 @@ def problems(found, allowed, read, age):
         elif seconds > allowed[branch]:
             out.append(f"{branch}: last updated {seconds // 3600}h ago, more than its {allowed[branch] // 3600}h")
     for branch, path in found:
-        data = read(branch, path) if age(branch) is not None else b""
+        if age(branch) is None:
+            continue 
+        data= read(branch,path)
         if data is None:
             out.append(f"{branch}/{path}: missing")
             continue
         try:
-            if data and not ET.fromstring(data).tag.endswith("svg"):
-                out.append(f"{branch}/{path}: not an SVG")
+            if ET.fromstring(data).tag != "{http://www.w3.org/2000/svg}svg":
+               out.append(f"{branch}/{path}: not an SVG")
         except ET.ParseError as error:
             out.append(f"{branch}/{path}: broken SVG ({error})")
     return out
