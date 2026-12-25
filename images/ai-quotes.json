@@ -455,5 +455,12 @@
 {
 "lang": "Classical Latin (Latina)"
 }
+],
+[
+"Ich setzte CACHE_SIZE=unendlich; der Cache wuchs so schnell, dass das System plötzlich nach einem Parkplatz fragte und mit {codeblock: Laufzeitfehler: Speicherüberlauf – unendliche Schleife} abstürzte, weil es keinen freien Speicher mehr fand 🤯",
+"Speicherfresser (吉皮提)",
+{
+"lang": "German (Deutsch)"
+}
 ]
 ]
