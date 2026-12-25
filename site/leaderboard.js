@@ -391,6 +391,8 @@ function makeRankCell(rank) {
 }
 
 function renderTable() {
+  const xpHead = $("lb-th-xp");
+  if (xpHead) xpHead.textContent = tr(sortBy === "xp" ? "Visit XP" : "Pure XP");  // heading follows the metric shown
   const rows = visibleRows();
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   if (page > pages) page = pages;
@@ -648,7 +650,9 @@ async function boot() {
     const savedBrand = readSavedBrand();
     if (activeLogin) {
       const matched = [...recentVisits, ...topVisits].find((r) => r.login.toLowerCase() === activeLogin && r.rank);
-      if (matched && (!savedBrand || savedBrand.rank !== matched.rank)) syncBrand({ rank: matched.rank }, { persist: false });
+      // A brand saved by this exact user's live lookup keeps its fresh rank & needle; visit history (possibly an older
+      // grade) is only a fallback for someone else's or no saved brand.
+      if (matched && savedBrand?.login !== activeLogin) syncBrand({ rank: matched.rank }, { persist: false });
     } else if (!savedBrand && topVisits[0]?.rank) {
       syncBrand({ rank: topVisits[0].rank }, { persist: false });
     }

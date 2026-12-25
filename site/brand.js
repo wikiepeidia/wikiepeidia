@@ -100,6 +100,7 @@ function saveBrand(state) {
       rank: state.rank ?? null,
       score: typeof state.score === "number" && Number.isFinite(state.score) ? state.score : null,
       conquered: Boolean(state.conquered),
+      login: typeof state.login === "string" && state.login ? state.login.toLowerCase() : null,
     }));
   } catch { /* storage blocked */ }
 }
@@ -112,7 +113,8 @@ export function readSavedBrand() {
     if (!parsed || typeof parsed !== "object") return null;
     const rank = typeof parsed.rank === "string" && parsed.rank in COLORS ? parsed.rank : null;
     const score = typeof parsed.score === "number" && Number.isFinite(parsed.score) ? parsed.score : null;
-    return { rank, score, conquered: Boolean(parsed.conquered && rank === "S") };
+    const login = typeof parsed.login === "string" && parsed.login ? parsed.login : null;
+    return { rank, score, conquered: Boolean(parsed.conquered && rank === "S"), login };
   } catch {
     return null;
   }
@@ -124,7 +126,7 @@ export function syncBrand(state = {}, { persist = true } = {}) {
   const score = typeof state?.score === "number" && Number.isFinite(state.score) ? state.score : null;
   const conquered = Boolean(state?.conquered && rank === "S");
   const normalized = { rank, score, conquered };
-  if (persist) saveBrand(normalized);
+  if (persist) saveBrand({ ...normalized, login: state?.login });
 
   const label = !rank ? "?" : conquered ? "S★" : rank;
 

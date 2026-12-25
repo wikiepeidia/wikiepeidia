@@ -3939,6 +3939,10 @@ class TestIssue63Revamp(unittest.TestCase):
         self.assertEqual(pet.stage_cycle(10**84 - 1), (3, 304))
         self.assertEqual(pet.stage_cycle(10**84), (4, 1))
         self.assertEqual(pet.cycle_badge(10**84), "★4")
+        # CodeRabbit: a 128-bit prefix must not read 10**12276 as 12275.99… (Cycle 10); exact at razor-thin boundaries
+        self.assertEqual(pet.cycle_of(10**12276 - 1), 10)
+        self.assertEqual(pet.stage_cycle(10**12276), (11, 1))
+        self.assertEqual(pet.stage_cycle(10**12276 + 1), (11, 1))
 
         # Strict monotonicity of stage_index and level_bonus across Cycle boundaries & astronomic levels
         checkpoints = [0, 1, 950_000_000_000, 10**12 - 1, 10**12, 10**24, 10**36 - 1, 10**36,

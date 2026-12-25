@@ -364,6 +364,12 @@ def stage_cycle(lv):
             ctx.prec = 60
             log10_lv = Decimal(top).ln() / _LN10 + Decimal(shift) * _LOG10_2
         exp10 = int(log10_lv)
+        frac10 = log10_lv - exp10
+        if frac10 < Decimal("1e-20") or frac10 > 1 - Decimal("1e-20"):
+            # The 128-bit prefix can land a hair under/over an exact power of ten (10**12276 read as 12275.99...):
+            # settle the exponent with one exact integer comparison, only ever at those razor-thin boundaries.
+            near = exp10 + (1 if frac10 > Decimal("0.5") else 0)
+            exp10 = near if lv >= 10 ** near else near - 1
     # Closed-form cycle c >= 2: exp10 in [12*(2^(c-1)-1), 12*(2^c-1)) <=> c = (exp10 // 12 + 1).bit_length()
     cycle = (exp10 // 12 + 1).bit_length()
     start = 12 * ((1 << (cycle - 1)) - 1)
@@ -1745,6 +1751,10 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
         else:
             merged_state = None
     mine = stats(owner)
+    if not mine:
+        # Owner stats failed: never stage merged-PR state this sweep, so the next successful scan re-discovers those
+        # merges (their hashes aren't acknowledged) and still credits their activity days and streak.
+        merged_state, merged_other_stamps = None, []
     if mine and isinstance(lines_cache, dict):
         # The Pet counts every push-accessible repo (public, private, collaborator, org) and every branch,
         # while profile_activity.py stays strictly synced with upstream github-stats-extended for the README card.
@@ -1832,6 +1842,8 @@ def main(stats=fetch_stats, clock=time.monotonic, since=None, now=None, lines=No
             if not math.isfinite(ts) or ts > now:
                 continue
             if (is_new and ts >= now - 7 * DAY) or (math.isfinite(prev_ts) and ts > prev_ts):
+                # A late merge older than an already-advanced `active_day` can't rewrite history (record_activity is a
+                # no-op for past days); the 7-day overlap covers the normal case where the scan lags the next visit.
                 day = utc_day(ts)
                 merged_other_days.add(day)
                 reviews.setdefault(day, 0)

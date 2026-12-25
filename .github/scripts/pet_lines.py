@@ -376,11 +376,13 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
             prev_cursor = prev_rm.get("cursor") if isinstance(prev_rm.get("cursor"), str) else None
             prev_done = bool(prev_rm.get("done"))
 
-            def pull_pages(start_cursor, stop_before_iso):
-                """Paginate merged PRs from `start_cursor`; returns (finished, next_cursor, top_updated_at)."""
+            def pull_pages(start_cursor, stop_before_iso, until=None):
+                """Paginate merged PRs from `start_cursor`; returns (finished, next_cursor, top_updated_at).
+                `until` (a clock value) caps this phase so the recent scan can't eat the whole backfill budget."""
                 cur, seen_c, top_upd = start_cursor, set(), None
+                limit = started + budget if until is None else min(until, started + budget)
                 while True:
-                    if clock() - started >= budget:
+                    if clock() >= limit:
                         return False, cur, top_upd
                     pr_vars = [f"owner={r_owner}", f"name={r_name}"] + ([f"cursor={cur}"] if cur else [])
                     try:
@@ -425,7 +427,9 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                     new_since = top_upd
             elif prev_since and prev_cursor:
                 # Phase 1: pick up any newly merged/updated PRs above `prev_since` first.
-                ok_recent, _, top_upd = pull_pages(None, prev_since)
+                # Reserve at least 60% of what's left for the backfill, so repeated recent scans never starve it.
+                now_c = clock()
+                ok_recent, _, top_upd = pull_pages(None, prev_since, until=now_c + 0.4 * max(0.0, started + budget - now_c))
                 if ok_recent and top_upd and top_upd > new_since:
                     new_since = top_upd
                 # Phase 2: resume historical backfill from `prev_cursor`.

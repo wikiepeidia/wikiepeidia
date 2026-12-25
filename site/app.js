@@ -362,7 +362,7 @@ function show(result, isExample = false) {
   const lbHref = example ? "leaderboard/" : `leaderboard/?user=${encodeURIComponent(result.login)}`;
   if ($("more-lb")) $("more-lb").href = lbHref;
   if ($("nav-lb")) $("nav-lb").href = lbHref;
-  syncBrand({ rank: result.rank ?? null, score: result.score, conquered: Boolean(result.conquered || result.tier === "Conqueror") });
+  syncBrand({ rank: result.rank ?? null, score: result.score, conquered: Boolean(result.conquered || result.tier === "Conqueror"), login: example ? null : result.login });
 }
 
 let latest = 0;

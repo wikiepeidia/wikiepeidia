@@ -2277,7 +2277,13 @@ class TestGitHubQueriesAndMain(unittest.TestCase):
                      "grand_total": {"total_seconds": 24_000 if i == 0 else 14_400}}
                     for i in range(6, -1, -1)
                 ]
+                class FrozenDatetime(datetime):  # render_wakatime reads the live Vietnam date: freeze it to the fixture day
+                    @classmethod
+                    def now(cls, tz=None):
+                        return cls(2026, 12, 25, 21, 6, tzinfo=tz)
+
                 with patch.dict(os.environ, {"WAKATIME_TOKEN": "demo"}, clear=False), \
+                     patch.object(wakatime_card, "datetime", FrozenDatetime), \
                      patch.object(pa, "waka_data", side_effect=lambda ep, tok: (
                          {"total_seconds": 3600 * 482, "is_up_to_date": True} if ep == "all_time_since_today"
                          else {"total_seconds": 3600 * 482, "languages": [{"name": "Python", "percent": 100}]} if ep == "stats/all_time"
