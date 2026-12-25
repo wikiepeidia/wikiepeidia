@@ -1616,7 +1616,7 @@ class TestPage(unittest.TestCase):
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
         expect(self.page.locator("#status")).to_contain_text("README rank")
-        counted = lambda: sum("abacus" in url for url in self.github.calls)  # noqa: E731
+        counted = lambda: sum("abacus" in url and "/stream/" not in url for url in self.github.calls)  # noqa: E731
         before = counted()
         for name in ("nobody-here", "a" * 39, "0"):
             with self.subTest(name=name):
@@ -2201,6 +2201,51 @@ class TestPage(unittest.TestCase):
         expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "?")
         self.assertIn("%2394a3b8", page.locator('link[rel="icon"]').get_attribute("href"))
         self.assertEqual(page.errors, [])
+
+    def test_pr22_cross_tab_quota_merge_and_first_hit_counter_stream(self):
+        # 1) PR #22 (site/app.js): a tab handling an older response with a higher remaining count MUST NOT clobber
+        # a tighter quota written to localStorage by another tab in the same reset window.
+        ctx = self.new_context("en-US")
+        tab_a = self.open(context=ctx)
+        reset_s = int(time.time()) + 50
+        self.github.headers = {"x-ratelimit-reset": str(reset_s)}
+        # Simulate Tab B having already reduced `issues` remaining to 1 in localStorage while Tab A's search returns 9
+        tab_a.evaluate(f"localStorage.setItem('quota', JSON.stringify({{issues: {{left: 1, reset: {reset_s * 1000}}}}}))")
+        # Now Tab A runs a lookup whose mocked GitHub responses return higher remaining (left=9 for issues) in the SAME
+        # reset window; merged localStorage must stay capped at left=1 (never inflated back to 9).
+        tab_a.get_by_label("GitHub username").fill("octocat")
+        tab_a.evaluate("document.querySelector('#go').disabled = false")
+        tab_a.get_by_role("button", name="Show my rank").click()
+        expect(tab_a.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        stored_issues_left = tab_a.evaluate("JSON.parse(localStorage.getItem('quota')).issues.left")
+        self.assertEqual(stored_issues_left, 1)
+        self.github.headers = {}
+
+        # 2) PR #22 (site/counter.js): two tabs open while the counter key doesn't exist yet (404 on /get).
+        # When Tab 1 runs the first /hit (creating the key with value=1), BOTH Tab 1 and already-open Tab 2 update
+        # and subscribe to /stream/ without reloading!
+        ctx2 = self.new_context("en-US")
+        self.github.uses = None  # startup /get returns 404
+        t1 = self.open(context=ctx2)
+        t2 = self.open(context=ctx2)
+        t1.goto("https://wikiepeidia.github.io/wikiepeidia/")
+        t2.goto("https://wikiepeidia.github.io/wikiepeidia/")
+        expect(t1.locator("#uses")).to_be_hidden()
+        expect(t2.locator("#uses")).to_be_hidden()
+        # Allow /hit/ to create the key on first real lookup (Abacus behavior: 404 on /get, creates key on /hit)
+        self.github.uses = 0
+        self.github.calls.clear()
+        t1.get_by_label("GitHub username").fill("octocat")
+        t1.get_by_role("button", name="Show my rank").click()
+        expect(t1.locator("#result")).to_be_visible(timeout=90_000)
+        expect(t1.locator("#uses .sr")).to_have_text("Ranks checked here: 1", timeout=10_000)
+        expect(t2.locator("#uses .sr")).to_have_text("Ranks checked here: 1", timeout=10_000)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and sum("/stream/" in u for u in self.github.calls) < 2:
+            t2.wait_for_timeout(50)
+        self.assertGreaterEqual(sum("/stream/" in u for u in self.github.calls), 2)  # both Tab 1 and Tab 2 subscribed!
+        self.assertEqual(t1.errors, [])
+        self.assertEqual(t2.errors, [])
 
 
 if __name__ == "__main__":

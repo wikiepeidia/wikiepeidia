@@ -46,21 +46,39 @@ const session = () => sessionStorage;
 // Kept in localStorage so a refresh or another tab still knows them; nothing about the visitor is stored.
 let spent = load(local, "quota") ?? {};
 
+function mergeQuota(a, b) {
+  const out = {};
+  const pause = Math.max(Number.isFinite(a?.pause) ? a.pause : 0, Number.isFinite(b?.pause) ? b.pause : 0);
+  if (pause) out.pause = pause;
+  const ok = (v) => v && Number.isFinite(v.left) && Number.isFinite(v.reset);
+  for (const name of Object.keys(LIMITS)) {
+    const x = ok(a?.[name]) ? a[name] : null, y = ok(b?.[name]) ? b[name] : null;
+    if (!x) { if (y) out[name] = y; continue; }
+    if (!y) { out[name] = x; continue; }
+    // Within one window the lowest remaining count is the latest; across windows keep the newer reset.
+    if (Math.abs(x.reset - y.reset) < 5000) {
+      out[name] = { left: Math.min(x.left, y.left), reset: Math.max(x.reset, y.reset) };
+    } else {
+      out[name] = x.reset >= y.reset ? x : y;
+    }
+  }
+  return out;
+}
+
 function count(path, response) {
   const bucket = path.startsWith("search/commits") ? "commits" : path.startsWith("search/") ? "issues" : "core";
   const header = (name) => Number(response.headers.get(name));
-  let left = header("x-ratelimit-remaining");
+  const left = header("x-ratelimit-remaining");
   const reset = header("x-ratelimit-reset") * 1000, blocked = response.status === 403 || response.status === 429;
+  // Always merge against the latest localStorage snapshot before saving so concurrent tabs never overwrite tighter limits.
+  spent = mergeQuota(spent, load(local, "quota"));
   if (blocked && (header("retry-after") || left || !reset)) {  // a block that isn't about the count
     // Kept apart from the counts, so a parallel request that did get through can't end the pause early
     spent.pause = Math.max(spent.pause ?? 0, Date.now() + (header("retry-after") || 60) * 1000);
     save(local, "quota", spent);
   }
   if (!reset) return;
-  const known = spent[bucket];
-  // Answers to parallel requests arrive out of order, so within one window the lowest count is the latest
-  if (known && Math.abs(known.reset - reset) < 5000) left = Math.min(left, known.left);
-  spent[bucket] = { left, reset };
+  spent = mergeQuota(spent, { [bucket]: { left, reset } });
   save(local, "quota", spent);
 }
 
@@ -447,7 +465,11 @@ onLanguageChange(() => {
   if (lastStatus) setStatus(lastStatus.text, lastStatus);
 });
 addEventListener("storage", ({ key }) => {  // another tab did a lookup
-  if (key === "quota") spent = load(local, "quota") ?? {};
+  if (key === "quota") {
+    const stored = load(local, "quota");
+    spent = stored ? mergeQuota(spent, stored) : {};
+    showQuota();
+  }
 });
 setInterval(showQuota, 1000);
 showQuota();
