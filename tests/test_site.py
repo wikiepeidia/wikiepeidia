@@ -2185,9 +2185,28 @@ class TestPage(unittest.TestCase):
         fav_conq = page.locator('link[rel="icon"]').get_attribute("href")
         self.assertNotEqual(fav_conq, fav_owner)
         self.assertIn("bg-prism", fav_conq)
+        self.assertIn("userSpaceOnUse", fav_conq)  # horizontal Conqueror needle stays visible (SVG 1.1 §7.11)
         self.assertIn("%23fde047", fav_conq)  # Conqueror golden crown star
 
-        # Navigating to /leaderboard/ and details.html preserves the synced rank logo & favicon via sessionStorage
+        # CodeRabbit PRRT_kwDOQZnrXM7I7Jkk & PRRT_kwDOQZnrXM7I7Jkn: navigating to /leaderboard/?user=conqueror
+        # keeps the live S★ brand even if historical visit logs carry an older grade (B), and XP heading follows sort!
+        self.github.leaderboard = {
+            "updated": "2026-12-25T12:00:00Z",
+            "recent_visits": [{"login": "conqueror", "action": "feed", "xp": "9000000000", "xp_text": "9 Billion",
+                               "pure_xp": "300", "pure_xp_text": "300", "rank": "B", "when": 1798200000, "treat": "🍖", "crit": 1}],
+            "top_visits": [{"login": "conqueror", "action": "feed", "xp": "9000000000", "xp_text": "9 Billion",
+                            "pure_xp": "300", "pure_xp_text": "300", "rank": "B", "when": 1798200000, "treat": "🍖", "crit": 1}],
+        }
+        page.goto(self.url + "leaderboard/?user=conqueror")
+        expect(page.locator("#lb-body tr")).to_have_count(1)
+        expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "S★")
+        expect(page.locator("#lb-th-xp")).to_have_text("Pure XP")
+        page.locator("#lb-sort").select_option("xp")
+        expect(page.locator("#lb-th-xp")).to_have_text("Visit XP")
+        page.locator("#lb-sort").select_option("pure")
+        expect(page.locator("#lb-th-xp")).to_have_text("Pure XP")
+
+        # Navigating to details.html preserves the synced rank logo & favicon via sessionStorage
         page.goto(self.url + "details.html")
         expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "S★")
         self.assertIn("%23fde047", page.locator('link[rel="icon"]').get_attribute("href"))

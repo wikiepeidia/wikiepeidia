@@ -376,13 +376,13 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
             prev_cursor = prev_rm.get("cursor") if isinstance(prev_rm.get("cursor"), str) else None
             prev_done = bool(prev_rm.get("done"))
 
-            def pull_pages(start_cursor, stop_before_iso, until=None):
+            def pull_pages(start_cursor, stop_before_iso, *, min_pages=0, stop_cursor=None):
                 """Paginate merged PRs from `start_cursor`; returns (finished, next_cursor, top_updated_at).
-                `until` (a clock value) caps this phase so the recent scan can't eat the whole backfill budget."""
-                cur, seen_c, top_upd = start_cursor, set(), None
-                limit = started + budget if until is None else min(until, started + budget)
+                `min_pages` guarantees forward progress when a prior phase finished right at the budget edge;
+                `stop_cursor` stops Phase 1 cleanly once it meets Phase 2's saved backfill cursor."""
+                cur, seen_c, top_upd, fetched = start_cursor, set(), None, 0
                 while True:
-                    if clock() >= limit:
+                    if fetched >= min_pages and clock() - started >= budget:
                         return False, cur, top_upd
                     pr_vars = [f"owner={r_owner}", f"name={r_name}"] + ([f"cursor={cur}"] if cur else [])
                     try:
@@ -390,6 +390,7 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                     except Exception as error:
                         print(f"::warning::Skipping merged-PR scan for one repository ({type(error).__name__}).")
                         return False, cur, top_upd
+                    fetched += 1
                     hit_boundary = False
                     for node in pr_conn.get("nodes") or ():
                         if not isinstance(node, dict):
@@ -415,6 +416,8 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
                     if not pr_info.get("hasNextPage"):
                         return True, None, top_upd
                     nxt = pr_info.get("endCursor")
+                    if stop_cursor and nxt == stop_cursor:
+                        return True, None, top_upd
                     if not nxt or nxt in seen_c:
                         return False, cur, top_upd
                     seen_c.add(nxt)
@@ -422,22 +425,23 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
 
             new_since, new_cursor, new_done = prev_since, prev_cursor, prev_done
             if prev_done:
-                ok_recent, _, top_upd = pull_pages(None, prev_since)
+                ok_recent, _, top_upd = pull_pages(None, prev_since, stop_cursor=prev_cursor)
                 if ok_recent and top_upd and (not new_since or top_upd > new_since):
                     new_since = top_upd
             elif prev_since and prev_cursor:
-                # Phase 1: pick up any newly merged/updated PRs above `prev_since` first.
-                # Reserve at least 60% of what's left for the backfill, so repeated recent scans never starve it.
-                now_c = clock()
-                ok_recent, _, top_upd = pull_pages(None, prev_since, until=now_c + 0.4 * max(0.0, started + budget - now_c))
+                # Phase 1: always scan recent merges above `prev_since` with full remaining budget so a recent
+                # merge on page 2 is never skipped while time remains (protecting same/prior-day Pet streak).
+                ok_recent, _, top_upd = pull_pages(None, prev_since, stop_cursor=prev_cursor)
                 if ok_recent and top_upd and top_upd > new_since:
                     new_since = top_upd
-                # Phase 2: resume historical backfill from `prev_cursor`.
-                ok_back, cur_back, _ = pull_pages(prev_cursor, None)
-                if ok_back:
-                    new_done, new_cursor = True, None
-                else:
-                    new_cursor = cur_back
+                # Phase 2: once recent merges are caught up, advance at least 1 backfill page so repeated
+                # bounded sweeps never starve `prev_cursor` by only repeating page 1.
+                if ok_recent:
+                    ok_back, cur_back, _ = pull_pages(prev_cursor, None, min_pages=1)
+                    if ok_back:
+                        new_done, new_cursor = True, None
+                    else:
+                        new_cursor = cur_back
             else:
                 # Initial scan: walk from the top and save `top_upd` + resumable `cur_back` if cut short by budget.
                 ok_full, cur_back, top_upd = pull_pages(None, None)

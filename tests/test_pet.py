@@ -966,8 +966,8 @@ class TestRankXP(unittest.TestCase):
                     self.assertTrue(all(link.startswith("#") for link in links), links)
 
     def test_missing_icon_falls_back_to_the_emoji(self):
-        with patch.dict(pet.ICONS, {"Claude Code": "deleted.svg", "Git": "devicon:gone", "Việt Nam": "flag:zz"}):
-            for lv, emoji in ((3_142_023, "👾"), (150, "🌿"), (35_000_000, "🇻🇳")):
+        with patch.dict(pet.ICONS, {"Claude Code": "deleted.svg", "Git": "devicon:gone"}):
+            for lv, emoji in ((3_142_023, "👾"), (150, "🌿")):
                 svg = pet.render(dict(new_pet(), xp=10 * lv * lv), 0)
                 self.assertNotIn("<image", svg)
                 self.assertIn(f">{emoji}</text>", svg)
@@ -3759,15 +3759,56 @@ class TestIssue63Revamp(unittest.TestCase):
         repo_slot = next(iter(paged_state["repos"].values()))
         self.assertFalse(repo_slot["done"])
         self.assertEqual(repo_slot["cursor"], "CUR_P2")
-        # Next sweep resumes at CUR_P2 and finishes the backfill cleanly!
+        # Next sweep with a bounded clock still advances backfill (min_pages=1) even when recent check hits budget edge!
         ex_p2 = {}
+        ticks_p2 = iter([0.0, 0.1, 0.2, 0.3, 10.5, 10.6, 10.7, 10.8])  # budget=10.0 hit right after recent page 1
         with patch("builtins.print"):
-            pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql, clock=lambda: 0.0,
+            pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql, clock=lambda: next(ticks_p2, 11.0),
                                  budget=10.0, extras_out=ex_p2, merged_state=paged_state)
         self.assertEqual(ex_p2["merged_others_prs"], 2)
         repo_slot2 = next(iter(paged_state["repos"].values()))
         self.assertTrue(repo_slot2["done"])
         self.assertIsNone(repo_slot2["cursor"])
+
+        # Devin Review regression (PRRT_kwDOQZnrXM7I7luy): during an active backfill with 10s left, a 2-page recent scan
+        # taking 5s + 2s MUST NOT be cut off at 40% (4s) — it finishes recent page 2 so yesterday's merge is never lost!
+        devin_state = {
+            "owner": "wikiepeidia",
+            "oids": [],
+            "repos": {pet._cache_hash("repo:R_MERGE_1"): {"since": t_p2, "cursor": "CUR_OLD", "done": False}},
+        }
+        t_rec1 = time.strftime(pet.STAMP, time.gmtime(day0 + 5 * self.DAY))
+        t_rec2 = time.strftime(pet.STAMP, time.gmtime(day0 + 4 * self.DAY))
+        pr_pages.clear()
+        pr_pages[None] = {
+            "pageInfo": {"hasNextPage": True, "endCursor": "CUR_REC2"},
+            "nodes": [{"id": "PR_EDITED_OLD", "mergedAt": t_p2, "updatedAt": t_rec1, "author": {"login": "wikiepeidia"}, "mergedBy": {"login": "wikiepeidia"}}],
+        }
+        pr_pages["CUR_REC2"] = {
+            "pageInfo": {"hasNextPage": True, "endCursor": "CUR_OLD"},
+            "nodes": [{"id": "PR_YESTERDAY_MERGE", "mergedAt": t_rec2, "updatedAt": t_rec2, "author": {"login": "teammate"}, "mergedBy": {"login": "wikiepeidia"}},
+                      {"id": "PR_BOUNDARY", "mergedAt": t_p2, "updatedAt": time.strftime(pet.STAMP, time.gmtime(day0 - 11 * self.DAY)), "author": {"login": "wikiepeidia"}, "mergedBy": {"login": "wikiepeidia"}}],
+        }
+        pr_pages["CUR_OLD"] = {
+            "pageInfo": {"hasNextPage": False, "endCursor": None},
+            "nodes": [{"id": "PR_ANCIENT", "mergedAt": t_p2, "updatedAt": t_p2, "author": {"login": "teammate"}, "mergedBy": {"login": "wikiepeidia"}}],
+        }
+        # Start=0, repo/branch checks at 0..0.5, recent page 1 completes at t=5.0 (> 40% of 10s!), page 2 at t=7.0 (< 10s!)
+        devin_clock = [0.0]
+
+        def step_gql(query, *variables):
+            res = fake_gql(query, *variables)
+            if query == pet.REPO_MERGED_PRS_QUERY:
+                var_map = dict(v.split("=", 1) for v in variables if "=" in v)
+                devin_clock[0] += 5.0 if "cursor" not in var_map else 2.0
+            return res
+
+        ex_devin, stamps_devin = {}, []
+        with patch("builtins.print"):
+            pet.fetch_code_lines("wikiepeidia", None, graphql=step_gql, clock=lambda: devin_clock[0],
+                                 budget=10.0, extras_out=ex_devin, merged_others_out=stamps_devin, merged_state=devin_state)
+        self.assertIn(pet._cache_hash("mpr:PR_YESTERDAY_MERGE"), devin_state["oids"])
+        self.assertEqual(ex_devin["merged_others_prs"], 2)  # both yesterday's recent merge AND ancient backfill found!
 
         # End-to-end pet.main(): late-discovered merge (23:50 Day 1, discovered Day 2 after prev_checked=23:55 Day 1)
         # STILL credits Day 1 so the streak never breaks!
@@ -3836,6 +3877,21 @@ class TestIssue63Revamp(unittest.TestCase):
                     self.assertFalse(Path(pet.MERGED_STATE_PATH).exists())
                     self.assertFalse(pet_archive.flush_state("merged_others", pet.MERGED_STATE_PATH))
                     mock_save_state.assert_not_called()
+
+                # Regression (CodeRabbit PRRT_kwDOQZnrXM7I7Jki): if stats(owner) fails (returns None), pet.main()
+                # MUST NOT stage pet-merged-state.json so discovered merges stay retryable on the next healthy sweep!
+                with patch.object(pet.subprocess, "run", git_show), patch.object(pet, "fetch_code_lines", fake_fetch_lines), \
+                        patch.object(pet_archive, "load_state", return_value={}), \
+                        patch.object(pet_archive, "load_baselines", return_value=None), \
+                        patch.object(pet_archive, "load_recent_visits", return_value=None), \
+                        patch.object(pet_archive, "load_top_visits", return_value=None), \
+                        patch.object(pet_archive, "load_all_visits", return_value=None), \
+                        patch("builtins.print"), \
+                        patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}):
+                    pet.main(stats=lambda login, full=True: None,
+                             since=lambda *a: 0, now=day0 + 2 * self.DAY + 3 * 3600,
+                             lines=fake_fetch_lines, actions=lambda *a: None, badges=lambda *a: None, contrib=lambda *a: None)
+                    self.assertFalse(Path(pet.MERGED_STATE_PATH).exists())
             finally:
                 os.chdir(cwd)
         self.assertEqual(out["active_day"], (day0 + self.DAY) // self.DAY)
@@ -3902,11 +3958,14 @@ class TestIssue63Revamp(unittest.TestCase):
 
     def test_world_country_stages_cover_195_plus_countries_with_flags_and_native_flag(self):
         self.assertGreaterEqual(len(pet.NATIVE_STAGES), 195)
+        # All 197 world countries use lightweight native flag emojis (zero bloated SVG flag assets)
+        self.assertFalse((SCRIPTS_DIR / "flags.json").exists())
+        self.assertFalse(any(str(v).startswith("flag:") for v in pet.ICONS.values()))
         # Favorite countries sit right after ChatGPT Codex (30,112,022)
         self.assertEqual(pet.stage(35_000_000), ("🇻🇳", "Việt Nam"))
         self.assertEqual(pet.stage(40_000_000), ("🇸🇦", "السعودية"))
         self.assertEqual(pet.stage(45_000_000), ("🇦🇷", "Argentina"))
-        # Strictly ascending levels (< 1T) and valid SVG with translate="no" on native moods across Cycle 1 & Cycle 2
+        # Strictly ascending levels (< 1T) and valid lightweight emoji SVG with translate="no" across Cycle 1, 2 & 8
         levels = [s[0] for s in pet.STAGES]
         self.assertEqual(levels, sorted(set(levels)))
         self.assertLess(levels[-1], pet.CYCLE_SPAN)
@@ -3915,6 +3974,8 @@ class TestIssue63Revamp(unittest.TestCase):
             svg = pet.render(lv_state, 1_700_000_100)
             ET.fromstring(svg)
             self.assertIn('translate="no"', svg)
+            self.assertNotIn('<image class="pet"', svg)
+            self.assertIn(f">{pet.stage(sample_lv)[0]}</text>", svg)
 
     def test_infinite_scaled_cycles_1t_progression_ascension_and_extremes(self):
         # Expanding 2x Cycles: Cycle 1 = 0..<10^12, Cycle 2 = 10^12..<10^36 (24d), Cycle 3 = 10^36..<10^84 (48d),

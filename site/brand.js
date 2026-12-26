@@ -48,7 +48,7 @@ export function buildGaugeSvg({ rank = null, score = null, conquered = false } =
   const defs = [];
   if (valid === "S") {
     defs.push(
-      '<linearGradient id="bg-prism" x1="0" y1="1" x2="1" y2="0">'
+      '<linearGradient id="bg-prism" gradientUnits="userSpaceOnUse" x1="4" y1="26" x2="28" y2="10">'
       + '<stop offset="0" stop-color="#ff006e"/>'
       + '<stop offset=".5" stop-color="#a855f7"/>'
       + '<stop offset="1" stop-color="#06b6d4"/>'

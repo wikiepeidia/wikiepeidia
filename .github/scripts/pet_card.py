@@ -300,16 +300,6 @@ def short(text, px=12, width=84):  # a little under the 100px left in a cell: re
     return text
 
 
-_FLAGS = None
-
-
-def _flags(here):
-    global _FLAGS
-    if _FLAGS is None:
-        _FLAGS = json.loads((here / "flags.json").read_text(encoding="utf8"))["flags"]
-    return _FLAGS
-
-
 def icon(name):
     """A stage's icon as a data: URI, because an SVG inside an <img> can't load other files. None if it has none."""
     p = _pet()
@@ -319,8 +309,6 @@ def icon(name):
     try:
         if source.startswith("devicon:"):
             kind, data = "svg+xml", json.loads((here / "devicons.json").read_text(encoding="utf8"))[source[8:]].encode()
-        elif source.startswith("flag:"):
-            kind, data = "svg+xml", _flags(here)[source[5:]].encode()
         else:
             kind, data = "png" if source.endswith(".png") else "svg+xml", (here.parents[1] / "images" / source).read_bytes()
     except (OSError, KeyError):

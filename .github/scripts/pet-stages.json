@@ -1150,8 +1150,7 @@
         "Đang ngồi trà đá vỉa hè ngắm deploy xanh mướt",
         "Đói rồi, cho xin ổ bánh mì thập cẩm không hành",
         "Hết pin chạy deadline 3h sáng, cứu đói gấp!"
-      ],
-      "icon": "flag:vn"
+      ]
     },
     {
       "level": 40000000,
@@ -1164,8 +1163,7 @@
         "رايق على الدلة والشاي، الكود أخضر تمام",
         "جوعان! نبي شاورما وبيك قبل الفجر",
         "يموت من الجوع — حتى ميسي ما لقى أكل!"
-      ],
-      "icon": "flag:sa"
+      ]
     },
     {
       "level": 45000000,
@@ -1178,8 +1176,7 @@
         "Tranqui tomando fernet, ¿dónde está Messi?",
         "Che, tengo hambre, tirame unas empanadas",
         "Sin mate ni factura: esto es un 2-1 emocional"
-      ],
-      "icon": "flag:ar"
+      ]
     },
     {
       "level": 50000000,
@@ -1192,8 +1189,7 @@
         "抹茶ラテ片手にヨシ！現場猫も安心のコード",
         "お腹すいた…コンビニのおにぎりください",
         "深夜3時の残業で限界、カップ麺すら無い"
-      ],
-      "icon": "flag:jp"
+      ]
     },
     {
       "level": 55000000,
@@ -1206,8 +1202,7 @@
         "PC방에서 커피 마시며 평온하게 코딩 중",
         "배고파요, 떡볶이랑 김밥 빨리 주세요",
         "아아(아이스 아메리카노) 떨어져서 서버 다운 직전"
-      ],
-      "icon": "flag:kr"
+      ]
     },
     {
       "level": 60000000,
@@ -1220,8 +1215,7 @@
         "带薪摸鱼喝茶中，线上代码稳如老狗",
         "饿了，来份煎饼果子加两个蛋谢谢",
         "再不投喂就要删库跑路了，救救打工人"
-      ],
-      "icon": "flag:cn"
+      ]
     },
     {
       "level": 65000000,
@@ -1234,8 +1228,7 @@
         "Pause café en terrasse, on déploie après la grève",
         "J'ai faim, balance une baguette tradition vite",
         "Affamé ! Grève générale du serveur immédiate"
-      ],
-      "icon": "flag:fr"
+      ]
     },
     {
       "level": 70000000,
@@ -1248,8 +1241,7 @@
         "Feierabend! Die Bahn hat Verspätung, der Code nicht",
         "Hunger! Bitte ein Brötchen, sonst Störung",
         "Kein Essen, kein Faxgerät: System abgestürzt"
-      ],
-      "icon": "flag:de"
+      ]
     },
     {
       "level": 75000000,
@@ -1262,8 +1254,7 @@
         "De boa no cafezinho, gambiarra rodando lisa",
         "Bateu a fome, manda um pão de queijo aí",
         "Morrendo de fome, parece até o 7 a 1 de novo"
-      ],
-      "icon": "flag:br"
+      ]
     },
     {
       "level": 80000000,
@@ -1276,8 +1267,7 @@
         "Tutto tranquillo, nessuno ha spezzato gli spaghetti",
         "Ho fame! Una pizza margherita, NIENTE ananas",
         "Muoio di fame, qualcuno ha messo l'ananas sulla pizza"
-      ],
-      "icon": "flag:it"
+      ]
     },
     {
       "level": 84000000,
@@ -1290,8 +1280,7 @@
         "De siesta tranquila, el bug se arregla mañana",
         "Qué hambre, ponme unos churros con chocolate",
         "Sin tapas ni siesta: pánico total en producción"
-      ],
-      "icon": "flag:es"
+      ]
     },
     {
       "level": 88000000,
@@ -1304,8 +1293,7 @@
         "Сижу с чаем, костыли работают идеально",
         "Голодный, закинь шаурму срочно",
         "Без еды код рассыпался, прод ушёл в отпуск"
-      ],
-      "icon": "flag:ru"
+      ]
     },
     {
       "level": 92000000,
@@ -1318,8 +1306,7 @@
         "Cruising on drive-thru coffee and freedom units",
         "Hungry! Refueling at 500 hotdogs per football field",
         "Starving! Even the ice cream machine is broken"
-      ],
-      "icon": "flag:us"
+      ]
     },
     {
       "level": 95000000,
@@ -1332,8 +1319,7 @@
         "Politely queueing for CI checks, bit windy innit",
         "Peckish, mate — put the kettle on and pass biscuits",
         "Absolute shambles, out of tea and out of snacks"
-      ],
-      "icon": "flag:gb"
+      ]
     },
     {
       "level": 98000000,
@@ -1346,8 +1332,7 @@
         "चाय पीते हुए कोडिंग, सब ठीक चल रहा है भाई",
         "भूख लगी है यार, गरमा-गरम समोसा खिला दो",
         "बिना चाय-नाश्ते के कोड नहीं चलेगा, जल्दी भेजो!"
-      ],
-      "icon": "flag:in"
+      ]
     },
     {
       "level": "100000000",
@@ -1372,8 +1357,7 @@
         "สบายๆ ชิลมาก แดดแรงแต่เซิร์ฟเวอร์ไม่ร้อน",
         "หิวแล้วนะ ขอข้าวกะเพราไข่ดาวด่วน",
         "หิวตาลายแล้ว 555 ไม่เติมข้าวเซิร์ฟเวอร์ดับแน่"
-      ],
-      "icon": "flag:th"
+      ]
     },
     {
       "level": "112000000",
@@ -1386,8 +1370,7 @@
         "Santuy dulu bos, server aman terkendali",
         "Laper nih, minta rendang sama gorengan dong",
         "Kelaparan parah wkwk, belum makan dari jam 3 pagi"
-      ],
-      "icon": "flag:id"
+      ]
     },
     {
       "level": "119000000",
@@ -1400,8 +1383,7 @@
         "Chill lang sa kape, lodi ang build ngayon",
         "Gutom na ko, pengeng sinigang at lumpia",
         "Sobra na gutom, nag-brownout na yung utak ko"
-      ],
-      "icon": "flag:ph"
+      ]
     },
     {
       "level": "126000000",
@@ -1414,8 +1396,7 @@
         "Relaks dulu bro, semua kerja jalan mantap",
         "Lapar gila wei, belanja roti canai satu",
         "Kebulur dah ni, mamak pun tutup ke?!"
-      ],
-      "icon": "flag:my"
+      ]
     },
     {
       "level": "133000000",
@@ -1428,8 +1409,7 @@
         "Chope seat with tissue packet, code very fast one",
         "Hungry sia, dabao laksa come back faster",
         "Starving lah, no snacks then how to chiong?!"
-      ],
-      "icon": "flag:sg"
+      ]
     },
     {
       "level": "141000000",
@@ -1442,8 +1422,7 @@
         "喝著手搖飲，綠乖乖保佑系統零當機",
         "肚子餓了，想吃滷肉飯跟鹽酥雞",
         "餓到沒電，快買夜市蚵仔煎救命！"
-      ],
-      "icon": "flag:tw"
+      ]
     },
     {
       "level": "149000000",
@@ -1456,8 +1435,7 @@
         "សប្បាយចិត្ត កូដដើររលូនល្អណាស់",
         "ឃ្លានហើយ សុំគុយទាវមួយចានមក",
         "ឃ្លានខ្លាំងណាស់ ឆាប់រកអាហារមកឱ្យផង!"
-      ],
-      "icon": "flag:kh"
+      ]
     },
     {
       "level": "158000000",
@@ -1470,8 +1448,7 @@
         "ສະບາຍດີ ນັ່ງຈິບກາເຟລາວ ໂຄ້ດແລ່ນສະບາຍ",
         "ຫິວເຂົ້າແລ້ວ ຂໍເຝີຮ້ອນໆໜຶ່ງຖ້ວຍ",
         "ຫິວຫຼາຍ ບໍ່ມີແຮງຂຽນໂຄ້ດແລ້ວ!"
-      ],
-      "icon": "flag:la"
+      ]
     },
     {
       "level": "167000000",
@@ -1484,8 +1461,7 @@
         "အေးဆေးပဲ ကုဒ်တွေအားလုံး အဆင်ပြေနေတယ်",
         "ဗိုက်ဆာနေပြီ ရှမ်းခေါက်ဆွဲတစ်ပွဲ ပေးပါဦး",
         "အရမ်းဆာနေပြီ မကျွေးရင် စာမရေးတော့ဘူး!"
-      ],
-      "icon": "flag:mm"
+      ]
     },
     {
       "level": "177000000",
@@ -1498,8 +1474,7 @@
         "سکون سے بیٹھا ہے، سرور بالکل فٹ ہے",
         "بھوک لگی ہے یار، گرم سموسے اور چائے لاؤ",
         "بھوک سے برا حال، جلدی نہاری کھلا دو!"
-      ],
-      "icon": "flag:pk"
+      ]
     },
     {
       "level": "188000000",
@@ -1512,8 +1487,7 @@
         "আরামে কোড চলছে, কোনো ঝামেলা নেই",
         "খুব ক্ষুধা লেগেছে, ফুচকা আর শিঙাড়া দাও",
         "ক্ষুধায় জান যায়, তাড়াতাড়ি খাবার দাও ভাই!"
-      ],
-      "icon": "flag:bd"
+      ]
     },
     {
       "level": "199000000",
@@ -1526,8 +1500,7 @@
         "හරිම සැහැල්ලුයි, කෝඩ් එක සුපිරියට වැඩ",
         "බඩගිනියි අනේ, ආප්ප ටිකක් දෙන්නකෝ",
         "ගොඩක් බඩගිනියි, ඉක්මනට කෑම ඕනේ!"
-      ],
-      "icon": "flag:lk"
+      ]
     },
     {
       "level": "211000000",
@@ -1540,8 +1513,7 @@
         "हिमाल झैँ शान्त, कोड मज्जाले चलिरहेको छ",
         "भोक लाग्यो यार, एक प्लेट म:म देऊ न",
         "एकदमै भोक लाग्यो, छिटो खाजा ल्याऊ!"
-      ],
-      "icon": "flag:np"
+      ]
     },
     {
       "level": "223000000",
@@ -1554,8 +1526,7 @@
         "Сүүтэй цай уугаад тайван сууж байна",
         "Өлсөж байна шүү, халуун бууз өгөөч",
         "Маш их өлслөө, яаралтай хоол хэрэгтэй!"
-      ],
-      "icon": "flag:mn"
+      ]
     },
     {
       "level": "236000000",
@@ -1568,8 +1539,7 @@
         "Cruising smooth, dodging drop bears and bugs",
         "Starving mate, throw another shrimp on the barbie",
         "Crikey! Empty stomach and the spiders are judging"
-      ],
-      "icon": "flag:au"
+      ]
     },
     {
       "level": "250000000",
@@ -1594,8 +1564,7 @@
         "Tranquilo à beira-mar, código sem stresses",
         "Estou com fome, manda uma francesinha já",
         "A morrer de fome, nem um pastel de nata?!"
-      ],
-      "icon": "flag:pt"
+      ]
     },
     {
       "level": "284000000",
@@ -1608,8 +1577,7 @@
         "Lekker fietsen tegen de wind in, code draait",
         "Honger! Doe maar een bitterbal of broodje kaas",
         "Uitgehongerd — ik stuur je zo een Tikkie!"
-      ],
-      "icon": "flag:nl"
+      ]
     },
     {
       "level": "302000000",
@@ -1622,8 +1590,7 @@
         "Spokojnie piję herbatę, zero błędów na prodzie",
         "Głodny jestem, daj żurek albo zapiekankę",
         "Umieram z głodu, ratujcie bigosem natychmiast!"
-      ],
-      "icon": "flag:pl"
+      ]
     },
     {
       "level": "322000000",
@@ -1636,8 +1603,7 @@
         "Спокійно п'ю каву, все працює як годинник",
         "Зголоднів, підкинь вареників зі сметаною",
         "Дуже голодний, терміново треба перекусити!"
-      ],
-      "icon": "flag:ua"
+      ]
     },
     {
       "level": "343000000",
@@ -1650,8 +1616,7 @@
         "Keyifler yerinde, kediler klavyede uyuyor",
         "Acıktım ya, bir lahmacun ayran gönderin",
         "Açlıktan bayılacağım, çay da bitti eyvah!"
-      ],
-      "icon": "flag:tr"
+      ]
     },
     {
       "level": "365000000",
@@ -1664,8 +1629,7 @@
         "A gusto con un cafecito, el código anda al cien",
         "Ya hace hambre, pásame unos chilaquiles",
         "Muriendo de hambre, ¡ni una tortilla quedó!"
-      ],
-      "icon": "flag:mx"
+      ]
     },
     {
       "level": "389000000",
@@ -1678,8 +1642,7 @@
         "Grabbing a double-double, code is polite and clean",
         "Pretty hungry, eh? Pass some Timbits please",
         "Starving! Even the geese look intimidating now"
-      ],
-      "icon": "flag:ca"
+      ]
     },
     {
       "level": "414000000",
@@ -1692,8 +1655,7 @@
         "Χαλαρά σιγά-σιγά, ο κώδικας τρέχει σφαίρα",
         "Πεινάω πολύ, φέρε έναν γύρο απ' όλα",
         "Πέθανα της πείνας, κλείνει ο σέρβερ!"
-      ],
-      "icon": "flag:gr"
+      ]
     },
     {
       "level": "441000000",
@@ -1706,8 +1668,7 @@
         "Fika-paus pågår, koden sitter ihop bättre än IKEA",
         "Hungrig! Saknar en skruv och en kanelbulle",
         "Utsvulten, manualen sa inget om tom mage!"
-      ],
-      "icon": "flag:se"
+      ]
     },
     {
       "level": "469000000",
@@ -1720,8 +1681,7 @@
         "Ut på tur, aldri sur — koden flyter fint",
         "Sulten! Gi meg en pølse i lompe nå",
         "Skikkelig utsultet, selv fjordene rumler!"
-      ],
-      "icon": "flag:no"
+      ]
     },
     {
       "level": "500000000",
@@ -1746,8 +1706,7 @@
         "Saunassa ja hiljaa, koodi toimii 100%",
         "Nälkä! Kahvia ja karjalanpiirakkaa heti",
         "Nälkäkuolema, kahvipannu on tyhjä!"
-      ],
-      "icon": "flag:fi"
+      ]
     },
     {
       "level": "572000000",
@@ -1760,8 +1719,7 @@
         "Cykler gennem koden, alt er helt i orden",
         "Sulten! Giv mig en hotdog og en kanelsnegl",
         "Udsultet — trådte lige på en LEGO-klods oveni!"
-      ],
-      "icon": "flag:dk"
+      ]
     },
     {
       "level": "612000000",
@@ -1774,8 +1732,7 @@
         "قاعد رايق عالقهوة، السيرفر شغال زي الفل",
         "جعان أوي يا صاحبي، هات سندوتش فول",
         "هموت من الجوع، الحقني بكشري حالاً!"
-      ],
-      "icon": "flag:eg"
+      ]
     },
     {
       "level": "654000000",
@@ -1788,8 +1745,7 @@
         "آروم و خوشحال، همه‌چیز ردیفه رفیق",
         "گرسنه‌ام! یه پرس قرمه‌سبزی بفرست",
         "از گرسنگی مردم، چایی هم تموم شد!"
-      ],
-      "icon": "flag:ir"
+      ]
     },
     {
       "level": "699000000",
@@ -1802,8 +1758,7 @@
         "סבבה לגמרי, הכל ירוק בלי באגים",
         "רעב אש, תביא שווארמה בפיתה מהר",
         "גווע ברעב, המקרר ריק לגמרי!"
-      ],
-      "icon": "flag:il"
+      ]
     },
     {
       "level": "748000000",
@@ -1816,8 +1771,7 @@
         "الأمور طيبة، السيرفر سريع مثل الصاروخ",
         "يوعان! نبي شاي كرك ووجبة الحين",
         "ميت يوع، حتى برج خليفة يسمع بطني!"
-      ],
-      "icon": "flag:ae"
+      ]
     },
     {
       "level": "800000000",
@@ -1855,8 +1809,7 @@
         "Neutral und präzise wie ein Uhrwerk",
         "Hunger! Bitte Raclette oder Rösti sofort",
         "Verhungert — sogar die Neutralität wackelt!"
-      ],
-      "icon": "flag:ch"
+      ]
     },
     {
       "level": "1110000000",
@@ -1869,8 +1822,7 @@
         "Gemütlich im Kaffeehaus, der Code passt scho",
         "I hob an Hunger! Gib ma a Schnitzel her",
         "Verhungert, oida — ned amoi a Semmel da!"
-      ],
-      "icon": "flag:at"
+      ]
     },
     {
       "level": "1170000000",
@@ -1883,8 +1835,7 @@
         "Alles rustig, code smelt als chocolade",
         "Honger! Een pak friet alstublieft",
         "Uitgehongerd, waar zijn de wafels gebleven?!"
-      ],
-      "icon": "flag:be"
+      ]
     },
     {
       "level": "1240000000",
@@ -1897,8 +1848,7 @@
         "Všechno šlape jak hodinky, žádný stres",
         "Mám hlad! Hoď sem smažák s tatarkou",
         "Umírám hlady, tohle už není sranda!"
-      ],
-      "icon": "flag:cz"
+      ]
     },
     {
       "level": "1310000000",
@@ -1911,8 +1861,7 @@
         "Nyugi van, a kód hibátlanul fut",
         "Éhes vagyok! Kérek egy sajtos-tejfölös lángost",
         "Éhen halok, még a bojler is elment!"
-      ],
-      "icon": "flag:hu"
+      ]
     },
     {
       "level": "1380000000",
@@ -1925,8 +1874,7 @@
         "Stau liniștit la cafea, zero erori",
         "Mi-e foame rău, dă niște papanași",
         "Mor de foame, n-a rămas nici un mic!"
-      ],
-      "icon": "flag:ro"
+      ]
     },
     {
       "level": "1450000000",
@@ -1939,8 +1887,7 @@
         "Спокойно си бачка сървърът, няма ядове",
         "Гладен съм, дай една шопска салата",
         "Умирам от глад, спасявайте с баничка!"
-      ],
-      "icon": "flag:bg"
+      ]
     },
     {
       "level": "1530000000",
@@ -1953,8 +1900,7 @@
         "Лагано уз кафу, Ћаскање Г П Т помаже",
         "Гладан сам брате, баци једну пљескавицу",
         "Умирем од глади, нема ни парчета бурека!"
-      ],
-      "icon": "flag:rs"
+      ]
     },
     {
       "level": "1620000000",
@@ -1967,8 +1913,7 @@
         "Sve pod kontrolom, pomalo — kod radi",
         "Gladan sam, daj burek sa sirom odmah",
         "Umirem od gladi, prazan tanjur skroz!"
-      ],
-      "icon": "flag:hr"
+      ]
     },
     {
       "level": "1700000000",
@@ -1981,8 +1926,7 @@
         "Grand stretch in the evenings, builds are green",
         "Starving here, throw us a chicken fillet roll",
         "Ah sure look, completely famished — send spuds!"
-      ],
-      "icon": "flag:ie"
+      ]
     },
     {
       "level": "1800000000",
@@ -1995,8 +1939,7 @@
         "Rólegur í heitum potti, kóðinn er kaldur",
         "Svangur! Gefðu mér eina með öllu",
         "Sveltur í hel, jafnvel eldfjallið sofnar!"
-      ],
-      "icon": "flag:is"
+      ]
     },
     {
       "level": "1900000000",
@@ -2009,8 +1952,7 @@
         "Chilling with the kiwis, builds are choice",
         "Getting hungry bro, grab a mince and cheese pie",
         "Starving! Left off the map AND off the lunch list"
-      ],
-      "icon": "flag:nz"
+      ]
     },
     {
       "level": "2000000000",
@@ -2035,8 +1977,7 @@
         "Tranquilo parce, el código corre sabroso",
         "Qué hambre parce, pásame una arepa ya",
         "Muriendo de hambre, ni un tintico me dieron!"
-      ],
-      "icon": "flag:co"
+      ]
     },
     {
       "level": "2200000000",
@@ -2049,8 +1990,7 @@
         "Piola tomando tecito, el código anda filete",
         "Tengo caleta de hambre, suelta unas sopaipillas",
         "Cagao de hambre po, ni un pan con palta!"
-      ],
-      "icon": "flag:cl"
+      ]
     },
     {
       "level": "2310000000",
@@ -2063,8 +2003,7 @@
         "Tranqui nomás, el servidor anda bravazo",
         "Tengo hambre causa, invítate un lomo saltado",
         "Muriendo de hambre, ¡ni canchita hay!"
-      ],
-      "icon": "flag:pe"
+      ]
     },
     {
       "level": "2430000000",
@@ -2077,8 +2016,7 @@
         "Relajado tomando café, el código anda fino",
         "Tengo hambre chamo, pásame unos tequeños",
         "Sin arepa ni empanada: emergencia total!"
-      ],
-      "icon": "flag:ve"
+      ]
     },
     {
       "level": "2550000000",
@@ -2091,8 +2029,7 @@
         "Tranquilo en la rambla, cero drama en el código",
         "Che bo, tengo hambre, pasá unos bizcochos",
         "Sin termo ni mate: no compilo más!"
-      ],
-      "icon": "flag:uy"
+      ]
     },
     {
       "level": "2670000000",
@@ -2105,8 +2042,7 @@
         "Todo tranquilo en la mitad del mundo",
         "Qué hambre ñaño, tráete un ceviche ya",
         "Muriendo de hambre, ¡ni un chifle quedó!"
-      ],
-      "icon": "flag:ec"
+      ]
     },
     {
       "level": "2800000000",
@@ -2119,8 +2055,7 @@
         "En la lucha tranquila, el código camina solo",
         "Tengo tremenda hambre, pásame un sándwich cubano",
         "Muriendo de hambre, ¡se fue la luz y la comida!"
-      ],
-      "icon": "flag:cu"
+      ]
     },
     {
       "level": "2940000000",
@@ -2133,8 +2068,7 @@
         "Cool runnings mon, code moving faster than Bolt",
         "Belly a grumble! Pass some ackee and saltfish",
         "Starving bad mon, need real food right now!"
-      ],
-      "icon": "flag:jm"
+      ]
     },
     {
       "level": "3090000000",
@@ -2147,8 +2081,7 @@
         "No wahala at all, server dey run steady",
         "Hungry dey catch me, bring suya and puff-puff",
         "NEPA took light AND my fridge is empty, abeg!"
-      ],
-      "icon": "flag:ng"
+      ]
     },
     {
       "level": "3240000000",
@@ -2161,8 +2094,7 @@
         "Tulia tu, kodi inakimbia kama marathoni",
         "Nina njaa sana, leta chapati na chai",
         "Njaa kali sana, niongezee mandazi haraka!"
-      ],
-      "icon": "flag:ke"
+      ]
     },
     {
       "level": "3400000000",
@@ -2175,8 +2107,7 @@
         "Sharp sharp, code is running smooth now-now",
         "Getting lus for bunny chow, sort us out",
         "Starving! Load shedding hit the microwave too"
-      ],
-      "icon": "flag:za"
+      ]
     },
     {
       "level": "3570000000",
@@ -2189,8 +2120,7 @@
         "كلشي مزيان، الكود خدام على حقو وطريقو",
         "فيّا الجوع بزاف، جيب شي كسكسو دابا",
         "ميت بالجوع، حتى المسمن سالا!"
-      ],
-      "icon": "flag:ma"
+      ]
     },
     {
       "level": "3740000000",
@@ -2203,8 +2133,7 @@
         "ሰላም ነው፣ ሁሉም ነገር በደንብ ይሰራል",
         "ርቦኛል! ዶሮ ወጥ አምጡልኝ እባካችሁ",
         "በጣም ርቦኛል፣ ቡና እንኳን የለም!"
-      ],
-      "icon": "flag:et"
+      ]
     },
     {
       "level": "3930000000",
@@ -2217,8 +2146,7 @@
         "Everything dey bee, code smooth like highlife",
         "Charley I'm hungry, pass kelewele fast",
         "Starving chale! Even the trotro passed my lunch"
-      ],
-      "icon": "flag:gh"
+      ]
     },
     {
       "level": "4120000000",
@@ -2231,8 +2159,7 @@
         "Amani tele, seva inatiririka kama Serengeti",
         "Nina njaa kaka, leta mishkaki haraka",
         "Njaa inaniuma sana, nisaidie chakula!"
-      ],
-      "icon": "flag:tz"
+      ]
     },
     {
       "level": "4330000000",
@@ -2245,8 +2172,7 @@
         "رايق بالقهوة، الكود يمشي هايل",
         "راني جيعان بزاف، جيب شخشوخة ضرك",
         "ميت بالجوع، الفريجيدار فارغ قاع!"
-      ],
-      "icon": "flag:dz"
+      ]
     },
     {
       "level": "4540000000",
@@ -2259,8 +2185,7 @@
         "أموري مريغلة، الكود يخدم طيارة",
         "جيعان برشا، هات لبلابي حار توّا",
         "ميت بالجوع، حتى الهريسة وفات!"
-      ],
-      "icon": "flag:tn"
+      ]
     },
     {
       "level": "4760000000",
@@ -2273,8 +2198,7 @@
         "Jàmm rekk, code bi mu ngi dox bu baax",
         "Xiif naa lool, jox ma yassa poulet",
         "Xiif naa torop, lekk amul fenn!"
-      ],
-      "icon": "flag:sn"
+      ]
     },
     {
       "level": "5000000000",
@@ -2299,8 +2223,7 @@
         "الأمور طيبة والجو مكيف، السيرفر شغال",
         "جوعان! نبي شاي كرك وخبز رقاق",
         "ميت جوع، الحقنا بوجبة سريعة!"
-      ],
-      "icon": "flag:qa"
+      ]
     },
     {
       "level": "5550000000",
@@ -2313,8 +2236,7 @@
         "مرتاح والديوانية عامرة، الكود تمام",
         "يوعان حيل، نبي مطبق زبيدي الحين",
         "ميت يوع، البطن يشتكي!"
-      ],
-      "icon": "flag:kw"
+      ]
     },
     {
       "level": "5850000000",
@@ -2327,8 +2249,7 @@
         "هدوء وسلام، السيرفر يشتغل بكل سلاسة",
         "جوعان! نبي قهوة وتمر عماني",
         "ميت جوع، ما بقى حتى حلوى!"
-      ],
-      "icon": "flag:om"
+      ]
     },
     {
       "level": "6160000000",
@@ -2341,8 +2262,7 @@
         "رايق عالبحر، الكود خفيف وسريع",
         "يوعان، جيب سمبوسة وكرك الحين",
         "ميت يوع، المطبخ فاضي!"
-      ],
-      "icon": "flag:bh"
+      ]
     },
     {
       "level": "6490000000",
@@ -2355,8 +2275,7 @@
         "رايق مع كاسة شاي بميرمية، الكود تمام",
         "جوعان كثير، بدنا فلافل وكنافة",
         "ميت جوع، وين سدر المنسف يا زلمة؟!"
-      ],
-      "icon": "flag:jo"
+      ]
     },
     {
       "level": "6840000000",
@@ -2369,8 +2288,7 @@
         "مبسوط عالبلكون، الكود ماشي تمام",
         "جوعان كتير، بدي شاورما وكبة هلّق",
         "ميت جوع، حتى المنقوشة خلصت!"
-      ],
-      "icon": "flag:lb"
+      ]
     },
     {
       "level": "7210000000",
@@ -2383,8 +2301,7 @@
         "صامد وهادي، الكود شغال بقوة",
         "جوعان، بدنا زعتر وزيت زيتون طازة",
         "ميت جوع، أرسلوا أكل سريع!"
-      ],
-      "icon": "flag:ps"
+      ]
     },
     {
       "level": "7590000000",
@@ -2397,8 +2314,7 @@
         "رايق ويه استكان چاي مهيل، الكود زين",
         "جوعان كلش، جيب كباب عراقي هسة",
         "ميت جوع، حتى الگيمر خلص!"
-      ],
-      "icon": "flag:iq"
+      ]
     },
     {
       "level": "8000000000",
@@ -2424,8 +2340,7 @@
         "Шай ішіп отырмын, код даладай кең",
         "Қарным ашты, ыстық самса берші",
         "Өте ашпын, тез тамақ әкел!"
-      ],
-      "icon": "flag:kz"
+      ]
     },
     {
       "level": "8750000000",
@@ -2438,8 +2353,7 @@
         "Koʻk choy ichib oʻtiribman, kod aʼlo",
         "Qornim ochdi, issiq palov olib keling",
         "Juda och qoldim, non ham qolmadi!"
-      ],
-      "icon": "flag:uz"
+      ]
     },
     {
       "level": "9160000000",
@@ -2452,8 +2366,7 @@
         "მშვიდად ვზივარ, კოდი იდეალურად მუშაობს",
         "მშია! ცხელი ხინკალი მომიტანეთ",
         "ძალიან მშია, არც ერთი ხინკალი აღარ დარჩა!"
-      ],
-      "icon": "flag:ge"
+      ]
     },
     {
       "level": "9580000000",
@@ -2466,8 +2379,7 @@
         "Հանգիստ սուրճ եմ խմում, կոդը հրաշալի է",
         "Սոված եմ, տաք լահմաջո բերեք",
         "Շատ սոված եմ, արագ ուտելիք տվեք!"
-      ],
-      "icon": "flag:am"
+      ]
     },
     {
       "level": "10000000000",
@@ -2480,8 +2392,7 @@
         "Armudu stəkanda çay, kod mükəmməl işləyir",
         "Acmışam, isti qutab gətirin zəhmət olmasa",
         "Çox acam, hətta çay da soyudu!"
-      ],
-      "icon": "flag:az"
+      ]
     },
     {
       "level": "10500000000",
@@ -2494,8 +2405,7 @@
         "Тоолордой тынч, код жакшы иштеп жатат",
         "Ачка болдум, ысык боорсок берчи",
         "Аябай ачкамын, тамак тез керек!"
-      ],
-      "icon": "flag:kg"
+      ]
     },
     {
       "level": "11000000000",
@@ -2508,8 +2418,7 @@
         "Бо чойи кабуд ором, код хуб кор мекунад",
         "Гурусна мондам, самбӯсаи гарм биёред",
         "Хеле гуруснаам, зудтар хӯрок диҳед!"
-      ],
-      "icon": "flag:tj"
+      ]
     },
     {
       "level": "11500000000",
@@ -2522,8 +2431,7 @@
         "Gök çaý içip otyryn, kod gowy işleýär",
         "Ajykdym, gyzgyn somsa getiriň",
         "Örän ajykdym, tiz nahar gerek!"
-      ],
-      "icon": "flag:tm"
+      ]
     },
     {
       "level": "12000000000",
@@ -2561,8 +2469,7 @@
         "Kľud ako v Tatrách, kód beží bez chýb",
         "Som hladný, daj mi horúce lokše",
         "Umieram od hladu, ani kofola neostala!"
-      ],
-      "icon": "flag:sk"
+      ]
     },
     {
       "level": "16300000000",
@@ -2575,8 +2482,7 @@
         "Mirno kot ob Bledu, koda teče gladko",
         "Lačen sem, prinesi kranjsko klobaso",
         "Zelo lačen, prazen krožnik!"
-      ],
-      "icon": "flag:si"
+      ]
     },
     {
       "level": "17000000000",
@@ -2589,8 +2495,7 @@
         "Ramiai sau, kodas veikia puikiai",
         "Alkanas! Atnešk kibinų greičiau",
         "Mirštu iš bado, net šaltibarščiai baigėsi!"
-      ],
-      "icon": "flag:lt"
+      ]
     },
     {
       "level": "17800000000",
@@ -2603,8 +2508,7 @@
         "Mierīgi pie jūras, kods strādā lieliski",
         "Izsalcis! Dod kādu pīrādziņu ātrāk",
         "Ļoti izsalcis, ledusskapis tukšs!"
-      ],
-      "icon": "flag:lv"
+      ]
     },
     {
       "level": "18600000000",
@@ -2617,8 +2521,7 @@
         "Rahulik nagu mets, kood on digitaalselt puhas",
         "Nälg on! Too üks kohuke kohe",
         "Väga näljane, isegi ID-kaart ei aita!"
-      ],
-      "icon": "flag:ee"
+      ]
     },
     {
       "level": "19400000000",
@@ -2631,8 +2534,7 @@
         "Спакойна працуе код, бульбы хапае",
         "Галодны, давай яшчэ порцыю дранікаў",
         "Вельмі галодны, бульба скончылася!"
-      ],
-      "icon": "flag:by"
+      ]
     },
     {
       "level": "20200000000",
@@ -2645,8 +2547,7 @@
         "Liniște deplină, codul merge frumos",
         "Mi-e foame, adu o plăcintă cu brânză",
         "Mor de foame, farfuria e goală!"
-      ],
-      "icon": "flag:md"
+      ]
     },
     {
       "level": "21100000000",
@@ -2659,8 +2560,7 @@
         "Qetë me një kafe, kodi ecën top",
         "Kam uri, sill një byrek me mish shpejt",
         "Po vdes për bukë, s'ka as kafe!"
-      ],
-      "icon": "flag:al"
+      ]
     },
     {
       "level": "22000000000",
@@ -2698,8 +2598,7 @@
         "Lagano uz bosansku kahvu, kod radi",
         "Gladan sam, daj desetku u somunu",
         "Umirem od gladi, nema ni baklave!"
-      ],
-      "icon": "flag:ba"
+      ]
     },
     {
       "level": "27800000000",
@@ -2712,8 +2611,7 @@
         "Мирно и полека, кодот си тече",
         "Гладен сум, дај една пастрмајлија",
         "Умирам од глад, фрижидерот е празен!"
-      ],
-      "icon": "flag:mk"
+      ]
     },
     {
       "level": "29300000000",
@@ -2726,8 +2624,7 @@
         "Odmara se, a kod sam od sebe radi",
         "Gladan sam, donesi burek da ne ustajem",
         "Previše gladan čak i za odmor!"
-      ],
-      "icon": "flag:me"
+      ]
     },
     {
       "level": "30900000000",
@@ -2740,8 +2637,7 @@
         "Qetë në Prishtinë, kodi pa asnjë gabim",
         "Kam uri, më sill një pite të nxehtë",
         "Shumë i uritur, makiatoja mbaroi!"
-      ],
-      "icon": "flag:xk"
+      ]
     },
     {
       "level": "32600000000",
@@ -2754,8 +2650,7 @@
         "Χαλαρά στον ήλιο, ο κώδικας τρέχει",
         "Πεινάω, φέρε σουβλάκι κυπριακό",
         "Πείνασα πολύ, ούτε χαλούμι δεν έμεινε!"
-      ],
-      "icon": "flag:cy"
+      ]
     },
     {
       "level": "34400000000",
@@ -2768,8 +2663,7 @@
         "Kwiet ħdejn il-baħar, il-kodiċi jaħdem",
         "Bil-ġuħ! Agħtini żewġ pastizzi tal-irkotta",
         "Mejt bil-ġuħ, il-forn magħluq!"
-      ],
-      "icon": "flag:mt"
+      ]
     },
     {
       "level": "36300000000",
@@ -2782,8 +2676,7 @@
         "Gratis Bus an de Code leeft perfekt",
         "Honger! Gëff mir eng Gromperekichelchen",
         "Sou hongereg, näischt méi am Frigo!"
-      ],
-      "icon": "flag:lu"
+      ]
     },
     {
       "level": "38300000000",
@@ -2796,8 +2689,7 @@
         "Tranquille en virage F1, le code file",
         "Un petit creux entre deux tours de circuit",
         "Affamé sur le yacht, envoyez des snacks!"
-      ],
-      "icon": "flag:mc"
+      ]
     },
     {
       "level": "40400000000",
@@ -2810,8 +2702,7 @@
         "Klein, fein und fehlerfrei kompiliert",
         "Hunger im Tal! Bitte Ribel servieren",
         "Verhungert zwischen zwei Bergen!"
-      ],
-      "icon": "flag:li"
+      ]
     },
     {
       "level": "42600000000",
@@ -2824,8 +2715,7 @@
         "Antica repubblica, codice sempre stabile",
         "Ho fame! Una torta Tre Monti subito",
         "Affamato in cima alla torre!"
-      ],
-      "icon": "flag:sm"
+      ]
     },
     {
       "level": "44900000000",
@@ -2838,8 +2728,7 @@
         "Tranquil a la neu, el codi va fi",
         "Tinc gana! Porta una coca masegada",
         "Mort de gana a 2.000 metres!"
-      ],
-      "icon": "flag:ad"
+      ]
     },
     {
       "level": "47400000000",
@@ -2852,8 +2741,7 @@
         "In pace aeterna, sine ullo errore",
         "Fames est — da mihi panem hodie",
         "Fumata nera: ancora niente cibo!"
-      ],
-      "icon": "flag:va"
+      ]
     },
     {
       "level": "50000000000",
@@ -2878,8 +2766,7 @@
         "آرام با چای سبز، کد خوب کار می‌کند",
         "گرسنه هستم، بولانی داغ بیاورید",
         "بسیار گرسنه‌ام، زود غذا بدهید!"
-      ],
-      "icon": "flag:af"
+      ]
     },
     {
       "level": "53600000000",
@@ -2892,8 +2779,7 @@
         "رايق مع فنجان قهوة، الكود شغال تمام",
         "جوعان كتير، بدي كبة وفلافل",
         "ميت جوع، الحقونا بلقمة طيبة!"
-      ],
-      "icon": "flag:sy"
+      ]
     },
     {
       "level": "55500000000",
@@ -2906,8 +2792,7 @@
         "رايق مع قهوة يمنية أصلية، الكود ثابت",
         "جوعان، نشتي سلتة وفحسة حارة",
         "ميت جوع، أرسلوا أكل بسرعة!"
-      ],
-      "icon": "flag:ye"
+      ]
     },
     {
       "level": "57500000000",
@@ -2920,8 +2805,7 @@
         "Tenang dan damai, kod berjalan lancar",
         "Lapar ni, bah cari nasi katok satu",
         "Lapar banar dah, mana makanan ni?!"
-      ],
-      "icon": "flag:bn"
+      ]
     },
     {
       "level": "59600000000",
@@ -2934,8 +2818,7 @@
         "Hakmatek hela, kódigu la'o di'ak",
         "Hamlaha ona, fó batar da'an mai",
         "Hamlaha loos, presiza hahán lalais!"
-      ],
-      "icon": "flag:tl"
+      ]
     },
     {
       "level": "61700000000",
@@ -2948,8 +2831,7 @@
         "རྒྱལ་ཡོངས་དགའ་སྐྱིད་དཔལ་འཛོམས་ ཀོཌ་ལེགས",
         "ལྟོགས་ཀི་ ཇ་བསྲུབས་མ་དང་ཟས་གནང་།",
         "ཞེ་དྲགས་ལྟོགས་སོང་ ཟས་མགྱོགས་པོ་དགོས!"
-      ],
-      "icon": "flag:bt"
+      ]
     },
     {
       "level": "63900000000",
@@ -2962,8 +2844,7 @@
         "މޫދު ކައިރީގައި އަރާމުގައި، ކޯޑު ރަނގަޅު",
         "ބަނޑުހައިވެއްޖެ، ގަރުދިޔަ ގެނެސްދީ",
         "ވަރަށް ބަނޑުހައި، އަވަހަށް ކෑම ގެނޭ!"
-      ],
-      "icon": "flag:mv"
+      ]
     },
     {
       "level": "66200000000",
@@ -2976,8 +2857,7 @@
         "조용히 자리 지키는 중, 오류 없음",
         "배고프다, 따끈한 만두 좀 다오",
         "너무 배고파서 화면이 흐릿하다!"
-      ],
-      "icon": "flag:kp"
+      ]
     },
     {
       "level": "68500000000",
@@ -2990,8 +2870,7 @@
         "Tranquilo tomando café chapín, código nítido",
         "Tengo hambre vos, pásame unas tortillas",
         "Muriendo de hambre, ni un shuco hay!"
-      ],
-      "icon": "flag:gt"
+      ]
     },
     {
       "level": "71000000000",
@@ -3004,8 +2883,7 @@
         "Tranquilo en la hamaca, todo corre bien",
         "Tengo hambre maje, hacete unas baleadas",
         "Sin baleada ni café: sistema caído!"
-      ],
-      "icon": "flag:hn"
+      ]
     },
     {
       "level": "73500000000",
@@ -3018,8 +2896,7 @@
         "Tranquilo tomando atol, el código vuela",
         "Tengo hambre, echate unas pupusas revueltas",
         "Muriendo de hambre, sin pupusas no trabajo!"
-      ],
-      "icon": "flag:sv"
+      ]
     },
     {
       "level": "76100000000",
@@ -3032,8 +2909,7 @@
         "Tranquilo en el lago, cero errores",
         "Qué hambre, pásame un vigorón ya",
         "Muriendo de hambre, ¡ni queso frito hay!"
-      ],
-      "icon": "flag:ni"
+      ]
     },
     {
       "level": "78800000000",
@@ -3046,8 +2922,7 @@
         "Todo relajado mae, código sin estrés",
         "Tengo filo mae, pásame un gallo pinto",
         "Muriendo de hambre, ¡pura vida pero sin comida!"
-      ],
-      "icon": "flag:cr"
+      ]
     },
     {
       "level": "81600000000",
@@ -3060,8 +2935,7 @@
         "Todo fluyendo como el Canal, cero fallas",
         "Tengo hambre fren, tráete unas hojaldres",
         "Sin patacones ni café: tráfico parado!"
-      ],
-      "icon": "flag:pa"
+      ]
     },
     {
       "level": "84500000000",
@@ -3074,8 +2948,7 @@
         "Easy breezy by the reef, code running nice",
         "Mi hungry bad! Pass some stew chicken",
         "Starving! Even the reef fish ate before me"
-      ],
-      "icon": "flag:bz"
+      ]
     },
     {
       "level": "87600000000",
@@ -3088,8 +2961,7 @@
         "Heavy tranquilo, el código anda duro",
         "Tengo un hambre loco, pásame un mofongo",
         "Muriendo de hambre, ¡ni un plátano frito!"
-      ],
-      "icon": "flag:do"
+      ]
     },
     {
       "level": "90700000000",
@@ -3102,8 +2974,7 @@
         "Trankil nèt, kòd la ap mache byen",
         "Mwen grangou anpil, ban mwen diri ak sòs pwa",
         "Grangou ap touye mwen, pote manje vit!"
-      ],
-      "icon": "flag:ht"
+      ]
     },
     {
       "level": "93900000000",
@@ -3116,8 +2987,7 @@
         "En las alturas tranquilo, código sin bugs",
         "Tengo hambre, pásame una salteña jugosa",
         "Muriendo de hambre a 3.600 metros!"
-      ],
-      "icon": "flag:bo"
+      ]
     },
     {
       "level": "97300000000",
@@ -3130,8 +3000,7 @@
         "Tranquilo tomando tereré, todo anda súper",
         "Tengo hambre, pasá una sopa paraguaya",
         "Sin tereré ni chipa: calor y hambre total!"
-      ],
-      "icon": "flag:py"
+      ]
     },
     {
       "level": "101000000000",
@@ -3144,8 +3013,7 @@
         "Liming smooth, code running sweet",
         "Belly hungry bad, pass some cook-up rice",
         "Starving bai! Need a hot bake and saltfish"
-      ],
-      "icon": "flag:gy"
+      ]
     },
     {
       "level": "104000000000",
@@ -3158,8 +3026,7 @@
         "Rustig aan, de code loopt als een zonnetje",
         "Ik heb honger! Geef me een bara snel",
         "Uitgehongerd, geen pom meer over!"
-      ],
-      "icon": "flag:sr"
+      ]
     },
     {
       "level": "108000000000",
@@ -3172,8 +3039,7 @@
         "Liming cool, code steady like steelpan",
         "Hungry bad! Grab two doubles and a Solo",
         "Starving! Even Carnival stopped for lunch"
-      ],
-      "icon": "flag:tt"
+      ]
     },
     {
       "level": "112000000000",
@@ -3186,8 +3052,7 @@
         "Island time, zero errors on clear waters",
         "Hungry! Pass some conch fritters quick",
         "Starving on the beach, send lunch now!"
-      ],
-      "icon": "flag:bs"
+      ]
     },
     {
       "level": "116000000000",
@@ -3200,8 +3065,7 @@
         "Breezy vibes, builds clean as the coast",
         "Belly rumbling! Bring fish cakes please",
         "Starving here, not a macaroni pie in sight!"
-      ],
-      "icon": "flag:bb"
+      ]
     },
     {
       "level": "120000000000",
@@ -3227,8 +3091,7 @@
         "Tranquille le lion, le code rugit bien",
         "J'ai faim ! Donne-moi des beignets haricots",
         "Affamé ! Même le ndolé est fini!"
-      ],
-      "icon": "flag:cm"
+      ]
     },
     {
       "level": "129000000000",
@@ -3241,8 +3104,7 @@
         "On est ensemble, le code gère bien",
         "Faim me tue ! Envoie de l'alloco vite",
         "Affamé ! Plus un grain d'attiéké!"
-      ],
-      "icon": "flag:ci"
+      ]
     },
     {
       "level": "134000000000",
@@ -3255,8 +3117,7 @@
         "Chilling in the Pearl of Africa, code works",
         "Hungry! Roll me a hot rolex chapati now",
         "Starving bad, need matooke immediately!"
-      ],
-      "icon": "flag:ug"
+      ]
     },
     {
       "level": "139000000000",
@@ -3269,8 +3130,7 @@
         "Mu mahoro menshi, kode irakora neza",
         "Ndashonje! Mpa akabenz cyangwa isombe",
         "Ndashonje cyane, zana ibiryo vuba!"
-      ],
-      "icon": "flag:rw"
+      ]
     },
     {
       "level": "144000000000",
@@ -3283,8 +3143,7 @@
         "Tudo na boa mambo, código a rodar bem",
         "Estou com fome, traz mufete agora",
         "A morrer de fome, sem funge não dá!"
-      ],
-      "icon": "flag:ao"
+      ]
     },
     {
       "level": "150000000000",
@@ -3297,8 +3156,7 @@
         "Tranquilo junto ao Índico, código sem falhas",
         "Tenho fome, manda camarão grelhado já",
         "Esfomeado, acabou até o piri-piri!"
-      ],
-      "icon": "flag:mz"
+      ]
     },
     {
       "level": "155000000000",
@@ -3311,8 +3169,7 @@
         "Tiri mushe, kodhi iri kushanda zvakanaka",
         "Ndine nzara! Ndiunzirei sadza izvozvi",
         "Nzara yandibata chaizvo, batsirai!"
-      ],
-      "icon": "flag:zw"
+      ]
     },
     {
       "level": "161000000000",
@@ -3325,8 +3182,7 @@
         "Everything is sharp, code smooth as Zambezi",
         "Hungry! Serve hot nshima and bream please",
         "Starving! Even the falls sound like my belly"
-      ],
-      "icon": "flag:zm"
+      ]
     },
     {
       "level": "167000000000",
@@ -3339,8 +3195,7 @@
         "Go siame fela, khoutu e bereka sentle",
         "Ke tshwerwe ke tlala, tlisa magwinya",
         "Tlala e nkgamile, kopa dijo ka bonako!"
-      ],
-      "icon": "flag:bw"
+      ]
     },
     {
       "level": "173000000000",
@@ -3353,8 +3208,7 @@
         "Calm as the Namib dunes, zero errors",
         "Getting hungry, pass some spiced kapana",
         "Starving in the desert, send snacks!"
-      ],
-      "icon": "flag:na"
+      ]
     },
     {
       "level": "180000000000",
@@ -3367,8 +3221,7 @@
         "Milamina tsara, mandeha tsara ny kaody",
         "Noana aho! Mba omeo mofo gasy",
         "Noana be loatra, aiza ny vary?!"
-      ],
-      "icon": "flag:mg"
+      ]
     },
     {
       "level": "187000000000",
@@ -3381,8 +3234,7 @@
         "Trankil bor lamer, kod pe marse bien",
         "Mo gagn fin! Donn mwa enn mine frire",
         "Mo pe mor de fin, pena mem gato pima!"
-      ],
-      "icon": "flag:mu"
+      ]
     },
     {
       "level": "194000000000",
@@ -3395,8 +3247,7 @@
         "مرتاح مع طاسة شاهي بالنعناع، الكود تمام",
         "جعان واجد، جيب مبكبكة سخونة توا",
         "ميت جوع، ما قعدت حتى تمرة!"
-      ],
-      "icon": "flag:ly"
+      ]
     },
     {
       "level": "201000000000",
@@ -3409,8 +3260,7 @@
         "رايق مع جبنة سودانية، السيرفر شغال",
         "جعان شديد يا زول، جيب قراصة هسي",
         "ميت جوع، الجبنة ذاتها خلصت!"
-      ],
-      "icon": "flag:sd"
+      ]
     },
     {
       "level": "209000000000",
@@ -3423,8 +3273,7 @@
         "Hɛrɛ bɛ yen, kɔdi bɛ baara kɛ ka ɲɛ",
         "Kɔngɔ bɛ n na, dumuni di n ma",
         "Kɔngɔ ka bon kosɛbɛ, dumuni tɛ yen!"
-      ],
-      "icon": "flag:ml"
+      ]
     },
     {
       "level": "216000000000",
@@ -3437,8 +3286,7 @@
         "Tout est calme, le code tourne proprement",
         "La faim arrive ! Servez du riz gras vite",
         "Affamé ! Plus une miette dans le bol!"
-      ],
-      "icon": "flag:bf"
+      ]
     },
     {
       "level": "224000000000",
@@ -3451,8 +3299,7 @@
         "Serein sous le soleil, zéro bug détecté",
         "J'ai faim ! Passez des brochettes kilichi",
         "Affamé ! Même le thé est refroidi!"
-      ],
-      "icon": "flag:ne"
+      ]
     },
     {
       "level": "233000000000",
@@ -3465,8 +3312,7 @@
         "Calme et stable, le serveur tient bon",
         "J'ai faim ! Un bon plat chaud s'il vous plaît",
         "Affamé ! Le frigo est vide de chez vide!"
-      ],
-      "icon": "flag:td"
+      ]
     },
     {
       "level": "242000000000",
@@ -3479,8 +3325,7 @@
         "Ambiance zen, le code tourne sans accroc",
         "J'ai faim ! Un peu d'akassa et poisson",
         "Affamé ! Vite, servez le dîner!"
-      ],
-      "icon": "flag:bj"
+      ]
     },
     {
       "level": "251000000000",
@@ -3493,8 +3338,7 @@
         "Tout va bien à Lomé, code impeccable",
         "J'ai faim ! Passez de l'ayimolou chaud",
         "Affamé ! Plus rien dans la marmite!"
-      ],
-      "icon": "flag:tg"
+      ]
     },
     {
       "level": "260000000000",
@@ -3507,8 +3351,7 @@
         "Kimya ezali, kode ezali kotambola malamu",
         "Nzala ezali kosala ngai, pesa ngai makayabu",
         "Nzala makasi, tinda bilei noki!"
-      ],
-      "icon": "flag:cd"
+      ]
     },
     {
       "level": "270000000000",
@@ -3521,8 +3364,7 @@
         "Calme à Brazza, tout compile proprement",
         "J'ai faim ! Un bon poulet moambe vite",
         "Affamé ! Plus une banane plantain!"
-      ],
-      "icon": "flag:cg"
+      ]
     },
     {
       "level": "280000000000",
@@ -3547,8 +3389,7 @@
         "Tranquille dans la forêt, code vert",
         "J'ai faim ! Servez du poisson fumé",
         "Affamé ! Le bol crie au secours!"
-      ],
-      "icon": "flag:ga"
+      ]
     },
     {
       "level": "299000000000",
@@ -3561,8 +3402,7 @@
         "Tranquilo en Malabo, código sin fallos",
         "Tengo hambre, pásame pescado asado",
         "Muriendo de hambre, plato vacío!"
-      ],
-      "icon": "flag:gq"
+      ]
     },
     {
       "level": "308000000000",
@@ -3575,8 +3415,7 @@
         "Siriri mingi, kode ayeke sara kusala nzoni",
         "Nzara asara mbi, mû na mbi kobe",
         "Nzara ahon ndoni, kobe ayeke dä pëpe!"
-      ],
-      "icon": "flag:cf"
+      ]
     },
     {
       "level": "318000000000",
@@ -3589,8 +3428,7 @@
         "Steady by the Nile, zero errors today",
         "Hungry! Serve some warm tamia please",
         "Starving! Need a hot meal right away!"
-      ],
-      "icon": "flag:ss"
+      ]
     },
     {
       "level": "329000000000",
@@ -3603,8 +3441,7 @@
         "Nabad iyo xasilooni, koodhku wuu shaqeynayaa",
         "Waan gaajoonayaa, keen sambuus iyo shaah",
         "Gaajo daran, cunto degdeg ah ii keen!"
-      ],
-      "icon": "flag:so"
+      ]
     },
     {
       "level": "340000000000",
@@ -3617,8 +3454,7 @@
         "Serein face à la mer Rouge, tout roule",
         "J'ai faim ! Servez des lahoh chauds",
         "Affamé ! Même le thé a disparu!"
-      ],
-      "icon": "flag:dj"
+      ]
     },
     {
       "level": "351000000000",
@@ -3631,8 +3467,7 @@
         "ሰላም እዩ፣ ኮድ ብጽቡቕ ይሰርሕ",
         "ጠሚየ ኣለኹ! ቡንን ሕምባሻን ኣምጽኡ",
         "ብጣዕሚ ጠሚየ፣ ቀልጢፍኩም መግቢ ሃቡኒ!"
-      ],
-      "icon": "flag:er"
+      ]
     },
     {
       "level": "362000000000",
@@ -3645,8 +3480,7 @@
         "هدوء الصحراء، الكود يعمل بثبات",
         "جوعان! نريد كسكس وشاي بالنعناع",
         "ميت جوع، ما بقى حتى أتاي!"
-      ],
-      "icon": "flag:mr"
+      ]
     },
     {
       "level": "374000000000",
@@ -3659,8 +3493,7 @@
         "Peaceful by the river, builds stay green",
         "Hungry! Pass some warm tapalapa bread",
         "Starving! Waiting on dinner since morning"
-      ],
-      "icon": "flag:gm"
+      ]
     },
     {
       "level": "386000000000",
@@ -3673,8 +3506,7 @@
         "Tranquille à Conakry, zéro bug",
         "J'ai faim ! Donne du fonio bien chaud",
         "Affamé ! La marmite est vide!"
-      ],
-      "icon": "flag:gn"
+      ]
     },
     {
       "level": "399000000000",
@@ -3687,8 +3519,7 @@
         "Tudo calmo, código a funcionar bem",
         "Estou com fome, traz siga com arroz",
         "Esfomeado, nem um caju sobrou!"
-      ],
-      "icon": "flag:gw"
+      ]
     },
     {
       "level": "412000000000",
@@ -3701,8 +3532,7 @@
         "All cool in Freetown, code running crisp",
         "Belly hungry, bring some groundnut soup",
         "Starving! Send hot food immediately!"
-      ],
-      "icon": "flag:sl"
+      ]
     },
     {
       "level": "425000000000",
@@ -3715,8 +3545,7 @@
         "Smooth sailing in Monrovia, zero bugs",
         "Hungry bad! Pass jollof and plantain",
         "Starving! Empty bowl and empty pot!"
-      ],
-      "icon": "flag:lr"
+      ]
     },
     {
       "level": "439000000000",
@@ -3729,8 +3558,7 @@
         "Morabeza total, código tranquilo sem erro",
         "Com fome! Manda um pastel de milho",
         "Esfomeado, a cachupa acabou!"
-      ],
-      "icon": "flag:cv"
+      ]
     },
     {
       "level": "454000000000",
@@ -3743,8 +3571,7 @@
         "Calma tropical no equador, tudo verde",
         "Tenho fome, traz banana pão assada",
         "Morrendo de fome, acabou o cacau!"
-      ],
-      "icon": "flag:st"
+      ]
     },
     {
       "level": "468000000000",
@@ -3757,8 +3584,7 @@
         "Douce brise des îles, code impeccable",
         "J'ai faim ! Du mkatra foutra bien chaud",
         "Affamé ! Plus une gousse de vanille!"
-      ],
-      "icon": "flag:km"
+      ]
     },
     {
       "level": "484000000000",
@@ -3771,8 +3597,7 @@
         "Chilling on granite beaches, zero bugs",
         "Hungry! Serve octopus curry right now",
         "Starving in paradise, bring snacks!"
-      ],
-      "icon": "flag:sc"
+      ]
     },
     {
       "level": "499000000000",
@@ -3785,8 +3610,7 @@
         "Mtendere okha, kodi ikuyenda bwino",
         "Ndili ndi njala! Bweretsani mandasi",
         "Njala yakula kwambiri, thandizani!"
-      ],
-      "icon": "flag:mw"
+      ]
     },
     {
       "level": "516000000000",
@@ -3799,8 +3623,7 @@
         "Mafikeng a khutso, khoutu e sebetsa hantle",
         "Ke lapile! Tlisa motoho o chesang",
         "Tlala e nkhama, re hloka lijo!"
-      ],
-      "icon": "flag:ls"
+      ]
     },
     {
       "level": "533000000000",
@@ -3813,8 +3636,7 @@
         "Kuthulile kahle, ikhodi isebenta kahle",
         "Ngilambile! Letsa sishwala manje",
         "Indlala ingibulala, ngicela kudla!"
-      ],
-      "icon": "flag:sz"
+      ]
     },
     {
       "level": "550000000000",
@@ -3839,8 +3661,7 @@
         "Mu mahoro, kode iriko irakora neza",
         "Ndashonje! Zana ibiharage n'ibitoke",
         "Ndashonje cane, ntaco kurya gisigaye!"
-      ],
-      "icon": "flag:bi"
+      ]
     },
     {
       "level": "580000000000",
@@ -3853,8 +3674,7 @@
         "Island breeze, builds smooth every day",
         "Hungry! Pass some ducana and saltfish",
         "Starving on beach #142, send lunch!"
-      ],
-      "icon": "flag:ag"
+      ]
     },
     {
       "level": "596000000000",
@@ -3867,8 +3687,7 @@
         "Lush rainforest vibes, zero bugs found",
         "Hungry! Bring warm bakes and cocoa tea",
         "Starving in the clouds, need snacks!"
-      ],
-      "icon": "flag:dm"
+      ]
     },
     {
       "level": "612000000000",
@@ -3881,8 +3700,7 @@
         "Fragrant island breeze, code smells clean",
         "Hungry! Grab a warm roti and cocoa",
         "Starving! Out of spice and out of food!"
-      ],
-      "icon": "flag:gd"
+      ]
     },
     {
       "level": "629000000000",
@@ -3895,8 +3713,7 @@
         "Sunny calm, pipeline sailing smoothly",
         "Hungry! Pass some spiced plantains",
         "Starving! Empty plate by the harbor!"
-      ],
-      "icon": "flag:kn"
+      ]
     },
     {
       "level": "646000000000",
@@ -3909,8 +3726,7 @@
         "High above the clouds, code rock solid",
         "Hungry! Bring fried accra and cassava bread",
         "Starving between the Pitons!"
-      ],
-      "icon": "flag:lc"
+      ]
     },
     {
       "level": "664000000000",
@@ -3923,8 +3739,7 @@
         "Sailing the Grenadines, zero errors",
         "Hungry! Serve hot callaloo soup now",
         "Starving! Even the breadfruit tree is empty!"
-      ],
-      "icon": "flag:vc"
+      ]
     },
     {
       "level": "682000000000",
@@ -3937,8 +3752,7 @@
         "Fiji time, calm lagoon and green builds",
         "Viakana! Pass some hot cassava and fish",
         "Starving! Need a bowl of kava and dinner!"
-      ],
-      "icon": "flag:fj"
+      ]
     },
     {
       "level": "700000000000",
@@ -3951,8 +3765,7 @@
         "Stap isi tasol, kod i wok gut stret",
         "Mi hangre tru! Givim mi kaukau kwik",
         "Hangre nogut tru, kaikai i pinis!"
-      ],
-      "icon": "flag:pg"
+      ]
     },
     {
       "level": "720000000000",
@@ -3965,8 +3778,7 @@
         "To'afilemu le sami, lelei le galuega",
         "Ua 'ou fia 'ai! Aumai se taro mafanafana",
         "Matuā fia 'ai lava, ua uma mea'ai!"
-      ],
-      "icon": "flag:ws"
+      ]
     },
     {
       "level": "739000000000",
@@ -3979,8 +3791,7 @@
         "Nonga pē 'a e 'otu motu, lele lelei",
         "'Oku ou fiekaia! 'Omai ha me'akai he taimi ni",
         "Fiekaia 'aupito, 'ikai ha me'akai!"
-      ],
-      "icon": "flag:to"
+      ]
     },
     {
       "level": "759000000000",
@@ -3993,8 +3804,7 @@
         "Kwaet nomo long aelan, kod i stret",
         "Mi hangri! Givim smol tuluk kwiktaem",
         "Hangri tumas, kakae i finis!"
-      ],
-      "icon": "flag:vu"
+      ]
     },
     {
       "level": "780000000000",
@@ -4019,8 +3829,7 @@
         "Kwaet long solwata, evri samting i gud",
         "Mi hangri, givim kasava mo kokonat",
         "Hangri tumas, no eni kaikai nao!"
-      ],
-      "icon": "flag:sb"
+      ]
     },
     {
       "level": "819000000000",
@@ -4033,8 +3842,7 @@
         "Peaceful across 607 islands, zero bugs",
         "Hungry! Pass fresh taro and coconut",
         "Starving across the Pacific!"
-      ],
-      "icon": "flag:fm"
+      ]
     },
     {
       "level": "840000000000",
@@ -4047,8 +3855,7 @@
         "Aenōm̧m̧an ioon lojet, aolep men em̧m̧an",
         "Ikwōle! Letok mōn̄ā kiiō",
         "Ikwōle eļap, ejjeļo̧k mōn̄ā!"
-      ],
-      "icon": "flag:mh"
+      ]
     },
     {
       "level": "861000000000",
@@ -4061,8 +3868,7 @@
         "Crystal Jellyfish Lake calm, clean code",
         "Hungry! Bring warm cassava cake soon",
         "Starving in the Rock Islands!"
-      ],
-      "icon": "flag:pw"
+      ]
     },
     {
       "level": "882000000000",
@@ -4075,8 +3881,7 @@
         "Raoi i aon taari, e nakoraoi te mwakuri",
         "I baki! Anganai te amarake ngkai",
         "I rangi ni baki, akea te amarake!"
-      ],
-      "icon": "flag:ki"
+      ]
     },
     {
       "level": "904000000000",
@@ -4089,8 +3894,7 @@
         "Tiny island, giant uptime, zero errors",
         "Hungry! Bring fresh pandanus and fish",
         "Starving on the smallest republic!"
-      ],
-      "icon": "flag:nr"
+      ]
     },
     {
       "level": "927000000000",
@@ -4103,8 +3907,7 @@
         "Filemu te moana, .tv domain running strong",
         "Kua fiakai! Aumai ne meakai nei",
         "Fiakai lasi, kua oti a meakai!"
-      ],
-      "icon": "flag:tv"
+      ]
     },
     {
       "level": "950000000000",

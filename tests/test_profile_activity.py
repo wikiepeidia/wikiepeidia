@@ -1227,12 +1227,15 @@ class TestWakaTimeAPIAndSecrets(unittest.TestCase):
         buf = io.StringIO()
         with patch.dict(os.environ, {"WAKATIME_TOKEN": secret}), \
              patch.object(pa, "urlopen", side_effect=err401), \
+             patch.object(pa.wakatime_archive, "recent_totals", return_value={"2026-12-25": 14400.0}) as mock_recent, \
              contextlib.redirect_stdout(buf):
             pa.render_wakatime()
 
         svg_text = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
         _parse_svg(Path("images/metrics-wakatime.svg"))
         self.assertIn("WakaTime access expired or unauthorized.", svg_text)
+        self.assertNotIn('rx="1.8"', svg_text)  # revoked token must not republish archived Neon heatmap
+        mock_recent.assert_not_called()
         self.assertNotIn(secret, svg_text)
         self.assertNotIn(secret, buf.getvalue())
         self.assertIn("HTTP 401", buf.getvalue())

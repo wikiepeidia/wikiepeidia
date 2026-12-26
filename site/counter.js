@@ -68,6 +68,7 @@ ask("get").then((status) => {
   if (status === 404) missing = true;
 });
 // If the page opened before the first /hit created the key, re-check when the visitor returns to the tab.
+// Keep `missing` true across temporary failures; subscribe() clears it once a read succeeds.
 document.addEventListener("visibilitychange", () => {
-  if (missing && !stream && document.visibilityState === "visible") ask("get").then((s) => { missing = s === 404; });
+  if (missing && !stream && document.visibilityState === "visible") ask("get");
 });

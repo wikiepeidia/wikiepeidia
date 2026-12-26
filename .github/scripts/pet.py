@@ -370,6 +370,8 @@ def stage_cycle(lv):
             # settle the exponent with one exact integer comparison, only ever at those razor-thin boundaries.
             near = exp10 + (1 if frac10 > Decimal("0.5") else 0)
             exp10 = near if lv >= 10 ** near else near - 1
+            if log10_lv < exp10:
+                log10_lv = Decimal(exp10)
     # Closed-form cycle c >= 2: exp10 in [12*(2^(c-1)-1), 12*(2^c-1)) <=> c = (exp10 // 12 + 1).bit_length()
     cycle = (exp10 // 12 + 1).bit_length()
     start = 12 * ((1 << (cycle - 1)) - 1)

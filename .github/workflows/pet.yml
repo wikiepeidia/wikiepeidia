@@ -14,7 +14,7 @@ on:
             .github/scripts/pet_lines.py, .github/scripts/pet_archive.py, .github/scripts/wakatime_archive.py,
             .github/scripts/profile_activity.py, .github/scripts/rank_card.py,
             .github/scripts/streak-copy.json, .github/scripts/infinite_number.py,
-            .github/scripts/pet-stages.json, .github/scripts/devicons.json, .github/scripts/flags.json]
+            .github/scripts/pet-stages.json, .github/scripts/devicons.json]
 
 # Runs for ordinary issues get a group of their own, so they never bump a queued pet run
 concurrency:

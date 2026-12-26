@@ -396,8 +396,10 @@ def render_wakatime(public_repos=frozenset()):
         days = [day for day in days if isinstance(day, dict) and isinstance(day.get("grand_total"), dict)]
         observed = sum((day["grand_total"].get("total_seconds") or 0) for day in days)
         # Archive everything in Neon (when DATABASE_URL is set); a half-calculated all-time falls back to the last good one.
+        # If WakaTime explicitly denied the token (401/403) and returned no live data, do not republish archived daily activity.
+        live_auth_denied = bool(api_status.get("auth_error")) and not days and not lifetime and not stats
         daily_seconds = {}
-        if pa.wakatime_archive is not None:
+        if pa.wakatime_archive is not None and not live_auth_denied:
             lifetime, stats = pa.wakatime_archive.remember(lifetime, stats, days, observed)
             archive_history(token, today)
             recent_fn = getattr(pa.wakatime_archive, "recent_totals", None)
