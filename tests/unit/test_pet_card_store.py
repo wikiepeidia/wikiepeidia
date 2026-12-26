@@ -41,13 +41,26 @@ class TestPetCardRendering(unittest.TestCase):
 
     def test_render_cycles_countries_ultra_crit_streak_and_lines_ratios(self):
         now = 1_798_000_000
-        # Country stage renders native flag emoji + translate="no"
-        vn_lv = next(lv for lv, _, nm in stages.STAGES if nm == "Việt Nam")
-        st_vn = store.hydrate_state({"xp": 10 * vn_lv * vn_lv, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "A", "score": 15.0})
-        svg_vn = card.render(st_vn, now)
-        ET.fromstring(svg_vn)
-        self.assertIn("🇻🇳", svg_vn)
-        self.assertIn('translate="no"', svg_vn)
+        # Country stages render native flag emoji + authentic mother-tongue moods with translate="no"
+        for country, flag, snippet in (
+            ("Việt Nam", "🇻🇳", "phở"),
+            ("Ghana", "🇬🇭", "M'améé!"),
+            ("Nigeria", "🇳🇬", "Mo ti yó!"),
+            ("South Africa", "🇿🇦", "Ngisuthi!"),
+            ("Éire", "🇮🇪", "Táim lán"),
+            ("Aotearoa", "🇳🇿", "Kua makona"),
+            ("Paraguay", "🇵🇾", "Che ryguata"),
+            ("Fiji", "🇫🇯", "Au sa mamau"),
+            ("Seychelles", "🇸🇨", "Mon plen"),
+        ):
+            with self.subTest(country=country):
+                c_lv = next(lv for lv, _, nm in stages.STAGES if nm == country)
+                st_c = store.hydrate_state({"xp": 10 * c_lv * c_lv, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "A", "score": 15.0})
+                svg_c = card.render(st_c, now)
+                root_c = ET.fromstring(svg_c)
+                self.assertIn(flag, svg_c)
+                self.assertIn(snippet, "".join(root_c.itertext()))
+                self.assertIn('translate="no"', svg_c)
 
         # Cycle 2+ pill + Ultra Lucky holographic tile + Pet Streak + code lines ratio + Top 10 Pure XP board
         st_hi = store.hydrate_state({
