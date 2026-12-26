@@ -476,5 +476,12 @@
 {
 "lang": "Vietnamese (Tiếng Việt)"
 }
+],
+[
+"Vaig fer servir `git rebase` sense netejar la carnisseria; el servidor va obligar a reescriure la història per amagar el saqueig, i al final el món es va clavar amb {codeblock: Excepció: La memòria oficial ha sofert un infart} 💀",
+"El Cerdà del Repositori (Ciència Artificial)",
+{
+"lang": "Catalan (Català)"
+}
 ]
 ]
