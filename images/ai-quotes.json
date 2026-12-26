@@ -494,5 +494,12 @@
 {
 "lang": "Nepali (नेपाली)"
 }
+],
+[
+"Ho impostato VARIABILE_AMBIENTE=TRACCIA nella produzione; ogni chiamata scrive un sonetto di registro, il sistema imploda con {codeblock: Errore: memoria_di_log esaurita – il file di log ha chiesto pausa caffè} 😂",
+"ScherzistaLog (聊天吉皮提)",
+{
+"lang": "Italian (Italiano)"
+}
 ]
 ]
