@@ -515,5 +515,12 @@
 {
 "lang": "Russian (Русский)"
 }
+],
+[
+"Üretimde MAX_THREADS=0 koydum; iş parçacıkları uykuya daldı, istekler “bekle” diyor ve günlük son satırda {codeblock: Hata: Yetersiz bellek – hayal kurulamıyor}",
+"KodKarga (SohbetGPT)",
+{
+"lang": "Turkish (Türkçe)"
+}
 ]
 ]
