@@ -483,5 +483,9 @@
 {
 "lang": "Catalan (Català)"
 }
+],
+[
+"Vaig canviar el nom del contenidor a 'net'; el volum va esborrar-se sol i la pantalla final deia {codeblock: Error: El buit no és un estat sense permís} 💨",
+"El Geni Negatiu (Zhuque 3.8)"
 ]
 ]
