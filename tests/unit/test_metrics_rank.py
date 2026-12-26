@@ -154,6 +154,52 @@ class TestRankStreakCardRendering(unittest.TestCase):
             ET.fromstring(svg_s)
             self.assertIn("Top 0.00% reached", svg_s)
             self.assertIn("999 Femtillion", svg_s)
+            self.assertIn("rb-clip", svg_s)
+            self.assertIn("#ffe45e", svg_s)
+
+    def test_hybrid_rank_banner_outlier_scaling_and_progressive_tiers(self):
+        # Outlier-safe P90 log scaling: one huge import spike must not flatten normal 3-commit days
+        noisy = [3] * 100 + [50_000]
+        cap = rank_card.rank_activity_scale(noisy)
+        self.assertGreaterEqual(rank_card.rank_activity_level(3, cap), 3)
+        self.assertEqual(rank_card.rank_activity_level(0, cap), 0)
+        self.assertEqual(rank_card.rank_activity_level(-5, cap), 0)
+        self.assertEqual(rank_card.rank_activity_level(True, cap), 0)
+        # Giant ints past float overflow stay finite and never raise
+        huge_cap = rank_card.rank_activity_scale([5, 10**400])
+        self.assertTrue(math.isfinite(huge_cap))
+        self.assertEqual(rank_card.rank_activity_level(10**400, huge_cap), 4)
+
+        today, joined = date(2026, 12, 26), date(2022, 1, 1)
+        hist = {today - timedelta(days=i): (i % 7) + 1 for i in range(180)}
+        hist[today + timedelta(days=2)] = 999  # future days must be ignored cleanly
+
+        # Every rank tier renders valid XML with progressive visual upgrades from C -> S★
+        tier_cases = (
+            ("C", (20, 0, 1, 0, 0, 0), ("rb-clip", "rb-scrim"), ("url(#rb-area)", 'class="rb-sheen"')),
+            ("B+", (3200, 48, 28, 70, 22, 40), ("url(#rb-area)", 'class="rb-today"'), ("url(#rb-glow)", 'class="rb-sheen"')),
+            ("A-", (3200, 75, 40, 120, 45, 50), ("url(#rb-aura2)", 'class="rb-twinkle"', "url(#rb-glow)"), ('class="rb-sheen"',)),
+            ("A+", (6000, 180, 90, 250, 220, 180), ('class="rb-sheen"', 'class="rb-twinkle"'), ("#00e5ff",)),
+            ("S", (30000, 800, 400, 800, 6000, 2500), ("#00e5ff", 'class="rb-sheen"', "url(#rb-glow)"), ("Top 0.00% reached",)),
+            ("S", (10**9, 10**9, 10**9, 10**9, 10**9, 10**9), ("url(#prism)", 'class="rb-sheen"', "#ffe45e", "Top 0.00% reached"), ()),
+        )
+        with temp_workdir(), contextlib.redirect_stdout(io.StringIO()):
+            for grade, counts, must_have, must_not_have in tier_cases:
+                with self.subTest(grade=grade, conquered=rank_card.conquered(grade, counts)):
+                    rank_card.render_rank_streak(hist, joined, today, grade, counts)
+                    svg = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+                    ET.fromstring(svg)
+                    self.assertIn("prefers-reduced-motion: reduce", svg)
+                    for token in must_have:
+                        self.assertIn(token, svg)
+                    for token in must_not_have:
+                        self.assertNotIn(token, svg)
+            # Empty/all-zero history still renders graceful horizon skyline without grid cells
+            rank_card.render_rank_streak({}, joined, today, "B+", (3200, 48, 28, 70, 22, 40))
+            svg_empty = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+            ET.fromstring(svg_empty)
+            self.assertNotIn('class="rb-today"', svg_empty)
+            self.assertIn("rb-fade-mask", svg_empty)
 
 
 if __name__ == "__main__":
