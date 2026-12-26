@@ -7,7 +7,14 @@
       ],
       "dark_accent": "#fdba74",
       "light_badge": "#9a3412",
-      "vivid": "#a0522d"
+      "vivid": "#a0522d",
+      "levels": [
+        "#7c2d12",
+        "#c2410c",
+        "#f97316",
+        "#fed7aa"
+      ],
+      "aura": "#fb923c"
     },
     "C+": {
       "gradient": [
@@ -16,7 +23,14 @@
       ],
       "dark_accent": "#fde047",
       "light_badge": "#854d0e",
-      "vivid": "#ca8a04"
+      "vivid": "#ca8a04",
+      "levels": [
+        "#713f12",
+        "#ca8a04",
+        "#facc15",
+        "#fef08a"
+      ],
+      "aura": "#fde047"
     },
     "B-": {
       "gradient": [
@@ -25,7 +39,14 @@
       ],
       "dark_accent": "#bef264",
       "light_badge": "#3f6212",
-      "vivid": "#84cc16"
+      "vivid": "#84cc16",
+      "levels": [
+        "#365314",
+        "#65a30d",
+        "#a3e635",
+        "#ecfccb"
+      ],
+      "aura": "#bef264"
     },
     "B": {
       "gradient": [
@@ -34,7 +55,14 @@
       ],
       "dark_accent": "#86efac",
       "light_badge": "#166534",
-      "vivid": "#22c55e"
+      "vivid": "#22c55e",
+      "levels": [
+        "#14532d",
+        "#16a34a",
+        "#4ade80",
+        "#bbf7d0"
+      ],
+      "aura": "#34d399"
     },
     "B+": {
       "gradient": [
@@ -43,7 +71,14 @@
       ],
       "dark_accent": "#67e8f9",
       "light_badge": "#155e75",
-      "vivid": "#06b6d4"
+      "vivid": "#06b6d4",
+      "levels": [
+        "#155e75",
+        "#0891b2",
+        "#22d3ee",
+        "#cffafe"
+      ],
+      "aura": "#67e8f9"
     },
     "A-": {
       "gradient": [
@@ -52,7 +87,14 @@
       ],
       "dark_accent": "#93c5fd",
       "light_badge": "#1e40af",
-      "vivid": "#3b82f6"
+      "vivid": "#3b82f6",
+      "levels": [
+        "#1e3a8a",
+        "#2563eb",
+        "#60a5fa",
+        "#dbeafe"
+      ],
+      "aura": "#38bdf8"
     },
     "A": {
       "gradient": [
@@ -61,7 +103,14 @@
       ],
       "dark_accent": "#c4b5fd",
       "light_badge": "#5b21b6",
-      "vivid": "#8b5cf6"
+      "vivid": "#8b5cf6",
+      "levels": [
+        "#4c1d95",
+        "#7c3aed",
+        "#a78bfa",
+        "#ede9fe"
+      ],
+      "aura": "#c084fc"
     },
     "A+": {
       "gradient": [
@@ -70,7 +119,14 @@
       ],
       "dark_accent": "#f0abfc",
       "light_badge": "#86198f",
-      "vivid": "#d946ef"
+      "vivid": "#d946ef",
+      "levels": [
+        "#701a75",
+        "#c026d3",
+        "#e879f9",
+        "#fae8ff"
+      ],
+      "aura": "#f472b6"
     },
     "S": {
       "gradient": [
@@ -79,7 +135,14 @@
       ],
       "dark_accent": "#f9a8d4",
       "light_badge": "#9d174d",
-      "vivid": "#ff006e"
+      "vivid": "#ff006e",
+      "levels": [
+        "#701a75",
+        "#db2777",
+        "#f472b6",
+        "#67e8f9"
+      ],
+      "aura": "#00e5ff"
     }
   },
   "tiers": {
@@ -101,7 +164,14 @@
     ],
     "dark_accent": "#cbd5e1",
     "light_badge": "#475569",
-    "vivid": "#64748b"
+    "vivid": "#64748b",
+    "levels": [
+      "#334155",
+      "#64748b",
+      "#94a3b8",
+      "#e2e8f0"
+    ],
+    "aura": "#94a3b8"
   },
   "rainbow_bar": [
     "#e5484d",

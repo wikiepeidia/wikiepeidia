@@ -12,10 +12,19 @@ RANK_THEMES = {
     g: (tuple(v["gradient"]), v["dark_accent"], v["light_badge"], v["vivid"])
     for g, v in _THEMES["rank_themes"].items()
 }
+RANK_BANNER = {
+    g: (tuple(v["levels"]), v["aura"])
+    for g, v in _THEMES["rank_themes"].items()
+}
 TIERS = dict(_THEMES["tiers"])
 CONQUEROR = _THEMES["conqueror"]
 _U = _THEMES["unknown"]
 UNKNOWN = (tuple(_U["gradient"]), _U["dark_accent"], _U["light_badge"], _U["vivid"])
+UNKNOWN_BANNER = (tuple(_U["levels"]), _U["aura"])
+RANK_MIN_SCALE_COUNT = 4
+RANK_PRISM_FACETS = ("#ff2bd6", "#ffb300", "#faff5c", "#2bffb1", "#00d9ff", "#a45cff")
+RANK_TIER_LEVEL = {"C": 1, "C+": 1, "B-": 2, "B": 2, "B+": 2, "A-": 3, "A": 3, "A+": 4, "S": 5}
+CREST_CX, CREST_CY, CREST_R = 406.0, 43.0, 33.0
 RAINBOW_BAR = tuple(_THEMES["rainbow_bar"])
 PACE = tuple(tuple(p) for p in _THEMES["pace"])
 RAINBOW = {k: tuple(v) for k, v in _THEMES["rainbow"].items()}
@@ -116,18 +125,329 @@ def summit_back(height):
             f'<ellipse cx="240" cy="{height - 20}" rx="330" ry="150" fill="url(#glow-b)"/>{stars}</g>']
 
 
+def _sparkle(x, y, size, wait, col="#fff", cls="rb-twinkle"):
+    return (f'<path class="{cls}" style="animation-delay:-{wait:.1f}s" fill="{col}" '
+            f'd="M{x:.1f} {y - size:.1f}Q{x:.1f} {y:.1f} {x + size:.1f} {y:.1f}'
+            f'Q{x:.1f} {y:.1f} {x:.1f} {y + size:.1f}Q{x:.1f} {y:.1f} {x - size:.1f} {y:.1f}Z"/>')
+
+
+def rank_stat_ratios(counts, summit=False):
+    """Normalize (commits, prs, issues, reviews, stars, followers) into [0..1] mastery values using calculateRank curves."""
+    if summit:
+        return [1.0] * 6
+    if not counts or len(counts) < 6:
+        return [None] * 6
+    out = []
+    for idx, raw in enumerate(counts[:6]):
+        if raw is None or isinstance(raw, bool):
+            out.append(None)
+            continue
+        val = core._clean_day_count(raw)
+        if idx < 4:
+            median = (1000, 50, 25, 2)[idx]
+            out.append(1.0 if val >= 1024 * median else 1.0 - 2.0 ** (-val / median))
+        else:
+            median = 50 if idx == 4 else 10
+            out.append(1.0 if val >= 10**18 else val / (val + median))
+    return out
+
+
+def _hex_points(cx, cy, radii):
+    """6 hex vertices starting from top (-90 deg) moving clockwise."""
+    pts = []
+    for i, r in enumerate(radii):
+        a = math.radians(-90 + i * 60)
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
 def summit_peaks():
-    sparkle = lambda x, y, size, wait: (
-        f'<path class="twinkle" style="animation-delay: -{wait}s" fill="#fff" d="M{x} {y - size}Q{x} {y} {x + size} {y}'
-        f'Q{x} {y} {x} {y + size}Q{x} {y} {x - size} {y}Q{x} {y} {x} {y - size}z"/>')
-    return ('<g class="fx" aria-hidden="true"><ellipse cx="400" cy="46" rx="90" ry="52" fill="url(#glow-b)"/>'
-            '<path d="M376 85 L443 33 L480 62 V86 H376z" fill="url(#peak)" opacity=".6"/>'
-            '<path d="M326 86 L400 27 L474 86z" fill="url(#peak)"/>'
-            '<path d="M326 86 L400 27 L474 86 M424 46 L443 33 L480 62" fill="none" stroke="url(#prism)" stroke-width="2.5" '
-            'stroke-linejoin="round" class="lit"/>'
-            '<path d="M400 27V7" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'
-            '<path d="M401 7L420 12.5L401 18z" fill="#ffe45e" class="lit"/>' +
-            sparkle(352, 30, 7, 0) + sparkle(452, 17, 6, 1.1) + sparkle(374, 14, 4, 1.7) + sparkle(466, 42, 4, .6) + '</g>')
+    """Conqueror S★ royal crown emblem & radiant cosmic starburst centerpiece at the heart of the crest."""
+    cx, cy = CREST_CX, CREST_CY
+    return (
+        '<g class="fx" aria-hidden="true">'
+        f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="98" ry="54" fill="url(#glow-b)"/>'
+        f'<ellipse cx="{cx - 46:.0f}" cy="{cy + 24:.0f}" rx="74" ry="34" fill="url(#glow-a)" opacity=".75"/>'
+        # Royal outer golden halo ring + dual crossed cosmic prism orbits
+        f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="42" fill="none" stroke="#ffe45e" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="3 4"/>'
+        f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="58" ry="17" fill="none" stroke="url(#prism)" stroke-width="1.8" '
+        f'transform="rotate(-19 {cx:.0f} {cy:.0f})" class="lit" opacity=".9"/>'
+        f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="58" ry="17" fill="none" stroke="url(#prism)" stroke-width="1.8" '
+        f'transform="rotate(19 {cx:.0f} {cy:.0f})" class="lit" opacity=".9"/>'
+        # Sculpted golden crown floating cleanly above the crystal core
+        f'<path d="M{cx - 9:.1f} {cy + 4:.1f} L{cx - 11:.1f} {cy - 6:.1f} L{cx - 4.5:.1f} {cy - 1:.1f} '
+        f'L{cx:.1f} {cy - 9:.1f} L{cx + 4.5:.1f} {cy - 1:.1f} L{cx + 11:.1f} {cy - 6:.1f} '
+        f'L{cx + 9:.1f} {cy + 4:.1f} Z" fill="#ffe45e" stroke="#fff" stroke-width=".9" stroke-linejoin="round" class="lit"/>'
+        f'<rect x="{cx - 9:.1f}" y="{cy + 5.2:.1f}" width="18" height="2.4" rx="1.2" fill="#ffe45e" class="lit"/>'
+        # Constellation starfield flanking the royal mandala
+        + _sparkle(cx, cy - 35.5, 5.4, 0.2, "#ffe45e", "twinkle")
+        + _sparkle(cx - 56, cy - 22, 5.2, 0.0, "#fff", "twinkle")
+        + _sparkle(cx + 56, cy - 20, 5.0, 1.1, "#67e8f9", "twinkle")
+        + _sparkle(cx - 42, cy + 26, 3.8, 1.6, "#ffe45e", "twinkle")
+        + _sparkle(cx + 48, cy + 24, 4.0, 0.7, "#fff", "twinkle")
+        + _sparkle(cx - 84, cy - 8, 3.4, 1.3, "#67e8f9", "twinkle")
+        + '</g>'
+    )
+
+
+def rank_crest_backdrop(tier_level, accent, vivid, aura, summit=False):
+    """Full-width left-to-right faded esports telemetry speedlines & crystalline light shafts (zero squares)."""
+    cx, cy = CREST_CX, CREST_CY
+    parts = ['<g class="fx" mask="url(#rb-fade-mask)" aria-hidden="true">']
+    # Subtle esports horizontal precision rails & stepped speed-streaks sweeping toward the crest
+    for y, op in ((19, ".12"), (43, ".16"), (67, ".12")):
+        parts.append(f'<line x1="18" y1="{y}" x2="{cx - 44:.0f}" y2="{y}" stroke="{accent}" stroke-opacity="{op}" stroke-width="1"/>')
+    # Radiating speed chevrons leading the eye smoothly from left title to the right crest
+    for i, x in enumerate((154, 186, 218, 250, 282, 314)):
+        op = 0.08 + i * 0.035
+        h = 14 + (i % 2) * 8
+        parts.append(f'<path d="M{x - 7} {cy - h:.0f} L{x} {cy:.0f} L{x - 7} {cy + h:.0f}" '
+                     f'fill="none" stroke="{accent}" stroke-opacity="{op:.2f}" stroke-width="1.3" stroke-linecap="round"/>')
+    # Subtle converging radial energy lines into the crest
+    for deg in (-155, -130, 130, 155, -25, 25):
+        a = math.radians(deg)
+        x1, y1 = cx + 48 * math.cos(a), cy + 48 * math.sin(a)
+        x2, y2 = cx + 190 * math.cos(a), cy + 190 * math.sin(a)
+        parts.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
+                     f'stroke="{aura}" stroke-opacity=".11" stroke-width="1"/>')
+    if tier_level >= 2 or summit:
+        # Metallic diagonal glass facet slicing cleanly across the right half
+        parts.append(f'<polygon points="274,0 342,0 302,86 234,86" fill="{aura}" opacity=".07"/>')
+    if tier_level >= 3 or summit:
+        # Diamond / Master+ crystalline diagonal prism shafts & specular gleam edges
+        parts.append('<polygon points="348,0 412,0 374,86 310,86" fill="#fff" opacity=".07"/>')
+        parts.append(f'<polygon points="424,0 478,0 442,86 388,86" fill="{aura}" opacity=".09"/>')
+        parts.append('<line x1="274" y1="0" x2="234" y2="86" stroke="#fff" stroke-opacity=".14" stroke-width="1"/>')
+        parts.append('<line x1="348" y1="0" x2="310" y2="86" stroke="#fff" stroke-opacity=".16" stroke-width="1"/>')
+    parts.append("</g>")
+    return "".join(parts)
+
+
+def rank_crest_rings_and_wings(tier_level, accent, vivid, aura, summit=False):
+    """Progressive esports astrolabe rings & rank chevron wings — unlocks richer hardware from C to S★."""
+    cx, cy = CREST_CX, CREST_CY
+    parts = ['<g class="fx" aria-hidden="true">']
+    if tier_level >= 1 or summit:
+        parts.append(f'<ellipse cx="{cx:.0f}" cy="{cy + 14:.0f}" rx="120" ry="52" fill="url(#rb-aura)"/>')
+    if tier_level >= 3 or summit:
+        parts.append(f'<ellipse cx="{cx - 48:.0f}" cy="{cy - 22:.0f}" rx="108" ry="44" fill="url(#rb-aura2)"/>')
+
+    # Outer precision bezel ring (r=44, artistically cropped top/bottom by banner rounded clip)
+    tick_count = 36 if summit else 24 if tier_level >= 2 else 12
+    ring_op = ".34" if tier_level >= 2 or summit else ".20"
+    parts.append(f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="44" fill="none" stroke="{accent}" stroke-opacity="{ring_op}" stroke-width="1.1"/>')
+    for i in range(tick_count):
+        a = math.radians(-90 + i * (360 / tick_count))
+        major = (i % (tick_count // 6) == 0)
+        r_in = 39.2 if major else 41.5
+        parts.append(
+            f'<line x1="{cx + r_in * math.cos(a):.1f}" y1="{cy + r_in * math.sin(a):.1f}" '
+            f'x2="{cx + 44.0 * math.cos(a):.1f}" y2="{cy + 44.0 * math.sin(a):.1f}" '
+            f'stroke="{"#ffe45e" if (summit and major) else accent}" '
+            f'stroke-opacity="{".65" if major else ".26"}" stroke-width="{"1.5" if major else ".9"}"/>'
+        )
+
+    # Tier 3+ (Diamond / Master): segmented glowing orbital arcs
+    if tier_level >= 3 or summit:
+        arc_stroke = "url(#prism)" if summit else "url(#rb-edge)"
+        parts.append(f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="38.5" fill="none" stroke="{arc_stroke}" '
+                     'stroke-width="1.6" stroke-dasharray="28 16 12 16" stroke-linecap="round" opacity=".78"/>')
+
+    # Tier 4 (Grandmaster): tilted elliptical orbit; Tier 5 (Mythic): dual crossed neon plasma orbits
+    if tier_level == 4 and not summit:
+        parts.append(f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="54" ry="15" fill="none" stroke="url(#rb-edge)" '
+                     f'stroke-width="1.5" transform="rotate(-17 {cx:.0f} {cy:.0f})" opacity=".72"/>')
+    elif tier_level == 5 and not summit:
+        parts.append(f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="56" ry="16" fill="none" stroke="url(#rb-edge)" '
+                     f'stroke-width="1.7" transform="rotate(-19 {cx:.0f} {cy:.0f})" filter="url(#rb-glow)" opacity=".88"/>')
+        parts.append(f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="56" ry="16" fill="none" stroke="url(#rb-edge)" '
+                     f'stroke-width="1.7" transform="rotate(19 {cx:.0f} {cy:.0f})" filter="url(#rb-glow)" opacity=".88"/>')
+
+    # Flanking Esports Chevron Wings — scale from 1 pair (B) -> 2 blades (A-/A) -> 3 grand wings (A+/S/S★)
+    wing_stroke = "url(#prism)" if summit else "url(#rb-edge)"
+    if tier_level >= 2 or summit:
+        blades = 3 if (tier_level >= 4 or summit) else 2 if tier_level >= 3 else 1
+        for side in (-1, 1):
+            for b in range(blades):
+                dx = 44 + b * 9.5
+                span_y = 21.5 - b * 4.5
+                tip_x = cx + side * (dx + 8)
+                root_x = cx + side * dx
+                op = 0.85 - b * 0.18
+                w = 2.0 - b * 0.25
+                # Filled sleek wing facet on tier 3+
+                if tier_level >= 3 or summit:
+                    fill_col = "#ffe45e" if (summit and b == 0) else aura
+                    parts.append(
+                        f'<polygon points="{root_x:.1f},{cy - span_y:.1f} {tip_x:.1f},{cy:.1f} '
+                        f'{root_x:.1f},{cy + span_y:.1f} {root_x + side * 4:.1f},{cy:.1f}" '
+                        f'fill="{fill_col}" opacity="{0.22 - b * 0.04:.2f}"/>'
+                    )
+                parts.append(
+                    f'<path d="M{root_x:.1f} {cy - span_y:.1f} L{tip_x:.1f} {cy:.1f} L{root_x:.1f} {cy + span_y:.1f}" '
+                    f'fill="none" stroke="{wing_stroke}" stroke-width="{w:.2f}" stroke-linecap="round" '
+                    f'stroke-linejoin="round" opacity="{op:.2f}"/>'
+                )
+
+    # Tier 4+ holographic foil shimmer & twinkling constellation dust
+    if tier_level >= 4 or summit:
+        parts.append('<rect class="rb-sheen" x="-90" y="0" width="90" height="86" fill="url(#rb-sheen)" transform="skewX(-18)"/>')
+        for i, (sx, sy, sr, wait) in enumerate(((266, 17, 1.3, 0.2), (304, 68, 1.2, 1.1), (336, 14, 1.5, 0.6),
+                                                (458, 15, 1.4, 1.4), (468, 66, 1.2, 0.9), (322, 34, 1.1, 1.8))):
+            sc = "#67e8f9" if (tier_level >= 5 and i % 2 == 0) else "#fff"
+            parts.append(f'<circle class="rb-twinkle" style="animation-delay:-{wait}s" cx="{sx}" cy="{sy}" r="{sr}" fill="{sc}"/>')
+    parts.append("</g>")
+    return "".join(parts)
+
+
+def rank_stat_crystal(counts, levels, accent, vivid, aura, tier_level, summit=False):
+    """Dynamic 6-stat 3D faceted crystal radar (Commits, PRs, Issues, Reviews, Stars, Followers)."""
+    cx, cy, r_max = CREST_CX, CREST_CY, CREST_R
+    ratios = rank_stat_ratios(counts, summit=summit)
+    is_unknown = tier_level == 0 and not summit
+    parts = ['<g class="fx" aria-hidden="true">']
+
+    # 3 concentric hexagonal radar guide frames + 6 radial axis spokes
+    for frac, op in ((0.42, ".14"), (0.72, ".18"), (1.0, ".28")):
+        ring = _hex_points(cx, cy, [r_max * frac] * 6)
+        pts_s = " ".join(f"{x:.1f},{y:.1f}" for x, y in ring)
+        dash = ' stroke-dasharray="3 3"' if is_unknown and frac == 1.0 else ""
+        parts.append(f'<polygon points="{pts_s}" fill="none" stroke="#fff" stroke-opacity="{op}" stroke-width=".9"{dash}/>')
+    outer_hex = _hex_points(cx, cy, [r_max] * 6)
+    for ox, oy in outer_hex:
+        parts.append(f'<line x1="{cx:.1f}" y1="{cy:.1f}" x2="{ox:.1f}" y2="{oy:.1f}" stroke="#fff" stroke-opacity=".16" stroke-width=".8"/>')
+
+    # Map each of the 6 real GitHub stat ratios into crystal vertex radii (floor 0.28*R so crystal stays crisp)
+    radii = [r_max * (0.26 if v is None else (0.28 + 0.72 * v)) for v in ratios]
+    verts = _hex_points(cx, cy, radii)
+    poly_s = " ".join(f"{x:.1f},{y:.1f}" for x, y in verts)
+
+    # 3D cut-gemstone triangular facets (alternating light/mid/deep faces for genuine 3D jewel illusion!)
+    facet_ops = (0.48, 0.24, 0.36, 0.52, 0.28, 0.40) if tier_level >= 2 or summit else (0.34, 0.20, 0.28, 0.36, 0.22, 0.30)
+    for i in range(6):
+        x1, y1 = verts[i]
+        x2, y2 = verts[(i + 1) % 6]
+        if summit:
+            fcol = RANK_PRISM_FACETS[i]
+            fop = 0.46 if i % 2 == 0 else 0.30
+        elif is_unknown:
+            fcol, fop = levels[1], 0.16 if i % 2 == 0 else 0.10
+        else:
+            fcol = levels[3] if i in (0, 3) else levels[2] if i in (2, 5) else levels[1]
+            fop = facet_ops[i]
+        parts.append(f'<polygon points="{cx:.1f},{cy:.1f} {x1:.1f},{y1:.1f} {x2:.1f},{y2:.1f}" fill="{fcol}" opacity="{fop:.2f}"/>')
+
+    # Inner specular gemstone crown facet (gives cut-diamond glint on B- and above)
+    if tier_level >= 2 or summit:
+        inner = _hex_points(cx, cy, [r * 0.48 for r in radii])
+        in_s = " ".join(f"{x:.1f},{y:.1f}" for x, y in inner)
+        parts.append(f'<polygon points="{in_s}" fill="#fff" opacity="{".22" if summit else ".14"}" '
+                     f'stroke="#fff" stroke-opacity=".30" stroke-width=".7"/>')
+
+    # Crisp outer crystal bevel edge (glowing neon on A- through S★)
+    edge_ref = "url(#prism)" if summit else "url(#rb-edge)"
+    edge_w = "2.2" if (tier_level >= 5 or summit) else "1.8" if tier_level >= 2 else "1.4"
+    glow_attr = ' filter="url(#rb-glow)"' if (tier_level >= 3 or summit) else ""
+    dash_attr = ' stroke-dasharray="4 3"' if is_unknown else ""
+    parts.append(f'<polygon points="{poly_s}" fill="none" stroke="{edge_ref}" stroke-width="{edge_w}" '
+                 f'stroke-linejoin="round"{glow_attr}{dash_attr}/>')
+
+    # Vertex jewels / 4-point diamond stars at the 6 stat corners
+    for i, ((vx, vy), ratio) in enumerate(zip(verts, ratios)):
+        if ratio is None:
+            continue
+        is_peak = ratio >= 0.72
+        if (tier_level >= 3 or summit) and is_peak:
+            star_col = "#ffe45e" if summit else ("#67e8f9" if tier_level >= 5 else "#fff")
+            parts.append(_sparkle(vx, vy, 4.4 if summit else 3.8, i * 0.4, star_col))
+        else:
+            r_dot = 2.4 if is_peak else 1.7
+            parts.append(f'<circle cx="{vx:.1f}" cy="{vy:.1f}" r="{r_dot:.1f}" fill="#fff" opacity="{".95" if is_peak else ".75"}"/>')
+            if tier_level >= 2 and is_peak:
+                parts.append(f'<circle cx="{vx:.1f}" cy="{vy:.1f}" r="4.8" fill="{aura}" opacity=".28"/>')
+
+    # Center gemstone core flare (for non-summit tiers; summit places the sculpted golden Crown here!)
+    if not summit:
+        if tier_level >= 3:
+            core_col = "#67e8f9" if tier_level >= 5 else "#fff"
+            parts.append(_sparkle(cx, cy, 6.2 if tier_level >= 5 else 4.8, 0.0, core_col))
+        elif tier_level >= 1:
+            parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="2.6" fill="#fff" opacity=".85"/>')
+
+    parts.append("</g>")
+    return "".join(parts)
+
+
+def rank_banner(caption, value, rank, counts=None, summit=False):
+    """Dynamic Esports Rank Crest banner: 6-stat 3D faceted hex crystal + progressive astrolabe rings & chevron wings."""
+    gradient, accent, badge, vivid = RANK_THEMES.get(rank, RANK_THEMES["B-"]) if rank else UNKNOWN
+    levels, aura = RANK_BANNER.get(rank, RANK_BANNER["B-"]) if rank else UNKNOWN_BANNER
+    tier_level = 6 if summit else RANK_TIER_LEVEL.get(rank, 0)
+    text = str(value)
+    backdrop = rank_crest_backdrop(tier_level, accent, vivid, aura, summit=summit)
+    rings = rank_crest_rings_and_wings(tier_level, accent, vivid, aura, summit=summit)
+    crystal = rank_stat_crystal(counts, levels, accent, vivid, aura, tier_level, summit=summit)
+    crown = summit_peaks() if summit else ""
+    if tier_level >= 5 and not summit:
+        edge_stops = ('<stop offset="0" stop-color="#ff006e"/><stop offset=".5" stop-color="#c026ff"/>'
+                      '<stop offset="1" stop-color="#00e5ff"/>')
+    else:
+        edge_stops = (f'<stop offset="0" stop-color="{accent}"/><stop offset=".55" stop-color="#fff"/>'
+                      f'<stop offset="1" stop-color="{aura}"/>')
+    scrim_color = "#1b0638" if summit else gradient[0]
+    aura_op = ".38" if tier_level >= 4 else ".26" if tier_level >= 2 else ".18"
+    style = (
+        "<style>"
+        f".rb-orb {{ stop-color: {badge}; stop-opacity: .09 }} "
+        + (".rb-twinkle { animation: rb-twinkle 2.4s ease-in-out infinite alternate } "
+           "@keyframes rb-twinkle { from { opacity: .28 } to { opacity: 1 } } " if tier_level >= 3 or summit else "")
+        + (".rb-sheen { animation: rb-sheen 5.2s ease-in-out infinite } "
+           "@keyframes rb-sheen { 0% { transform: translateX(-110px) skewX(-18deg) } "
+           "55%, 100% { transform: translateX(620px) skewX(-18deg) } } " if tier_level >= 4 or summit else "")
+        + "@media (prefers-reduced-motion: reduce) { .rb-twinkle, .rb-sheen { animation: none } .rb-sheen { opacity: 0 } } "
+        f"@media (prefers-color-scheme: dark) {{ .rb-orb {{ stop-color: {accent}; stop-opacity: .14 }} }}"
+        "</style>"
+    )
+    defs = (
+        "<defs>"
+        '<clipPath id="rb-clip"><rect width="480" height="86" rx="14"/></clipPath>'
+        '<linearGradient id="rb-fade" x1="0" y1="0" x2="1" y2="0">'
+        '<stop offset="0" stop-color="#fff" stop-opacity=".06"/>'
+        '<stop offset=".34" stop-color="#fff" stop-opacity=".28"/>'
+        '<stop offset=".68" stop-color="#fff" stop-opacity=".95"/>'
+        '<stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>'
+        '<mask id="rb-fade-mask"><rect width="480" height="86" fill="url(#rb-fade)"/></mask>'
+        '<linearGradient id="rb-scrim" x1="0" y1="0" x2="1" y2="0">'
+        f'<stop offset="0" stop-color="{scrim_color}" stop-opacity=".66"/>'
+        f'<stop offset=".38" stop-color="{scrim_color}" stop-opacity=".34"/>'
+        f'<stop offset=".66" stop-color="{scrim_color}" stop-opacity="0"/></linearGradient>'
+        '<radialGradient id="rb-ambient" cx="85%" cy="10%" r="65%">'
+        f'<stop offset="0" class="rb-orb"/><stop offset="1" stop-color="{accent}" stop-opacity="0"/></radialGradient>'
+        + (f'<radialGradient id="rb-aura"><stop offset="0" stop-color="{aura}" stop-opacity="{aura_op}"/>'
+           f'<stop offset="1" stop-color="{aura}" stop-opacity="0"/></radialGradient>' if tier_level >= 1 or summit else "")
+        + (f'<radialGradient id="rb-aura2"><stop offset="0" stop-color="{vivid}" stop-opacity=".28"/>'
+           f'<stop offset="1" stop-color="{vivid}" stop-opacity="0"/></radialGradient>' if tier_level >= 3 or summit else "")
+        + (f'<linearGradient id="rb-edge" x1="0" y1="0" x2="1" y2="1">{edge_stops}</linearGradient>' if not summit else "")
+        + ('<linearGradient id="rb-sheen" x1="0" y1="0" x2="1" y2="0">'
+           '<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".24"/>'
+           '<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' if tier_level >= 4 or summit else "")
+        + ('<filter id="rb-glow" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="2.2" result="b"/>'
+           '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' if tier_level >= 3 or summit else "")
+        + "</defs>"
+    )
+    hero = core.label(18, 64, text, "hero", max_width=core._fit_width(text, 28, 300))
+    if summit:
+        hero = hero.replace("</text>", '<tspan class="crown"> ★</tspan></text>')
+    return [
+        style,
+        defs,
+        '<rect class="fx" x="1" y="86" width="478" height="44" fill="url(#rb-ambient)" aria-hidden="true"/>',
+        '<rect width="480" height="86" rx="14" fill="url(#ink)"/>',
+        f'<g clip-path="url(#rb-clip)">{backdrop}{rings}{crystal}{crown}'
+        '<rect class="fx" width="480" height="86" fill="url(#rb-scrim)" aria-hidden="true"/></g>',
+        core.label(18, 28, caption, "kicker"),
+        hero,
+    ]
 
 
 def summit_panel(body, y):
@@ -351,11 +671,13 @@ def render_rank_streak(history, joined, today, rank, counts=None):
     last = metrics["last"] if metrics else None
     gradient, accent, badge, longest_color = RANK_THEMES.get(rank, RANK_THEMES["B-"]) if rank else UNKNOWN
     summit = conquered(rank, counts)
-    body = core.banner(f"{CONQUEROR.upper()}  ·  EVERY STAT MAXED" if summit else
-                       f"GITHUB README RANK  ·  {tier(rank).upper()}", f"Grade {rank}" if rank else "Rank can't be calculated", accent)
-    if summit:
-        body[1] = summit_peaks()
-        body[3] = body[3].replace("</text>", '<tspan class="crown"> ★</tspan></text>')
+    body = rank_banner(
+        f"{CONQUEROR.upper()}  ·  EVERY STAT MAXED" if summit else f"GITHUB README RANK  ·  {tier(rank).upper()}",
+        f"Grade {rank}" if rank else "Rank can't be calculated",
+        rank,
+        counts,
+        summit=summit,
+    )
     total_str = f"{total:,}" if total < 10**15 else core.compact_number(total, threshold=10**15)
     headline = f"{total_str} contributions since {joined.day} {joined:%b %Y}" if loaded else f"On GitHub since {joined.day} {joined:%b %Y}"
     body.append(core.label(18, 116, headline, "name" if loaded else "name date", max_width=core._fit_width(headline, 17, 444)))
