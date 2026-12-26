@@ -430,8 +430,9 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
     emoji, name = stages.stage(lv)
     low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
     span = max(1, high - low)
-    done = min(1.0, max(0.0, ((state["xp"] - low) * 10_000 // span) / 10_000))
-    pct = 0 if state["xp"] <= low else min(99, math.floor(100 * done + 0.5))
+    cur_xp, need_xp = max(0, state["xp"] - low), max(0, high - state["xp"])
+    done = min(1.0, (cur_xp * 10_000 // span) / 10_000)
+    pct = 0 if cur_xp <= 0 else min(99, (cur_xp * 200 + span) // (2 * span))
     feeling, tier = stages.mood(state, now), stages.hunger(state, now)
     dec = rules.current_decay(state, now) if payout_decay is None else payout_decay
     st = (rules.current_streak(state, now) if payout_streak is None else rules._clean_streak(payout_streak)) if dec < 0 else 0
@@ -521,7 +522,6 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         board_section = [line(26, VISITORS_Y, recent_heading, "head", width=588, px=14), *recent_items]
     exact = lambda value: infinite_number.format_readable(value, threshold=10**12)
     lv_txt, next_lv_txt = stages.level_number(lv), stages.level_number(lv + 1)
-    cur_xp, need_xp = max(0, state["xp"] - low), max(0, high - state["xp"])
     xp_left = f"{pct}% · {exact(need_xp)} XP to level {next_lv_txt}" if next_lv_txt != lv_txt else f"{pct}% · {exact(need_xp)} XP left"
     stats = (("Total XP farmed", exact(state["xp"])), ("🍖 Fed", stages.number(state["feeds"])),
              ("🎾 Played", stages.number(state["plays"])), ("XP multiplier", mult), ("Level bonus", rules.bonus_text(lv)))

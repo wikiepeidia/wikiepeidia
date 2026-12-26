@@ -86,6 +86,10 @@ class TestPetCardRendering(unittest.TestCase):
         self.assertIn("177 / 710 XP", svg_lo)
         self.assertIn("25% · 533 XP to level 36", svg_lo)
         self.assertIn('width="486"', svg_lo)
+        # Regression: exact integer half-up rounding avoids float truncation drift (74/510 = 14.51% -> 15%, 509/510 -> 99%)
+        for extra, expected_pct in ((73, "14%"), (74, "15%"), (509, "99%")):
+            st_round = store.hydrate_state({"xp": 10 * 25 * 25 + extra, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
+            self.assertIn(f"{expected_pct} · {510 - extra} XP to level 26", card.render(st_round, now))
         st_giant = store.hydrate_state({"xp": 10**400, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "S", "score": 0.5})
         ET.fromstring(card.render(st_giant, now))
 
