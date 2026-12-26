@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/ai-quote.yml, .github/scripts/ai_quote.py]
+    paths: [.github/workflows/ai-quote.yml, .github/scripts/quote/ai_quote.py, .github/scripts/data/quote-config.json]
 
 concurrency:
   group: ai-quote
@@ -23,7 +23,7 @@ jobs:
 
       - name: Skip backup schedule if ai-quote-output is still fresh
         id: gate
-        run: python3 .github/scripts/schedule_gate.py ai-quote-output 3000
+        run: python3 .github/scripts/tools/schedule_gate.py ai-quote-output 3000
 
       - name: Load recent published quotes
         if: steps.gate.outputs.should_run == 'true'
@@ -46,7 +46,7 @@ jobs:
               jq -r '[.data[].id] | join(" ")') || GROQ_AVAILABLE_MODELS=""
             export GROQ_AVAILABLE_MODELS
           fi
-          python3 .github/scripts/ai_quote.py
+          python3 .github/scripts/quote/ai_quote.py
 
       - name: Check whether an existing quote card can be preserved
         id: publish_gate

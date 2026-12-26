@@ -10,7 +10,7 @@ on:
     branches: [main]
     paths:
       - README.md
-      - .github/scripts/image_check.py
+      - .github/scripts/tools/image_check.py
       - .github/workflows/image-check.yml
 
 concurrency:
@@ -26,4 +26,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check the README's images and how fresh they are
-        run: python3 .github/scripts/image_check.py
+        run: python3 .github/scripts/tools/image_check.py

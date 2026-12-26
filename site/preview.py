@@ -1,7 +1,7 @@
 """Draws the rank card and a pet preview for any GitHub user, inside the visitor's browser (Pyodide).
 
-The page fetches public data (app.js) and passes it here; the cards come from the same profile_activity.py and
-pet.py that draw the README, so the page can't drift from it."""
+The page fetches public data (app.js) and passes it here; the cards come from the same metrics/ and
+pet/ packages that draw the README, so the page can't drift from it."""
 
 import json
 import random
@@ -10,9 +10,9 @@ import time
 from datetime import date
 from pathlib import Path
 
-import infinite_number
+import metrics as pa
+from metrics import infinite_number
 import pet
-import profile_activity as pa
 
 
 def ladders(text):

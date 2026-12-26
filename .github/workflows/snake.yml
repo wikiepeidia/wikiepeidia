@@ -28,7 +28,7 @@ jobs:
 
       - name: Skip backup schedule if output is still fresh
         id: gate
-        run: python3 .github/scripts/schedule_gate.py output 36000
+        run: python3 .github/scripts/tools/schedule_gate.py output 36000
 
       - name: generate pacman-contribution-graph.svg
         if: steps.gate.outputs.should_run == 'true'

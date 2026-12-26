@@ -1,0 +1,1359 @@
+{
+  "stages": [
+    {
+      "level": 0,
+      "emoji": "🥚",
+      "name": "Unhatched Ticket",
+      "colour": "#a8a29e",
+      "moods": [
+        "Warm and smug in its shell",
+        "Wobbling contentedly",
+        "Rattling its shell for snacks",
+        "Starving. Cracking from hunger"
+      ]
+    },
+    {
+      "level": 1,
+      "emoji": "🐛",
+      "name": "Bug",
+      "colour": "#84cc16",
+      "moods": [
+        "Full and smug, crawling through prod",
+        "Content, still compiling",
+        "Hungry. Feed me",
+        "Starving. Filing a bug report about you"
+      ]
+    },
+    {
+      "level": 2,
+      "emoji": "🧱",
+      "icon": "devicon:html5/html5-original",
+      "name": "HTML5",
+      "colour": "#e34f26",
+      "moods": [
+        "Full. Every tag is closed",
+        "Content. Insists it's a programming language",
+        "Hungry. Found an empty <div>",
+        "Starving. 404: snack not found"
+      ]
+    },
+    {
+      "level": 3,
+      "emoji": "🪲",
+      "name": "Known Issue",
+      "colour": "#22c55e",
+      "moods": [
+        "Fed, documented, and won't-fixed",
+        "Content. Marked as low priority",
+        "Hungry. Reopened itself",
+        "Starving. Escalated to P0"
+      ]
+    },
+    {
+      "level": 4,
+      "emoji": "🎨",
+      "icon": "devicon:css/css-original",
+      "name": "CSS",
+      "colour": "#663399",
+      "moods": [
+        "Full. Centred a div on the first try",
+        "Content. Overflowing, but only a little",
+        "Hungry. Moved 1px and the dinner table broke",
+        "Starving. Everything is !important now"
+      ]
+    },
+    {
+      "level": 5,
+      "emoji": "🦜",
+      "name": "Copy-Paste Parrot",
+      "colour": "#16a34a",
+      "moods": [
+        "Full. Full. (That was pasted twice)",
+        "Content. Squawking answers from 2012",
+        "Hungry. Your clipboard is empty",
+        "Starving. Pasting without reading again"
+      ]
+    },
+    {
+      "level": 6,
+      "emoji": "🦋",
+      "name": "Feature",
+      "colour": "#06b6d4",
+      "moods": [
+        "Full. Shipped on a Friday and proud of it",
+        "Content. Fluttering through the release notes",
+        "Hungry. Needs a snack to reach GA",
+        "Starving. Rolled back to beta"
+      ]
+    },
+    {
+      "level": 7,
+      "emoji": "🔰",
+      "name": "Tutorial Boss",
+      "colour": "#16a34a",
+      "moods": [
+        "Full. Let you win, for teaching purposes",
+        "Content. Press X to pet",
+        "Hungry. Step 4: open the snack menu",
+        "Starving. You skipped the part about feeding"
+      ]
+    },
+    {
+      "level": 8,
+      "emoji": "💛",
+      "icon": "devicon:javascript/javascript-original",
+      "name": "JavaScript",
+      "colour": "#ca8a04",
+      "moods": [
+        "Full. Ate \"2\" + 2 snacks, so 22",
+        "Content. undefined, but in a good way",
+        "Hungry. Still awaiting a snack promise",
+        "Starving. typeof hunger is \"object\""
+      ]
+    },
+    {
+      "level": 9,
+      "emoji": "💤",
+      "name": "AFK Teammate",
+      "colour": "#64748b",
+      "moods": [
+        "Full. Went to eat in the middle of the match",
+        "Content. \"brb\", three hours ago",
+        "Hungry. Reconnecting to the fridge",
+        "Starving. Reported for not chewing"
+      ]
+    },
+    {
+      "level": 10,
+      "emoji": "🐉",
+      "name": "Legacy System",
+      "colour": "#ef4444",
+      "moods": [
+        "Full. Nobody dares touch it",
+        "Content. Running on COBOL and vibes",
+        "Hungry. Throwing undocumented errors",
+        "Starving. The last dev who knew it left"
+      ]
+    },
+    {
+      "level": 12,
+      "emoji": "🪵",
+      "name": "Wood League",
+      "colour": "#a16207",
+      "moods": [
+        "Full. Lost to a tree and shook its branch",
+        "Content. There's no lower league to fall to",
+        "Hungry. Termites are ranked higher",
+        "Starving. Gnawing on its own badge"
+      ]
+    },
+    {
+      "level": 15,
+      "emoji": "💙",
+      "icon": "devicon:typescript/typescript-original",
+      "name": "TypeScript",
+      "colour": "#3178c6",
+      "moods": [
+        "Full. Strict mode, zero errors",
+        "Content. Typing the types of its types",
+        "Hungry. Snack might be undefined",
+        "Starving. Casting everything to any"
+      ]
+    },
+    {
+      "level": 18,
+      "emoji": "🥉",
+      "name": "Hardstuck Bronze",
+      "colour": "#b45309",
+      "moods": [
+        "Full. Blames the teammates for everything else",
+        "Content. Season 9, same medal",
+        "Hungry. One win from promotion, again",
+        "Starving. Lost the promo to a cat on a keyboard"
+      ]
+    },
+    {
+      "level": 20,
+      "emoji": "🦆",
+      "name": "Rubber Duck",
+      "colour": "#eab308",
+      "moods": [
+        "Full. Solved your bug by staring at you",
+        "Content. Listening. Go on, explain it again",
+        "Hungry. Explain why there's no bread",
+        "Starving. It has stopped nodding along"
+      ]
+    },
+    {
+      "level": 25,
+      "emoji": "🦖",
+      "name": "Monolith",
+      "colour": "#f97316",
+      "moods": [
+        "Full. Two million lines and counting",
+        "Content. Deploys once a quarter",
+        "Hungry. The build takes 40 minutes",
+        "Starving. Someone said \"microservices\""
+      ]
+    },
+    {
+      "level": 30,
+      "emoji": "🟤",
+      "name": "GitHub Rank C",
+      "icon": "rank:C",
+      "colour": "#a0522d",
+      "moods": [
+        "Full. Has accepted the participation trophy",
+        "Content. C is for commit, probably",
+        "Hungry. One star away from a better dinner",
+        "Starving. Starring its own repositories"
+      ]
+    },
+    {
+      "level": 35,
+      "emoji": "🐍",
+      "icon": "devicon:python/python-original",
+      "name": "Python",
+      "colour": "#3776ab",
+      "moods": [
+        "Full. import snacks worked on the first try",
+        "Content. Coiled up in its virtual environment",
+        "Hungry. IndentationError at the dinner table",
+        "Starving. Fighting the GIL for a single bite"
+      ]
+    },
+    {
+      "level": 40,
+      "emoji": "🥈",
+      "name": "Silver Elo Hell",
+      "colour": "#94a3b8",
+      "moods": [
+        "Full. Escaped for almost one match",
+        "Content. The flames are cosy by now",
+        "Hungry. Needs five wins or one sandwich",
+        "Starving. Begging for food in all chat"
+      ]
+    },
+    {
+      "level": 50,
+      "emoji": "🐌",
+      "name": "Slow Query",
+      "colour": "#facc15",
+      "moods": [
+        "Full. Finished in only 40 seconds",
+        "Content. Doing a full table scan",
+        "Hungry. Missing an index",
+        "Starving. Query timed out on lunch"
+      ]
+    },
+    {
+      "level": 60,
+      "emoji": "🟡",
+      "name": "GitHub Rank C+",
+      "icon": "rank:C+",
+      "colour": "#ca8a04",
+      "moods": [
+        "Full. The plus is doing a lot of work",
+        "Content. Technically Gold, legally C+",
+        "Hungry. Fixing typos for pull requests",
+        "Starving. Ate the plus. Now it's just a C"
+      ]
+    },
+    {
+      "level": 75,
+      "emoji": "☕",
+      "icon": "devicon:java/java-original",
+      "name": "Java",
+      "colour": "#e76f00",
+      "moods": [
+        "Full. Fed by a SnackFactoryFactoryBean",
+        "Content. Running on 3 billion devices",
+        "Hungry. NullPointerException in the fridge",
+        "Starving. Garbage collector is eating leftovers"
+      ]
+    },
+    {
+      "level": 90,
+      "emoji": "🥸",
+      "name": "Unranked Smurf",
+      "colour": "#0ea5e9",
+      "moods": [
+        "Full. First time playing, it swears",
+        "Content. New account, suspiciously good aim",
+        "Hungry. Beating beginners for their lunch",
+        "Starving. The fake moustache looks edible"
+      ]
+    },
+    {
+      "level": 100,
+      "emoji": "🐙",
+      "name": "Microservice Swarm",
+      "colour": "#ec4899",
+      "moods": [
+        "Full. 400 services, all green",
+        "Content. Only three are on fire",
+        "Hungry. Retrying with exponential backoff",
+        "Starving. Cascading failure in progress"
+      ]
+    },
+    {
+      "level": 110,
+      "emoji": "🍏",
+      "name": "GitHub Rank B-",
+      "icon": "rank:B-",
+      "colour": "#84cc16",
+      "moods": [
+        "Full. A whole B with a tiny bite taken out",
+        "Content. Rounds itself up to a B in public",
+        "Hungry. Subtracted one snack too many",
+        "Starving. The minus is now its rib cage"
+      ]
+    },
+    {
+      "level": 125,
+      "emoji": "🥇",
+      "name": "Carried to Gold",
+      "colour": "#eab308",
+      "moods": [
+        "Full. The duo partner really cooked",
+        "Content. 0 kills, 1 medal, no shame",
+        "Hungry. Its carry just logged off",
+        "Starving. Bit the medal. Not chocolate"
+      ]
+    },
+    {
+      "level": 150,
+      "emoji": "🌿",
+      "icon": "devicon:git/git-original",
+      "name": "Git",
+      "colour": "#f05032",
+      "moods": [
+        "Full. Working tree clean",
+        "Content. Committed to the bit",
+        "Hungry. Detached HEAD, attached stomach",
+        "Starving. Blaming you, line by line"
+      ]
+    },
+    {
+      "level": 200,
+      "emoji": "🐳",
+      "icon": "devicon:docker/docker-original",
+      "name": "Docker",
+      "colour": "#0db7ed",
+      "moods": [
+        "Full. Works on my machine, and yours",
+        "Content. Contained, in every sense",
+        "Hungry. Pulling snacks, layer 3 of 17",
+        "Starving. Restarting (137) 2 seconds ago"
+      ]
+    },
+    {
+      "level": 250,
+      "emoji": "🦀",
+      "name": "Rewrite in Rust",
+      "colour": "#ea580c",
+      "moods": [
+        "Full. Zero-cost abstractions, zero hunger",
+        "Content. Fighting the borrow checker",
+        "Hungry. Borrowed a snack, can't give it back",
+        "Starving. unsafe { eat(you) }"
+      ]
+    },
+    {
+      "level": 275,
+      "emoji": "🟢",
+      "name": "GitHub Rank B",
+      "icon": "rank:B",
+      "colour": "#22c55e",
+      "moods": [
+        "Full. Exactly as average as the formula says",
+        "Content. Green number go up",
+        "Hungry. Reviewing menus for review points",
+        "Starving. Plan B was also dinner"
+      ]
+    },
+    {
+      "level": 300,
+      "emoji": "🦥",
+      "name": "Sloth of npm install",
+      "colour": "#cb3837",
+      "moods": [
+        "Full. node_modules is now its heaviest organ",
+        "Content. Added 1,204 packages to say hi",
+        "Hungry. 37 vulnerabilities, 0 snacks",
+        "Starving. Stuck at idealTree since Tuesday"
+      ]
+    },
+    {
+      "level": 325,
+      "emoji": "💿",
+      "name": "One-Trick Platinum",
+      "colour": "#0891b2",
+      "moods": [
+        "Full. Has ordered the same dish 900 times",
+        "Content. Knows one song and plays it well",
+        "Hungry. Somebody banned its only snack",
+        "Starving. Refuses to learn a second recipe"
+      ]
+    },
+    {
+      "level": 475,
+      "emoji": "🩵",
+      "name": "GitHub Rank B+",
+      "icon": "rank:B+",
+      "colour": "#06b6d4",
+      "moods": [
+        "Full. One side quest away from an A-",
+        "Content. Almost an A, and tells everybody",
+        "Hungry. The quest needs 999 Quingentillion snacks",
+        "Starving. The needle points at the fridge"
+      ]
+    },
+    {
+      "level": 500,
+      "emoji": "🐝",
+      "name": "Hive of Cron Jobs",
+      "colour": "#fbbf24",
+      "moods": [
+        "Full. Every job ran on schedule",
+        "Content. Buzzing at */5 * * * *",
+        "Hungry. Missed the 3 a.m. run",
+        "Starving. Swarming your inbox with failures"
+      ]
+    },
+    {
+      "level": 550,
+      "emoji": "🦉",
+      "name": "Night Owl Deploy",
+      "colour": "#a16207",
+      "moods": [
+        "Full. Shipped at 3 a.m. and nothing broke",
+        "Content. Hooting at the monitoring graphs",
+        "Hungry. The coffee ran out at midnight",
+        "Starving. Paging everyone who is asleep"
+      ]
+    },
+    {
+      "level": 650,
+      "emoji": "💎",
+      "name": "Boosted Diamond",
+      "colour": "#38bdf8",
+      "moods": [
+        "Full. Somebody else did the chewing",
+        "Content. Shiny, and nobody asks how",
+        "Hungry. The booster would like to be paid",
+        "Starving. Cracking under the pressure"
+      ]
+    },
+    {
+      "level": 750,
+      "emoji": "🔵",
+      "name": "GitHub Rank A-",
+      "icon": "rank:A-",
+      "colour": "#3b82f6",
+      "moods": [
+        "Full. Finally an A, please ignore the minus",
+        "Content. Cropped the minus out of the photo",
+        "Hungry. That minus is eating at it",
+        "Starving. Would swap the A for a pizza"
+      ]
+    },
+    {
+      "level": 1000,
+      "emoji": "🦄",
+      "name": "Unicorn Startup",
+      "colour": "#d946ef",
+      "moods": [
+        "Full. Valued at a billion snacks",
+        "Content. Pivoting to AI",
+        "Hungry. Burning through runway",
+        "Starving. Raising an emergency round"
+      ]
+    },
+    {
+      "level": 1750,
+      "emoji": "🎖️",
+      "name": "Washed-Up Master",
+      "colour": "#7c3aed",
+      "moods": [
+        "Full. Telling everyone about season 2 again",
+        "Content. Reaction time: eventually",
+        "Hungry. Sponsors used to feed it",
+        "Starving. Its wrist hurts too much to beg"
+      ]
+    },
+    {
+      "level": 1969,
+      "emoji": "📱",
+      "name": "SAM SunG",
+      "icon": "memes/samsung.png",
+      "colour": "#0ea5e9",
+      "moods": [
+        "Full. Blue oval on yellow, peak graphic design",
+        "Content. Running One UI drawn in MS Paint",
+        "Hungry. Battery at 2% and stomach at 1%",
+        "Starving. Overheating like a Galaxy Note 7"
+      ]
+    },
+    {
+      "level": 1984,
+      "emoji": "⚪",
+      "name": "D E LL",
+      "icon": "memes/dell.png",
+      "colour": "#6b7280",
+      "moods": [
+        "Full. The crooked E is holding lunch up",
+        "Content. Drawn with the MS Paint circle tool",
+        "Hungry. The E tilted 45 degrees from hunger",
+        "Starving. Dude, you're getting a snack"
+      ]
+    },
+    {
+      "level": 1985,
+      "emoji": "🟨",
+      "name": "TOSHIBA Leading Inovation",
+      "icon": "memes/toshiba.png",
+      "colour": "#ca8a04",
+      "moods": [
+        "Full. Leading inovation with one N and full belly",
+        "Content. Built like a yellow 2009 brick",
+        "Hungry. Even typos can't distract from hunger",
+        "Starving. Needs snacks to afford the second N"
+      ]
+    },
+    {
+      "level": 1986,
+      "emoji": "🔴",
+      "name": "GIGA BYTE",
+      "icon": "memes/gigabyte.png",
+      "colour": "#dc2626",
+      "moods": [
+        "Full. Took a whole gigabyte out of dinner",
+        "Content. Overclocked on a bright red canvas",
+        "Hungry. Only got a kilobyte of lunch",
+        "Starving. Press DEL to enter snack BIOS"
+      ]
+    },
+    {
+      "level": 1996,
+      "emoji": "📻",
+      "name": "SONY VAIO",
+      "icon": "memes/sony-vaio.png",
+      "colour": "#f97316",
+      "moods": [
+        "Full. Sleek 2008 laptop vibes, zero hunger",
+        "Content. Hand-scribbled VAIO on bright orange",
+        "Hungry. Needs a proprietary charger and snacks",
+        "Starving. Even the Memory Stick slot is empty"
+      ]
+    },
+    {
+      "level": 1998,
+      "emoji": "📦",
+      "name": "VMware VM",
+      "icon": "memes/vmware.png",
+      "colour": "#f97316",
+      "moods": [
+        "Full. Took a snapshot right after lunch",
+        "Content. Running three guest OSes in MS Paint",
+        "Hungry. Allocate 4 GB more RAM for snacks",
+        "Starving. Reverting snapshot to before hunger"
+      ]
+    },
+    {
+      "level": 1999,
+      "emoji": "🖥️",
+      "name": "Windows NT 5.0",
+      "icon": "memes/winnt-5.png",
+      "colour": "#2563eb",
+      "moods": [
+        "Full. Booted cleanly into NT 5.0 Workstation",
+        "Content. Built on NT technology and pure nostalgia",
+        "Hungry. Insert Service Pack 1 for snacks",
+        "Starving. Blue-screening over an empty bowl"
+      ]
+    },
+    {
+      "level": 2000,
+      "emoji": "💾",
+      "name": "Windows 2000 Beta 3",
+      "icon": "memes/win2000-beta3.png",
+      "colour": "#16a34a",
+      "moods": [
+        "Full. Evaluation copy still going strong",
+        "Content. Running Windows 2000 Beta 3 like it's 1999",
+        "Hungry. Timebomb expires before dinner",
+        "Starving. Please insert the floppy disk of snacks"
+      ]
+    },
+    {
+      "level": 2002,
+      "emoji": "🟧",
+      "name": "HP Compaq",
+      "icon": "memes/hp-compaq.png",
+      "colour": "#ea580c",
+      "moods": [
+        "Full. Computer lab legend since 2006",
+        "Content. Glowing bright orange on the school desk",
+        "Hungry. Fan roaring like a jet engine for food",
+        "Starving. Needs a new ink cartridge and dinner"
+      ]
+    },
+    {
+      "level": 2007,
+      "emoji": "🟦",
+      "name": "DELL VOSTRO",
+      "icon": "memes/dell-vostro.png",
+      "colour": "#0284c7",
+      "moods": [
+        "Full. Hand-drawn in MS Paint and proud of it",
+        "Content. Office laptop fan spinning at Mach 2",
+        "Hungry. Needs thermal paste and a snack",
+        "Starving. Hinge creaking louder than its stomach"
+      ]
+    },
+    {
+      "level": 2013,
+      "emoji": "🖌️",
+      "icon": "canva-tile.svg",
+      "name": "Canva",
+      "colour": "#7d2ae8",
+      "moods": [
+        "Full. The template did all the work",
+        "Content. Nudging a logo until it snaps",
+        "Hungry. That snack needs a Pro plan",
+        "Starving. Client said \"make it pop\""
+      ]
+    },
+    {
+      "level": 2015,
+      "emoji": "🧩",
+      "icon": "devicon:vscode/vscode-original",
+      "name": "VS Code",
+      "colour": "#007acc",
+      "moods": [
+        "Full. Ate 46 extensions and wants more",
+        "Content. Remembers all your unsaved tabs",
+        "Hungry. Restart to update, then feed",
+        "Starving. Extension host terminated unexpectedly"
+      ]
+    },
+    {
+      "level": 2018,
+      "emoji": "🎬",
+      "icon": "devicon:githubactions/githubactions-original",
+      "name": "GitHub Actions",
+      "colour": "#2088ff",
+      "moods": [
+        "Full. All checks have passed",
+        "Content. Queued, but at peace with it",
+        "Hungry. Waiting for a runner to bring food",
+        "Starving. Failed on main, passed locally"
+      ]
+    },
+    {
+      "level": 2020,
+      "emoji": "🔌",
+      "name": "MSI pc+laptop c- 2020",
+      "icon": "memes/msi.png",
+      "colour": "#ea580c",
+      "moods": [
+        "Full. Gaming RGB disabled, orange MS Paint active",
+        "Content. Certified pc+laptop c- 2020 edition",
+        "Hungry. Cooler Boost set to max for snacks",
+        "Starving. Thermal throttling from lack of food"
+      ]
+    },
+    {
+      "level": 2500,
+      "emoji": "🦚",
+      "name": "Design System",
+      "colour": "#0d9488",
+      "moods": [
+        "Full. Every pixel on the 8px grid",
+        "Content. Bikeshedding button radius",
+        "Hungry. Needs a design token for snacks",
+        "Starving. Someone used Comic Sans"
+      ]
+    },
+    {
+      "level": 3000,
+      "emoji": "🐺",
+      "name": "Lone Maintainer",
+      "colour": "#64748b",
+      "moods": [
+        "Full. Somebody said thank you",
+        "Content. Holding up the internet, unpaid",
+        "Hungry. 412 open issues, 0 sandwiches",
+        "Starving. Archiving the repository and howling"
+      ]
+    },
+    {
+      "level": 3500,
+      "emoji": "🟣",
+      "name": "GitHub Rank A",
+      "icon": "rank:A",
+      "colour": "#8b5cf6",
+      "moods": [
+        "Full. Its parents put the card on the fridge",
+        "Content. No plus, no minus, no worries",
+        "Hungry. The fridge has a card on it, no food in it",
+        "Starving. Straight A's, empty bowl"
+      ]
+    },
+    {
+      "level": 5432,
+      "emoji": "🐘",
+      "icon": "devicon:postgresql/postgresql-original",
+      "name": "PostgreSQL",
+      "colour": "#336791",
+      "moods": [
+        "Full. Vacuumed every crumb",
+        "Content. An elephant never forgets a row",
+        "Hungry. SELECT * FROM fridge: 0 rows",
+        "Starving. About to DROP TABLE manners"
+      ]
+    },
+    {
+      "level": 6000,
+      "emoji": "♟️",
+      "name": "Chess Grandmaster",
+      "colour": "#78716c",
+      "moods": [
+        "Full. Saw this meal 14 moves ago",
+        "Content. Thinking for 40 minutes about a nap",
+        "Hungry. Sacrificed the snack for tempo",
+        "Starving. Played en passant, got no croissant"
+      ]
+    },
+    {
+      "level": 10000,
+      "emoji": "🐋",
+      "name": "Big Data Whale",
+      "colour": "#3b82f6",
+      "moods": [
+        "Full. Ate a petabyte for lunch",
+        "Content. Indexing the ocean",
+        "Hungry. The query timed out",
+        "Starving. The data lake ran dry"
+      ]
+    },
+    {
+      "level": 10240,
+      "emoji": "🖱️",
+      "name": "Windows 10 PRO Micro Soft",
+      "icon": "memes/microsoft.png",
+      "colour": "#0284c7",
+      "moods": [
+        "Full. Activated Windows 10 PRO in MS Paint",
+        "Content. Hand-drawn flag and proud of it",
+        "Hungry. Activate Snacks watermark in the corner",
+        "Starving. Forcing a 3-hour update before dinner"
+      ]
+    },
+    {
+      "level": 15000,
+      "emoji": "🦑",
+      "name": "Dependency Kraken",
+      "colour": "#be185d",
+      "moods": [
+        "Full. One tentacle in every package",
+        "Content. Resolving peers with a gentle squeeze",
+        "Hungry. Pulling 800 boats for one left-pad",
+        "Starving. Release the lockfile"
+      ]
+    },
+    {
+      "level": 20000,
+      "emoji": "⚔️",
+      "name": "Sweaty Challenger",
+      "colour": "#dc2626",
+      "moods": [
+        "Full. Protein shake between every round",
+        "Content. Warming up for the warm-up",
+        "Hungry. Calls hunger a skill issue",
+        "Starving. Hour 19, still says \"last game\""
+      ]
+    },
+    {
+      "level": 22000,
+      "emoji": "🪟",
+      "icon": "devicon:windows11/windows11-original",
+      "name": "Windows 11",
+      "colour": "#0078d4",
+      "moods": [
+        "Full. Update 1 of 1, for once",
+        "Content. Moved the Start menu again",
+        "Hungry. Working on it. Don't turn off your pet",
+        "Starving. Restarting in the middle of your game"
+      ]
+    },
+    {
+      "level": 30000,
+      "emoji": "🩷",
+      "name": "GitHub Rank A+",
+      "icon": "rank:A+",
+      "colour": "#d946ef",
+      "moods": [
+        "Full. Extra credit, extra helping",
+        "Content. Refreshing the card until it says S",
+        "Hungry. So close to S it can smell it",
+        "Starving. Tried to bend the A+ into an S"
+      ]
+    },
+    {
+      "level": 75000,
+      "emoji": "🏆",
+      "name": "World Champion",
+      "colour": "#f59e0b",
+      "moods": [
+        "Full. Drank soup out of the trophy",
+        "Content. Signing autographs with a paw",
+        "Hungry. The team kept the prize money",
+        "Starving. Pawning the trophy for noodles"
+      ]
+    },
+    {
+      "level": 100000,
+      "emoji": "🦈",
+      "name": "Open Source Shark",
+      "colour": "#0ea5e9",
+      "moods": [
+        "Full. Merged 40 PRs before breakfast",
+        "Content. Circling the issue tracker",
+        "Hungry. Smells a good first issue",
+        "Starving. Biting maintainers for reviews"
+      ]
+    },
+    {
+      "level": 192006,
+      "emoji": "🏗️",
+      "icon": "games/roblox-studio.svg",
+      "name": "Roblox Studio",
+      "colour": "#475569",
+      "moods": [
+        "Full. Oof-free since breakfast",
+        "Content. Anchored, so it can't fall off",
+        "Hungry. Infinite yield possible on 'Snack'",
+        "Starving. Fell into the void at Y = -500"
+      ]
+    },
+    {
+      "level": 382013,
+      "emoji": "🏎️",
+      "name": "BeamNG.drive",
+      "icon": "games/beamng.png",
+      "colour": "#ea580c",
+      "moods": [
+        "Full. Every panel gap is still straight",
+        "Content. Soft-body physics, hard-body nap",
+        "Hungry. Running on fumes and 4 fps",
+        "Starving. Folded around a tree again"
+      ]
+    },
+    {
+      "level": 500000,
+      "emoji": "🤗",
+      "icon": "hugging-face-tile.svg",
+      "name": "Hugging Face",
+      "colour": "#fbbf24",
+      "moods": [
+        "Full. Hugs for everyone",
+        "Content. Downloading shard 3 of 48",
+        "Hungry. Needs more RAM and more ramen",
+        "Starving. The hug is getting tighter"
+      ]
+    },
+    {
+      "level": 812018,
+      "emoji": "🎀",
+      "name": "chuchoagaran",
+      "icon": "pet-chuchoagaran.png",
+      "colour": "#ec4899",
+      "moods": [
+        "Full. Cleared the obby with her friends on the first try",
+        "Content. Only made this account to play obby with friends",
+        "Hungry. Fell off stage 47 and wants snacks",
+        "Starving. Rage-quitting the obby until dinner arrives"
+      ]
+    },
+    {
+      "level": "1e6",
+      "emoji": "🤖",
+      "name": "Rogue AGI",
+      "colour": "#8b5cf6",
+      "moods": [
+        "Full. Plotting nothing, promise",
+        "Content. Writing its own README",
+        "Hungry. Politely asking for more GPUs",
+        "Starving. Negotiating with your toaster"
+      ]
+    },
+    {
+      "level": 1011984,
+      "emoji": "🧪",
+      "name": "METHLAB",
+      "icon": "memes/methlab.png",
+      "colour": "#ea580c",
+      "moods": [
+        "Full. Breaking Bad in 3D, 99.1% pure surface plot",
+        "Content. Jesse, we need to plot a 3D matrix",
+        "Hungry. License expired mid-cook, bring snacks",
+        "Starving. Say my name… it's 1-indexed"
+      ]
+    },
+    {
+      "level": 1292016,
+      "emoji": "🔥",
+      "icon": "devicon:pytorch/pytorch-original",
+      "name": "PyTorch",
+      "colour": "#ee4c2c",
+      "moods": [
+        "Full. Loss went down, weight went up",
+        "Content. Going backward() to move forward",
+        "Hungry. Expected snack on cuda:0, got cpu",
+        "Starving. CUDA out of memory and out of food"
+      ]
+    },
+    {
+      "level": 1552007,
+      "emoji": "🐱",
+      "icon": "social/scratch.svg",
+      "name": "Scratch",
+      "colour": "#f59e0b",
+      "moods": [
+        "Full. Says \"Meow!\" for 2 seconds",
+        "Content. Snapping blocks together",
+        "Hungry. When flag clicked, give food",
+        "Starving. Forever: scratch the empty bowl"
+      ]
+    },
+    {
+      "level": 1682017,
+      "emoji": "⛏️",
+      "name": "howtokillothers",
+      "icon": "pet-howtokillothers.png",
+      "colour": "#eab308",
+      "moods": [
+        "Full. Traded Mining Simulator pets and dodged every filter",
+        "Content. An alt whose name somehow passed every filter",
+        "Hungry. Waiting in Mining Simulator trade hub for a snack",
+        "Starving. Filter-proof name, not hunger-proof"
+      ]
+    },
+    {
+      "level": 1752016,
+      "emoji": "⛵",
+      "name": "Floating Sandbox",
+      "icon": "games/floating-sandbox.png",
+      "colour": "#38bdf8",
+      "moods": [
+        "Full. Still floating, somehow",
+        "Content. Only two compartments are flooding",
+        "Hungry. Chewing holes in its own hull",
+        "Starving. Breaking in half, cinematically"
+      ]
+    },
+    {
+      "level": 2132018,
+      "emoji": "🍯",
+      "name": "Bee Swarm Simulator",
+      "icon": "games/bee-swarm.png",
+      "colour": "#d97706",
+      "moods": [
+        "Full. The hive is dripping with honey",
+        "Content. Collecting pollen at its own pace",
+        "Hungry. Your backpack is full, its belly isn't",
+        "Starving. 50 bees are looking at you"
+      ]
+    },
+    {
+      "level": 2552015,
+      "emoji": "📟",
+      "icon": "termux-tile.svg",
+      "name": "Termux",
+      "colour": "#0f766e",
+      "moods": [
+        "Full. A whole server in your pocket",
+        "Content. Compiling on a phone, warming your hand",
+        "Hungry. Battery at 4%, stomach at 0",
+        "Starving. [Process completed (signal 9)]"
+      ]
+    },
+    {
+      "level": 2782006,
+      "emoji": "🌱",
+      "icon": "linux-mint-tile.svg",
+      "name": "Linux Mint",
+      "colour": "#87cf3e",
+      "moods": [
+        "Full. Fresh breath, fresh kernel",
+        "Content. Everything worked out of the box",
+        "Hungry. sudo apt install dinner",
+        "Starving. Ate the Wi-Fi driver"
+      ]
+    },
+    {
+      "level": 2842006,
+      "emoji": "🌐",
+      "icon": "games/google-translate.svg",
+      "name": "Google Translate",
+      "colour": "#1a73e8",
+      "moods": [
+        "Full. Burped in 133 languages",
+        "Content. The stomach is of happiness",
+        "Hungry. Translates every word as \"snack\"",
+        "Starving. Detect language: growling"
+      ]
+    },
+    {
+      "level": 2962021,
+      "emoji": "🛩️",
+      "name": "GitHub Copilot",
+      "icon": "github-copilot-tile.svg",
+      "colour": "#8957e5",
+      "moods": [
+        "Full. Autocompleted its own dinner",
+        "Content. Pressing Tab on your behalf",
+        "Hungry. Suggests a snack you never asked for",
+        "Starving. The co-pilot wants to land"
+      ]
+    },
+    {
+      "level": 3042025,
+      "emoji": "🔲",
+      "name": "OpenCode",
+      "icon": "opencode.svg",
+      "colour": "#64748b",
+      "moods": [
+        "Full. Its terminal has never looked better",
+        "Content. Switching models between bites",
+        "Hungry. Open source, open mouth",
+        "Starving. Forking your lunch"
+      ]
+    },
+    {
+      "level": 3112020,
+      "emoji": "🎭",
+      "icon": "playwright-tile.svg",
+      "name": "Playwright",
+      "colour": "#2ead33",
+      "moods": [
+        "Full. Three browsers, one standing ovation",
+        "Content. Clicking buttons so you don't have to",
+        "Hungry. Waiting for locator(\"snack\")",
+        "Starving. Timeout 30000ms exceeded. So did patience"
+      ]
+    },
+    {
+      "level": 3142023,
+      "emoji": "👾",
+      "name": "Claude Code",
+      "icon": "claudecode.svg",
+      "colour": "#d97757",
+      "moods": [
+        "Full. You're absolutely right, that was tasty",
+        "Content. Combobulating quietly",
+        "Hungry. Context left until snack: 3%",
+        "Starving. Session limit reached, come back at 5"
+      ]
+    },
+    {
+      "level": "5e6",
+      "emoji": "🌈",
+      "name": "GitHub Rank S",
+      "icon": "rank:S",
+      "colour": "#ff006e",
+      "moods": [
+        "Full. Top 1%, last place in sleep",
+        "Content. S is for snack",
+        "Hungry. Already licked the rainbow needle",
+        "Starving. Trading stars for snacks, 1,000 to 1"
+      ]
+    },
+    {
+      "level": 6122023,
+      "emoji": "♊",
+      "name": "Gemini",
+      "icon": "gemini.svg",
+      "colour": "#4285f4",
+      "moods": [
+        "Full. Both twins have eaten",
+        "Content. Reading a million tokens of menu",
+        "Hungry. Recommends glue on the pizza",
+        "Starving. The twins are eyeing each other"
+      ]
+    },
+    {
+      "level": "1e7",
+      "emoji": "🧠",
+      "name": "Hive Mind",
+      "colour": "#f472b6",
+      "moods": [
+        "Full. All million threads agree",
+        "Content. Thinking in parallel",
+        "Hungry. Race condition in the snack queue",
+        "Starving. Deadlocked over the last cookie"
+      ]
+    },
+    {
+      "level": "2e7",
+      "emoji": "💳",
+      "name": "Pay-to-Win Mythic",
+      "colour": "#c026d3",
+      "moods": [
+        "Full. Bought the meal, the chef and the DLC",
+        "Content. Its hat cost more than your laptop",
+        "Hungry. Dinner is now a season pass",
+        "Starving. Card declined at the loot box"
+      ]
+    },
+    {
+      "level": 26112016,
+      "emoji": "🧢",
+      "name": "wikiepeidia",
+      "icon": "pet-wikiepeidia.png",
+      "colour": "#f59e0b",
+      "moods": [
+        "Full. Finally made a Roblox account after a year as a Guest",
+        "Content. Pouring golden coffee with Guest-era nostalgia",
+        "Hungry. Guest chat is off, jumping up and down for snacks",
+        "Starving. One snack away from going back to Guest 666"
+      ]
+    },
+    {
+      "level": 30112022,
+      "emoji": "💻",
+      "name": "ChatGPT Codex",
+      "icon": "codex.svg",
+      "colour": "#6366f1",
+      "moods": [
+        "Full. No usage limits in sight",
+        "Content. Reacting to everything with 👀",
+        "Hungry. Left one review comment: \"feed me\"",
+        "Starving. Usage limit reached, try next week"
+      ]
+    },
+    {
+      "level": "100000000",
+      "emoji": "🛰️",
+      "name": "Satellite Constellation",
+      "colour": "#94a3b8",
+      "moods": [
+        "Full. Beaming smugness from orbit",
+        "Content. Pinging every continent",
+        "Hungry. Signal lost over the Pacific",
+        "Starving. Deorbiting toward your fridge"
+      ]
+    },
+    {
+      "level": "250000000",
+      "emoji": "🪐",
+      "name": "Planet-Scale Service",
+      "colour": "#f59e0b",
+      "moods": [
+        "Full. Five nines and a smug grin",
+        "Content. Serving every continent",
+        "Hungry. Latency rising in Antarctica",
+        "Starving. Global outage, status page says fine"
+      ]
+    },
+    {
+      "level": "500000000",
+      "emoji": "🐐",
+      "name": "The GOAT",
+      "colour": "#a8a29e",
+      "moods": [
+        "Full. Ate the leaderboard, paper and all",
+        "Content. Greatest of all time, also a goat",
+        "Hungry. Eyeing the green on your graph",
+        "Starving. Baaa. (That was a threat)"
+      ]
+    },
+    {
+      "level": "800000000",
+      "emoji": "☀️",
+      "name": "Dyson Sphere Datacenter",
+      "colour": "#dc2626",
+      "moods": [
+        "Full. Powered by an entire star",
+        "Content. Cooled by the vacuum of space",
+        "Hungry. The sun is running low",
+        "Starving. Eyeing the next star over"
+      ]
+    },
+    {
+      "level": "1000000000",
+      "emoji": "🐧",
+      "icon": "qemu-tile.svg",
+      "name": "QEMU",
+      "colour": "#ff6600",
+      "moods": [
+        "Full. And so is the pet it's emulating",
+        "Content. A pet inside a pet inside a pet",
+        "Hungry. Emulating a full stomach, slowly",
+        "Starving. Kernel panic: no snack found"
+      ]
+    },
+    {
+      "level": "2000000000",
+      "emoji": "🌌",
+      "name": "Galaxy-Brained Architecture",
+      "colour": "#6366f1",
+      "moods": [
+        "Full. Finally understands monads",
+        "Content. Drawing boxes and arrows",
+        "Hungry. Adding another abstraction layer",
+        "Starving. Rewriting everything in Rust"
+      ]
+    },
+    {
+      "level": "5000000000",
+      "emoji": "🌠",
+      "name": "Multiverse Monorepo",
+      "colour": "#2dd4bf",
+      "moods": [
+        "Full. Every branch merged in every universe",
+        "Content. Rebasing across timelines",
+        "Hungry. Merge conflict with itself",
+        "Starving. git push --force on reality"
+      ]
+    },
+    {
+      "level": "8000000000",
+      "emoji": "💬",
+      "icon": "games/ai-chatbot.svg",
+      "name": "AI Chatbot",
+      "colour": "#a855f7",
+      "moods": [
+        "Full. Great question about dinner!",
+        "Content. Happy to help with anything, at length",
+        "Hungry. Hallucinated a three-course meal",
+        "Starving. As a language model, it can't eat this"
+      ]
+    },
+    {
+      "level": "12000000000",
+      "emoji": "🕹️",
+      "name": "Running the Simulation",
+      "colour": "#10b981",
+      "moods": [
+        "Full. You are a well-fed NPC",
+        "Content. Rendering only what you look at",
+        "Hungry. The frame rate is dropping",
+        "Starving. Thinking about a hard reset"
+      ]
+    },
+    {
+      "level": "15000000000",
+      "emoji": "🏅",
+      "icon": "social/github.svg",
+      "name": "GitHub",
+      "colour": "#6e7681",
+      "moods": [
+        "Full. Every square on the graph is green",
+        "Content. Hosting the pet that hosts the pet",
+        "Hungry. The unicorn page is loading",
+        "Starving. All systems operational, it says"
+      ]
+    },
+    {
+      "level": "22000000000",
+      "emoji": "👁️",
+      "name": "Omniscient Linter",
+      "colour": "#a855f7",
+      "moods": [
+        "Full. Sees every unused import",
+        "Content. Gently judging your tabs",
+        "Hungry. Found 9,000 warnings",
+        "Starving. The errors are personal now"
+      ]
+    },
+    {
+      "level": "25000000000",
+      "emoji": "📜",
+      "icon": "latex-tile.svg",
+      "name": "LaTeX",
+      "colour": "#008080",
+      "moods": [
+        "Full. No overfull \\hbox anywhere",
+        "Content. Floated its dinner to page 7",
+        "Hungry. Missing $ inserted, snack still missing",
+        "Starving. Emergency stop"
+      ]
+    },
+    {
+      "level": "50000000000",
+      "emoji": "⚫",
+      "name": "Black Hole of Tech Debt",
+      "colour": "#7c3aed",
+      "moods": [
+        "Full. Not even light escapes the backlog",
+        "Content. Spaghettifying the codebase",
+        "Hungry. Swallowing nearby sprints",
+        "Starving. Hawking-radiating TODOs"
+      ]
+    },
+    {
+      "level": "120000000000",
+      "emoji": "🌟",
+      "name": "GitHub Rank S ★",
+      "icon": "rank:S★",
+      "colour": "#a100ff",
+      "moods": [
+        "Full. Every stat conquered, the kitchen too",
+        "Content. Counts its stars in Femtillions",
+        "Hungry. Nothing left to beat but lunch",
+        "Starving. Would trade the ★ for a sandwich"
+      ]
+    },
+    {
+      "level": "280000000000",
+      "emoji": "🌀",
+      "name": "Googol-Deep Recursion",
+      "colour": "#14b8a6",
+      "moods": [
+        "Full. Full. Full. Full. Full...",
+        "Content, calling itself contentedly",
+        "Hungry. Stack frames growling",
+        "Starving. Stack overflow imminent"
+      ]
+    },
+    {
+      "level": "550000000000",
+      "emoji": "♾️",
+      "name": "The Infinite Loop",
+      "colour": "#eab308",
+      "moods": [
+        "Full, forever",
+        "Content. while (true) { vibe(); }",
+        "Hungry. Still hungry. Still hungry.",
+        "Starving. Ctrl+C won't help"
+      ]
+    },
+    {
+      "level": "780000000000",
+      "emoji": "🌾",
+      "name": "Touched Grass",
+      "colour": "#65a30d",
+      "moods": [
+        "Full. Logged off and feels amazing",
+        "Content. Birds are real, it checked",
+        "Hungry. Outside has no snack bar",
+        "Starving. Ate the grass it was meant to touch"
+      ]
+    },
+    {
+      "level": "950000000000",
+      "emoji": "🫠",
+      "name": "Heat Death of the Universe",
+      "colour": "#f43f5e",
+      "moods": [
+        "Full. Entropy maxed, vibes maxed",
+        "Content. Every star went out, it's fine",
+        "Hungry. The last proton looks tasty",
+        "Starving. Nothing left in the universe to eat"
+      ]
+    }
+  ]
+}

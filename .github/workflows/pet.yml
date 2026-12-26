@@ -10,11 +10,10 @@ on:
   push:
     branches: [main]
     # pet.py imports its card renderer, CI code-lines scanner, Neon archive, rank math/themes, and number names
-    paths: [.github/workflows/pet.yml, .github/scripts/pet.py, .github/scripts/pet_card.py,
-            .github/scripts/pet_lines.py, .github/scripts/pet_archive.py, .github/scripts/wakatime_archive.py,
-            .github/scripts/profile_activity.py, .github/scripts/rank_card.py,
-            .github/scripts/streak-copy.json, .github/scripts/infinite_number.py,
-            .github/scripts/pet-stages.json, .github/scripts/devicons.json]
+    paths: [.github/workflows/pet.yml, .github/scripts/pet/**, .github/scripts/metrics/**,
+            .github/scripts/data/pet-stages.json, .github/scripts/data/pet-countries.json,
+            .github/scripts/data/devicons.json, .github/scripts/data/streak-copy.json,
+            .github/scripts/data/card-themes.json]
 
 # Runs for ordinary issues get a group of their own, so they never bump a queued pet run
 concurrency:
@@ -52,7 +51,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 .github/scripts/schedule_gate.py pet-output 18000
+          python3 .github/scripts/tools/schedule_gate.py pet-output 18000
           # A backup run can take the queue slot of a visit's run (one pending run per group): if it would skip,
           # still sweep when a pet issue is waiting, or that visit waits for the next trigger
           if grep -q '^should_run=false' "$GITHUB_OUTPUT" &&
@@ -85,7 +84,7 @@ jobs:
           # Optional Neon Postgres archive of paid visits; without it, archiving is skipped.
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          python3 .github/scripts/pet.py
+          python3 .github/scripts/pet/cli.py
           mkdir -p publish/images
           cp images/pet.svg images/pet.json publish/images/
           [ -f images/pet-leaderboard.json ] && cp images/pet-leaderboard.json publish/images/ || true
@@ -106,7 +105,7 @@ jobs:
         if: steps.gate.outputs.should_run == 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python3 .github/scripts/pet_archive.py --flush images/pet.json --baselines pet-baselines.json --merged pet-merged-state.json
+        run: python3 .github/scripts/pet/archive.py --flush images/pet.json --baselines pet-baselines.json --merged pet-merged-state.json
 
       - name: Reply to and close pet issues
         if: steps.gate.outputs.should_run == 'true'
