@@ -49,7 +49,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <rect class="fx" width="480" height="86" rx="14" fill="url(#waka-scrim)" aria-hidden="true"/>
 <text x="18" y="28" class="kicker" text-anchor="start">WAKATIME  ·  ALL TIME</text>
 <text x="18" y="64" class="hero" text-anchor="start">220h 0m tracked</text>
-<text x="18" y="122" class="meta" text-anchor="start">26/12/2026  ·  as of 10:15</text>
+<text x="18" y="122" class="meta" text-anchor="start">26/12/2026  ·  as of 12:05</text>
 <text x="17" y="157" class="score" text-anchor="start">2h 8m</text>
 <style>.heat { fill: #b91c1c } .heat-line { stroke: #b91c1c } @media (prefers-color-scheme: dark) { .heat { fill: #f87171 } .heat-line { stroke: #f87171 } }</style>
 <path d="M298 176A62 62 0 0 1 422 176" fill="none" class="gauge" stroke-width="2.5"/>
