@@ -82,7 +82,7 @@
     },
     {
       "title": "Rank & Contribution Streak Card",
-      "purpose": ".github/scripts/metrics/rank_card.py with data/streak-copy.json and data/card-themes.json: render_rank_streak, rank_banner (hybrid 50-week GitHub contribution grid with WakaTime left-to-right fade + outlier-safe data-driven skyline crest + progressive tier prestige scaling from Bronze C through Mythic S to the redesigned crystalline Conqueror S★ summit), finish_rank_card, the grade dial, tier themes and mythic styling, the quest box, the unknown-rank panel, and the contribution streak with its 30-day heatmap palettes and pill messages (milestones, record runs, chase, quiet).",
+      "purpose": ".github/scripts/metrics/rank_card.py with data/streak-copy.json and data/card-themes.json: render_rank_streak, rank_banner (Esports Rank Crest with dynamic 6-stat 3D faceted hex crystal radar shaped by Commits/PRs/Issues/Reviews/Stars/Followers, left-to-right faded telemetry rails, and progressive astrolabe rings & chevron wings scaling from Bronze C through Mythic S to the Ascended Prismatic Crown Mandala at Conqueror S★), finish_rank_card, the grade dial, tier themes and mythic styling, the quest box, the unknown-rank panel, and the contribution streak with its 30-day heatmap palettes and pill messages (milestones, record runs, chase, quiet).",
       "parent": "GitHub Rank System"
     },
     {

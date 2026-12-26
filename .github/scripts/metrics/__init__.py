@@ -13,9 +13,9 @@ from metrics.rank_card import (
     LAST_DAYS, MILESTONES, NEEDLE, NEON, OFF, PACE, PRISM, QUIET, RAINBOW,
     RAINBOW_BAR, RANK_BANNER, RANK_THEMES, RECORD_RUN, REDLINE, SUMMIT, TIERS,
     UNKNOWN, UNKNOWN_BANNER, conquered, dial, finish_rank_card, grade_dial,
-    heat_style, mix, mythic, quest_box, rainbow, rank_activity_grid,
-    rank_activity_level, rank_activity_scale, rank_banner, rank_panel,
-    rank_skyline, rank_tier_decor, render_rank_streak, streak_status,
+    heat_style, mix, mythic, quest_box, rainbow, rank_banner,
+    rank_crest_backdrop, rank_crest_rings_and_wings, rank_panel,
+    rank_stat_crystal, rank_stat_ratios, render_rank_streak, streak_status,
     summit_back, summit_panel, summit_peaks, summit_style, themed, tier,
     unknown_panel,
 )
