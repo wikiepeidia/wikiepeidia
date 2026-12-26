@@ -501,5 +501,12 @@
 {
 "lang": "Italian (Italiano)"
 }
+],
+[
+"Vaig posar la interfície de programació a ENTORN=clau_secreta; el servei la va imprimir al terminal i el navegador la va enviar a cercador, i el registre va cridar {codeblock: Error: Clau pública no trobada}",
+"Mestre del caos (Mil Preguntes)",
+{
+"lang": "Catalan (Català)"
+}
 ]
 ]
