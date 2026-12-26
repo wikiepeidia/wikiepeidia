@@ -16,11 +16,11 @@ Turn `@wikiepeidia`'s GitHub profile README rank math and virtual pet into a fas
 
 ## Positioning
 
-Runs the exact same Python generators (`profile_activity.py`, `rank_card.py`, `pet.py`, `pet_card.py`, `infinite_number.py`) in the visitor's browser via hash-pinned Pyodide so the preview never drifts from the live README cards, while `/leaderboard/` reads a static snapshot (`pet-leaderboard.json`) with exact `BigInt` sorting for Roblox/idle-game scale numbers up to `Femtillion`.
+Runs the exact same Python generators (`metrics/{core,rank_card,infinite_number}.py`, `pet/{stages,rules,store,card}.py`) in the visitor's browser via hash-pinned Pyodide so the preview never drifts from the live README cards, while `/leaderboard/` reads a static snapshot (`pet-leaderboard.json`) with exact `BigInt` sorting for Roblox/idle-game scale numbers up to `Femtillion`.
 
 ## Operating Context
 
-- Three static routes built by `.github/scripts/build_site.py` into `_site/` and deployed to GitHub Pages: `/` (rank & pet calculator), `/leaderboard/` (Latest 1,000 visits + Top 1,000 Highest XP visits), and `/details.html` (offline-capable private/public stats parser).
+- Three static routes built by `.github/scripts/tools/build_site.py` into `_site/` and deployed to GitHub Pages: `/` (rank & pet calculator), `/leaderboard/` (Latest 1,000 visits + Top 1,000 Highest XP visits), and `/details.html` (offline-capable private/public stats parser).
 - Visitors arrive directly from GitHub README links in either light or dark OS color schemes on desktop (1000–1440px) and mobile (320–390px) viewports.
 - Browser language auto-selects from 5 locales (`en`, `vi`, `fr`, `zh`, `pt`) via `site/translations.json`.
 
@@ -37,7 +37,7 @@ Runs the exact same Python generators (`profile_activity.py`, `rank_card.py`, `p
 
 - Live published artifacts on orphan branches (`metrics-output`, `pet-output`): `metrics-activity.svg`, `pet.svg`, `pet.json`, `pet-leaderboard.json`.
 - 5-language translation table (`site/translations.json`, 799 keys).
-- Automated Playwright + unittest suite (`tests/test_site.py`, `tests/fast.py`).
+- Automated Playwright + unittest suite (`tests/fast.py`, `tests/unit/`, `tests/stress/`, `tests/browser/`).
 
 ## Product Principles
 

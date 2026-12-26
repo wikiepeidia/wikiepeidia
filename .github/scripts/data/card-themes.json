@@ -1,0 +1,356 @@
+{
+  "rank_themes": {
+    "C": {
+      "gradient": [
+        "#431407",
+        "#c2410c"
+      ],
+      "dark_accent": "#fdba74",
+      "light_badge": "#9a3412",
+      "vivid": "#a0522d"
+    },
+    "C+": {
+      "gradient": [
+        "#422006",
+        "#a16207"
+      ],
+      "dark_accent": "#fde047",
+      "light_badge": "#854d0e",
+      "vivid": "#ca8a04"
+    },
+    "B-": {
+      "gradient": [
+        "#1a2e05",
+        "#4d7c0f"
+      ],
+      "dark_accent": "#bef264",
+      "light_badge": "#3f6212",
+      "vivid": "#84cc16"
+    },
+    "B": {
+      "gradient": [
+        "#052e16",
+        "#15803d"
+      ],
+      "dark_accent": "#86efac",
+      "light_badge": "#166534",
+      "vivid": "#22c55e"
+    },
+    "B+": {
+      "gradient": [
+        "#083344",
+        "#0e7490"
+      ],
+      "dark_accent": "#67e8f9",
+      "light_badge": "#155e75",
+      "vivid": "#06b6d4"
+    },
+    "A-": {
+      "gradient": [
+        "#172554",
+        "#1d4ed8"
+      ],
+      "dark_accent": "#93c5fd",
+      "light_badge": "#1e40af",
+      "vivid": "#3b82f6"
+    },
+    "A": {
+      "gradient": [
+        "#2e1065",
+        "#6d28d9"
+      ],
+      "dark_accent": "#c4b5fd",
+      "light_badge": "#5b21b6",
+      "vivid": "#8b5cf6"
+    },
+    "A+": {
+      "gradient": [
+        "#4a044e",
+        "#a21caf"
+      ],
+      "dark_accent": "#f0abfc",
+      "light_badge": "#86198f",
+      "vivid": "#d946ef"
+    },
+    "S": {
+      "gradient": [
+        "#2a0533",
+        "#be185d"
+      ],
+      "dark_accent": "#f9a8d4",
+      "light_badge": "#9d174d",
+      "vivid": "#ff006e"
+    }
+  },
+  "tiers": {
+    "C": "Bronze",
+    "C+": "Gold",
+    "B-": "Jade",
+    "B": "Emerald",
+    "B+": "Platinum",
+    "A-": "Diamond",
+    "A": "Master",
+    "A+": "Grandmaster",
+    "S": "Mythic"
+  },
+  "conqueror": "Conqueror",
+  "unknown": {
+    "gradient": [
+      "#1f2937",
+      "#475569"
+    ],
+    "dark_accent": "#cbd5e1",
+    "light_badge": "#475569",
+    "vivid": "#64748b"
+  },
+  "rainbow_bar": [
+    "#e5484d",
+    "#f59e0b",
+    "#eab308",
+    "#22c55e",
+    "#3b82f6",
+    "#a855f7"
+  ],
+  "pace": [
+    [
+      0,
+      "#b91c1c",
+      "#f87171"
+    ],
+    [
+      100,
+      "#15803d",
+      "#4ade80"
+    ],
+    [
+      150,
+      "#1d4ed8",
+      "#60a5fa"
+    ]
+  ],
+  "rainbow": {
+    "light": [
+      "#b91c1c",
+      "#c2410c",
+      "#b45309",
+      "#15803d",
+      "#1d4ed8",
+      "#7e22ce"
+    ],
+    "dark": [
+      "#f87171",
+      "#fb923c",
+      "#fbbf24",
+      "#4ade80",
+      "#60a5fa",
+      "#c084fc"
+    ]
+  },
+  "summit": {
+    "light": {
+      "card": "#fdfbff",
+      "strip": "#f6f0ff",
+      "track": "#e9defa",
+      "line": "#b9a3e3",
+      "dots": "#a45cff",
+      "sign": "#1f2328",
+      "comet": "#4c1d95",
+      "ink": [
+        "#5b21b6",
+        "#b5179e"
+      ],
+      "lit": "#7b2cff66",
+      "glow": 0.16,
+      "neon": [
+        "#855600",
+        "#0b6b85",
+        "#126b34",
+        "#be185d",
+        "#7e22ce",
+        "#b03608"
+      ]
+    },
+    "dark": {
+      "card": "#0a0618",
+      "strip": "#150c2b",
+      "track": "#2a1d4d",
+      "line": "#4c3a80",
+      "dots": "#ffffff",
+      "sign": "#ffffff",
+      "comet": "#ffffff",
+      "ink": [
+        "#1b0638",
+        "#5b1a8f"
+      ],
+      "lit": "#ffffff55",
+      "glow": 0.3,
+      "neon": [
+        "#ffe45e",
+        "#5cf2ff",
+        "#7dff9b",
+        "#ff8ad8",
+        "#c9a2ff",
+        "#ffb26b"
+      ]
+    }
+  },
+  "prism": [
+    "#ff2bd6",
+    "#ffb300",
+    "#faff5c",
+    "#2bffb1",
+    "#00d9ff",
+    "#a45cff",
+    "#ff2bd6"
+  ],
+  "above_average": "#2da44e",
+  "redline": "#e5484d",
+  "needle": {
+    "C": [
+      "#e11d48",
+      "#fb7185"
+    ],
+    "C+": [
+      "#ea580c",
+      "#fb923c"
+    ],
+    "B-": [
+      "#b45309",
+      "#fbbf24"
+    ],
+    "B": [
+      "#4d7c0f",
+      "#a3e635"
+    ],
+    "B+": [
+      "#15803d",
+      "#4ade80"
+    ],
+    "A-": [
+      "#0f766e",
+      "#2dd4bf"
+    ],
+    "A": [
+      "#0369a1",
+      "#38bdf8"
+    ],
+    "A+": [
+      "#6d28d9",
+      "#a78bfa"
+    ]
+  },
+  "neon": {
+    "light": [
+      "#ff006e",
+      "#a100ff",
+      "#0084ff"
+    ],
+    "dark": [
+      "#ff2e93",
+      "#b14cff",
+      "#00e5ff"
+    ]
+  },
+  "off": "#8995a6",
+  "waka_themes": {
+    "standby": {
+      "gradient": [
+        "#0b1926",
+        "#16384c"
+      ],
+      "levels": [
+        "#1e4b66",
+        "#0284c7",
+        "#38bdf8",
+        "#bae6fd"
+      ],
+      "tick_light": "#0369a1",
+      "tick_dark": "#38bdf8",
+      "orb_light": "#0ea5e9",
+      "orb_dark": "#38bdf8",
+      "border_light": "#c8dae6",
+      "border_dark": "#1f3445"
+    },
+    "flow": {
+      "gradient": [
+        "#06261f",
+        "#0f5c4d"
+      ],
+      "levels": [
+        "#0f6e56",
+        "#10b981",
+        "#34d399",
+        "#a7f3d0"
+      ],
+      "tick_light": "#0f766e",
+      "tick_dark": "#2dd4bf",
+      "orb_light": "#14b8a6",
+      "orb_dark": "#2dd4bf",
+      "border_light": "#c4ddd7",
+      "border_dark": "#1e3a36"
+    },
+    "zone": {
+      "gradient": [
+        "#042f2e",
+        "#0e7490"
+      ],
+      "levels": [
+        "#0e7490",
+        "#06b6d4",
+        "#2dd4bf",
+        "#ccfbf1"
+      ],
+      "tick_light": "#0e7490",
+      "tick_dark": "#22d3ee",
+      "orb_light": "#06b6d4",
+      "orb_dark": "#22d3ee",
+      "border_light": "#bfe0e5",
+      "border_dark": "#1c3b44"
+    },
+    "fire": {
+      "gradient": [
+        "#2a0e18",
+        "#9a3412"
+      ],
+      "levels": [
+        "#9a3412",
+        "#ea580c",
+        "#fb923c",
+        "#fde047"
+      ],
+      "tick_light": "#c2410c",
+      "tick_dark": "#fb923c",
+      "orb_light": "#f97316",
+      "orb_dark": "#fb923c",
+      "border_light": "#e6cfc4",
+      "border_dark": "#45241c"
+    },
+    "overload": {
+      "gradient": [
+        "#1e0a3c",
+        "#86198f"
+      ],
+      "levels": [
+        "#7e22ce",
+        "#c026d3",
+        "#f472b6",
+        "#fde047"
+      ],
+      "tick_light": "#9333ea",
+      "tick_dark": "#e879f9",
+      "orb_light": "#c026d3",
+      "orb_dark": "#e879f9",
+      "border_light": "#dcc8e8",
+      "border_dark": "#3d224d"
+    }
+  },
+  "waka_bar_palette": {
+    "Languages": "#287fc1",
+    "Editors": "#895cc7",
+    "Projects": "#188576",
+    "Categories": "#bc6941",
+    "Operating systems": "#5270ba",
+    "Line changes": "#a85492",
+    "AI model line changes": "#765bc7"
+  }
+}

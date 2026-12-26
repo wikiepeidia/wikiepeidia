@@ -1,0 +1,175 @@
+"""Unit tests for pet.card, pet.store, pet.archive, and pet.cli."""
+
+import contextlib
+import io
+import json
+import os
+import subprocess
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from unittest.mock import patch
+
+from tests.helpers import SCRIPTS_DIR, temp_workdir
+import pet
+from pet import archive, card, cli, rules, stages, store
+
+
+class TestPetCardRendering(unittest.TestCase):
+    def test_brand_stack_game_ai_custom_and_emoji_icons(self):
+        self.assertTrue((SCRIPTS_DIR / "data" / "devicons.json").exists())
+        # All brand/stack/game/AI SVGs and custom PNGs resolve to valid data: URIs
+        for name in ("HTML5", "CSS", "JavaScript", "TypeScript", "Python", "Java", "Git", "Docker",
+                     "VS Code", "GitHub Actions", "PostgreSQL", "Windows 11", "PyTorch",
+                     "Canva", "Roblox Studio", "Hugging Face", "Scratch", "Termux", "Linux Mint",
+                     "Google Translate", "Playwright", "QEMU", "AI Chatbot", "GitHub", "LaTeX",
+                     "Gemini", "Claude Code", "ChatGPT Codex", "OpenCode", "GitHub Copilot"):
+            with self.subTest(svg_stage=name):
+                uri = card.icon(name) or ""
+                self.assertTrue(uri.startswith("data:image/svg+xml;base64,"), name)
+                self.assertIn("<image class=\"pet\"", "".join(card.portrait("🐍", name)))
+
+        for name in ("wikiepeidia", "chuchoagaran", "howtokillothers", "METHLAB", "SAM SunG", "BeamNG.drive"):
+            self.assertTrue((card.icon(name) or "").startswith("data:image/png;base64,"), name)
+        # Generic/nature/country stages use lightweight native emojis (no icon bloat)
+        for name in ("Egg", "Bug", "Sprout", "Việt Nam", "Suomi"):
+            self.assertIsNone(card.icon(name))
+            self.assertIn("<text class=\"pet\"", "".join(card.portrait("🌱", name)))
+        for grade in ("C", "B", "S", "S★"):
+            ring = "".join(card.portrait("🌟", f"GitHub Rank {grade}" if grade != "S★" else "GitHub Rank S ★"))
+            self.assertIn("pet-grade", ring)
+
+    def test_render_cycles_countries_ultra_crit_streak_and_lines_ratios(self):
+        now = 1_798_000_000
+        # Country stage renders native flag emoji + translate="no"
+        vn_lv = next(lv for lv, _, nm in stages.STAGES if nm == "Việt Nam")
+        st_vn = store.hydrate_state({"xp": 10 * vn_lv * vn_lv, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "A", "score": 15.0})
+        svg_vn = card.render(st_vn, now)
+        ET.fromstring(svg_vn)
+        self.assertIn("🇻🇳", svg_vn)
+        self.assertIn('translate="no"', svg_vn)
+
+        # Cycle 2+ pill + Ultra Lucky holographic tile + Pet Streak + code lines ratio + Top 10 Pure XP board
+        st_hi = store.hydrate_state({
+            "xp": 10 * (10**12) ** 2,
+            "feeds": 12, "plays": 5, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "S", "score": 0.5,
+            "decay": -25, "streak": 400, "active_day": rules.utc_day(now),
+            "lines": [4_500_000, 1_500_000],
+            "recent": [["alice", "feed", now, "A+", 9_999_999, "🍕", 240905, 50_000]],
+            "top": [["alice", "feed", now, "A+", 9_999_999, "🍕", 240905, 50_000]],
+        })
+        svg_hi = card.render(st_hi, now)
+        ET.fromstring(svg_hi)
+        for expected in ("★2", "tile-ultra", "ultra-stroke", "Pet streak", "400d Pet Streak",
+                         "Total lines modified:", "Top 1 visit", "+50,000 XP", "+10 Million XP"):
+            self.assertIn(expected, svg_hi)
+
+        # Code-lines ratio color classes across all 6 buckets
+        self.assertEqual(card.lines_ratio_class(0, 0), "lines-r0")
+        self.assertEqual(card.lines_ratio_class(95, 5), "lines-r5")
+        self.assertEqual(card.lines_ratio_class(75, 25), "lines-r4")
+        self.assertEqual(card.lines_ratio_class(50, 50), "lines-r3")
+        self.assertEqual(card.lines_ratio_class(30, 70), "lines-r2")
+        self.assertEqual(card.lines_ratio_class(5, 95), "lines-r1")
+        self.assertEqual(card.visit_date(now), "23/12/2026")
+        self.assertEqual(card.visit_date("bad"), "")
+
+
+class TestPetStoreArchiveAndCli(unittest.TestCase):
+    def test_apply_receipts_owner_vs_visitor_cooldown_callout_and_pure_xp(self):
+        now = 1_798_000_000
+        st = store.hydrate_state({"xp": 0, "owner": "wikiepeidia", "lines": [2_000_000, 0], "badges": {"pull-shark": 2}})
+        with patch.object(rules, "roll", return_value=10), patch.object(rules, "roll_crit", return_value=(None, 1)):
+            # Visitor feed levels up -> > [!TIP] callout + Pure XP recorded at index 7
+            reply = store.apply(st, "alice", "feed", now, ("A", 20.0, [500, 20, 10, 5, 50, 10], "full"))
+            self.assertIn("> [!TIP]", reply)
+            self.assertIn("Pure XP", reply)
+            self.assertEqual(len(st["recent"][0]), 8)
+            self.assertGreater(st["recent"][0][4], st["recent"][0][7])
+            self.assertEqual(len(st["top"]), 1)
+
+            # Cooldown rejects immediate repeat
+            cd = store.apply(st, "alice", "feed", now + 60, ("A", 20.0, [500, 20, 10, 5, 50, 10], "full"))
+            self.assertIn("on cooldown", cd)
+
+            # Owner's own visit pays raw roll only
+            xp_before = st["xp"]
+            own = store.apply(st, "wikiepeidia", "feed", now + 120, ("S", 1.0, [9999, 99, 99, 99, 999, 99], "full"))
+            self.assertIn("raw roll only", own)
+            self.assertEqual(st["xp"] - xp_before, 10)
+
+            # Fallback snack (code=None) never enters Top 10
+            top_before = list(st["top"])
+            snack = store.apply(st, "bob", "code", now + 180, ("S", 1.0, [9999, 99, 99, 99, 999, 99], "full"), code=None)
+            self.assertIn("snack instead", snack)
+            self.assertEqual(st["top"], top_before)
+
+        # Legacy pre-Pure-XP records (len 7) are excluded from Top Pure XP rankings
+        legacy_state = {"recent": [["old", "feed", now, "S", 999_999, "🍖", 1]]}
+        self.assertEqual(store._seed_top(legacy_state), [])
+
+        # Merge + dedup + dump_leaderboard
+        merged = store.merge_visits(
+            [{"issue": 1, "login": "alice", "action": "feed", "when": now, "rank": None, "xp": 500, "pure_xp": 50, "treat": "🍕", "crit": 1}],
+            [["alice", "feed", now, "A", 500, "🍕", 5, 50]],
+        )
+        self.assertEqual(len(merged), 1)
+        self.assertEqual((merged[0]["rank"], merged[0]["crit"], merged[0]["issue"]), ("A", 5, 1))
+        dumped = store.dump_leaderboard({}, now, recent_visits=merged, top_visits=merged)
+        self.assertEqual(dumped["top_visits"][0]["pure_xp"], "50")
+
+    def test_pet_archive_neon_queries_and_flush(self):
+        with patch.object(archive.wakatime_archive, "query", return_value=[*([[]] * len(archive.SCHEMA)), []]), \
+             contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(archive.record_visits([{"issue": 1, "login": "a", "action": "feed", "xp": "10", "visited_at": "2026-12-20T00:00:00Z"}]))
+            self.assertTrue(archive.save_baselines({"releases": 5}))
+            self.assertTrue(archive.save_state("merged_others", {"owner": "w", "oids": []}))
+        rows = [[1, "alice", "feed", "5000", "🍕", "A", "2026-12-20T00:00:00Z", "5", "200"]]
+        with patch.object(archive.wakatime_archive, "query", return_value=[*([[]] * len(archive.SCHEMA)), rows]):
+            top = archive.load_top_visits(10)
+            self.assertEqual((top[0]["login"], top[0]["pure_xp"], top[0]["crit"]), ("alice", 200, 5))
+
+    def test_cli_main_sweep_and_owner_stats_failure_skips_merged_state_staging(self):
+        now = 1_798_000_000
+        # 1. Normal sweep with 1 visitor issue + 1 closed-unpaid issue + 1 owner meta-note
+        issues = [
+            {"number": 10, "title": "pet: feed", "author": {"login": "alice"}, "createdAt": "2026-12-23T00:00:00Z", "state": "OPEN"},
+            {"number": 11, "title": "pet: play", "author": {"login": "bob"}, "createdAt": "2026-12-23T00:01:00Z", "state": "CLOSED", "comments": []},
+            {"number": 12, "title": "pet: card overflows on mobile", "author": {"login": "wikiepeidia"}, "createdAt": "2026-12-23T00:02:00Z", "state": "OPEN"},
+        ]
+        with temp_workdir() as tmp:
+            (tmp / "pet-issues.json").write_text(json.dumps(issues), encoding="utf8")
+            no_git = subprocess.CompletedProcess([], 1, b"", b"")
+            with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}), \
+                 patch.object(cli.subprocess, "run", return_value=no_git), \
+                 patch.object(cli, "pet_archive", None), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                cli.main(stats=lambda u, full=True: ("B+", 45.0, [200, 10, 5, 5, 10, 5], "full"), now=now)
+            replies = json.loads((tmp / "pet-replies.json").read_text(encoding="utf8"))
+            self.assertEqual([r[0] for r in replies], [10, 11])
+            svg = (tmp / "images" / "pet.svg").read_text(encoding="utf8")
+            ET.fromstring(svg)
+            self.assertIn('data-num-locale="vi"', svg)
+
+        # 2. CodeRabbit regression: if owner stats fail (None), do NOT write pet-merged-state.json
+        with temp_workdir() as tmp:
+            no_git = subprocess.CompletedProcess([], 1, b"", b"")
+
+            def fake_scan(owner, prev, **kw):
+                kw["merged_others_out"].append(("h1", "2026-12-22T12:00:00Z", True))
+                kw["merged_state"].update({"owner": owner, "oids": ["h1"], "repos": {"r1": {"done": True}}})
+                return ([10, 5], {"version": 2, "done": True, "owner": owner, "added": 10, "removed": 5, "stars": 0, "extras_count": 1, "tips": {}, "oids": []})
+
+            with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}), \
+                 patch.object(cli.subprocess, "run", return_value=no_git), \
+                 patch.object(cli.pet_lines, "fetch_code_lines", fake_scan), \
+                 patch.object(cli.pet_archive, "load_state", return_value={"owner": "wikiepeidia", "oids": [], "repos": {}}), \
+                 patch.object(cli.pet_archive, "load_recent_visits", return_value=None), \
+                 patch.object(cli.pet_archive, "load_top_visits", return_value=None), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                cli.main(stats=lambda u, full=True: None, now=now, lines=cli.pet_lines.fetch_code_lines)
+            self.assertFalse((tmp / "pet-merged-state.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -14,7 +14,12 @@ const DRAWER = {
   "pyodide-lock.json": "XcL8EZEIvBSMdFfchudnW1yH4cr9QgucNMHq73s2wBA=",
 };
 const UNPACKED = 12262519;  // bytes of the last three, for the progress bar
-const MODULES = ["infinite_number.py", "profile_activity.py", "rank_card.py", "streak-copy.json", "pet.py", "pet_card.py", "pet-stages.json", "preview.py"];
+const MODULES = [
+  "metrics/__init__.py", "metrics/infinite_number.py", "metrics/core.py", "metrics/rank_card.py",
+  "pet/__init__.py", "pet/stages.py", "pet/rules.py", "pet/store.py", "pet/card.py",
+  "data/streak-copy.json", "data/card-themes.json", "data/pet-stages.json", "data/pet-countries.json",
+  "preview.py",
+];
 const API = "https://api.github.com";
 const DAYS_API = "https://github-contributions-api.jogruber.de/v4/";  // GitHub itself only gives daily counts to logged-in apps
 const PUBLISHED = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia";  // what the README itself shows
@@ -314,7 +319,11 @@ function startPython() {
     window.fetch = (url, options) => !String(url).startsWith(PYODIDE) ? plainFetch(url, options)
       : download(String(url), arrived).catch((error) => { giveUp(error); throw error; });  // Pyodide itself may stay silent about it
     const pyodide = await loadPyodide({ indexURL: PYODIDE, stdout: () => {} });
-    MODULES.forEach((name, i) => pyodide.FS.writeFile(name, sources[i]));
+    MODULES.forEach((name, i) => {
+      const slash = name.lastIndexOf("/");
+      if (slash > 0) pyodide.FS.mkdirTree(name.slice(0, slash));
+      pyodide.FS.writeFile(name, sources[i]);
+    });
     return pyodide.pyimport("preview");
   })()]);
   python.catch((error) => { console.error(error); python = undefined; })  // let the next try start over

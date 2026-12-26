@@ -7,9 +7,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/metrics.yml, .github/scripts/profile_activity.py, .github/scripts/rank_card.py,
-            .github/scripts/streak-copy.json, .github/scripts/wakatime_card.py, .github/scripts/wakatime_archive.py,
-            .github/scripts/repository_stats.py, .github/scripts/infinite_number.py]
+    paths: [.github/workflows/metrics.yml, .github/scripts/metrics/**, .github/scripts/data/streak-copy.json,
+            .github/scripts/data/card-themes.json, .github/scripts/tools/repository_stats.py]
 
 concurrency:
   group: profile-metrics
@@ -25,14 +24,14 @@ jobs:
 
       - name: Skip backup schedule if metrics-output is still fresh
         id: gate
-        run: python3 .github/scripts/schedule_gate.py metrics-output 7200
+        run: python3 .github/scripts/tools/schedule_gate.py metrics-output 7200
 
       - name: Count releases, deployments, and recognized licenses
         id: repositories
         if: steps.gate.outputs.should_run == 'true'
         env:
           GH_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
-        run: python3 .github/scripts/repository_stats.py
+        run: python3 .github/scripts/tools/repository_stats.py
 
       - name: Render rank, streak, and WakaTime
         id: activity
@@ -42,7 +41,7 @@ jobs:
           WAKATIME_TOKEN: ${{ secrets.WAKATIME_OAUTH_TOKEN }}
           # Neon Postgres connection string; without it the WakaTime archive is skipped.
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python3 .github/scripts/profile_activity.py
+        run: python3 .github/scripts/metrics/github.py
 
       - name: Load verified Metrics image
         if: steps.gate.outputs.should_run == 'true'
