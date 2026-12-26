@@ -37,6 +37,8 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .head { font-weight: 700; font-size: 14px }
 .muted { fill: #59636e; font-size: 13px }
 .xp-meta { fill: #59636e; font-size: 12px; font-variant-numeric: tabular-nums }
+.xp-pct-bg { fill: #ffffff; fill-opacity: .94; stroke: #656d76; stroke-opacity: .5; stroke-width: .85 }
+.xp-pct { fill: #1f2328; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums }
 .owner { fill: #0969da; font-weight: 600 }
 .who { font-size: 12px }
 .rank-num { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums }
@@ -130,6 +132,8 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   text { fill: #e6edf3 }
   .surface { fill: #0d1117; stroke: #30363d }
   .muted, .key, .xp-meta { fill: #9198a1 }
+  .xp-pct-bg { fill: #0d1117; fill-opacity: .92; stroke: #8b949e; stroke-opacity: .55 }
+  .xp-pct { fill: #f0f6fc }
   .owner, .board-dot-on { fill: #4493f8 }
   .board-dot, .track { fill: #30363d }
   .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
@@ -281,7 +285,7 @@ def cycle_pill(lv):
     ], pill_w
 
 
-def meter(lv, done, glow):
+def meter(lv, done, glow, pct=None):
     _, idx = stages.stage_cycle(lv)
     fx = {effect for effect, at in BAR_FX.items() if lv >= at}
     start = stages.LOOKS[stages.STAGES[idx][2]][0]
@@ -292,8 +296,12 @@ def meter(lv, done, glow):
     stops = "".join(f'<stop offset="{i / (len(colours) - 1):.3g}" stop-color="{c}"/>' for i, c in enumerate(colours))
     track_w = 486
     width = round(track_w * done)
-    bar = f'x="128" y="75" width="{width}" height="12" rx="6"'
+    bar = f'x="128" y="71" width="{width}" height="18" rx="9"'
     grad_x2 = 428 if is_rainbow else 128 + track_w
+    pct_val = max(0, min(99, round(100 * done) if pct is None else int(pct)))
+    pill_w = 34 if pct_val < 10 else 40
+    pill_cx = 128 + track_w // 2
+    pill_x = pill_cx - pill_w // 2
     out = [
         "<defs>",
         f'<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="{grad_x2}" y1="0" y2="0" spreadMethod="repeat">{stops}</linearGradient>',
@@ -302,7 +310,7 @@ def meter(lv, done, glow):
         f'<clipPath id="fill"><rect {bar}/></clipPath>',
         '<filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>',
         "</defs>",
-        f'<rect class="track" x="128" y="75" width="{track_w}" height="12" rx="6"/>',
+        f'<rect class="track" x="128" y="71" width="{track_w}" height="18" rx="9"/>',
         f'<g class="meter" opacity="{glow}">',
     ]
     if "glow" in fx:
@@ -310,17 +318,23 @@ def meter(lv, done, glow):
     out.append(f'<rect class="bar" {bar} fill="url(#grow)"/>')
     layers = []
     if is_rainbow:
-        layers.append(f'<rect class="move rain" x="128" y="75" width="{track_w + 300}" height="12" fill="url(#grow)"/>')
+        layers.append(f'<rect class="move rain" x="128" y="71" width="{track_w + 300}" height="18" fill="url(#grow)"/>')
     if "gloss" in fx:
-        layers.append(f'<rect class="gloss" x="128" y="76" width="{width}" height="3.5" fill="#fff" fill-opacity=".35"/>')
+        layers.append(f'<rect class="gloss" x="128" y="72" width="{width}" height="5" fill="#fff" fill-opacity=".35"/>')
     if "shimmer" in fx:
-        layers.append('<rect class="move shine" x="68" y="75" width="60" height="12" fill="url(#shine)"/>')
+        layers.append('<rect class="move shine" x="68" y="71" width="60" height="18" fill="url(#shine)"/>')
     if layers:
         out += ['<g clip-path="url(#fill)">', *layers, "</g>"]
     if is_rainbow and width >= 30:
-        out += [f'<text class="move spark" x="{128 + round(width * f) - 6}" y="86" style="animation-delay:-{d}s">✨</text>'
-                for f, d in ((.2, 0), (.5, .5), (.8, 1.1))]
-    return out + ["</g>"]
+        for f, d in ((.2, 0), (.5, .5), (.8, 1.1)):
+            sx = 128 + round(width * f) - 6
+            if abs((sx + 6) - pill_cx) > pill_w / 2 + 12:
+                out.append(f'<text class="move spark" x="{sx}" y="84" style="animation-delay:-{d}s">✨</text>')
+    return out + [
+        "</g>",
+        f'<rect class="xp-pct-bg" x="{pill_x + .5:.1f}" y="73" width="{pill_w - 1}" height="14" rx="7"/>',
+        f'<text class="xp-pct number" x="{pill_cx}" y="83.8" text-anchor="middle">{pct_val}%</text>',
+    ]
 
 
 def decay_meter(decay_pct, streak=0):
@@ -583,7 +597,7 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         board_section = [line(26, VISITORS_Y, recent_heading, "head", width=588, px=14), *recent_items]
     exact = lambda value: infinite_number.format_readable(value, threshold=10**12)
     lv_txt, next_lv_txt = stages.level_number(lv), stages.level_number(lv + 1)
-    xp_left = f"{pct}% · {exact(need_xp)} XP to level {next_lv_txt}" if next_lv_txt != lv_txt else f"{pct}% · {exact(need_xp)} XP left"
+    xp_left = f"{exact(need_xp)} XP to level {next_lv_txt}" if next_lv_txt != lv_txt else f"{exact(need_xp)} XP left"
     stats = (("Total XP farmed", exact(state["xp"])), ("🍖 Fed", stages.number(state["feeds"])),
              ("🎾 Played", stages.number(state["plays"])), ("XP multiplier", mult), ("Level bonus", rules.bonus_text(lv)))
     tiles = []
@@ -612,17 +626,17 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
     name_w = (486 - pill_w - 10) if pill_w else 490
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
-        f"<title>README pet: {escape(name)}{f' ({escape(badge)})' if badge else ''}, level {escape(lv_txt)}. {escape(feeling)}{decay_note}</title>",
+        f"<title>README pet: {escape(name)}{f' ({escape(badge)})' if badge else ''}, level {escape(lv_txt)}, {pct}% to next level. {escape(feeling)}{decay_note}</title>",
         f"<style>{STYLE}{RANK_CSS}</style>",
         *ultra_defs,
         f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
         *portrait(emoji, name),
         line(128, 38, f"{name} · level {lv_txt}", "name", width=name_w, px=18),
         *cycle_parts,
-        line(128, 60, feeling, px=15, no_translate=(name in stages.NATIVE_STAGES and tier is not None)),
-        *meter(lv, done, glow),
-        line(128, 105, f"{exact(cur_xp)} / {exact(high - low)} XP", "muted xp-meta", width=256, px=12),
-        line(614, 105, xp_left, "muted xp-meta", width=216, px=12, anchor="end"),
+        line(128, 58, feeling, px=15, no_translate=(name in stages.NATIVE_STAGES and tier is not None)),
+        *meter(lv, done, glow, pct),
+        line(128, 107, f"{exact(cur_xp)} / {exact(high - low)} XP", "muted xp-meta", width=270, px=12),
+        line(614, 107, xp_left, "muted xp-meta", width=202, px=12, anchor="end"),
         *tiles,
         *decay_meter(dec, st),
         *lines_meter(state.get("lines")),
