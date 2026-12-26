@@ -36,6 +36,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .cycle-4-bg { fill: #ecfeff; stroke: url(#cycle-prism); stroke-width: 1.5 } .cycle-4-txt { fill: #0e7490 }
 .head { font-weight: 700; font-size: 14px }
 .muted { fill: #59636e; font-size: 13px }
+.xp-meta { fill: #59636e; font-size: 12px; font-variant-numeric: tabular-nums }
 .owner { fill: #0969da; font-weight: 600 }
 .who { font-size: 12px }
 .rank-num { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums }
@@ -104,7 +105,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .spark { animation-name: twinkle; animation-duration: 1.6s }
 .pulse { animation-name: twinkle; animation-duration: 2.4s; animation-timing-function: ease-in-out }
 @keyframes rain { to { transform: translateX(-300px) } }
-@keyframes sweep { 70%, 100% { transform: translateX(420px) } }
+@keyframes sweep { 70%, 100% { transform: translateX(600px) } }
 @keyframes boost-sweep { 70%, 100% { transform: translateX(700px) } }
 @keyframes twinkle { 50% { opacity: .15 } }
 @media (prefers-reduced-motion: reduce) {
@@ -116,7 +117,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3 }
   .surface { fill: #0d1117; stroke: #30363d }
-  .muted, .key { fill: #9198a1 }
+  .muted, .key, .xp-meta { fill: #9198a1 }
   .owner, .board-dot-on { fill: #4493f8 }
   .board-dot, .track { fill: #30363d }
   .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
@@ -184,12 +185,13 @@ def visit_date(when):
     return f"{t.tm_mday:02d}/{t.tm_mon:02d}/{t.tm_year:04d}"
 
 
-def line(x, y, text, cls="", width=490, px=13, lead="", lead_cls="", no_translate=False):
+def line(x, y, text, cls="", width=490, px=13, lead="", lead_cls="", no_translate=False, anchor=None):
     fit = core._fit_width(lead + text, px, width)
     fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
     lead = f'<tspan class="{" ".join(filter(None, ("owner", lead_cls)))}">{escape(lead)}</tspan>' if lead else ""
     tr_attr = ' translate="no"' if no_translate else ""
-    return f'<text class="{cls}" x="{x}" y="{y}"{tr_attr}{fit}>{lead}{escape(text)}</text>'
+    anc_attr = f' text-anchor="{anchor}"' if anchor else ""
+    return f'<text class="{cls}" x="{x}" y="{y}"{anc_attr}{tr_attr}{fit}>{lead}{escape(text)}</text>'
 
 
 def short(text, px=12, width=84):
@@ -273,34 +275,37 @@ def meter(lv, done, glow):
     start = stages.LOOKS[stages.STAGES[idx][2]][0]
     nxt_idx = 1 if idx == len(stages.STAGES) - 1 else idx + 1
     end = stages.LOOKS[stages.STAGES[nxt_idx][2]][0] if "gradient" in fx else start
-    colours = RAINBOW if "rainbow" in fx else (start, end)
+    is_rainbow = "rainbow" in fx
+    colours = RAINBOW if is_rainbow else (start, end)
     stops = "".join(f'<stop offset="{i / (len(colours) - 1):.3g}" stop-color="{c}"/>' for i, c in enumerate(colours))
-    width = round(300 * done)
-    bar = f'x="128" y="76" width="{width}" height="10" rx="5"'
+    track_w = 486
+    width = round(track_w * done)
+    bar = f'x="128" y="75" width="{width}" height="12" rx="6"'
+    grad_x2 = 428 if is_rainbow else 128 + track_w
     out = [
         "<defs>",
-        f'<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat">{stops}</linearGradient>',
+        f'<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="{grad_x2}" y1="0" y2="0" spreadMethod="repeat">{stops}</linearGradient>',
         '<linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
         '<stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>',
         f'<clipPath id="fill"><rect {bar}/></clipPath>',
         '<filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>',
         "</defs>",
-        '<rect class="track" x="128" y="76" width="300" height="10" rx="5"/>',
+        f'<rect class="track" x="128" y="75" width="{track_w}" height="12" rx="6"/>',
         f'<g class="meter" opacity="{glow}">',
     ]
     if "glow" in fx:
         out.append(f'<rect{" class=\"move pulse\"" if "pulse" in fx else ""} {bar} fill="url(#grow)" filter="url(#glow)"/>')
     out.append(f'<rect class="bar" {bar} fill="url(#grow)"/>')
     layers = []
-    if "rainbow" in fx:
-        layers.append('<rect class="move rain" x="128" y="76" width="600" height="10" fill="url(#grow)"/>')
+    if is_rainbow:
+        layers.append(f'<rect class="move rain" x="128" y="75" width="{track_w + 300}" height="12" fill="url(#grow)"/>')
     if "gloss" in fx:
-        layers.append(f'<rect class="gloss" x="128" y="77" width="{width}" height="3" fill="#fff" fill-opacity=".35"/>')
+        layers.append(f'<rect class="gloss" x="128" y="76" width="{width}" height="3.5" fill="#fff" fill-opacity=".35"/>')
     if "shimmer" in fx:
-        layers.append('<rect class="move shine" x="68" y="76" width="60" height="10" fill="url(#shine)"/>')
+        layers.append('<rect class="move shine" x="68" y="75" width="60" height="12" fill="url(#shine)"/>')
     if layers:
         out += ['<g clip-path="url(#fill)">', *layers, "</g>"]
-    if "rainbow" in fx and width >= 30:
+    if is_rainbow and width >= 30:
         out += [f'<text class="move spark" x="{128 + round(width * f) - 6}" y="86" style="animation-delay:-{d}s">✨</text>'
                 for f, d in ((.2, 0), (.5, .5), (.8, 1.1))]
     return out + ["</g>"]
@@ -424,7 +429,10 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
     lv = stages.level(state["xp"])
     emoji, name = stages.stage(lv)
     low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
-    done = (state["xp"] - low) / (high - low)
+    span = max(1, high - low)
+    cur_xp, need_xp = max(0, state["xp"] - low), max(0, high - state["xp"])
+    done = min(1.0, (cur_xp * 10_000 // span) / 10_000)
+    pct = 0 if cur_xp <= 0 else min(99, (cur_xp * 200 + span) // (2 * span))
     feeling, tier = stages.mood(state, now), stages.hunger(state, now)
     dec = rules.current_decay(state, now) if payout_decay is None else payout_decay
     st = (rules.current_streak(state, now) if payout_streak is None else rules._clean_streak(payout_streak)) if dec < 0 else 0
@@ -514,7 +522,7 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         board_section = [line(26, VISITORS_Y, recent_heading, "head", width=588, px=14), *recent_items]
     exact = lambda value: infinite_number.format_readable(value, threshold=10**12)
     lv_txt, next_lv_txt = stages.level_number(lv), stages.level_number(lv + 1)
-    target = "level " + next_lv_txt if next_lv_txt != lv_txt else "the next level"
+    xp_left = f"{pct}% · {exact(need_xp)} XP to level {next_lv_txt}" if next_lv_txt != lv_txt else f"{pct}% · {exact(need_xp)} XP left"
     stats = (("Total XP farmed", exact(state["xp"])), ("🍖 Fed", stages.number(state["feeds"])),
              ("🎾 Played", stages.number(state["plays"])), ("XP multiplier", mult), ("Level bonus", rules.bonus_text(lv)))
     tiles = []
@@ -550,10 +558,10 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         *portrait(emoji, name),
         line(128, 38, f"{name} · level {lv_txt}", "name", width=name_w, px=18),
         *cycle_parts,
-        line(128, 62, feeling, px=15, no_translate=(name in stages.NATIVE_STAGES and tier is not None)),
+        line(128, 60, feeling, px=15, no_translate=(name in stages.NATIVE_STAGES and tier is not None)),
         *meter(lv, done, glow),
-        line(440, 86, f"{exact(high - state['xp'])} XP to {target}", "muted", width=174),
-        line(128, 106, f"Level {lv_txt} progress: {exact(state['xp'] - low)} / {exact(high - low)} XP", "muted", px=12),
+        line(128, 105, f"{exact(cur_xp)} / {exact(high - low)} XP", "muted xp-meta", width=256, px=12),
+        line(614, 105, xp_left, "muted xp-meta", width=216, px=12, anchor="end"),
         *tiles,
         *decay_meter(dec, st),
         *lines_meter(state.get("lines")),
