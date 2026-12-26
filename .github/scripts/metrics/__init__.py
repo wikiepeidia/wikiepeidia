@@ -19,13 +19,18 @@ from metrics.rank_card import (
 )
 
 try:
-    from metrics import github, wakatime_archive, wakatime_card
+    from metrics import github
     from metrics.github import commit_count, daily_history, gh, graphql_user, main, profile_rank
+except ImportError:  # browser preview (Pyodide) ships only browser-safe modules
+    github = None
+
+try:
+    from metrics import wakatime_archive, wakatime_card
     from metrics.wakatime_card import (
         WAKA_THEMES, archive_history, cached_tokens, duration, public_projects,
         render_wakatime, spend_vnd, summary_stats, waka_activity_graph,
         waka_activity_level, waka_activity_scale, waka_banner, waka_bars,
         waka_breakdown, waka_data, waka_optional, waka_theme_for, waka_today_gauge,
     )
-except ImportError:  # browser preview (Pyodide) ships only browser-safe modules
-    github = wakatime_archive = wakatime_card = None
+except (ImportError, KeyError, ValueError):  # Pyodide or WakaTime-only theme error never blocks GitHub transport
+    wakatime_archive = wakatime_card = None

@@ -15,7 +15,7 @@ _SCRIPTS = str(Path(__file__).resolve().parents[1])
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
-from metrics import core, rank_card, wakatime_card  # noqa: E402
+from metrics import core, rank_card  # noqa: E402
 
 _GH_HTTP_STATUS = re.compile(r"\bHTTP\s+(\d{3})\b", re.IGNORECASE)
 _GH_STATUS_LINE = re.compile(r"^HTTP/\S+\s+(\d{3})\b", re.IGNORECASE | re.MULTILINE)
@@ -246,6 +246,7 @@ def main():
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
             print(f"repo_count={repo_count}", file=output)
             print(f"joined_date={joined:%d/%m/%Y}", file=output)
+    from metrics import wakatime_card
     wakatime_card.render_wakatime(public_repos)
     for card in ("metrics-activity.svg", "metrics-wakatime.svg"):
         path = Path("images", card)

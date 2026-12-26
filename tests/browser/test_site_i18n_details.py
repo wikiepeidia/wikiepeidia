@@ -4,8 +4,8 @@ import json
 import time
 import unittest
 
-import pet
 from tests.browser.harness import COUNTS, MORE, BrowserTestCase, expect
+import pet
 
 
 class TestI18nAndDetails(BrowserTestCase):

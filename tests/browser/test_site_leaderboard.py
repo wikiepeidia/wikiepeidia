@@ -3,8 +3,8 @@
 import re
 import unittest
 
-import pet
 from tests.browser.harness import MORE, BrowserTestCase, expect
+import pet
 
 
 class TestLeaderboardPage(BrowserTestCase):

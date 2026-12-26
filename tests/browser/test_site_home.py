@@ -4,8 +4,8 @@ import re
 import time
 import unittest
 
-import pet
 from tests.browser.harness import COUNTS, BrowserTestCase, expect
+import pet
 
 
 class TestHomePage(BrowserTestCase):

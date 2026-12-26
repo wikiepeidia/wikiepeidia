@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -261,6 +262,31 @@ class TestTools(unittest.TestCase):
             with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_OUTPUT": str(gh_out)}):
                 self.assertEqual(sg.main(["metrics-output", "7200"]), 0)
             self.assertEqual(gh_out.read_text(encoding="utf8").strip(), "should_run=true")
+
+    def test_agents_wiki_easter_eggs_and_github_transport_isolation(self):
+        # AGENTS.md stays under Devin Review's 16 KiB auto-load cap; DeepWiki stays <= 30 pages
+        self.assertLess((REPO_ROOT / "AGENTS.md").stat().st_size, 16_384)
+        wiki = json.loads((REPO_ROOT / ".devin" / "wiki.json").read_text(encoding="utf8"))
+        self.assertLessEqual(len(wiki["pages"]), 30)
+        titles = {p["title"] for p in wiki["pages"]}
+        for page in wiki["pages"]:
+            if "parent" in page:
+                self.assertIn(page["parent"], titles)
+        for egg in ("LICENSE", "docs/ACCESSIBILITY.md", "docs/CODE_OF_CONDUCT.md", "docs/CONTRIBUTING.md",
+                    "docs/SECURITY.md", "docs/SUPPORT.md", "docs/TODO.MD", "docs/HANDOVER.md", ".devin/NOTICE.MD"):
+            self.assertTrue((REPO_ROOT / egg).exists(), f"Easter egg missing: {egg}")
+
+        # CodeRabbit regression: broken WakaTime-only theme config must never block importing metrics.github
+        code = (
+            f"import json, sys; sys.path.insert(0, {str(SCRIPTS_DIR)!r}); "
+            "orig = json.loads; "
+            "json.loads = lambda s, *a, **k: (lambda d: {x: y for x, y in d.items() if x != 'waka_themes'} "
+            "if isinstance(d, dict) and 'waka_themes' in d else d)(orig(s, *a, **k)); "
+            "import metrics; from metrics import github; "
+            "assert callable(github.gh) and metrics.github is github and metrics.wakatime_card is None"
+        )
+        proc = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 
 
 if __name__ == "__main__":

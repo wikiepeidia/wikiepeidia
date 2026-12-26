@@ -25,6 +25,15 @@ When adding features or non-trivial fixes in this repository (and the user asks 
 
 **Always check open PR comments and Devin Review threads first:** Before implementing a new feature or pushing follow-up changes to an open PR, check for any unread human comments, `CHANGES_REQUESTED` reviews, or unresolved GraphQL `reviewThreads` from **Devin Review (`devin-ai-integration[bot]`)** (`gh pr list --state open`, `gh pr view <n> --json reviews,comments`, and GraphQL `reviewThreads`). Batch all valid fixes together, add regression tests, push once, reply on every thread with the commit SHA and what changed (or why not), and resolve the threads so PRs stay clean and merge-ready fast.
 
+**Keep `.devin/wiki.json` in sync:** Whenever a PR adds, moves, renames, or removes scripts, data files, workflows, test tiers, or notable features/easter eggs, update `.devin/wiki.json` in the same PR (staying within DeepWiki's **30-page** cap) so future DeepWiki regenerations remain accurate.
+
+## Code Style, Modularity & Easter Eggs
+
+- **Readable, easy-to-scan code first:** Prefer clear names, shallow control flow, and small single-purpose modules over giant monoliths. Having more focused files and JSON data configs is encouraged — it makes the repository much faster for humans and AI tools to skim, navigate, and maintain.
+- **Keep browser-safe vs CI-only boundaries strict:** Only pure, browser-safe modules and data JSONs belong in `_site/py/` via `.github/scripts/tools/build_site.py`.
+- **Preserve brand/stack/game icons:** Never strip brand, tech-stack, game, AI, handmade meme, Roblox avatar, or rank SVG/PNG icons from `pet-stages.json` or `README.md`. Native emojis belong only on generic/nature stages and the 197 world countries.
+- **Never delete or "fix" repo easter eggs & joke files:** Even during a full codebase overhaul, keep all intentional joke Markdown files and hidden curiosities untouched: `LICENSE`, `docs/ACCESSIBILITY.md`, `docs/CODE_OF_CONDUCT.md`, `docs/CONTRIBUTING.md`, `docs/SECURITY.md`, `docs/SUPPORT.md`, `docs/TODO.MD`, `docs/HANDOVER.md`, `.devin/NOTICE.MD`, `.github/ISSUE_TEMPLATE/`, `images/TODO/`, `README.md`'s joke Games entries (Google Search/Images/Gboard/Translate, Hangul-transliterated Python traceback), handmade meme pet stages (`METHLAB`, `SAM SunG`, etc.), and date-keyed pet levels.
+
 ## Mock renders in Pull Requests
 
 When a PR changes anything the profile shows as an image (the SVG cards from `.github/scripts/metrics/`, `quote/ai_quote.py` or `pet/card.py`, files under `images/`, or the README layout), put a mock render in the PR description so the owner can review it by eye:
@@ -47,14 +56,14 @@ When a PR changes anything the profile shows as an image (the SVG cards from `.g
 
 Before opening or pushing to a PR:
 
-1. **Finish first.** Open the PR only when the work is done, `python tests/fast.py` passes, and any mock renders are ready — avoid opening half-baked PRs and drip-pushing commits.
+1. **Finish first.** Open the PR only when the work is done, `python tests/fast.py --all` passes, and any mock renders are ready — avoid opening half-baked PRs and drip-pushing commits.
 2. **Review your own diff first** (`git diff main...HEAD`): edge cases, odd input, failing or slow network, privacy leaks, leftovers. Catch the obvious stuff yourself before Devin Review runs.
 3. **Skip review bots for tiny docs/typos/config tweaks** (commit trivial edits directly to `main` instead of opening noisy PRs).
 
 After Devin Review runs:
 
 - Inspect every review and unresolved thread from humans (`CHANGES_REQUESTED` or comments) and **Devin Review** (`gh pr view <n> --json reviews,comments` and GraphQL `reviewThreads`). Also check again after follow-up pushes, since Devin re-reviews new commits automatically.
-- Collect **all** valid findings, fix them together, add regression tests, run `python tests/fast.py`, and push **once**. Never push one commit per finding.
+- Collect **all** valid findings, fix them together, add regression tests, run `python tests/fast.py --all`, and push **once**. Never push one commit per finding.
 - Reply on every thread with the commit SHA and what changed (or why not), and resolve it (`resolveReviewThread`).
 - Don't hold up a routine PR indefinitely if Devin Review is slow or temporarily unavailable — if CI is green, tell the user and let them decide.
 - **Credit Devin Review** (and any other bot only if it actually reviewed):

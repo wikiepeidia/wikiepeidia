@@ -25,6 +25,12 @@ When adding features or non-trivial fixes in this repository (and the user asks 
 
 **Target Devin Review as the primary PR reviewer:** **Devin Review (`devin-ai-integration[bot]`)** is free on public repos and runs automatically on PR open and every push — treat it as the default review bot (see `AGENTS.md` for details). **Never summon ChatGPT Codex (`@codex review`)**, and **ignore CodeRabbit (`@coderabbitai review`)** unless the user explicitly asks for it. Before implementing a new feature or pushing follow-up work when an open PR exists, inspect all human comments, `CHANGES_REQUESTED` reviews, and unresolved GraphQL `reviewThreads` from Devin Review (`gh pr list --state open`, `gh pr view <n> --json reviews,comments`, and `reviewThreads`). Batch all valid fixes together, add regression tests, push once, reply on each thread with the commit SHA and what changed (or why not), credit `devin-ai-integration[bot]` via `Co-authored-by:` (`158243242+devin-ai-integration[bot]@users.noreply.github.com`) and a `Reviewed by` PR footer line, and resolve every handled thread so open PRs move fast.
 
+## Code Style, Easter Eggs & DeepWiki Sync
+
+- **Readable & modular first:** Write easy-to-scan code and prefer smaller, focused modules + JSON configs over huge monoliths — more files is fine when each file is clean and quick to skim.
+- **Keep all joke MD files & easter eggs intact:** Never delete, rewrite, or "fix" `LICENSE`, `docs/{ACCESSIBILITY,CODE_OF_CONDUCT,CONTRIBUTING,SECURITY,SUPPORT}.md`, `docs/TODO.MD`, `docs/HANDOVER.md`, `.devin/NOTICE.MD`, `.github/ISSUE_TEMPLATE/`, `images/TODO/`, `README.md`'s joke Games entries, or handmade meme/brand/stack/game icons — even during full repo overhauls.
+- **Update `.devin/wiki.json`:** Keep `.devin/wiki.json` (max **30 pages**) aligned whenever architecture, scripts, data files, workflows, tests, or easter eggs change.
+
 ## Architecture & File Map
 
 See `AGENTS.md` for the full table; quick pointers for common edits:
