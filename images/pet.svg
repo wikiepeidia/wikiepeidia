@@ -1,5 +1,5 @@
 <svg data-num-locale="vi" xmlns="http://www.w3.org/2000/svg" width="640" height="427" viewBox="0 0 640 427" role="img">
-<title>README pet: Bug (★4), level 1,3 Septenvigintillion. Starving. Filing a bug report about you Activity multiplier ×2.253.</title>
+<title>README pet: One-Trick Platinum (★4), level 4,8 Trigintillion. Starving. Refuses to learn a second recipe Activity multiplier ×2.253.</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -78,14 +78,26 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .rain { animation-name: rain; animation-duration: 6s }
 .shine { animation-name: sweep; animation-timing-function: ease-in-out }
 .boost-shine { animation-name: boost-sweep; animation-duration: 3.2s; animation-timing-function: ease-in-out }
+.boost-chev { animation: chev-fwd 1.2s linear infinite }
+.boost-surge { animation: boost-sweep 2.8s cubic-bezier(.4, 0, .2, 1) infinite }
+.decay-calm { animation: boost-sweep 4.6s ease-in-out infinite }
+.decay-warn { animation: chev-rev 2.2s linear infinite }
+.lines-stream { animation: lines-drift 2.8s cubic-bezier(.4, 0, .2, 1) infinite }
+.lines-seam { animation: seam-beat 2.8s ease-in-out infinite }
 .spark { animation-name: twinkle; animation-duration: 1.6s }
 .pulse { animation-name: twinkle; animation-duration: 2.4s; animation-timing-function: ease-in-out }
 @keyframes rain { to { transform: translateX(-300px) } }
 @keyframes sweep { 70%, 100% { transform: translateX(600px) } }
 @keyframes boost-sweep { 70%, 100% { transform: translateX(700px) } }
+@keyframes chev-fwd { from { transform: translateX(0) } to { transform: translateX(24px) } }
+@keyframes chev-rev { from { transform: translateX(0) } to { transform: translateX(-16px) } }
+@keyframes lines-drift { 0% { transform: translateX(0) } 64%, 100% { transform: translateX(var(--dx)) } }
+@keyframes seam-beat { 0%, 44%, 100% { opacity: .28 } 60% { opacity: .95 } }
 @keyframes twinkle { 50% { opacity: .15 } }
 @media (prefers-reduced-motion: reduce) {
-  .move, .board-recent, .board-top { animation: none }
+  .move, .boost-chev, .boost-surge, .decay-calm, .decay-warn, .lines-stream, .lines-seam, .board-recent, .board-top { animation: none }
+  .shine, .boost-shine, .boost-surge, .decay-calm, .lines-stream { opacity: 0 }
+  .lines-seam { opacity: .45 }
   .board-recent { opacity: 1 }
   .board-top, .board-dots { display: none }
   .board-hint { display: inline }
@@ -135,35 +147,35 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 }
 .rank-C { fill: #9a3412; font-weight: 600 } .rank-Cp { fill: #854d0e; font-weight: 600 } .rank-Bm { fill: #3f6212; font-weight: 600 } .rank-B { fill: #166534; font-weight: 600 } .rank-Bp { fill: #155e75; font-weight: 600 } .rank-Am { fill: #1e40af; font-weight: 600 } .rank-A { fill: #5b21b6; font-weight: 600 } .rank-Ap { fill: #86198f; font-weight: 600 } .rank-S { fill: #9d174d; font-weight: 600 } @media (prefers-color-scheme: dark) { .rank-C { fill: #fdba74 } .rank-Cp { fill: #fde047 } .rank-Bm { fill: #bef264 } .rank-B { fill: #86efac } .rank-Bp { fill: #67e8f9 } .rank-Am { fill: #93c5fd } .rank-A { fill: #c4b5fd } .rank-Ap { fill: #f0abfc } .rank-S { fill: #f9a8d4 } }</style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="426" rx="10"/>
-<text class="pet" x="68" y="67" text-anchor="middle" dominant-baseline="central">🐛</text>
-<text class="name" x="128" y="38">Bug · level 1,3 Septenvigintillion</text>
+<text class="pet" x="68" y="67" text-anchor="middle" dominant-baseline="central">💿</text>
+<text class="name" x="128" y="38">One-Trick Platinum · level 4,8 Trigintillion</text>
 <rect class="cycle-pill cycle-2-bg" x="574.5" y="21.5" width="39" height="21" rx="11"/>
 <text class="cycle-txt cycle-2-txt" x="594" y="36" text-anchor="middle">★4</text>
-<text class="" x="128" y="60">Starving. Filing a bug report about you</text>
+<text class="" x="128" y="60">Starving. Refuses to learn a second recipe</text>
 <defs>
 <linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="#ef4444"/><stop offset="0.143" stop-color="#f59e0b"/><stop offset="0.286" stop-color="#eab308"/><stop offset="0.429" stop-color="#22c55e"/><stop offset="0.571" stop-color="#06b6d4"/><stop offset="0.714" stop-color="#6366f1"/><stop offset="0.857" stop-color="#d946ef"/><stop offset="1" stop-color="#ef4444"/></linearGradient>
 <linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<clipPath id="fill"><rect x="128" y="75" width="94" height="12" rx="6"/></clipPath>
+<clipPath id="fill"><rect x="128" y="75" width="138" height="12" rx="6"/></clipPath>
 <filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>
 </defs>
 <rect class="track" x="128" y="75" width="486" height="12" rx="6"/>
 <g class="meter" opacity="0.4">
-<rect class="move pulse" x="128" y="75" width="94" height="12" rx="6" fill="url(#grow)" filter="url(#glow)"/>
-<rect class="bar" x="128" y="75" width="94" height="12" rx="6" fill="url(#grow)"/>
+<rect class="move pulse" x="128" y="75" width="138" height="12" rx="6" fill="url(#grow)" filter="url(#glow)"/>
+<rect class="bar" x="128" y="75" width="138" height="12" rx="6" fill="url(#grow)"/>
 <g clip-path="url(#fill)">
 <rect class="move rain" x="128" y="75" width="786" height="12" fill="url(#grow)"/>
-<rect class="gloss" x="128" y="76" width="94" height="3.5" fill="#fff" fill-opacity=".35"/>
+<rect class="gloss" x="128" y="76" width="138" height="3.5" fill="#fff" fill-opacity=".35"/>
 <rect class="move shine" x="68" y="75" width="60" height="12" fill="url(#shine)"/>
 </g>
-<text class="move spark" x="141" y="86" style="animation-delay:-0s">✨</text>
-<text class="move spark" x="169" y="86" style="animation-delay:-0.5s">✨</text>
-<text class="move spark" x="197" y="86" style="animation-delay:-1.1s">✨</text>
+<text class="move spark" x="150" y="86" style="animation-delay:-0s">✨</text>
+<text class="move spark" x="191" y="86" style="animation-delay:-0.5s">✨</text>
+<text class="move spark" x="232" y="86" style="animation-delay:-1.1s">✨</text>
 </g>
-<text class="muted xp-meta" x="128" y="105">5 Septenvigintillion / 25,8 Septenvigintillion XP</text>
-<text class="muted xp-meta" x="614" y="105" text-anchor="end">19% · 20,8 Septenvigintillion XP left</text>
+<text class="muted xp-meta" x="128" y="105">27,5 Trigintillion / 96,5 Trigintillion XP</text>
+<text class="muted xp-meta" x="614" y="105" text-anchor="end">28% · 69 Trigintillion XP left</text>
 <rect class="tile" x="26.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="36" y="143">Total XP farmed</text>
-<text class="value" x="36" y="163" textLength="91" lengthAdjust="spacingAndGlyphs">16,6 Quinquinquagintillion</text>
+<text class="value" x="36" y="163" textLength="91" lengthAdjust="spacingAndGlyphs">232,7 Unsexagintillion</text>
 <rect class="tile" x="145.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="155" y="143">🍖 Fed</text>
 <text class="value" x="155" y="163">2</text>
@@ -172,25 +184,25 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <text class="value" x="274" y="163">1</text>
 <rect class="tile" x="383.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="393" y="143">XP multiplier</text>
-<text class="value" x="393" y="163">×203.329</text>
+<text class="value" x="393" y="163">×211.744</text>
 <rect class="tile" x="502.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="512" y="143">Level bonus</text>
-<text class="value" x="512" y="163" textLength="91" lengthAdjust="spacingAndGlyphs">×459 Trequinquagintillion</text>
-<defs><clipPath id="boost-clip"><rect x="36" y="208" width="567" height="8" rx="4"/></clipPath><linearGradient id="boost-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="sg-2a"/><stop offset="1" class="sg-2b"/></linearGradient></defs>
+<text class="value" x="512" y="163" textLength="91" lengthAdjust="spacingAndGlyphs">×6,4 Sexagintillion</text>
+<defs><clipPath id="boost-clip"><rect x="36" y="208" width="567" height="8" rx="4"/></clipPath><linearGradient id="boost-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="sg-2a"/><stop offset="1" class="sg-2b"/></linearGradient><pattern id="boost-chev" width="24" height="8" patternUnits="userSpaceOnUse"><path d="M0 0 L6 0 L10 4 L6 8 L0 8 L4 4 Z M12 0 L18 0 L22 4 L18 8 L12 8 L16 4 Z" fill="#fff" fill-opacity=".22"/></pattern><linearGradient id="boost-shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
 <rect class="decay-strip streak-strip-2" x="26.5" y="180.5" width="586" height="45" rx="6"/>
 <text class="head" x="36" y="199">🔥 Pet streak</text>
 <text class="decay-status streak-2" x="603" y="199" text-anchor="end">×2.253 · 5d Pet Streak</text>
 <rect class="track" x="36" y="208" width="567" height="8" rx="4"/>
 <rect class="decay-fill streak-2" x="36" y="208" width="567" height="8" rx="4" fill="url(#boost-grad)"/>
-<g class="fx" clip-path="url(#boost-clip)"><rect class="gloss" x="36" y="209" width="567" height="2.5" fill="#fff" fill-opacity=".32"/></g>
+<g class="fx" clip-path="url(#boost-clip)"><rect class="boost-chev" style="animation-duration:1.15s" x="12" y="208" width="615" height="8" fill="url(#boost-chev)"/><rect class="gloss" x="36" y="209" width="567" height="2.5" fill="#fff" fill-opacity=".32"/><rect class="boost-surge" x="-48" y="208" width="84" height="8" fill="url(#boost-shine)"/></g>
 <rect class="lines-strip" x="26.5" y="233.5" width="586" height="57" rx="6"/>
 <text class="head" x="36" y="252">Code lines</text>
-<text class="lines-status lines-accent lines-r3" x="603" y="252" text-anchor="end">×18,86 · Code bonus</text>
-<text class="muted lines-diff lines-r3" x="36" y="268"><tspan class="diff-add">+4.672.289 added</tspan> · <tspan class="diff-del">−2.161.449 removed</tspan></text>
-<text class="muted lines-total" x="603" y="268" text-anchor="end">Total lines modified: 6.833.738 lines</text>
-<defs><clipPath id="lines-clip"><rect x="36" y="276" width="567" height="8" rx="4"/></clipPath></defs>
+<text class="lines-status lines-accent lines-r3" x="603" y="252" text-anchor="end">×18,87 · Code bonus</text>
+<text class="muted lines-diff lines-r3" x="36" y="268"><tspan class="diff-add">+4.672.551 added</tspan> · <tspan class="diff-del">−2.161.518 removed</tspan></text>
+<text class="muted lines-total" x="603" y="268" text-anchor="end">Total lines modified: 6.834.069 lines</text>
+<defs><clipPath id="lines-clip"><rect x="36" y="276" width="567" height="8" rx="4"/></clipPath><clipPath id="lines-add-clip"><rect x="36" y="276" width="388" height="8"/></clipPath><linearGradient id="lines-pulse-r"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".68" stop-color="#fff" stop-opacity=".46"/><stop offset=".9" stop-color="#fff" stop-opacity=".82"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="lines-del-clip"><rect x="424" y="276" width="179" height="8"/></clipPath><linearGradient id="lines-pulse-l"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".1" stop-color="#fff" stop-opacity=".82"/><stop offset=".32" stop-color="#fff" stop-opacity=".46"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
 <rect class="track" x="36" y="276" width="567" height="8" rx="4"/>
-<g class="lines-bar lines-r3" clip-path="url(#lines-clip)"><rect class="diff-add" x="36" y="276" width="388" height="8"/><rect class="diff-del" x="424" y="276" width="179" height="8"/></g>
+<g class="lines-bar lines-r3" clip-path="url(#lines-clip)"><rect class="diff-add" x="36" y="276" width="388" height="8"/><rect class="diff-del" x="424" y="276" width="179" height="8"/><g class="fx"><rect class="gloss" x="36" y="277" width="567" height="2.2" fill="#fff" fill-opacity=".26"/><g clip-path="url(#lines-add-clip)"><polygon class="lines-stream" style="--dx:472px" points="-48,284 -44,276 36,276 32,284" fill="url(#lines-pulse-r)"/></g><g clip-path="url(#lines-del-clip)"><polygon class="lines-stream" style="--dx:-263px" points="607,284 603,276 683,276 687,284" fill="url(#lines-pulse-l)"/></g><rect class="lines-seam" x="423" y="276" width="2" height="8" fill="#fff"/></g></g>
 <text class="muted" x="26" y="311"><tspan class="owner rank-Am">@wikiepeidia</tspan>&#x27;s GitHub activity sets the multiplier; visitors bring their own rank</text>
 <rect class="track" x="26" y="327" width="588" height="1"/>
 <text class="head" x="26" y="347">🐾 Last 3 visitors</text>
