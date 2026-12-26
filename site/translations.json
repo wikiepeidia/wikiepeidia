@@ -207,6 +207,7 @@
   "{n} XP to the next level": ["Còn {n} XP lên cấp tiếp theo", "{n} XP avant le prochain niveau", "还差 {n} 经验升级", "{n} XP para o próximo nível"],
   "Level {n1} progress: {n2} / {n3} XP": ["Tiến độ cấp {n1}: {n2} / {n3} XP", "Progression du niveau {n1} : {n2} / {n3} XP", "{n1} 级进度：{n2} / {n3} 经验", "Progresso do nível {n1}: {n2} / {n3} XP"],
   "{n1} / {n2} XP": ["{n1} / {n2} XP", "{n1} / {n2} XP", "{n1} / {n2} 经验", "{n1} / {n2} XP"],
+  "{n} XP left": ["Còn {n} XP", "{n} XP restants", "还差 {n} 经验", "Faltam {n} XP"],
   "{n1}% · {n2} XP to level {n3}": ["{n1}% · Còn {n2} XP lên cấp {n3}", "{n1}% · {n2} XP avant le niveau {n3}", "{n1}% · 还差 {n2} 经验到 {n3} 级", "{n1}% · {n2} XP para o nível {n3}"],
   "{n1}% · {n2} XP left": ["{n1}% · Còn {n2} XP", "{n1}% · {n2} XP restants", "{n1}% · 还差 {n2} 经验", "{n1}% · Faltam {n2} XP"],
   "Total XP farmed": ["Tổng XP", "XP total", "累计经验", "XP total"],
