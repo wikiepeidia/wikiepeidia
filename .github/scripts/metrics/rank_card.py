@@ -546,19 +546,25 @@ def rank_panel(body, y, rank, counts):
     bar_defs = (
         f'<defs><linearGradient id="rank-bar" x1="0" y1="0" x2="1" y2="0">'
         f'<stop offset="0" class="pb0"/><stop offset="1" class="pb1"/></linearGradient>'
-        f'<linearGradient id="bar-shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
-        f'<stop offset=".5" stop-color="#fff" stop-opacity=".55"/>'
+        f'<linearGradient id="rank-scan-grad"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+        f'<stop offset=".55" stop-color="#fff" stop-opacity=".22"/><stop offset=".8" stop-color="#fff" stop-opacity=".75"/>'
+        f'<stop offset=".88" stop-color="#fff" stop-opacity=".18"/><stop offset=".95" stop-color="#fff" stop-opacity=".62"/>'
         f'<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        f'<radialGradient id="rank-tip-grad"><stop offset="0" stop-color="#fff" stop-opacity=".95"/>'
+        f'<stop offset=".55" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
         f'<clipPath id="rank-bar-clip"><rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="12" rx="6"/></clipPath>'
         f'<clipPath id="rank-fill-clip"><rect x="{bar_x}" y="{bar_y}" width="{fill_w:.1f}" height="12" rx="6"/></clipPath></defs>'
         f'<style>.pb0 {{ stop-color: {start_light} }} .pb1 {{ stop-color: {end_light} }} '
         f'@media (prefers-color-scheme: dark) {{ .pb0 {{ stop-color: {start_dark} }} .pb1 {{ stop-color: {end_dark} }} }}</style>'
     )
     dial_cy = y + 112
+    scan_x0 = bar_x - 74
+    scan_pts = f"{scan_x0},{bar_y + 12} {scan_x0 + 6},{bar_y} {scan_x0 + 70},{bar_y} {scan_x0 + 64},{bar_y + 12}"
+    tip_fx = f'<circle class="rank-tip" cx="{bar_x + fill_w - 4:.1f}" cy="{bar_y + 6}" r="7" fill="url(#rank-tip-grad)"/>' if fill_w >= 10 else ""
     bar_fx = ([
         f'<g class="fx" clip-path="url(#rank-fill-clip)">'
         f'<rect class="bar-gloss" x="{bar_x}" y="{bar_y + 1}" width="{fill_w:.1f}" height="3.5" rx="1.75"/>'
-        f'<rect class="bar-shine" x="{bar_x}" y="{bar_y}" width="64" height="12" fill="url(#bar-shine)"/></g>'
+        f'<polygon class="rank-scan" points="{scan_pts}" fill="url(#rank-scan-grad)"/>{tip_fx}</g>'
     ] if fill_w > 0 else [])
     body.extend([tint, bar_defs, core.label(18, y+4, f"Progress to {goal}", "meta"),
                  core.label(17, y+39, f"{progress}%", "score progress"),
@@ -586,15 +592,29 @@ def rank_panel(body, y, rank, counts):
 
 def quest_box(body, top, counts, quest, tasks, title):
     height = 30 + 19 * len(quest)
-    body += [f'<rect x="18" y="{top}" width="264" height="{height}" rx="10" fill="none" class="progress-line" stroke-width="1.5"/>',
-             core.label(30, top + 19, title, "meta", max_width=core._fit_width(title, 13, 240))]
+    q_defs = [
+        '<linearGradient id="quest-ping-grad"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+        '<stop offset=".5" stop-color="#fff" stop-opacity=".65"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+    ]
+    rows = []
     for i, (index, text) in enumerate(tasks):
         line = top + 39 + 19 * i
         q_w = max(3, 72 * counts[index] / (counts[index] + quest[index]))
-        body += [core.label(30, line, text, "comparison progress", max_width=core._fit_width(text, 15, 158)),
+        ping_fx = []
+        if q_w >= 8:
+            q_defs.append(f'<clipPath id="quest-clip-{i}"><rect x="198" y="{line - 9}" width="{q_w:.1f}" height="8" rx="4"/></clipPath>')
+            q_pts = f"174,{line - 1} 178,{line - 9} 202,{line - 9} 198,{line - 1}"
+            delay = -(1.1 - min(i, 4) * 0.27)
+            ping_fx = [f'<g class="fx" clip-path="url(#quest-clip-{i})"><polygon class="quest-ping" style="animation-delay:{delay:.2f}s" points="{q_pts}" fill="url(#quest-ping-grad)"/></g>']
+        rows += [core.label(30, line, text, "comparison progress", max_width=core._fit_width(text, 15, 158)),
                  f'<rect class="bar-track" x="198" y="{line - 9}" width="72" height="8" rx="4"/>',
                  f'<rect class="bar-fill progress" x="198" y="{line - 9}" width="{q_w:.1f}" height="8" rx="4"/>',
-                 f'<rect class="fx bar-gloss" x="199" y="{line - 8}" width="{max(0, q_w - 2):.1f}" height="2.2" rx="1.1"/>']
+                 f'<rect class="fx bar-gloss" x="199" y="{line - 8}" width="{max(0, q_w - 2):.1f}" height="2.2" rx="1.1"/>',
+                 *ping_fx]
+    body += [f'<defs>{"".join(q_defs)}</defs>',
+             f'<rect x="18" y="{top}" width="264" height="{height}" rx="10" fill="none" class="progress-line" stroke-width="1.5"/>',
+             core.label(30, top + 19, title, "meta", max_width=core._fit_width(title, 13, 240)),
+             *rows]
     return top + height
 
 
@@ -699,8 +719,9 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         return finish_rank_card(body, top + 48, rank, counts, gradient, progress_note)
     on_record = bool(current and current >= longest)
     streak_defs = [
-        '<linearGradient id="streak-shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
-        '<stop offset=".5" stop-color="#fff" stop-opacity=".55"/>'
+        '<linearGradient id="streak-wave" gradientUnits="userSpaceOnUse" x1="109" y1="0" x2="231.5" y2="0" spreadMethod="repeat">'
+        '<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".08"/>'
+        '<stop offset=".55" stop-color="#fff" stop-opacity=".38"/><stop offset=".75" stop-color="#fff" stop-opacity=".08"/>'
         '<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
     ]
     if on_record:
@@ -716,23 +737,24 @@ def render_rank_streak(history, joined, today, rank, counts=None):
         current_color = longest_color = "url(#rainbow)"
     else:
         current_color = mix("#8995a6", longest_color, current / max(longest, 1))
+    streak_rows = ((top+33, "Current", current, current_color), (top+66, "Longest", longest, longest_color))
+    for idx, (y, _, days, _) in enumerate(streak_rows):
+        width = 245 * days / max(longest, 1)
+        if width > 0:
+            streak_defs.append(f'<clipPath id="streak-bar-{idx}"><rect x="109" y="{y-11}" width="{width:.1f}" height="9" rx="4"/></clipPath>')
     body.append(f'<defs>{"".join(streak_defs)}</defs>')
-    for idx, (y, caption, days, color) in enumerate(((top+33, "Current", current, current_color),
-                                                     (top+66, "Longest", longest, longest_color))):
+    for idx, (y, caption, days, color) in enumerate(streak_rows):
         body.append(core.label(18, y, caption))
         body.append(f'<rect class="track" x="109" y="{y-11}" width="245" height="9" rx="4"/>')
         width = 245 * days / max(longest, 1)
-        cid = f"streak-bar-{idx}"
-        if width > 0:
-            body.append(f'<defs><clipPath id="{cid}"><rect x="109" y="{y-11}" width="{width:.1f}" height="9" rx="4"/></clipPath></defs>')
         body.append(f'<rect fill="{color}" x="109" y="{y-11}" width="{width:.1f}" height="9" rx="4"/>')
         if width > 0:
             flow = f'<rect class="streak-flow" x="109" y="{y-11}" width="490" height="9" fill="url(#rainbow-flow)"/>' if on_record else ""
             body.append(
-                f'<g class="fx" clip-path="url(#{cid})">{flow}'
+                f'<g class="fx" clip-path="url(#streak-bar-{idx})">{flow}'
                 f'<rect class="bar-gloss" x="109" y="{y-10}" width="{width:.1f}" height="2.6" rx="1.3"/>'
-                f'<rect class="bar-shine" x="109" y="{y-11}" width="56" height="9" fill="url(#streak-shine)"'
-                f'{" style=\"animation-delay:-1.2s\"" if idx else ""}/></g>'
+                f'<rect class="streak-wave" x="-13.5" y="{y-11}" width="367.5" height="9" fill="url(#streak-wave)"'
+                f'{" style=\"animation-delay:-1.3s\"" if idx else ""}/></g>'
             )
         body.append(core.label(462, y, f"{days:,} day" if days == 1 else f"{days:,} days", "number", "end"))
     status = streak_status(current, longest, metrics["record"], (today - last).days if last else None)
