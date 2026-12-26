@@ -104,14 +104,26 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .rain { animation-name: rain; animation-duration: 6s }
 .shine { animation-name: sweep; animation-timing-function: ease-in-out }
 .boost-shine { animation-name: boost-sweep; animation-duration: 3.2s; animation-timing-function: ease-in-out }
+.boost-chev { animation: chev-fwd 1.2s linear infinite }
+.boost-surge { animation: boost-sweep 2.8s cubic-bezier(.4, 0, .2, 1) infinite }
+.decay-calm { animation: boost-sweep 4.6s ease-in-out infinite }
+.decay-warn { animation: chev-rev 2.2s linear infinite }
+.lines-stream { animation: lines-drift 2.8s cubic-bezier(.4, 0, .2, 1) infinite }
+.lines-seam { animation: seam-beat 2.8s ease-in-out infinite }
 .spark { animation-name: twinkle; animation-duration: 1.6s }
 .pulse { animation-name: twinkle; animation-duration: 2.4s; animation-timing-function: ease-in-out }
 @keyframes rain { to { transform: translateX(-300px) } }
 @keyframes sweep { 70%, 100% { transform: translateX(600px) } }
 @keyframes boost-sweep { 70%, 100% { transform: translateX(700px) } }
+@keyframes chev-fwd { from { transform: translateX(0) } to { transform: translateX(24px) } }
+@keyframes chev-rev { from { transform: translateX(0) } to { transform: translateX(-16px) } }
+@keyframes lines-drift { 0% { transform: translateX(0) } 64%, 100% { transform: translateX(var(--dx)) } }
+@keyframes seam-beat { 0%, 44%, 100% { opacity: .28 } 60% { opacity: .95 } }
 @keyframes twinkle { 50% { opacity: .15 } }
 @media (prefers-reduced-motion: reduce) {
-  .move, .board-recent, .board-top { animation: none }
+  .move, .boost-chev, .boost-surge, .decay-calm, .decay-warn, .lines-stream, .lines-seam, .board-recent, .board-top { animation: none }
+  .shine, .boost-shine, .boost-surge, .decay-calm, .lines-stream { opacity: 0 }
+  .lines-seam { opacity: .45 }
   .board-recent { opacity: 1 }
   .board-top, .board-dots { display: none }
   .board-hint { display: inline }
@@ -343,13 +355,13 @@ def decay_meter(decay_pct, streak=0):
                   else f"{rules.decay_text(dec)} · {'1 day' if dec == 1 else f'{dec} days'} to ×1.0")
     fit = core._fit_width(status, 14, track - 150)
     fit_attr = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
-    if not fx:
+    if bar_w <= 0:
         return [
             f'<rect class="{strip_cls}" x="{TILES_X + .5}" y="{DECAY_Y + .5}" width="{DECAY_WIDTH - 1}" height="45" rx="6"/>',
             line(left, DECAY_Y + 19, heading, "head", px=14),
             f'<text class="decay-status {tone}" x="{left + track}" y="{DECAY_Y + 19}" text-anchor="end"{fit_attr}>{escape(status)}</text>',
             f'<rect class="track" x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/>',
-            f'<rect class="decay-fill {tone}" x="{left}" y="{bar_y}" width="{bar_w}" height="8" rx="4"/>',
+            f'<rect class="decay-fill {tone}" x="{left}" y="{bar_y}" width="0" height="8" rx="4"/>',
         ]
     defs = [f'<clipPath id="boost-clip"><rect x="{left}" y="{bar_y}" width="{bar_w}" height="8" rx="4"/></clipPath>']
     fill_url = None
@@ -361,9 +373,27 @@ def decay_meter(decay_pct, streak=0):
         tn = tone.split("-")[1]
         defs.append(f'<linearGradient id="boost-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="sg-{tn}a"/><stop offset="1" class="sg-{tn}b"/></linearGradient>')
         fill_url = "url(#boost-grad)"
-    if "shimmer" in fx:
-        defs.append('<linearGradient id="boost-shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
-                    '<stop offset=".5" stop-color="#fff" stop-opacity=".65"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>')
+    is_boost = dec < 0
+    is_decaying = dec > 0
+    if is_boost:
+        defs.append(
+            '<pattern id="boost-chev" width="24" height="8" patternUnits="userSpaceOnUse">'
+            '<path d="M0 0 L6 0 L10 4 L6 8 L0 8 L4 4 Z M12 0 L18 0 L22 4 L18 8 L12 8 L16 4 Z" fill="#fff" fill-opacity=".22"/></pattern>'
+        )
+        defs.append(
+            '<linearGradient id="boost-shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+            '<stop offset=".5" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        )
+    elif is_decaying:
+        defs.append(
+            '<pattern id="decay-warn" width="16" height="8" patternUnits="userSpaceOnUse">'
+            '<path d="M0 8 L8 0 L12 0 L4 8 Z M8 8 L16 0 L16 4 L12 8 Z M0 0 L4 0 L0 4 Z" fill="#fff" fill-opacity=".18"/></pattern>'
+        )
+    else:
+        defs.append(
+            '<linearGradient id="decay-calm-grad"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+            '<stop offset=".5" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        )
     if "glow" in fx:
         defs.append('<filter id="boost-glow" x="-10%" y="-150%" width="120%" height="400%"><feGaussianBlur stdDeviation="2.5"/></filter>')
     bar_fill_attr = f' fill="{fill_url}"' if fill_url else ""
@@ -380,12 +410,19 @@ def decay_meter(decay_pct, streak=0):
     layers = []
     if "rainbow" in fx:
         layers.append(f'<rect class="move rain" x="{left}" y="{bar_y}" width="900" height="8" fill="url(#boost-rain)"/>')
-    if "gloss" in fx:
+    if is_boost:
+        dur = "0.8s" if st >= 1000 else "0.95s" if st >= 10 else "1.15s" if st >= 2 else "1.4s"
+        layers.append(f'<rect class="boost-chev" style="animation-duration:{dur}" x="{left - 24}" y="{bar_y}" width="{bar_w + 48}" height="8" fill="url(#boost-chev)"/>')
         layers.append(f'<rect class="gloss" x="{left}" y="{bar_y + 1}" width="{bar_w}" height="2.5" fill="#fff" fill-opacity=".32"/>')
-    if "shimmer" in fx:
-        layers.append(f'<rect class="move boost-shine" x="{left - 80}" y="{bar_y}" width="80" height="8" fill="url(#boost-shine)"/>')
-    if layers:
-        parts.append(f'<g class="fx" clip-path="url(#boost-clip)">{"".join(layers)}</g>')
+        sweep_cls = "move boost-shine" if "shimmer" in fx else "boost-surge"
+        layers.append(f'<rect class="{sweep_cls}" x="{left - 84}" y="{bar_y}" width="84" height="8" fill="url(#boost-shine)"/>')
+    elif is_decaying:
+        layers.append(f'<rect class="decay-warn" x="{left - 16}" y="{bar_y}" width="{bar_w + 32}" height="8" fill="url(#decay-warn)"/>')
+        layers.append(f'<rect class="gloss" x="{left}" y="{bar_y + 1}" width="{bar_w}" height="2.2" fill="#fff" fill-opacity=".22"/>')
+    else:
+        layers.append(f'<rect class="gloss" x="{left}" y="{bar_y + 1}" width="{bar_w}" height="2.2" fill="#fff" fill-opacity=".24"/>')
+        layers.append(f'<rect class="decay-calm" x="{left - 90}" y="{bar_y}" width="90" height="8" fill="url(#decay-calm-grad)"/>')
+    parts.append(f'<g class="fx" clip-path="url(#boost-clip)">{"".join(layers)}</g>')
     return parts
 
 
@@ -419,16 +456,40 @@ def lines_meter(lines):
     tot_fit = core._fit_width(total_txt, 12, 270)
     tot_attr = f' textLength="{tot_fit}" lengthAdjust="spacingAndGlyphs"' if tot_fit else ""
     bar_y = LINES_Y + 43
-    bar_parts = [
-        f'<defs><clipPath id="lines-clip"><rect x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/></clipPath></defs>',
-        f'<rect class="track" x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/>',
-    ]
+    defs = [f'<clipPath id="lines-clip"><rect x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/></clipPath>']
+    bar_parts = [f'<rect class="track" x="{left}" y="{bar_y}" width="{track}" height="8" rx="4"/>']
     if total > 0:
         add_w = 0 if added == 0 else (track if removed == 0 else min(track - 2, max(2, (track * added + total // 2) // total)))
         del_w = track - add_w
         segs = ([f'<rect class="diff-add" x="{left}" y="{bar_y}" width="{add_w}" height="8"/>'] if add_w else []) + \
                ([f'<rect class="diff-del" x="{left + add_w}" y="{bar_y}" width="{del_w}" height="8"/>'] if del_w else [])
-        bar_parts.append(f'<g class="lines-bar {ratio_cls}" clip-path="url(#lines-clip)">{"".join(segs)}</g>')
+        fx_layers = [f'<rect class="gloss" x="{left}" y="{bar_y + 1}" width="{track}" height="2.2" fill="#fff" fill-opacity=".26"/>']
+        if add_w >= 16:
+            w_r = min(84, max(36, add_w // 2))
+            defs.append(f'<clipPath id="lines-add-clip"><rect x="{left}" y="{bar_y}" width="{add_w}" height="8"/></clipPath>')
+            defs.append(
+                '<linearGradient id="lines-pulse-r"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+                '<stop offset=".68" stop-color="#fff" stop-opacity=".46"/><stop offset=".9" stop-color="#fff" stop-opacity=".82"/>'
+                '<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+            )
+            x0 = left - w_r
+            pts_r = f"{x0},{bar_y + 8} {x0 + 4},{bar_y} {x0 + w_r},{bar_y} {x0 + w_r - 4},{bar_y + 8}"
+            fx_layers.append(f'<g clip-path="url(#lines-add-clip)"><polygon class="lines-stream" style="--dx:{add_w + w_r}px" points="{pts_r}" fill="url(#lines-pulse-r)"/></g>')
+        if del_w >= 16:
+            w_l = min(84, max(36, del_w // 2))
+            defs.append(f'<clipPath id="lines-del-clip"><rect x="{left + add_w}" y="{bar_y}" width="{del_w}" height="8"/></clipPath>')
+            defs.append(
+                '<linearGradient id="lines-pulse-l"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+                '<stop offset=".1" stop-color="#fff" stop-opacity=".82"/><stop offset=".32" stop-color="#fff" stop-opacity=".46"/>'
+                '<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+            )
+            x0 = left + track
+            pts_l = f"{x0 + 4},{bar_y + 8} {x0},{bar_y} {x0 + w_l - 4},{bar_y} {x0 + w_l},{bar_y + 8}"
+            fx_layers.append(f'<g clip-path="url(#lines-del-clip)"><polygon class="lines-stream" style="--dx:-{del_w + w_l}px" points="{pts_l}" fill="url(#lines-pulse-l)"/></g>')
+        if add_w >= 4 and del_w >= 4:
+            fx_layers.append(f'<rect class="lines-seam" x="{left + add_w - 1}" y="{bar_y}" width="2" height="8" fill="#fff"/>')
+        bar_parts.append(f'<g class="lines-bar {ratio_cls}" clip-path="url(#lines-clip)">{"".join(segs)}<g class="fx">{"".join(fx_layers)}</g></g>')
+    bar_parts.insert(0, f'<defs>{"".join(defs)}</defs>')
     return [
         f'<rect class="lines-strip" x="{TILES_X + .5}" y="{LINES_Y + .5}" width="{DECAY_WIDTH - 1}" height="{LINES_H - 1}" rx="6"/>',
         line(left, LINES_Y + 19, "Code lines", "head", width=160, px=14),

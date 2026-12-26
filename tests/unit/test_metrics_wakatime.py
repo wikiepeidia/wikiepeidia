@@ -86,7 +86,9 @@ class TestWakaTimeCard(unittest.TestCase):
             svg = Path("images/metrics-wakatime.svg").read_text(encoding="utf8")
             ET.fromstring(svg)
             self.assertIn("waka-scrim", svg)
-            self.assertIn("waka-today", svg)
+            self.assertIn('class="waka-today"', svg)
+            self.assertIn('class="waka-scan"', svg)
+            self.assertIn("waka-scan-grad", svg)
 
         # 2. CodeRabbit regression: HTTP 401/403 with zero live data must NEVER republish archived Neon heatmap
         err401 = HTTPError("https://wakatime.com/api", 401, "Unauthorized", Message(), None)
