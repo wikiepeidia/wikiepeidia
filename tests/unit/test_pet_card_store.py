@@ -74,8 +74,20 @@ class TestPetCardRendering(unittest.TestCase):
         svg_hi = card.render(st_hi, now)
         ET.fromstring(svg_hi)
         for expected in ("★2", "tile-ultra", "ultra-stroke", "Pet streak", "400d Pet Streak",
-                         "Total lines modified:", "Top 1 visit", "+50,000 XP", "+10 Million XP"):
+                         "Total lines modified:", "Top 1 visit", "+50,000 XP", "+10 Million XP",
+                         "0 / 20 Trillion XP", "0% · 20 Trillion XP left"):
             self.assertIn(expected, svg_hi)
+        self.assertNotIn("progress:", svg_hi)
+
+        # Normal level shows target next level + exact percentage; giant XP past 10^308 never overflows done/pct
+        st_lo = store.hydrate_state({"xp": 10 * 35 * 35 + 177, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
+        svg_lo = card.render(st_lo, now)
+        ET.fromstring(svg_lo)
+        self.assertIn("177 / 710 XP", svg_lo)
+        self.assertIn("25% · 533 XP to level 36", svg_lo)
+        self.assertIn('width="486"', svg_lo)
+        st_giant = store.hydrate_state({"xp": 10**400, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "S", "score": 0.5})
+        ET.fromstring(card.render(st_giant, now))
 
         # Code-lines ratio color classes across all 6 buckets
         self.assertEqual(card.lines_ratio_class(0, 0), "lines-r0")

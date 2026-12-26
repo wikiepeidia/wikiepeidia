@@ -354,8 +354,8 @@ class TestCard(unittest.TestCase):
                 self.assertNotIn("<b>", svg)
                 self.assertEqual(svg.count('class="muted who"'), shown)
                 self.assertEqual(svg.count('class="gave diff-add"'), shown)
-                bar = float(re.search(r'class="bar" x="128" y="76" width="([\d.]+)"', svg)[1])
-                self.assertTrue(0 <= bar <= 300)
+                bar = float(re.search(r'class="bar" x="128" y="75" width="([\d.]+)"', svg)[1])
+                self.assertTrue(0 <= bar <= 486)
 
     def test_long_logins_are_cut_to_fit_their_cell(self):
         for user in ("W" * 39, "m" * 39, "a-" * 19 + "b", "dependabot[bot]", "i" * 39):
