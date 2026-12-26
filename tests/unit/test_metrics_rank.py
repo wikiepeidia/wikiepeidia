@@ -129,9 +129,19 @@ class TestRankStreakCardRendering(unittest.TestCase):
             rank_card.render_rank_streak(hist, joined, today, core.readme_rank(*counts), counts)
             svg = Path("images/metrics-activity.svg").read_text(encoding="utf8")
             ET.fromstring(svg)
-            self.assertIn("streak-flow", svg)
+            self.assertIn('class="streak-flow"', svg)
+            self.assertIn('class="streak-wave"', svg)
+            self.assertIn('class="rank-scan"', svg)
+            self.assertIn('class="rank-tip"', svg)
             self.assertIn("bar-gloss", svg)
             self.assertIn("Best streak", svg)
+
+            # High-grade card with a multi-stat quest renders cascading quest-ping mini-bars
+            q_counts = (5000, 150, 80, 120, 80, 40)
+            rank_card.render_rank_streak(hist, joined, today, core.readme_rank(*q_counts), q_counts)
+            svg_q = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+            ET.fromstring(svg_q)
+            self.assertIn('class="quest-ping"', svg_q)
 
             # Unknown rank (partial counts)
             rank_card.render_rank_streak(hist, joined, today, None, (100, None, 5, 2, 1, 0))

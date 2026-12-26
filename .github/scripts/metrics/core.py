@@ -39,13 +39,22 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 .gauge { stroke: #dce4ed }
 .grade { font-size: 12px; font-weight: 650; fill: #59636e }
 .bar-gloss { fill: #fff; opacity: .34 }
-.bar-shine { animation-name: bar-glint; animation-duration: 3.2s; animation-timing-function: ease-in-out; animation-iteration-count: infinite }
+.rank-scan { animation: rank-laser 3s cubic-bezier(.4, 0, .2, 1) infinite }
+.rank-tip { animation: tip-breathe 2.2s ease-in-out infinite }
+.quest-ping { animation: quest-cascade 3.4s ease-in-out infinite }
+.streak-wave { animation: wave-flow 2.6s linear infinite }
 .streak-flow { animation-name: streak-scroll; animation-duration: 4.5s; animation-timing-function: linear; animation-iteration-count: infinite }
 .flame-glow { animation-name: flame-pulse; animation-duration: 2.6s; animation-timing-function: ease-in-out; animation-iteration-count: infinite }
-@keyframes bar-glint { 0% { transform: translateX(-80px) } 70%, 100% { transform: translateX(340px) } }
+@keyframes rank-laser { 0% { transform: translateX(0) } 68%, 100% { transform: translateX(280px) } }
+@keyframes tip-breathe { 0%, 100% { opacity: .32 } 50% { opacity: .95 } }
+@keyframes quest-cascade { 0% { transform: translateX(0) } 48%, 100% { transform: translateX(104px) } }
+@keyframes wave-flow { from { transform: translateX(0) } to { transform: translateX(122.5px) } }
 @keyframes streak-scroll { from { transform: translateX(0) } to { transform: translateX(-245px) } }
 @keyframes flame-pulse { 50% { opacity: .65 } }
-@media (prefers-reduced-motion: reduce) { .bar-shine, .streak-flow, .flame-glow { animation-name: none } }
+@media (prefers-reduced-motion: reduce) {
+  .rank-scan, .rank-tip, .quest-ping, .streak-wave, .streak-flow, .flame-glow { animation: none }
+  .rank-scan, .quest-ping, .streak-wave { opacity: 0 }
+}
 @media (prefers-color-scheme: dark) {
   text { fill: #f0f6fc } .meta, .capped { fill: #b2becb }
   .surface { fill: #161b22; stroke: #30363d } .track { fill: #303b48 }

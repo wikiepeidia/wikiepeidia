@@ -75,9 +75,27 @@ class TestPetCardRendering(unittest.TestCase):
         ET.fromstring(svg_hi)
         for expected in ("★2", "tile-ultra", "ultra-stroke", "Pet streak", "400d Pet Streak",
                          "Total lines modified:", "Top 1 visit", "+50,000 XP", "+10 Million XP",
-                         "0 / 20 Trillion XP", "0% · 20 Trillion XP left"):
+                         "0 / 20 Trillion XP", "0% · 20 Trillion XP left",
+                         'class="boost-chev"', 'class="lines-stream"', 'class="lines-seam"'):
             self.assertIn(expected, svg_hi)
         self.assertNotIn("progress:", svg_hi)
+
+        # Distinct pet-bar animations across Boost (1d), Decay (0d calm, 3d warning, 10d dormant), and 1-sided Code Lines
+        svg_boost1 = card.render(store.hydrate_state({"xp": 100, "last_fed": now - 60, "decay": -2, "streak": 1, "active_day": rules.utc_day(now)}), now)
+        self.assertIn('class="boost-chev"', svg_boost1)
+        self.assertIn('class="boost-surge"', svg_boost1)
+        svg_calm = card.render(store.hydrate_state({"xp": 100, "last_fed": now - 60, "decay": 0, "active_day": rules.utc_day(now), "lines": [500, 0]}), now)
+        self.assertIn('class="decay-calm"', svg_calm)
+        self.assertIn("lines-pulse-r", svg_calm)
+        self.assertNotIn("lines-pulse-l", svg_calm)
+        self.assertNotIn('class="lines-seam"', svg_calm)
+        svg_warn = card.render(store.hydrate_state({"xp": 100, "last_fed": now - 60, "decay": 3, "active_day": rules.utc_day(now), "lines": [0, 500]}), now)
+        self.assertIn('class="decay-warn"', svg_warn)
+        self.assertIn("lines-pulse-l", svg_warn)
+        self.assertNotIn("lines-pulse-r", svg_warn)
+        svg_dormant = card.render(store.hydrate_state({"xp": 100, "last_fed": now - 60, "decay": 10, "active_day": rules.utc_day(now)}), now)
+        self.assertNotIn('class="decay-warn"', svg_dormant)
+        self.assertNotIn('class="decay-calm"', svg_dormant)
 
         # Normal level shows target next level + exact percentage; giant XP past 10^308 never overflows done/pct
         st_lo = store.hydrate_state({"xp": 10 * 35 * 35 + 177, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})

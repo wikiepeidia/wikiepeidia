@@ -180,8 +180,10 @@ def waka_style(theme):
         f".waka-tick {{ fill: {theme['tick_light']} }} "
         f".waka-orb {{ stop-color: {theme['orb_light']}; stop-opacity: .10 }} "
         ".waka-today { animation: waka-breathe 2.6s ease-in-out infinite } "
+        ".waka-scan { animation: waka-bar-sweep 4.2s ease-in-out infinite } "
         "@keyframes waka-breathe { 50% { opacity: .62 } } "
-        "@media (prefers-reduced-motion: reduce) { .waka-today { animation: none } } "
+        "@keyframes waka-bar-sweep { 0% { transform: translateX(0) } 42%, 100% { transform: translateX(220px) } } "
+        "@media (prefers-reduced-motion: reduce) { .waka-today, .waka-scan { animation: none } .waka-scan { opacity: 0 } } "
         "@media (prefers-color-scheme: dark) { "
         f".surface {{ fill: #0d1318; stroke: {theme['border_dark']} }} "
         ".track { fill: #1f2d38 } .gauge { stroke: #1f2d38 } "
@@ -246,7 +248,10 @@ def waka_banner(caption, value, daily_seconds=None, today=None, theme=None):
         waka_style(active_theme),
         '<defs><radialGradient id="waka-ambient" cx="85%" cy="10%" r="65%">'
         f'<stop offset="0" class="waka-orb"/><stop offset="1" stop-color="{active_theme["orb_light"]}" stop-opacity="0"/>'
-        f'</radialGradient>{scrim_defs}</defs>',
+        '</radialGradient>'
+        '<linearGradient id="waka-scan-grad"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+        '<stop offset=".5" stop-color="#fff" stop-opacity=".44"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        f'{scrim_defs}</defs>',
         '<rect class="fx" x="1" y="86" width="478" height="44" fill="url(#waka-ambient)" aria-hidden="true"/>',
         '<rect width="480" height="86" rx="14" fill="url(#ink)"/>',
         *([graph, '<rect class="fx" width="480" height="86" rx="14" fill="url(#waka-scrim)" aria-hidden="true"/>'] if has_graph else []),
@@ -341,17 +346,31 @@ def waka_bars(body, y, heading, rows):
     else:
         bar_x, bar_max, name_limit, val_style = 152, 60, 16, "meta xtight"
     label_space = 464 - (bar_x + bar_max + 12)
-    for name, percent, display in rows:
+    slug = "".join(c for c in heading.lower() if c.isalnum()) or "bar"
+    sec_defs, sec_rows = [], []
+    for row_idx, (name, percent, display) in enumerate(rows):
         y += 22
         width = max(0, min(100, float(core._finite_number(percent, 0.0)))) * bar_max / 100
         disp_text = str(display)
         fit = core._fit_width(disp_text, 11.5, label_space) if val_style == "meta xtight" else None
-        body.extend([core.label(16, y, core.clipped(name, name_limit)),
-                     f'<rect class="track" x="{bar_x}" y="{y-10}" width="{bar_max}" height="8" rx="4"/>',
-                     f'<rect fill="{color}" x="{bar_x}" y="{y-10}" width="{width:.1f}" height="8" rx="4"/>',
-                     *([f'<rect class="fx" x="{bar_x + 1}" y="{y-9}" width="{width - 2:.1f}" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>']
-                       if width >= 6 else []),
-                     core.label(464, y, disp_text, val_style, "end", max_width=fit)])
+        scan_fx = []
+        if width >= 10:
+            cid = f"wb-{slug}-{y}-{row_idx}"
+            sec_defs.append(f'<clipPath id="{cid}"><rect x="{bar_x}" y="{y-10}" width="{width:.1f}" height="8" rx="4"/></clipPath>')
+            sx0 = bar_x - 48
+            s_pts = f"{sx0},{y-2} {sx0 + 4},{y-10} {sx0 + 48},{y-10} {sx0 + 44},{y-2}"
+            delay = -(1.2 - min(row_idx, 5) * 0.24)
+            scan_fx = [f'<g class="fx" clip-path="url(#{cid})"><polygon class="waka-scan" style="animation-delay:{delay:.2f}s" points="{s_pts}" fill="url(#waka-scan-grad)"/></g>']
+        sec_rows.extend([core.label(16, y, core.clipped(name, name_limit)),
+                         f'<rect class="track" x="{bar_x}" y="{y-10}" width="{bar_max}" height="8" rx="4"/>',
+                         f'<rect fill="{color}" x="{bar_x}" y="{y-10}" width="{width:.1f}" height="8" rx="4"/>',
+                         *([f'<rect class="fx" x="{bar_x + 1}" y="{y-9}" width="{width - 2:.1f}" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>']
+                           if width >= 6 else []),
+                         *scan_fx,
+                         core.label(464, y, disp_text, val_style, "end", max_width=fit)])
+    if sec_defs:
+        body.append(f'<defs>{"".join(sec_defs)}</defs>')
+    body.extend(sec_rows)
     return y + 24
 
 
