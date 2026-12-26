@@ -1,0 +1,11 @@
+# Enforce LF line endings across all text files (overrides Windows core.autocrlf=true)
+* text=auto eol=lf
+
+# Explicit binary assets (never normalize line endings)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff2 binary
