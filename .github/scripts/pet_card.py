@@ -56,7 +56,7 @@ def bind_exports(namespace, names):
 
 
 # The higher the pet's level, the fancier its XP bar: the level each effect unlocks at
-BAR_FX = {"gradient": 3, "gloss": 10, "shimmer": 100, "glow": 10**4, "pulse": 10**7, "rainbow": 10**12}
+BAR_FX = {"gradient": 3, "gloss": 10, "shimmer": 100, "glow": 10**4, "pulse": 10**7, "rainbow": 10**11}
 RAINBOW = ("#ef4444", "#f59e0b", "#eab308", "#22c55e", "#06b6d4", "#6366f1", "#d946ef", "#ef4444")
 
 
@@ -74,6 +74,12 @@ STYLE = """
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
 .name { font-weight: 700; font-size: 18px }
+.cycle-pill { stroke-width: 1.1 }
+.cycle-txt { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums }
+.cycle-1-bg { fill: #fef3c7; stroke: #d97706 } .cycle-1-txt { fill: #92400e }
+.cycle-2-bg { fill: #ede9fe; stroke: #7c3aed } .cycle-2-txt { fill: #5b21b6 }
+.cycle-3-bg { fill: #ffe4e6; stroke: #e11d48 } .cycle-3-txt { fill: #9f1239 }
+.cycle-4-bg { fill: #ecfeff; stroke: url(#cycle-prism); stroke-width: 1.5 } .cycle-4-txt { fill: #0e7490 }
 .head { font-weight: 700; font-size: 14px }
 .muted { fill: #59636e; font-size: 13px }
 .owner { fill: #0969da; font-weight: 600 }
@@ -246,6 +252,10 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .lines-r2 .diff-add { fill: #fb923c } .lines-r2 .diff-del { fill: #fb7185 }
   .lines-r1 .diff-add { fill: #f59e0b } .lines-r1 .diff-del { fill: #ff3b30 }
   .key { fill: #9198a1 }
+  .cycle-1-bg { fill: #2c1d06; stroke: #f59e0b } .cycle-1-txt { fill: #fde68a }
+  .cycle-2-bg { fill: #201238; stroke: #a78bfa } .cycle-2-txt { fill: #ddd6fe }
+  .cycle-3-bg { fill: #330c18; stroke: #fb7185 } .cycle-3-txt { fill: #fecdd3 }
+  .cycle-4-bg { fill: #0b1f2e; stroke: url(#cycle-prism); stroke-width: 1.5 } .cycle-4-txt { fill: #67e8f9 }
 }
 """
 
@@ -275,12 +285,13 @@ def visit_date(when):
     return f"{t.tm_mday:02d}/{t.tm_mon:02d}/{t.tm_year:04d}"
 
 
-def line(x, y, text, cls="", width=490, px=13, lead="", lead_cls=""):
+def line(x, y, text, cls="", width=490, px=13, lead="", lead_cls="", no_translate=False):
     """One line of text, squeezed only if it won't fit; `lead` goes in front in the highlight colour."""
     fit = pa._fit_width(lead + text, px, width)
     fit = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
     lead = f'<tspan class="{" ".join(filter(None, ("owner", lead_cls)))}">{escape(lead)}</tspan>' if lead else ""
-    return f'<text class="{cls}" x="{x}" y="{y}"{fit}>{lead}{escape(text)}</text>'
+    tr_attr = ' translate="no"' if no_translate else ""
+    return f'<text class="{cls}" x="{x}" y="{y}"{tr_attr}{fit}>{lead}{escape(text)}</text>'
 
 
 def short(text, px=12, width=84):  # a little under the 100px left in a cell: real glyphs run wider than the estimate
@@ -328,14 +339,44 @@ def portrait(emoji, name):
     return [f'<text class="pet" x="{PET_X}" y="{PET_Y}" text-anchor="middle" dominant-baseline="central">{emoji}</text>']
 
 
+def cycle_pill(lv):
+    """Top-right Ascension/Cycle badge pill for Cycle 2+ (★2..★∞); empty on Cycle 1."""
+    p = _pet()
+    c = p.cycle_of(lv)
+    if c <= 1:
+        return [], 0
+    badge = p.cycle_badge(lv)
+    tier = 4 if c >= 8 else 3 if c >= 6 else 2 if c >= 4 else 1
+    est_w = sum((13.0 if ch in "MWmw★" else 10.2 if "A" <= ch <= "Z" else 4.8 if ch in pa._NARROW else 8.4) * (11.0 / 16.0)
+                for ch in badge)
+    pill_w = max(40, min(116, math.ceil(est_w + 18)))
+    pill_w += pill_w % 2  # keep pill center on an exact integer pixel
+    px, py, ph = 614 - pill_w, 21, 22
+    fit = pa._fit_width(badge, 11, pill_w - 14)
+    fit_attr = f' textLength="{fit}" lengthAdjust="spacingAndGlyphs"' if fit else ""
+    defs = [
+        '<defs><linearGradient id="cycle-prism" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#06b6d4"/><stop offset=".35" stop-color="#8b5cf6"/>'
+        '<stop offset=".7" stop-color="#ec4899"/><stop offset="1" stop-color="#f59e0b"/>'
+        '</linearGradient></defs>'
+    ] if tier == 4 else []
+    parts = [
+        *defs,
+        f'<rect class="cycle-pill cycle-{tier}-bg" x="{px + .5:.1f}" y="{py + .5:.1f}" width="{pill_w - 1}" height="{ph - 1}" rx="11"/>',
+        f'<text class="cycle-txt cycle-{tier}-txt" x="{px + pill_w // 2}" y="{py + 15}" text-anchor="middle"{fit_attr}>{escape(badge)}</text>',
+    ]
+    return parts, pill_w
+
+
 def meter(lv, done, glow):
     """The XP bar. A Bug gets a flat bar in its colour; each stage up unlocks a gradient toward the next stage's
     colour, then a gloss, a shimmer, a glow, a pulsing glow, and finally a scrolling rainbow with sparkles. Hunger dims it all."""
     p = _pet()
-    idx = sum(1 for s in p.STAGES if s[0] <= lv) - 1
+    _, idx = p.stage_cycle(lv)
     fx = {effect for effect, at in p.BAR_FX.items() if lv >= at}
     start = p.LOOKS[p.STAGES[idx][2]][0]
-    end = p.LOOKS[p.STAGES[min(idx + 1, len(p.STAGES) - 1)][2]][0] if "gradient" in fx else start
+    nxt_idx = 1 if idx == len(p.STAGES) - 1 else idx + 1
+    end = p.LOOKS[p.STAGES[nxt_idx][2]][0] if "gradient" in fx else start
     colours = p.RAINBOW if "rainbow" in fx else (start, end)
     stops = "".join(f'<stop offset="{i / (len(colours) - 1):.3g}" stop-color="{c}"/>' for i, c in enumerate(colours))
     width = round(300 * done)
@@ -569,7 +610,8 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         grade = entry[3] if len(entry) > 3 else None
         grade = grade or (state.get("rank") if user == owner else None)
         tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
-        given = entry[4] if len(entry) > 4 and type(entry[4]) is int and entry[4] >= 0 else None
+        given = (p._entry_pure_xp(entry) if ranked else
+                 (entry[4] if len(entry) > 4 and type(entry[4]) is int and entry[4] >= 0 else None))
         crit_cls = p.crit_style(entry[6]) if len(entry) > 6 else ""
         # What they gave (saved since the pet started handing out random food and toys); older visits get the default
         if ranked:
@@ -677,7 +719,7 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         x = TILES_X + i * (TILE_W + TILE_GAP)
         tiles += [f'<rect class="tile" x="{x + .5}" y="{TILES_Y + .5}" width="{TILE_W - 1}" height="45" rx="6"/>',
                   line(x + 10, TILES_Y + 17, key, "key", width=TILE_W - 20, px=11),
-                  line(x + 10, TILES_Y + 37, value, "value", width=TILE_W - 20, px=16)]
+                  line(x + 10, TILES_Y + 37, value, "value", width=TILE_W - 20, px=17)]
     # The card ends just under the board's last row, never a blank strip (Top 10 shares the exact same height)
     board_rows = max((len(shown) + 1) // 2, (len(top_shown) + 1) // 2 if has_top else 0)
     height = VISITORS_Y + BOARD_ROW * board_rows + 20 if shown else VISITORS_Y + 20
@@ -706,16 +748,20 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         '</filter>'
         '</defs>'
     ] if has_ultra else []
+    badge = p.cycle_badge(lv)
+    cycle_parts, pill_w = cycle_pill(lv)
+    name_w = (486 - pill_w - 10) if pill_w else 490
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="{height}" viewBox="0 0 640 {height}" role="img">',
-        f"<title>README pet: {name}, level {escape(lv_txt)}. {escape(feeling)}{decay_note}</title>",
+        f"<title>README pet: {escape(name)}{f' ({escape(badge)})' if badge else ''}, level {escape(lv_txt)}. {escape(feeling)}{decay_note}</title>",
         f"<style>{p.STYLE}{p.RANK_CSS}</style>",
         *ultra_defs,
         f'<rect class="surface" x="0.5" y="0.5" width="639" height="{height - 1}" rx="10"/>',
         # Centred on the title-to-progress block (y 24-110) and the 26-110 left column, whatever the glyph's width
         *portrait(emoji, name),
-        line(128, 38, f"{name} · level {lv_txt}", "name", px=18),
-        line(128, 62, feeling, px=15),
+        line(128, 38, f"{name} · level {lv_txt}", "name", width=name_w, px=18),
+        *cycle_parts,
+        line(128, 62, feeling, px=15, no_translate=(name in p.NATIVE_STAGES and tier is not None)),
         *meter(lv, done, glow),
         line(440, 86, f"{exact(high - state['xp'])} XP to {target}", "muted", width=174),
         line(128, 106, f"Level {lv_txt} progress: {exact(state['xp'] - low)} / {exact(high - low)} XP", "muted", px=12),

@@ -333,6 +333,7 @@ def card_texts(svg):
     """Every piece of text a visitor can read in a card, without what is the same in every language."""
     root = ET.fromstring(svg)
     texts = {piece.strip() for element in root.iter() if element.tag.endswith(("}text", "}tspan"))
+             and element.get("translate") != "no"
              for piece in (element.text, element.tail if element.tag.endswith("tspan") else None) if piece and piece.strip()}
     return {text for text in texts if not text.startswith("@") and text not in pa.TIERS and re.search("[A-Za-z]", text)}
 
@@ -352,6 +353,8 @@ class TestTranslations(unittest.TestCase):
 
     def test_every_pet_stage_and_mood_is_translated(self):
         for _, _, name in pet.STAGES:
+            if name in pet.NATIVE_STAGES:
+                continue  # world country stages keep their authentic native-language names & memes untranslated
             self.assertIn(name, self.table)
             for mood in pet.LOOKS[name][1]:
                 self.assertIn(mood, self.table)
@@ -1293,7 +1296,9 @@ class TestPage(unittest.TestCase):
                     pa.render_rank_streak(histories[1], joined, TODAY, "B", levels[3])
                 cards.append(Path("images", "metrics-activity.svg").read_text(encoding="utf8"))
         now = time.time()
-        for start, _, _ in pet.STAGES:
+        for start, _, name in pet.STAGES:
+            if name in pet.NATIVE_STAGES:
+                continue  # native country stages stay untranslated on purpose (verified in test_native_country_stages)
             state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * start * start, "owner": "octocat", "rank": "B", "score": 50.0}
             pet.apply(state, "octocat", "feed", now, ("B", 50.0, COUNTS, "full"))
             cards += [pet.render(state, now + hours * 3600) for hours in (0, 10, 30, 100)]  # full to starving
@@ -1326,6 +1331,11 @@ class TestPage(unittest.TestCase):
                                                                  "last_fed": now, "decay": -2, "active_day": pet.utc_day(now),
                                                                  "lines": [6_520_490, 2_179_800], "badges": badge_map}
             cards.append(pet.render(badge_state, now))
+        # Expanding Infinite Scaled Cycles (★2, ★4, ★6, ★8) on long stage names must translate cleanly & never overlap the pill
+        for cyc_lv in (10**12, 10**36 - 1, 10**84, 10**372, 10**3060 - 1):
+            cyc_state = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * cyc_lv * cyc_lv, "owner": "octocat", "rank": "S", "score": 1.0,
+                                                               "last_fed": now, "decay": -2, "active_day": pet.utc_day(now)}
+            cards.append(pet.render(cyc_state, now))
         # What app.js itself builds around a name or a number
         spoken = {"@octocat's README rank card: grade B, Emerald", "The README pet after a feed from @octocat: +1 to +2 XP",
                   "@octocat: Rank unknown · README rank", "@octocat's README rank card: rank unknown", "The README pet right now",
@@ -1344,6 +1354,15 @@ class TestPage(unittest.TestCase):
               const root = new DOMParser().parseFromString(translateCard(card), "image/svg+xml").documentElement;
               const probe = document.body.appendChild(document.createElement("div"));
               probe.attachShadow({mode: "open"}).append(root);
+              const cpill = root.querySelector(".cycle-pill");
+              if (cpill) {
+                const nameEl = root.querySelector(".name");
+                const ctxt = root.querySelector(".cycle-txt");
+                const nr = nameEl.getBoundingClientRect(), pr = cpill.getBoundingClientRect(), tr2 = ctxt.getBoundingClientRect();
+                if (nr.right + 4 > pr.left || tr2.left < pr.left + 2 || tr2.right > pr.right - 2) {
+                  tight.push(["Cycle pill overlap or overflow", nameEl.textContent, ctxt.textContent]);
+                }
+              }
               const status = root.querySelector(".decay-status");
               if (status) {
                 const label = status.previousElementSibling.getBoundingClientRect();
@@ -1376,7 +1395,7 @@ class TestPage(unittest.TestCase):
             return [texts.filter((text) => tr(text) === text), tight];
         }"""
         # The same in that language on purpose: "+12 commits", "999 Millillion", "Top 5.0%", "Bronze", "Bug"…
-        same = re.compile(r"\d{2}/\d{2}(/\d{4})?|\d{4}|[+×]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?|XP))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
+        same = re.compile(r"\d{2}/\d{2}(/\d{4})?|\d{4}|[+×★]?[\d,.]+( [A-Z][a-z]+llion)?( (PRs?|commits?|issues?|reviews?|XP))?|Top [\d.]+%|Bug|INFERNO|meh|Commits|Issues|Pull requests|"
                           + "|".join(rf"{re.escape(name)}( · level .+)?" for name in pet.ICONS))
         for locale in ("vi-VN", "fr-FR", "zh-CN", "pt-PT"):
             with self.subTest(locale=locale):
@@ -1597,7 +1616,7 @@ class TestPage(unittest.TestCase):
         self.look_up("octocat")
         expect(self.page.locator("#result")).to_be_visible(timeout=90_000)
         expect(self.page.locator("#status")).to_contain_text("README rank")
-        counted = lambda: sum("abacus" in url for url in self.github.calls)  # noqa: E731
+        counted = lambda: sum("abacus" in url and "/stream/" not in url for url in self.github.calls)  # noqa: E731
         before = counted()
         for name in ("nobody-here", "a" * 39, "0"):
             with self.subTest(name=name):
@@ -1751,9 +1770,9 @@ class TestPage(unittest.TestCase):
             treat = ("🍕", "🎾", "🍝")[i % 3]
             when = t0 + i * 60
             pet.record_leaderboard(board_map, login, xp, when, rank)
-            visits.append({"login": login, "action": action, "when": when, "rank": rank, "xp": xp, "treat": treat})
+            visits.append({"login": login, "action": action, "when": when, "rank": rank, "xp": xp, "pure_xp": xp, "treat": treat})
         # Repeat latest visit from visitor-119 so Latest 3 spotlight proves it deduplicates distinct visitors
-        visits.append({"login": "visitor-119", "action": "play", "when": t0 + 9_000, "rank": "B+", "xp": 555, "treat": "🎾"})
+        visits.append({"login": "visitor-119", "action": "play", "when": t0 + 9_000, "rank": "B+", "xp": 555, "pure_xp": 555, "treat": "🎾"})
         self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999, top_visits=visits, recent_visits=visits)
 
         # Main page does NOT fetch pet-leaderboard.json, and links to /leaderboard/
@@ -1795,11 +1814,11 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#lb-body tr").first).to_contain_text("+999 Quinmillillion XP")
         expect(page.locator("#lb-page")).to_have_text("Page 1 of 3")
 
-        # Sort by Oldest hides spotlight and puts oldest visit first; returning to Highest XP restores Hall of Fame
+        # Sort by Oldest hides spotlight and puts oldest visit first; returning to Highest Pure XP restores Hall of Fame
         page.locator("#lb-sort").select_option("oldest")
         expect(page.locator("#lb-podium")).to_be_hidden()
         expect(page.locator("#lb-body tr").first).to_contain_text("@visitor-000")
-        page.locator("#lb-sort").select_option("xp")
+        page.locator("#lb-sort").select_option("pure")
         expect(page.locator("#lb-podium")).to_be_visible()
 
         # Rank filter pills keep keyboard focus when toggled twice with Space (Devin Review regression)
@@ -1850,9 +1869,56 @@ class TestPage(unittest.TestCase):
         vi_page.set_viewport_size({"width": 390, "height": 844})
         expect(vi_page.locator("h1")).to_have_text("Bảng xếp hạng thú cưng")
         expect(vi_page.locator("#lb-tab-recent")).to_have_text("1.000 mới nhất")
-        expect(vi_page.locator("#lb-tab-top")).to_have_text("XP cao nhất")
+        expect(vi_page.locator("#lb-tab-top")).to_have_text("Pure XP cao nhất")
         expect(vi_page.locator("#lb-podium")).to_contain_text("3 khách ghé gần nhất")
         expect(vi_page.locator("#lb-page")).to_have_text("Trang 1/3")
+
+        # Pure XP sub-line appears when boosted Pet XP differs from fair Pure XP, and legacy visits stay labeled honestly
+        inflated = {
+            "version": 2, "updated": "2026-12-25T00:00:00Z", "total_visitors": 3, "entries": [],
+            "recent_visits": [
+                {"login": "late_b", "action": "feed", "when": 1_798_000_000, "rank": "B",
+                 "xp": "9000000000", "xp_text": "9 Billion", "pure_xp": "300", "pure_xp_text": "300", "treat": "🍕"},
+                {"login": "early_s", "action": "feed", "when": 1_797_000_000, "rank": "S",
+                 "xp": "5000000", "xp_text": "5 Million", "pure_xp": "5000000", "pure_xp_text": "5 Million", "treat": "🍖"},
+                {"login": "old_legacy", "action": "feed", "when": 1_796_000_000, "rank": "C",
+                 "xp": "999999999", "xp_text": "999.9 Million", "treat": "🍕"},
+            ],
+            "top_visits": [
+                {"login": "old_legacy", "action": "feed", "when": 1_796_000_000, "rank": "C",
+                 "xp": "999999999", "xp_text": "999.9 Million", "treat": "🍕"},
+                {"login": "early_s", "action": "feed", "when": 1_797_000_000, "rank": "S",
+                 "xp": "5000000", "xp_text": "5 Million", "pure_xp": "5000000", "pure_xp_text": "5 Million", "treat": "🍖"},
+                {"login": "late_b", "action": "feed", "when": 1_798_000_000, "rank": "B",
+                 "xp": "9000000000", "xp_text": "9 Billion", "pure_xp": "300", "pure_xp_text": "300", "treat": "🍕"},
+            ],
+        }
+        self.github.leaderboard = inflated
+        fair_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
+        # Devin Review regression: even if a legacy snapshot puts an unmeasured visit first in `top_visits`,
+        # the browser filters it out of Highest Pure XP & #lb-stat-top while keeping it labeled in Latest 1,000!
+        expect(fair_page.locator("#lb-stat-top")).to_have_text("+5 Million XP")
+        expect(fair_page.locator("#lb-body tr")).to_have_count(2)
+        expect(fair_page.locator("#lb-body tr").first).to_contain_text("@early_s")
+        expect(fair_page.locator("#lb-body tr").nth(1)).to_contain_text("+300 XP")
+        expect(fair_page.locator("#lb-body tr").nth(1)).to_contain_text("Pet got +9 Billion XP")
+        fair_page.locator("#lb-tab-recent").click()
+        expect(fair_page.locator("#lb-body tr").nth(2)).to_contain_text("@old_legacy")
+        expect(fair_page.locator("#lb-body tr").nth(2)).to_contain_text("Legacy Pet XP")
+        # Snapshot whose explicit top_visits contains ONLY unmeasured legacy visits shows "–" for Top Pure XP!
+        legacy_only = {
+            "version": 2, "updated": "2026-12-25T00:00:00Z", "total_visitors": 1, "entries": [],
+            "recent_visits": [{"login": "old_legacy", "action": "feed", "when": 1_796_000_000, "rank": "C", "xp": "989", "xp_text": "989", "treat": ""}],
+            "top_visits": [{"login": "old_legacy", "action": "feed", "when": 1_796_000_000, "rank": "C", "xp": "989", "xp_text": "989", "treat": ""}],
+        }
+        self.github.leaderboard = legacy_only
+        leg_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
+        expect(leg_page.locator("#lb-stat-top")).to_have_text("–")
+        expect(leg_page.locator("#lb-podium")).to_be_hidden()
+        expect(leg_page.locator("#lb-body tr.empty")).to_have_count(1)
+        leg_page.locator("#lb-tab-recent").click()
+        expect(leg_page.locator("#lb-body tr")).to_have_count(1)
+        expect(leg_page.locator("#lb-body tr").first).to_contain_text("Legacy Pet XP")
         self.assertLessEqual(vi_page.evaluate("document.documentElement.scrollWidth"), 390)
 
         # Legacy v1 JSON (entries + top_visits, no recent_visits) + single named grade + unranked still works and shows rank filter
@@ -1883,11 +1949,11 @@ class TestPage(unittest.TestCase):
 
         # Top 3 Hall of Fame spotlight and table rows apply crit colors (lucky/mega/mythic/ultra ×240,905) and classify code as Fed
         crit_visits = [
-            {"login": "ultra-winner", "action": "code", "when": t0 + 500, "rank": "S", "xp": 9_999_999_999, "treat": "🍝", "crit": 240905},
-            {"login": "mythic-winner", "action": "feed", "when": t0 + 400, "rank": "A+", "xp": 5_000_000, "treat": "🍕", "crit": 1000},
-            {"login": "lucky-winner", "action": "play", "when": t0 + 300, "rank": "B+", "xp": 50_000, "treat": "🎾", "crit": 5},
-            {"login": "mega-winner", "action": "feed", "when": t0 + 200, "rank": "B", "xp": 25_000, "treat": "🍪", "crit": 50},
-            {"login": "plain-visitor", "action": "feed", "when": t0 + 100, "rank": "C", "xp": 500, "treat": "🍖", "crit": 1},
+            {"login": "ultra-winner", "action": "code", "when": t0 + 500, "rank": "S", "xp": 9_999_999_999, "pure_xp": 9_999_999_999, "treat": "🍝", "crit": 240905},
+            {"login": "mythic-winner", "action": "feed", "when": t0 + 400, "rank": "A+", "xp": 5_000_000, "pure_xp": 5_000_000, "treat": "🍕", "crit": 1000},
+            {"login": "lucky-winner", "action": "play", "when": t0 + 300, "rank": "B+", "xp": 50_000, "pure_xp": 50_000, "treat": "🎾", "crit": 5},
+            {"login": "mega-winner", "action": "feed", "when": t0 + 200, "rank": "B", "xp": 25_000, "pure_xp": 25_000, "treat": "🍪", "crit": 50},
+            {"login": "plain-visitor", "action": "feed", "when": t0 + 100, "rank": "C", "xp": 500, "pure_xp": 500, "treat": "🍖", "crit": 1},
         ]
         self.github.leaderboard = pet.dump_leaderboard(pet.load_leaderboard(), t0 + 600, top_visits=crit_visits, recent_visits=crit_visits)
         crit_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
@@ -1923,7 +1989,26 @@ class TestPage(unittest.TestCase):
         expect(legacy_lb.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
         legacy_home = self.open("", context=legacy_ctx)
         expect(legacy_home.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
-        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + one_page.errors + snack_page.errors + crit_page.errors + vi_crit.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
+        self.assertEqual(home.errors + page.errors + deep.errors + vi_page.errors + fair_page.errors + one_page.errors + snack_page.errors + crit_page.errors + vi_crit.errors + err_page.errors + legacy_lb.errors + legacy_home.errors, [])
+
+    def test_native_country_stages_stay_untranslated_in_browser(self):
+        now = time.time()
+        samples = [(35_000_000, "Việt Nam"), (40_000_000, "السعودية"), (45_000_000, "Argentina"), (50_000_000, "日本")]
+        cards = []
+        for lv, expected_name in samples:
+            st = json.loads(json.dumps(pet.NEW_PET)) | {"xp": 10 * lv * lv, "owner": "octocat", "rank": "B", "score": 50.0, "last_fed": now}
+            cards.append((expected_name, pet.LOOKS[expected_name][1][0], pet.render(st, now)))
+        page = self.open(context=self.new_context("fr-FR"))
+        check = """async (cards) => {
+            const { translateCard } = await import("./i18n.js");
+            return cards.map(([name, mood, svg]) => {
+              const out = translateCard(svg);
+              return [out.includes(name), out.includes(mood)];
+            });
+        }"""
+        results = page.evaluate(check, cards)
+        self.assertEqual(results, [[True, True]] * len(samples))
+        self.assertEqual(page.errors, [])
 
     def test_mobile_ui_stress_across_widths_locales_and_routes(self):
         self.github.published = "all"
@@ -1933,9 +2018,9 @@ class TestPage(unittest.TestCase):
         pet.record_leaderboard(board, "super-long-name-with-hyphens-and-999999", 999 * 10**303, t0 - 86400, "A+")
         pet.record_leaderboard(board, "octocat", 420_000, t0 - 172800, "B+")
         visits = [
-            ["the-longest-possible-github-username-39", "code", t0, "S", 999 * 10**15_003, "🍝"],
-            ["super-long-name-with-hyphens-and-999999", "feed", t0 - 86400, "A+", 999 * 10**303, "🍕"],
-            ["octocat", "play", t0 - 172800, "B+", 420_000, "🎾"],
+            ["the-longest-possible-github-username-39", "code", t0, "S", 999 * 10**15_003, "🍝", 1, 999 * 10**15_003],
+            ["super-long-name-with-hyphens-and-999999", "feed", t0 - 86400, "A+", 999 * 10**303, "🍕", 1, 999 * 10**303],
+            ["octocat", "play", t0 - 172800, "B+", 420_000, "🎾", 1, 420_000],
         ]
         self.github.leaderboard = pet.dump_leaderboard(board, t0, top_visits=visits, recent_visits=visits)
         audit = """(width) => {
@@ -2006,7 +2091,7 @@ class TestPage(unittest.TestCase):
             xp = (65 - i) * 1000
             rank = "S" if i < 5 else "B+"
             pet.record_leaderboard(board_map, login, xp, t0 + i * 60, rank)
-            visits.append({"login": login, "action": "feed", "when": t0 + i * 60, "rank": rank, "xp": xp, "treat": "🍕"})
+            visits.append({"login": login, "action": "feed", "when": t0 + i * 60, "rank": rank, "xp": xp, "pure_xp": xp, "treat": "🍕"})
         self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999, top_visits=visits, recent_visits=visits)
 
         ctx = self.new_context("vi-VN")
@@ -2077,6 +2162,109 @@ class TestPage(unittest.TestCase):
         expect(page.locator("#lang-select")).to_have_value("auto")
         self.assertIsNone(page.evaluate("localStorage.getItem('wikiepeidia-rank-lang')"))
         self.assertEqual(page.errors, [])
+
+    def test_dynamic_rank_logo_and_favicon_sync_across_users_and_pages(self):
+        self.github.published = "all"
+        ctx = self.new_context("en-US")
+        page = self.open(context=ctx)
+        expect(page.locator("#result")).to_be_visible()
+        # Initial load syncs both navbar brand SVG and <link rel="icon"> to wikiepeidia's published rank (B)
+        expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "B")
+        fav_owner = page.locator('link[rel="icon"]').get_attribute("href")
+        self.assertTrue(fav_owner.startswith("data:image/svg+xml,"))
+        self.assertIn("%2322c55e", fav_owner)  # B emerald needle
+
+        # Looking up a different user updates BOTH favicon & navbar gauge needle dynamically
+        self.github.user = {"login": "conqueror", "type": "User", "created_at": "2014-01-01T00:00:00Z", "public_repos": 2, "followers": 90_000}
+        self.github.stars = [600_000, 600_000]
+        self.github.search = {"commits": 250_000, "prs": 3_000, "issues": 5_000, "reviews": 5_000}
+        page.get_by_label("GitHub username").fill("conqueror")
+        page.get_by_role("button", name="Show my rank").click()
+        expect(page.locator("#who")).to_have_text("@conqueror", timeout=90_000)
+        expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "S★")
+        fav_conq = page.locator('link[rel="icon"]').get_attribute("href")
+        self.assertNotEqual(fav_conq, fav_owner)
+        self.assertIn("bg-prism", fav_conq)
+        self.assertIn("userSpaceOnUse", fav_conq)  # horizontal Conqueror needle stays visible (SVG 1.1 §7.11)
+        self.assertIn("%23fde047", fav_conq)  # Conqueror golden crown star
+
+        # CodeRabbit PRRT_kwDOQZnrXM7I7Jkk & PRRT_kwDOQZnrXM7I7Jkn: navigating to /leaderboard/?user=conqueror
+        # keeps the live S★ brand even if historical visit logs carry an older grade (B), and XP heading follows sort!
+        self.github.leaderboard = {
+            "updated": "2026-12-25T12:00:00Z",
+            "recent_visits": [{"login": "conqueror", "action": "feed", "xp": "9000000000", "xp_text": "9 Billion",
+                               "pure_xp": "300", "pure_xp_text": "300", "rank": "B", "when": 1798200000, "treat": "🍖", "crit": 1}],
+            "top_visits": [{"login": "conqueror", "action": "feed", "xp": "9000000000", "xp_text": "9 Billion",
+                            "pure_xp": "300", "pure_xp_text": "300", "rank": "B", "when": 1798200000, "treat": "🍖", "crit": 1}],
+        }
+        page.goto(self.url + "leaderboard/?user=conqueror")
+        expect(page.locator("#lb-body tr")).to_have_count(1)
+        expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "S★")
+        expect(page.locator("#lb-th-xp")).to_have_text("Pure XP")
+        page.locator("#lb-sort").select_option("xp")
+        expect(page.locator("#lb-th-xp")).to_have_text("Visit XP")
+        page.locator("#lb-sort").select_option("pure")
+        expect(page.locator("#lb-th-xp")).to_have_text("Pure XP")
+
+        # Navigating to details.html preserves the synced rank logo & favicon via sessionStorage
+        page.goto(self.url + "details.html")
+        expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "S★")
+        self.assertIn("%23fde047", page.locator('link[rel="icon"]').get_attribute("href"))
+
+        # Unknown-rank sync resets needle to muted grey resting flat on the left
+        unknown_label = page.evaluate("""async () => {
+            const { syncBrand } = await import("./brand.js");
+            return syncBrand({ rank: null });
+        }""")
+        self.assertEqual(unknown_label, "?")
+        expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "?")
+        self.assertIn("%2394a3b8", page.locator('link[rel="icon"]').get_attribute("href"))
+        self.assertEqual(page.errors, [])
+
+    def test_pr22_cross_tab_quota_merge_and_first_hit_counter_stream(self):
+        # 1) PR #22 (site/app.js): a tab handling an older response with a higher remaining count MUST NOT clobber
+        # a tighter quota written to localStorage by another tab in the same reset window.
+        ctx = self.new_context("en-US")
+        tab_a = self.open(context=ctx)
+        reset_s = int(time.time()) + 50
+        self.github.headers = {"x-ratelimit-reset": str(reset_s)}
+        # Simulate Tab B having already reduced `issues` remaining to 1 in localStorage while Tab A's search returns 9
+        tab_a.evaluate(f"localStorage.setItem('quota', JSON.stringify({{issues: {{left: 1, reset: {reset_s * 1000}}}}}))")
+        # Now Tab A runs a lookup whose mocked GitHub responses return higher remaining (left=9 for issues) in the SAME
+        # reset window; merged localStorage must stay capped at left=1 (never inflated back to 9).
+        tab_a.get_by_label("GitHub username").fill("octocat")
+        tab_a.evaluate("document.querySelector('#go').disabled = false")
+        tab_a.get_by_role("button", name="Show my rank").click()
+        expect(tab_a.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        stored_issues_left = tab_a.evaluate("JSON.parse(localStorage.getItem('quota')).issues.left")
+        self.assertEqual(stored_issues_left, 1)
+        self.github.headers = {}
+
+        # 2) PR #22 (site/counter.js): two tabs open while the counter key doesn't exist yet (404 on /get).
+        # When Tab 1 runs the first /hit (creating the key with value=1), BOTH Tab 1 and already-open Tab 2 update
+        # and subscribe to /stream/ without reloading!
+        ctx2 = self.new_context("en-US")
+        self.github.uses = None  # startup /get returns 404
+        t1 = self.open(context=ctx2)
+        t2 = self.open(context=ctx2)
+        t1.goto("https://wikiepeidia.github.io/wikiepeidia/")
+        t2.goto("https://wikiepeidia.github.io/wikiepeidia/")
+        expect(t1.locator("#uses")).to_be_hidden()
+        expect(t2.locator("#uses")).to_be_hidden()
+        # Allow /hit/ to create the key on first real lookup (Abacus behavior: 404 on /get, creates key on /hit)
+        self.github.uses = 0
+        self.github.calls.clear()
+        t1.get_by_label("GitHub username").fill("octocat")
+        t1.get_by_role("button", name="Show my rank").click()
+        expect(t1.locator("#result")).to_be_visible(timeout=90_000)
+        expect(t1.locator("#uses .sr")).to_have_text("Ranks checked here: 1", timeout=10_000)
+        expect(t2.locator("#uses .sr")).to_have_text("Ranks checked here: 1", timeout=10_000)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and sum("/stream/" in u for u in self.github.calls) < 2:
+            t2.wait_for_timeout(50)
+        self.assertGreaterEqual(sum("/stream/" in u for u in self.github.calls), 2)  # both Tab 1 and Tab 2 subscribed!
+        self.assertEqual(t1.errors, [])
+        self.assertEqual(t2.errors, [])
 
 
 if __name__ == "__main__":

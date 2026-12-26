@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https://raw.githubusercontent.com; img-src data: https://github.com https://avatars.githubusercontent.com; form-action 'none'; base-uri 'none'">
 <meta name="color-scheme" content="light dark">
 <title>Pet leaderboard</title>
-<meta name="description" content="Latest 1,000 visits and Top 1,000 highest-XP visits to the README pet.">
+<meta name="description" content="Latest 1,000 visits and Top 1,000 Hall of Fame ranked by Pure XP (no pet-multiplier inflation).">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x1='0' y1='1' x2='1' y2='0'><stop offset='0' stop-color='%23ff4d4f'/><stop offset='.5' stop-color='%23f59e0b'/><stop offset='1' stop-color='%2306b6d4'/></linearGradient></defs><path d='M5 25a13 13 0 1 1 22 0' fill='none' stroke='url(%23g)' stroke-width='4.2' stroke-linecap='round'/><path d='M16 20l6.2-6.2' stroke='%23ff4d4f' stroke-width='3.4' stroke-linecap='round'/><circle cx='16' cy='20' r='3' fill='%23f59e0b'/><path d='M25.5 3.5l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z' fill='%23f59e0b'/></svg>">
 <link rel="preload" href="../translations.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="../style.css">
@@ -17,7 +17,7 @@
 <nav class="site-nav" aria-label="Primary">
   <div class="site-nav-inner">
     <div class="site-nav-top">
-      <a class="site-brand" href="../"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.34 19a10 10 0 1 1 17.32 0"/><path d="m12 14 4.2-4.2" stroke="var(--accent)"/><circle cx="12" cy="14" r="1.6" fill="var(--accent)" stroke="none"/></svg><span>README rank</span></a>
+      <a class="site-brand" href="../"><svg class="brand-mark" width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M3.8 22a12.2 12.2 0 1 1 24.4 0" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".55"/><line x1="16" y1="22" x2="22.2" y2="15.8" stroke="var(--accent)" stroke-width="2.8" stroke-linecap="round"/><circle cx="16" cy="22" r="2.5" fill="var(--accent)"/></svg><span>README rank</span></a>
       <div class="lang-box">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></svg>
         <select id="lang-select" class="lang-select" aria-label="Language">
@@ -41,11 +41,11 @@
   <header class="lb-hero">
     <div>
       <h1>Pet leaderboard</h1>
-      <p>Latest 1,000 visits and Top 1,000 highest-XP visits to the pet.</p>
+      <p>Latest 1,000 visits and Top 1,000 Hall of Fame ranked by Pure XP (no pet-multiplier inflation).</p>
     </div>
     <dl id="lb-stats" class="lb-stats" hidden>
       <div><dt>Recent visits</dt><dd id="lb-stat-count">–</dd></div>
-      <div><dt>Highest visit</dt><dd id="lb-stat-top" class="lb-xp">–</dd></div>
+      <div><dt>Top Pure XP</dt><dd id="lb-stat-top" class="lb-xp">–</dd></div>
       <div><dt>Updated</dt><dd id="lb-stat-updated">–</dd></div>
     </dl>
   </header>
@@ -57,7 +57,7 @@
       <div class="lb-toolbar-row">
         <div id="lb-tabs" class="lb-tabs" role="tablist" aria-label="Leaderboard view">
           <button id="lb-tab-recent" type="button" role="tab" aria-selected="true" class="lb-tab">Latest 1,000</button>
-          <button id="lb-tab-top" type="button" role="tab" aria-selected="false" class="lb-tab">Highest XP</button>
+          <button id="lb-tab-top" type="button" role="tab" aria-selected="false" class="lb-tab">Highest Pure XP</button>
         </div>
         <div id="lb-controls" class="lb-controls">
           <label for="lb-search" class="sr">Search visitors</label>
@@ -65,7 +65,8 @@
           <label for="lb-sort" class="sr">Sort by</label>
           <select id="lb-sort" class="lb-sort">
             <option value="recent">Sort: Newest</option>
-            <option value="xp">Sort: Highest XP</option>
+            <option value="pure">Sort: Highest Pure XP</option>
+            <option value="xp">Sort: Highest Pet XP</option>
             <option value="oldest">Sort: Oldest</option>
           </select>
         </div>
@@ -87,7 +88,7 @@
             <th scope="col" class="lb-pos">#</th>
             <th scope="col" class="lb-user">Visitor</th>
             <th scope="col" class="lb-rank">Rank</th>
-            <th scope="col" class="lb-xp">Visit XP</th>
+            <th scope="col" class="lb-xp" id="lb-th-xp">Pure XP</th>
             <th scope="col" class="lb-action">Action</th>
             <th scope="col" class="lb-date">Visit date</th>
           </tr>

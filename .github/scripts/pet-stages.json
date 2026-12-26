@@ -1,223 +1,3925 @@
 {
-  "about": ["What the pet is from each level on. moods: full, content, hungry, starving; each line and name needs its translations in",
-            "site/translations.json. icon is shown on the card in place of the emoji, which the issue replies keep: a file in images/,",
-            "devicon:<key of devicons.json>, or rank:<README grade>, which pet.py draws. colour is the XP bar: a mid shade, for light and dark."],
+  "about": [
+    "What the pet is from each level on. moods: full, content, hungry, starving; each line and name needs its translations in",
+    "site/translations.json. icon is shown on the card in place of the emoji, which the issue replies keep: a file in images/,",
+    "devicon:<key of devicons.json>, or rank:<README grade>, which pet.py draws. colour is the XP bar: a mid shade, for light and dark."
+  ],
   "stages": [
-    {"level": 0, "emoji": "🥚", "name": "Unhatched Ticket", "colour": "#a8a29e",
-     "moods": ["Warm and smug in its shell", "Wobbling contentedly", "Rattling its shell for snacks", "Starving. Cracking from hunger"]},
-    {"level": 1, "emoji": "🐛", "name": "Bug", "colour": "#84cc16",
-     "moods": ["Full and smug, crawling through prod", "Content, still compiling", "Hungry. Feed me", "Starving. Filing a bug report about you"]},
-    {"level": 2, "emoji": "🧱", "name": "HTML5", "icon": "devicon:html5/html5-original", "colour": "#e34f26",
-     "moods": ["Full. Every tag is closed", "Content. Insists it's a programming language", "Hungry. Found an empty <div>", "Starving. 404: snack not found"]},
-    {"level": 3, "emoji": "🪲", "name": "Known Issue", "colour": "#22c55e",
-     "moods": ["Fed, documented, and won't-fixed", "Content. Marked as low priority", "Hungry. Reopened itself", "Starving. Escalated to P0"]},
-    {"level": 4, "emoji": "🎨", "name": "CSS", "icon": "devicon:css/css-original", "colour": "#663399",
-     "moods": ["Full. Centred a div on the first try", "Content. Overflowing, but only a little", "Hungry. Moved 1px and the dinner table broke", "Starving. Everything is !important now"]},
-    {"level": 5, "emoji": "🦜", "name": "Copy-Paste Parrot", "colour": "#16a34a",
-     "moods": ["Full. Full. (That was pasted twice)", "Content. Squawking answers from 2012", "Hungry. Your clipboard is empty", "Starving. Pasting without reading again"]},
-    {"level": 6, "emoji": "🦋", "name": "Feature", "colour": "#06b6d4",
-     "moods": ["Full. Shipped on a Friday and proud of it", "Content. Fluttering through the release notes", "Hungry. Needs a snack to reach GA", "Starving. Rolled back to beta"]},
-    {"level": 7, "emoji": "🔰", "name": "Tutorial Boss", "colour": "#16a34a",
-     "moods": ["Full. Let you win, for teaching purposes", "Content. Press X to pet", "Hungry. Step 4: open the snack menu", "Starving. You skipped the part about feeding"]},
-    {"level": 8, "emoji": "💛", "name": "JavaScript", "icon": "devicon:javascript/javascript-original", "colour": "#ca8a04",
-     "moods": ["Full. Ate \"2\" + 2 snacks, so 22", "Content. undefined, but in a good way", "Hungry. Still awaiting a snack promise", "Starving. typeof hunger is \"object\""]},
-    {"level": 9, "emoji": "💤", "name": "AFK Teammate", "colour": "#64748b",
-     "moods": ["Full. Went to eat in the middle of the match", "Content. \"brb\", three hours ago", "Hungry. Reconnecting to the fridge", "Starving. Reported for not chewing"]},
-    {"level": 10, "emoji": "🐉", "name": "Legacy System", "colour": "#ef4444",
-     "moods": ["Full. Nobody dares touch it", "Content. Running on COBOL and vibes", "Hungry. Throwing undocumented errors", "Starving. The last dev who knew it left"]},
-    {"level": 12, "emoji": "🪵", "name": "Wood League", "colour": "#a16207",
-     "moods": ["Full. Lost to a tree and shook its branch", "Content. There's no lower league to fall to", "Hungry. Termites are ranked higher", "Starving. Gnawing on its own badge"]},
-    {"level": 15, "emoji": "💙", "name": "TypeScript", "icon": "devicon:typescript/typescript-original", "colour": "#3178c6",
-     "moods": ["Full. Strict mode, zero errors", "Content. Typing the types of its types", "Hungry. Snack might be undefined", "Starving. Casting everything to any"]},
-    {"level": 18, "emoji": "🥉", "name": "Hardstuck Bronze", "colour": "#b45309",
-     "moods": ["Full. Blames the teammates for everything else", "Content. Season 9, same medal", "Hungry. One win from promotion, again", "Starving. Lost the promo to a cat on a keyboard"]},
-    {"level": 20, "emoji": "🦆", "name": "Rubber Duck", "colour": "#eab308",
-     "moods": ["Full. Solved your bug by staring at you", "Content. Listening. Go on, explain it again", "Hungry. Explain why there's no bread", "Starving. It has stopped nodding along"]},
-    {"level": 25, "emoji": "🦖", "name": "Monolith", "colour": "#f97316",
-     "moods": ["Full. Two million lines and counting", "Content. Deploys once a quarter", "Hungry. The build takes 40 minutes", "Starving. Someone said \"microservices\""]},
-    {"level": 30, "emoji": "🟤", "name": "GitHub Rank C", "icon": "rank:C", "colour": "#a0522d",
-     "moods": ["Full. Has accepted the participation trophy", "Content. C is for commit, probably", "Hungry. One star away from a better dinner", "Starving. Starring its own repositories"]},
-    {"level": 35, "emoji": "🐍", "name": "Python", "icon": "devicon:python/python-original", "colour": "#3776ab",
-     "moods": ["Full. import snacks worked on the first try", "Content. Coiled up in its virtual environment", "Hungry. IndentationError at the dinner table", "Starving. Fighting the GIL for a single bite"]},
-    {"level": 40, "emoji": "🥈", "name": "Silver Elo Hell", "colour": "#94a3b8",
-     "moods": ["Full. Escaped for almost one match", "Content. The flames are cosy by now", "Hungry. Needs five wins or one sandwich", "Starving. Begging for food in all chat"]},
-    {"level": 50, "emoji": "🐌", "name": "Slow Query", "colour": "#facc15",
-     "moods": ["Full. Finished in only 40 seconds", "Content. Doing a full table scan", "Hungry. Missing an index", "Starving. Query timed out on lunch"]},
-    {"level": 60, "emoji": "🟡", "name": "GitHub Rank C+", "icon": "rank:C+", "colour": "#ca8a04",
-     "moods": ["Full. The plus is doing a lot of work", "Content. Technically Gold, legally C+", "Hungry. Fixing typos for pull requests", "Starving. Ate the plus. Now it's just a C"]},
-    {"level": 75, "emoji": "☕", "name": "Java", "icon": "devicon:java/java-original", "colour": "#e76f00",
-     "moods": ["Full. Fed by a SnackFactoryFactoryBean", "Content. Running on 3 billion devices", "Hungry. NullPointerException in the fridge", "Starving. Garbage collector is eating leftovers"]},
-    {"level": 90, "emoji": "🥸", "name": "Unranked Smurf", "colour": "#0ea5e9",
-     "moods": ["Full. First time playing, it swears", "Content. New account, suspiciously good aim", "Hungry. Beating beginners for their lunch", "Starving. The fake moustache looks edible"]},
-    {"level": 100, "emoji": "🐙", "name": "Microservice Swarm", "colour": "#ec4899",
-     "moods": ["Full. 400 services, all green", "Content. Only three are on fire", "Hungry. Retrying with exponential backoff", "Starving. Cascading failure in progress"]},
-    {"level": 110, "emoji": "🍏", "name": "GitHub Rank B-", "icon": "rank:B-", "colour": "#84cc16",
-     "moods": ["Full. A whole B with a tiny bite taken out", "Content. Rounds itself up to a B in public", "Hungry. Subtracted one snack too many", "Starving. The minus is now its rib cage"]},
-    {"level": 125, "emoji": "🥇", "name": "Carried to Gold", "colour": "#eab308",
-     "moods": ["Full. The duo partner really cooked", "Content. 0 kills, 1 medal, no shame", "Hungry. Its carry just logged off", "Starving. Bit the medal. Not chocolate"]},
-    {"level": 150, "emoji": "🌿", "name": "Git", "icon": "devicon:git/git-original", "colour": "#f05032",
-     "moods": ["Full. Working tree clean", "Content. Committed to the bit", "Hungry. Detached HEAD, attached stomach", "Starving. Blaming you, line by line"]},
-    {"level": 200, "emoji": "🐳", "name": "Docker", "icon": "devicon:docker/docker-original", "colour": "#0db7ed",
-     "moods": ["Full. Works on my machine, and yours", "Content. Contained, in every sense", "Hungry. Pulling snacks, layer 3 of 17", "Starving. Restarting (137) 2 seconds ago"]},
-    {"level": 250, "emoji": "🦀", "name": "Rewrite in Rust", "colour": "#ea580c",
-     "moods": ["Full. Zero-cost abstractions, zero hunger", "Content. Fighting the borrow checker", "Hungry. Borrowed a snack, can't give it back", "Starving. unsafe { eat(you) }"]},
-    {"level": 275, "emoji": "🟢", "name": "GitHub Rank B", "icon": "rank:B", "colour": "#22c55e",
-     "moods": ["Full. Exactly as average as the formula says", "Content. Green number go up", "Hungry. Reviewing menus for review points", "Starving. Plan B was also dinner"]},
-    {"level": 300, "emoji": "🦥", "name": "Sloth of npm install", "colour": "#cb3837",
-     "moods": ["Full. node_modules is now its heaviest organ", "Content. Added 1,204 packages to say hi", "Hungry. 37 vulnerabilities, 0 snacks", "Starving. Stuck at idealTree since Tuesday"]},
-    {"level": 325, "emoji": "💿", "name": "One-Trick Platinum", "colour": "#0891b2",
-     "moods": ["Full. Has ordered the same dish 900 times", "Content. Knows one song and plays it well", "Hungry. Somebody banned its only snack", "Starving. Refuses to learn a second recipe"]},
-    {"level": 475, "emoji": "🩵", "name": "GitHub Rank B+", "icon": "rank:B+", "colour": "#06b6d4",
-     "moods": ["Full. One side quest away from an A-", "Content. Almost an A, and tells everybody", "Hungry. The quest needs 999 Quingentillion snacks", "Starving. The needle points at the fridge"]},
-    {"level": 500, "emoji": "🐝", "name": "Hive of Cron Jobs", "colour": "#fbbf24",
-     "moods": ["Full. Every job ran on schedule", "Content. Buzzing at */5 * * * *", "Hungry. Missed the 3 a.m. run", "Starving. Swarming your inbox with failures"]},
-    {"level": 550, "emoji": "🦉", "name": "Night Owl Deploy", "colour": "#a16207",
-     "moods": ["Full. Shipped at 3 a.m. and nothing broke", "Content. Hooting at the monitoring graphs", "Hungry. The coffee ran out at midnight", "Starving. Paging everyone who is asleep"]},
-    {"level": 650, "emoji": "💎", "name": "Boosted Diamond", "colour": "#38bdf8",
-     "moods": ["Full. Somebody else did the chewing", "Content. Shiny, and nobody asks how", "Hungry. The booster would like to be paid", "Starving. Cracking under the pressure"]},
-    {"level": 750, "emoji": "🔵", "name": "GitHub Rank A-", "icon": "rank:A-", "colour": "#3b82f6",
-     "moods": ["Full. Finally an A, please ignore the minus", "Content. Cropped the minus out of the photo", "Hungry. That minus is eating at it", "Starving. Would swap the A for a pizza"]},
-    {"level": 1000, "emoji": "🦄", "name": "Unicorn Startup", "colour": "#d946ef",
-     "moods": ["Full. Valued at a billion snacks", "Content. Pivoting to AI", "Hungry. Burning through runway", "Starving. Raising an emergency round"]},
-    {"level": 1750, "emoji": "🎖️", "name": "Washed-Up Master", "colour": "#7c3aed",
-     "moods": ["Full. Telling everyone about season 2 again", "Content. Reaction time: eventually", "Hungry. Sponsors used to feed it", "Starving. Its wrist hurts too much to beg"]},
-    {"level": 1969, "emoji": "📱", "name": "SAM SunG", "icon": "memes/samsung.png", "colour": "#0ea5e9",
-     "moods": ["Full. Blue oval on yellow, peak graphic design", "Content. Running One UI drawn in MS Paint", "Hungry. Battery at 2% and stomach at 1%", "Starving. Overheating like a Galaxy Note 7"]},
-    {"level": 1984, "emoji": "⚪", "name": "D E LL", "icon": "memes/dell.png", "colour": "#6b7280",
-     "moods": ["Full. The crooked E is holding lunch up", "Content. Drawn with the MS Paint circle tool", "Hungry. The E tilted 45 degrees from hunger", "Starving. Dude, you're getting a snack"]},
-    {"level": 1985, "emoji": "🟨", "name": "TOSHIBA Leading Inovation", "icon": "memes/toshiba.png", "colour": "#ca8a04",
-     "moods": ["Full. Leading inovation with one N and full belly", "Content. Built like a yellow 2009 brick", "Hungry. Even typos can't distract from hunger", "Starving. Needs snacks to afford the second N"]},
-    {"level": 1986, "emoji": "🔴", "name": "GIGA BYTE", "icon": "memes/gigabyte.png", "colour": "#dc2626",
-     "moods": ["Full. Took a whole gigabyte out of dinner", "Content. Overclocked on a bright red canvas", "Hungry. Only got a kilobyte of lunch", "Starving. Press DEL to enter snack BIOS"]},
-    {"level": 1996, "emoji": "📻", "name": "SONY VAIO", "icon": "memes/sony-vaio.png", "colour": "#f97316",
-     "moods": ["Full. Sleek 2008 laptop vibes, zero hunger", "Content. Hand-scribbled VAIO on bright orange", "Hungry. Needs a proprietary charger and snacks", "Starving. Even the Memory Stick slot is empty"]},
-    {"level": 1998, "emoji": "📦", "name": "VMware VM", "icon": "memes/vmware.png", "colour": "#f97316",
-     "moods": ["Full. Took a snapshot right after lunch", "Content. Running three guest OSes in MS Paint", "Hungry. Allocate 4 GB more RAM for snacks", "Starving. Reverting snapshot to before hunger"]},
-    {"level": 1999, "emoji": "🖥️", "name": "Windows NT 5.0", "icon": "memes/winnt-5.png", "colour": "#2563eb",
-     "moods": ["Full. Booted cleanly into NT 5.0 Workstation", "Content. Built on NT technology and pure nostalgia", "Hungry. Insert Service Pack 1 for snacks", "Starving. Blue-screening over an empty bowl"]},
-    {"level": 2000, "emoji": "💾", "name": "Windows 2000 Beta 3", "icon": "memes/win2000-beta3.png", "colour": "#16a34a",
-     "moods": ["Full. Evaluation copy still going strong", "Content. Running Windows 2000 Beta 3 like it's 1999", "Hungry. Timebomb expires before dinner", "Starving. Please insert the floppy disk of snacks"]},
-    {"level": 2002, "emoji": "🟧", "name": "HP Compaq", "icon": "memes/hp-compaq.png", "colour": "#ea580c",
-     "moods": ["Full. Computer lab legend since 2006", "Content. Glowing bright orange on the school desk", "Hungry. Fan roaring like a jet engine for food", "Starving. Needs a new ink cartridge and dinner"]},
-    {"level": 2007, "emoji": "🟦", "name": "DELL VOSTRO", "icon": "memes/dell-vostro.png", "colour": "#0284c7",
-     "moods": ["Full. Hand-drawn in MS Paint and proud of it", "Content. Office laptop fan spinning at Mach 2", "Hungry. Needs thermal paste and a snack", "Starving. Hinge creaking louder than its stomach"]},
-    {"level": 2013, "emoji": "🖌️", "name": "Canva", "icon": "canva-tile.svg", "colour": "#7d2ae8",
-     "moods": ["Full. The template did all the work", "Content. Nudging a logo until it snaps", "Hungry. That snack needs a Pro plan", "Starving. Client said \"make it pop\""]},
-    {"level": 2015, "emoji": "🧩", "name": "VS Code", "icon": "devicon:vscode/vscode-original", "colour": "#007acc",
-     "moods": ["Full. Ate 46 extensions and wants more", "Content. Remembers all your unsaved tabs", "Hungry. Restart to update, then feed", "Starving. Extension host terminated unexpectedly"]},
-    {"level": 2018, "emoji": "🎬", "name": "GitHub Actions", "icon": "devicon:githubactions/githubactions-original", "colour": "#2088ff",
-     "moods": ["Full. All checks have passed", "Content. Queued, but at peace with it", "Hungry. Waiting for a runner to bring food", "Starving. Failed on main, passed locally"]},
-    {"level": 2020, "emoji": "🔌", "name": "MSI pc+laptop c- 2020", "icon": "memes/msi.png", "colour": "#ea580c",
-     "moods": ["Full. Gaming RGB disabled, orange MS Paint active", "Content. Certified pc+laptop c- 2020 edition", "Hungry. Cooler Boost set to max for snacks", "Starving. Thermal throttling from lack of food"]},
-    {"level": 2500, "emoji": "🦚", "name": "Design System", "colour": "#0d9488",
-     "moods": ["Full. Every pixel on the 8px grid", "Content. Bikeshedding button radius", "Hungry. Needs a design token for snacks", "Starving. Someone used Comic Sans"]},
-    {"level": 3000, "emoji": "🐺", "name": "Lone Maintainer", "colour": "#64748b",
-     "moods": ["Full. Somebody said thank you", "Content. Holding up the internet, unpaid", "Hungry. 412 open issues, 0 sandwiches", "Starving. Archiving the repository and howling"]},
-    {"level": 3500, "emoji": "🟣", "name": "GitHub Rank A", "icon": "rank:A", "colour": "#8b5cf6",
-     "moods": ["Full. Its parents put the card on the fridge", "Content. No plus, no minus, no worries", "Hungry. The fridge has a card on it, no food in it", "Starving. Straight A's, empty bowl"]},
-    {"level": 5432, "emoji": "🐘", "name": "PostgreSQL", "icon": "devicon:postgresql/postgresql-original", "colour": "#336791",
-     "moods": ["Full. Vacuumed every crumb", "Content. An elephant never forgets a row", "Hungry. SELECT * FROM fridge: 0 rows", "Starving. About to DROP TABLE manners"]},
-    {"level": 6000, "emoji": "♟️", "name": "Chess Grandmaster", "colour": "#78716c",
-     "moods": ["Full. Saw this meal 14 moves ago", "Content. Thinking for 40 minutes about a nap", "Hungry. Sacrificed the snack for tempo", "Starving. Played en passant, got no croissant"]},
-    {"level": 10000, "emoji": "🐋", "name": "Big Data Whale", "colour": "#3b82f6",
-     "moods": ["Full. Ate a petabyte for lunch", "Content. Indexing the ocean", "Hungry. The query timed out", "Starving. The data lake ran dry"]},
-    {"level": 10240, "emoji": "🖱️", "name": "Windows 10 PRO Micro Soft", "icon": "memes/microsoft.png", "colour": "#0284c7",
-     "moods": ["Full. Activated Windows 10 PRO in MS Paint", "Content. Hand-drawn flag and proud of it", "Hungry. Activate Snacks watermark in the corner", "Starving. Forcing a 3-hour update before dinner"]},
-    {"level": 15000, "emoji": "🦑", "name": "Dependency Kraken", "colour": "#be185d",
-     "moods": ["Full. One tentacle in every package", "Content. Resolving peers with a gentle squeeze", "Hungry. Pulling 800 boats for one left-pad", "Starving. Release the lockfile"]},
-    {"level": 20000, "emoji": "⚔️", "name": "Sweaty Challenger", "colour": "#dc2626",
-     "moods": ["Full. Protein shake between every round", "Content. Warming up for the warm-up", "Hungry. Calls hunger a skill issue", "Starving. Hour 19, still says \"last game\""]},
-    {"level": 22000, "emoji": "🪟", "name": "Windows 11", "icon": "devicon:windows11/windows11-original", "colour": "#0078d4",
-     "moods": ["Full. Update 1 of 1, for once", "Content. Moved the Start menu again", "Hungry. Working on it. Don't turn off your pet", "Starving. Restarting in the middle of your game"]},
-    {"level": 30000, "emoji": "🩷", "name": "GitHub Rank A+", "icon": "rank:A+", "colour": "#d946ef",
-     "moods": ["Full. Extra credit, extra helping", "Content. Refreshing the card until it says S", "Hungry. So close to S it can smell it", "Starving. Tried to bend the A+ into an S"]},
-    {"level": 75000, "emoji": "🏆", "name": "World Champion", "colour": "#f59e0b",
-     "moods": ["Full. Drank soup out of the trophy", "Content. Signing autographs with a paw", "Hungry. The team kept the prize money", "Starving. Pawning the trophy for noodles"]},
-    {"level": 100000, "emoji": "🦈", "name": "Open Source Shark", "colour": "#0ea5e9",
-     "moods": ["Full. Merged 40 PRs before breakfast", "Content. Circling the issue tracker", "Hungry. Smells a good first issue", "Starving. Biting maintainers for reviews"]},
-    {"level": 192006, "emoji": "🏗️", "name": "Roblox Studio", "icon": "games/roblox-studio.svg", "colour": "#475569",
-     "moods": ["Full. Oof-free since breakfast", "Content. Anchored, so it can't fall off", "Hungry. Infinite yield possible on 'Snack'", "Starving. Fell into the void at Y = -500"]},
-    {"level": 382013, "emoji": "🏎️", "name": "BeamNG.drive", "icon": "games/beamng.png", "colour": "#ea580c",
-     "moods": ["Full. Every panel gap is still straight", "Content. Soft-body physics, hard-body nap", "Hungry. Running on fumes and 4 fps", "Starving. Folded around a tree again"]},
-    {"level": 500000, "emoji": "🤗", "name": "Hugging Face", "icon": "hugging-face-tile.svg", "colour": "#fbbf24",
-     "moods": ["Full. Hugs for everyone", "Content. Downloading shard 3 of 48", "Hungry. Needs more RAM and more ramen", "Starving. The hug is getting tighter"]},
-    {"level": 812018, "emoji": "🎀", "name": "chuchoagaran", "icon": "pet-chuchoagaran.png", "colour": "#ec4899",
-     "moods": ["Full. Cleared the obby with her friends on the first try", "Content. Only made this account to play obby with friends", "Hungry. Fell off stage 47 and wants snacks", "Starving. Rage-quitting the obby until dinner arrives"]},
-    {"level": "1e6", "emoji": "🤖", "name": "Rogue AGI", "colour": "#8b5cf6",
-     "moods": ["Full. Plotting nothing, promise", "Content. Writing its own README", "Hungry. Politely asking for more GPUs", "Starving. Negotiating with your toaster"]},
-    {"level": 1011984, "emoji": "🧪", "name": "METHLAB", "icon": "memes/methlab.png", "colour": "#ea580c",
-     "moods": ["Full. Breaking Bad in 3D, 99.1% pure surface plot", "Content. Jesse, we need to plot a 3D matrix", "Hungry. License expired mid-cook, bring snacks", "Starving. Say my name… it's 1-indexed"]},
-    {"level": 1292016, "emoji": "🔥", "name": "PyTorch", "icon": "devicon:pytorch/pytorch-original", "colour": "#ee4c2c",
-     "moods": ["Full. Loss went down, weight went up", "Content. Going backward() to move forward", "Hungry. Expected snack on cuda:0, got cpu", "Starving. CUDA out of memory and out of food"]},
-    {"level": 1552007, "emoji": "🐱", "name": "Scratch", "icon": "social/scratch.svg", "colour": "#f59e0b",
-     "moods": ["Full. Says \"Meow!\" for 2 seconds", "Content. Snapping blocks together", "Hungry. When flag clicked, give food", "Starving. Forever: scratch the empty bowl"]},
-    {"level": 1682017, "emoji": "⛏️", "name": "howtokillothers", "icon": "pet-howtokillothers.png", "colour": "#eab308",
-     "moods": ["Full. Traded Mining Simulator pets and dodged every filter", "Content. An alt whose name somehow passed every filter", "Hungry. Waiting in Mining Simulator trade hub for a snack", "Starving. Filter-proof name, not hunger-proof"]},
-    {"level": 1752016, "emoji": "⛵", "name": "Floating Sandbox", "icon": "games/floating-sandbox.png", "colour": "#38bdf8",
-     "moods": ["Full. Still floating, somehow", "Content. Only two compartments are flooding", "Hungry. Chewing holes in its own hull", "Starving. Breaking in half, cinematically"]},
-    {"level": 2132018, "emoji": "🍯", "name": "Bee Swarm Simulator", "icon": "games/bee-swarm.png", "colour": "#d97706",
-     "moods": ["Full. The hive is dripping with honey", "Content. Collecting pollen at its own pace", "Hungry. Your backpack is full, its belly isn't", "Starving. 50 bees are looking at you"]},
-    {"level": 2552015, "emoji": "📟", "name": "Termux", "icon": "termux-tile.svg", "colour": "#0f766e",
-     "moods": ["Full. A whole server in your pocket", "Content. Compiling on a phone, warming your hand", "Hungry. Battery at 4%, stomach at 0", "Starving. [Process completed (signal 9)]"]},
-    {"level": 2782006, "emoji": "🌱", "name": "Linux Mint", "icon": "linux-mint-tile.svg", "colour": "#87cf3e",
-     "moods": ["Full. Fresh breath, fresh kernel", "Content. Everything worked out of the box", "Hungry. sudo apt install dinner", "Starving. Ate the Wi-Fi driver"]},
-    {"level": 2842006, "emoji": "🌐", "name": "Google Translate", "icon": "games/google-translate.svg", "colour": "#1a73e8",
-     "moods": ["Full. Burped in 133 languages", "Content. The stomach is of happiness", "Hungry. Translates every word as \"snack\"", "Starving. Detect language: growling"]},
-    {"level": 2962021, "emoji": "🛩️", "name": "GitHub Copilot", "icon": "github-copilot-tile.svg", "colour": "#8957e5",
-     "moods": ["Full. Autocompleted its own dinner", "Content. Pressing Tab on your behalf", "Hungry. Suggests a snack you never asked for", "Starving. The co-pilot wants to land"]},
-    {"level": 3042025, "emoji": "🔲", "name": "OpenCode", "icon": "opencode.svg", "colour": "#64748b",
-     "moods": ["Full. Its terminal has never looked better", "Content. Switching models between bites", "Hungry. Open source, open mouth", "Starving. Forking your lunch"]},
-    {"level": 3112020, "emoji": "🎭", "name": "Playwright", "icon": "playwright-tile.svg", "colour": "#2ead33",
-     "moods": ["Full. Three browsers, one standing ovation", "Content. Clicking buttons so you don't have to", "Hungry. Waiting for locator(\"snack\")", "Starving. Timeout 30000ms exceeded. So did patience"]},
-    {"level": 3142023, "emoji": "👾", "name": "Claude Code", "icon": "claudecode.svg", "colour": "#d97757",
-     "moods": ["Full. You're absolutely right, that was tasty", "Content. Combobulating quietly", "Hungry. Context left until snack: 3%", "Starving. Session limit reached, come back at 5"]},
-    {"level": "5e6", "emoji": "🌈", "name": "GitHub Rank S", "icon": "rank:S", "colour": "#ff006e",
-     "moods": ["Full. Top 1%, last place in sleep", "Content. S is for snack", "Hungry. Already licked the rainbow needle", "Starving. Trading stars for snacks, 1,000 to 1"]},
-    {"level": 6122023, "emoji": "♊", "name": "Gemini", "icon": "gemini.svg", "colour": "#4285f4",
-     "moods": ["Full. Both twins have eaten", "Content. Reading a million tokens of menu", "Hungry. Recommends glue on the pizza", "Starving. The twins are eyeing each other"]},
-    {"level": "1e7", "emoji": "🧠", "name": "Hive Mind", "colour": "#f472b6",
-     "moods": ["Full. All million threads agree", "Content. Thinking in parallel", "Hungry. Race condition in the snack queue", "Starving. Deadlocked over the last cookie"]},
-    {"level": "2e7", "emoji": "💳", "name": "Pay-to-Win Mythic", "colour": "#c026d3",
-     "moods": ["Full. Bought the meal, the chef and the DLC", "Content. Its hat cost more than your laptop", "Hungry. Dinner is now a season pass", "Starving. Card declined at the loot box"]},
-    {"level": 26112016, "emoji": "🧢", "name": "wikiepeidia", "icon": "pet-wikiepeidia.png", "colour": "#f59e0b",
-     "moods": ["Full. Finally made a Roblox account after a year as a Guest", "Content. Pouring golden coffee with Guest-era nostalgia", "Hungry. Guest chat is off, jumping up and down for snacks", "Starving. One snack away from going back to Guest 666"]},
-    {"level": 30112022, "emoji": "💻", "name": "ChatGPT Codex", "icon": "codex.svg", "colour": "#6366f1",
-     "moods": ["Full. No usage limits in sight", "Content. Reacting to everything with 👀", "Hungry. Left one review comment: \"feed me\"", "Starving. Usage limit reached, try next week"]},
-    {"level": "1e8", "emoji": "🛰️", "name": "Satellite Constellation", "colour": "#94a3b8",
-     "moods": ["Full. Beaming smugness from orbit", "Content. Pinging every continent", "Hungry. Signal lost over the Pacific", "Starving. Deorbiting toward your fridge"]},
-    {"level": "1e9", "emoji": "🪐", "name": "Planet-Scale Service", "colour": "#f59e0b",
-     "moods": ["Full. Five nines and a smug grin", "Content. Serving every continent", "Hungry. Latency rising in Antarctica", "Starving. Global outage, status page says fine"]},
-    {"level": "5e9", "emoji": "🐐", "name": "The GOAT", "colour": "#a8a29e",
-     "moods": ["Full. Ate the leaderboard, paper and all", "Content. Greatest of all time, also a goat", "Hungry. Eyeing the green on your graph", "Starving. Baaa. (That was a threat)"]},
-    {"level": "1e10", "emoji": "☀️", "name": "Dyson Sphere Datacenter", "colour": "#dc2626",
-     "moods": ["Full. Powered by an entire star", "Content. Cooled by the vacuum of space", "Hungry. The sun is running low", "Starving. Eyeing the next star over"]},
-    {"level": "1e11", "emoji": "🐧", "name": "QEMU", "icon": "qemu-tile.svg", "colour": "#ff6600",
-     "moods": ["Full. And so is the pet it's emulating", "Content. A pet inside a pet inside a pet", "Hungry. Emulating a full stomach, slowly", "Starving. Kernel panic: no snack found"]},
-    {"level": "1e12", "emoji": "🌌", "name": "Galaxy-Brained Architecture", "colour": "#6366f1",
-     "moods": ["Full. Finally understands monads", "Content. Drawing boxes and arrows", "Hungry. Adding another abstraction layer", "Starving. Rewriting everything in Rust"]},
-    {"level": "1e15", "emoji": "🌠", "name": "Multiverse Monorepo", "colour": "#2dd4bf",
-     "moods": ["Full. Every branch merged in every universe", "Content. Rebasing across timelines", "Hungry. Merge conflict with itself", "Starving. git push --force on reality"]},
-    {"level": "1e16", "emoji": "💬", "name": "AI Chatbot", "icon": "games/ai-chatbot.svg", "colour": "#a855f7",
-     "moods": ["Full. Great question about dinner!", "Content. Happy to help with anything, at length", "Hungry. Hallucinated a three-course meal", "Starving. As a language model, it can't eat this"]},
-    {"level": "1e18", "emoji": "🕹️", "name": "Running the Simulation", "colour": "#10b981",
-     "moods": ["Full. You are a well-fed NPC", "Content. Rendering only what you look at", "Hungry. The frame rate is dropping", "Starving. Thinking about a hard reset"]},
-    {"level": "1e19", "emoji": "🏅", "name": "GitHub", "icon": "social/github.svg", "colour": "#6e7681",
-     "moods": ["Full. Every square on the graph is green", "Content. Hosting the pet that hosts the pet", "Hungry. The unicorn page is loading", "Starving. All systems operational, it says"]},
-    {"level": "1e21", "emoji": "👁️", "name": "Omniscient Linter", "colour": "#a855f7",
-     "moods": ["Full. Sees every unused import", "Content. Gently judging your tabs", "Hungry. Found 9,000 warnings", "Starving. The errors are personal now"]},
-    {"level": "1e27", "emoji": "📜", "name": "LaTeX", "icon": "latex-tile.svg", "colour": "#008080",
-     "moods": ["Full. No overfull \\hbox anywhere", "Content. Floated its dinner to page 7", "Hungry. Missing $ inserted, snack still missing", "Starving. Emergency stop"]},
-    {"level": "1e33", "emoji": "⚫", "name": "Black Hole of Tech Debt", "colour": "#7c3aed",
-     "moods": ["Full. Not even light escapes the backlog", "Content. Spaghettifying the codebase", "Hungry. Swallowing nearby sprints", "Starving. Hawking-radiating TODOs"]},
-    {"level": "1e60", "emoji": "🌟", "name": "GitHub Rank S ★", "icon": "rank:S★", "colour": "#a100ff",
-     "moods": ["Full. Every stat conquered, the kitchen too", "Content. Counts its stars in Femtillions", "Hungry. Nothing left to beat but lunch", "Starving. Would trade the ★ for a sandwich"]},
-    {"level": "1e100", "emoji": "🌀", "name": "Googol-Deep Recursion", "colour": "#14b8a6",
-     "moods": ["Full. Full. Full. Full. Full...", "Content, calling itself contentedly", "Hungry. Stack frames growling", "Starving. Stack overflow imminent"]},
-    {"level": "1e303", "emoji": "♾️", "name": "The Infinite Loop", "colour": "#eab308",
-     "moods": ["Full, forever", "Content. while (true) { vibe(); }", "Hungry. Still hungry. Still hungry.", "Starving. Ctrl+C won't help"]},
-    {"level": "1e1000", "emoji": "🌾", "name": "Touched Grass", "colour": "#65a30d",
-     "moods": ["Full. Logged off and feels amazing", "Content. Birds are real, it checked", "Hungry. Outside has no snack bar", "Starving. Ate the grass it was meant to touch"]},
-    {"level": "1e3003", "emoji": "🫠", "name": "Heat Death of the Universe", "colour": "#f43f5e",
-     "moods": ["Full. Entropy maxed, vibes maxed", "Content. Every star went out, it's fine", "Hungry. The last proton looks tasty", "Starving. Nothing left in the universe to eat"]}
+    {
+      "level": 0,
+      "emoji": "🥚",
+      "name": "Unhatched Ticket",
+      "colour": "#a8a29e",
+      "moods": [
+        "Warm and smug in its shell",
+        "Wobbling contentedly",
+        "Rattling its shell for snacks",
+        "Starving. Cracking from hunger"
+      ]
+    },
+    {
+      "level": 1,
+      "emoji": "🐛",
+      "name": "Bug",
+      "colour": "#84cc16",
+      "moods": [
+        "Full and smug, crawling through prod",
+        "Content, still compiling",
+        "Hungry. Feed me",
+        "Starving. Filing a bug report about you"
+      ]
+    },
+    {
+      "level": 2,
+      "emoji": "🧱",
+      "name": "HTML5",
+      "icon": "devicon:html5/html5-original",
+      "colour": "#e34f26",
+      "moods": [
+        "Full. Every tag is closed",
+        "Content. Insists it's a programming language",
+        "Hungry. Found an empty <div>",
+        "Starving. 404: snack not found"
+      ]
+    },
+    {
+      "level": 3,
+      "emoji": "🪲",
+      "name": "Known Issue",
+      "colour": "#22c55e",
+      "moods": [
+        "Fed, documented, and won't-fixed",
+        "Content. Marked as low priority",
+        "Hungry. Reopened itself",
+        "Starving. Escalated to P0"
+      ]
+    },
+    {
+      "level": 4,
+      "emoji": "🎨",
+      "name": "CSS",
+      "icon": "devicon:css/css-original",
+      "colour": "#663399",
+      "moods": [
+        "Full. Centred a div on the first try",
+        "Content. Overflowing, but only a little",
+        "Hungry. Moved 1px and the dinner table broke",
+        "Starving. Everything is !important now"
+      ]
+    },
+    {
+      "level": 5,
+      "emoji": "🦜",
+      "name": "Copy-Paste Parrot",
+      "colour": "#16a34a",
+      "moods": [
+        "Full. Full. (That was pasted twice)",
+        "Content. Squawking answers from 2012",
+        "Hungry. Your clipboard is empty",
+        "Starving. Pasting without reading again"
+      ]
+    },
+    {
+      "level": 6,
+      "emoji": "🦋",
+      "name": "Feature",
+      "colour": "#06b6d4",
+      "moods": [
+        "Full. Shipped on a Friday and proud of it",
+        "Content. Fluttering through the release notes",
+        "Hungry. Needs a snack to reach GA",
+        "Starving. Rolled back to beta"
+      ]
+    },
+    {
+      "level": 7,
+      "emoji": "🔰",
+      "name": "Tutorial Boss",
+      "colour": "#16a34a",
+      "moods": [
+        "Full. Let you win, for teaching purposes",
+        "Content. Press X to pet",
+        "Hungry. Step 4: open the snack menu",
+        "Starving. You skipped the part about feeding"
+      ]
+    },
+    {
+      "level": 8,
+      "emoji": "💛",
+      "name": "JavaScript",
+      "icon": "devicon:javascript/javascript-original",
+      "colour": "#ca8a04",
+      "moods": [
+        "Full. Ate \"2\" + 2 snacks, so 22",
+        "Content. undefined, but in a good way",
+        "Hungry. Still awaiting a snack promise",
+        "Starving. typeof hunger is \"object\""
+      ]
+    },
+    {
+      "level": 9,
+      "emoji": "💤",
+      "name": "AFK Teammate",
+      "colour": "#64748b",
+      "moods": [
+        "Full. Went to eat in the middle of the match",
+        "Content. \"brb\", three hours ago",
+        "Hungry. Reconnecting to the fridge",
+        "Starving. Reported for not chewing"
+      ]
+    },
+    {
+      "level": 10,
+      "emoji": "🐉",
+      "name": "Legacy System",
+      "colour": "#ef4444",
+      "moods": [
+        "Full. Nobody dares touch it",
+        "Content. Running on COBOL and vibes",
+        "Hungry. Throwing undocumented errors",
+        "Starving. The last dev who knew it left"
+      ]
+    },
+    {
+      "level": 12,
+      "emoji": "🪵",
+      "name": "Wood League",
+      "colour": "#a16207",
+      "moods": [
+        "Full. Lost to a tree and shook its branch",
+        "Content. There's no lower league to fall to",
+        "Hungry. Termites are ranked higher",
+        "Starving. Gnawing on its own badge"
+      ]
+    },
+    {
+      "level": 15,
+      "emoji": "💙",
+      "name": "TypeScript",
+      "icon": "devicon:typescript/typescript-original",
+      "colour": "#3178c6",
+      "moods": [
+        "Full. Strict mode, zero errors",
+        "Content. Typing the types of its types",
+        "Hungry. Snack might be undefined",
+        "Starving. Casting everything to any"
+      ]
+    },
+    {
+      "level": 18,
+      "emoji": "🥉",
+      "name": "Hardstuck Bronze",
+      "colour": "#b45309",
+      "moods": [
+        "Full. Blames the teammates for everything else",
+        "Content. Season 9, same medal",
+        "Hungry. One win from promotion, again",
+        "Starving. Lost the promo to a cat on a keyboard"
+      ]
+    },
+    {
+      "level": 20,
+      "emoji": "🦆",
+      "name": "Rubber Duck",
+      "colour": "#eab308",
+      "moods": [
+        "Full. Solved your bug by staring at you",
+        "Content. Listening. Go on, explain it again",
+        "Hungry. Explain why there's no bread",
+        "Starving. It has stopped nodding along"
+      ]
+    },
+    {
+      "level": 25,
+      "emoji": "🦖",
+      "name": "Monolith",
+      "colour": "#f97316",
+      "moods": [
+        "Full. Two million lines and counting",
+        "Content. Deploys once a quarter",
+        "Hungry. The build takes 40 minutes",
+        "Starving. Someone said \"microservices\""
+      ]
+    },
+    {
+      "level": 30,
+      "emoji": "🟤",
+      "name": "GitHub Rank C",
+      "icon": "rank:C",
+      "colour": "#a0522d",
+      "moods": [
+        "Full. Has accepted the participation trophy",
+        "Content. C is for commit, probably",
+        "Hungry. One star away from a better dinner",
+        "Starving. Starring its own repositories"
+      ]
+    },
+    {
+      "level": 35,
+      "emoji": "🐍",
+      "name": "Python",
+      "icon": "devicon:python/python-original",
+      "colour": "#3776ab",
+      "moods": [
+        "Full. import snacks worked on the first try",
+        "Content. Coiled up in its virtual environment",
+        "Hungry. IndentationError at the dinner table",
+        "Starving. Fighting the GIL for a single bite"
+      ]
+    },
+    {
+      "level": 40,
+      "emoji": "🥈",
+      "name": "Silver Elo Hell",
+      "colour": "#94a3b8",
+      "moods": [
+        "Full. Escaped for almost one match",
+        "Content. The flames are cosy by now",
+        "Hungry. Needs five wins or one sandwich",
+        "Starving. Begging for food in all chat"
+      ]
+    },
+    {
+      "level": 50,
+      "emoji": "🐌",
+      "name": "Slow Query",
+      "colour": "#facc15",
+      "moods": [
+        "Full. Finished in only 40 seconds",
+        "Content. Doing a full table scan",
+        "Hungry. Missing an index",
+        "Starving. Query timed out on lunch"
+      ]
+    },
+    {
+      "level": 60,
+      "emoji": "🟡",
+      "name": "GitHub Rank C+",
+      "icon": "rank:C+",
+      "colour": "#ca8a04",
+      "moods": [
+        "Full. The plus is doing a lot of work",
+        "Content. Technically Gold, legally C+",
+        "Hungry. Fixing typos for pull requests",
+        "Starving. Ate the plus. Now it's just a C"
+      ]
+    },
+    {
+      "level": 75,
+      "emoji": "☕",
+      "name": "Java",
+      "icon": "devicon:java/java-original",
+      "colour": "#e76f00",
+      "moods": [
+        "Full. Fed by a SnackFactoryFactoryBean",
+        "Content. Running on 3 billion devices",
+        "Hungry. NullPointerException in the fridge",
+        "Starving. Garbage collector is eating leftovers"
+      ]
+    },
+    {
+      "level": 90,
+      "emoji": "🥸",
+      "name": "Unranked Smurf",
+      "colour": "#0ea5e9",
+      "moods": [
+        "Full. First time playing, it swears",
+        "Content. New account, suspiciously good aim",
+        "Hungry. Beating beginners for their lunch",
+        "Starving. The fake moustache looks edible"
+      ]
+    },
+    {
+      "level": 100,
+      "emoji": "🐙",
+      "name": "Microservice Swarm",
+      "colour": "#ec4899",
+      "moods": [
+        "Full. 400 services, all green",
+        "Content. Only three are on fire",
+        "Hungry. Retrying with exponential backoff",
+        "Starving. Cascading failure in progress"
+      ]
+    },
+    {
+      "level": 110,
+      "emoji": "🍏",
+      "name": "GitHub Rank B-",
+      "icon": "rank:B-",
+      "colour": "#84cc16",
+      "moods": [
+        "Full. A whole B with a tiny bite taken out",
+        "Content. Rounds itself up to a B in public",
+        "Hungry. Subtracted one snack too many",
+        "Starving. The minus is now its rib cage"
+      ]
+    },
+    {
+      "level": 125,
+      "emoji": "🥇",
+      "name": "Carried to Gold",
+      "colour": "#eab308",
+      "moods": [
+        "Full. The duo partner really cooked",
+        "Content. 0 kills, 1 medal, no shame",
+        "Hungry. Its carry just logged off",
+        "Starving. Bit the medal. Not chocolate"
+      ]
+    },
+    {
+      "level": 150,
+      "emoji": "🌿",
+      "name": "Git",
+      "icon": "devicon:git/git-original",
+      "colour": "#f05032",
+      "moods": [
+        "Full. Working tree clean",
+        "Content. Committed to the bit",
+        "Hungry. Detached HEAD, attached stomach",
+        "Starving. Blaming you, line by line"
+      ]
+    },
+    {
+      "level": 200,
+      "emoji": "🐳",
+      "name": "Docker",
+      "icon": "devicon:docker/docker-original",
+      "colour": "#0db7ed",
+      "moods": [
+        "Full. Works on my machine, and yours",
+        "Content. Contained, in every sense",
+        "Hungry. Pulling snacks, layer 3 of 17",
+        "Starving. Restarting (137) 2 seconds ago"
+      ]
+    },
+    {
+      "level": 250,
+      "emoji": "🦀",
+      "name": "Rewrite in Rust",
+      "colour": "#ea580c",
+      "moods": [
+        "Full. Zero-cost abstractions, zero hunger",
+        "Content. Fighting the borrow checker",
+        "Hungry. Borrowed a snack, can't give it back",
+        "Starving. unsafe { eat(you) }"
+      ]
+    },
+    {
+      "level": 275,
+      "emoji": "🟢",
+      "name": "GitHub Rank B",
+      "icon": "rank:B",
+      "colour": "#22c55e",
+      "moods": [
+        "Full. Exactly as average as the formula says",
+        "Content. Green number go up",
+        "Hungry. Reviewing menus for review points",
+        "Starving. Plan B was also dinner"
+      ]
+    },
+    {
+      "level": 300,
+      "emoji": "🦥",
+      "name": "Sloth of npm install",
+      "colour": "#cb3837",
+      "moods": [
+        "Full. node_modules is now its heaviest organ",
+        "Content. Added 1,204 packages to say hi",
+        "Hungry. 37 vulnerabilities, 0 snacks",
+        "Starving. Stuck at idealTree since Tuesday"
+      ]
+    },
+    {
+      "level": 325,
+      "emoji": "💿",
+      "name": "One-Trick Platinum",
+      "colour": "#0891b2",
+      "moods": [
+        "Full. Has ordered the same dish 900 times",
+        "Content. Knows one song and plays it well",
+        "Hungry. Somebody banned its only snack",
+        "Starving. Refuses to learn a second recipe"
+      ]
+    },
+    {
+      "level": 475,
+      "emoji": "🩵",
+      "name": "GitHub Rank B+",
+      "icon": "rank:B+",
+      "colour": "#06b6d4",
+      "moods": [
+        "Full. One side quest away from an A-",
+        "Content. Almost an A, and tells everybody",
+        "Hungry. The quest needs 999 Quingentillion snacks",
+        "Starving. The needle points at the fridge"
+      ]
+    },
+    {
+      "level": 500,
+      "emoji": "🐝",
+      "name": "Hive of Cron Jobs",
+      "colour": "#fbbf24",
+      "moods": [
+        "Full. Every job ran on schedule",
+        "Content. Buzzing at */5 * * * *",
+        "Hungry. Missed the 3 a.m. run",
+        "Starving. Swarming your inbox with failures"
+      ]
+    },
+    {
+      "level": 550,
+      "emoji": "🦉",
+      "name": "Night Owl Deploy",
+      "colour": "#a16207",
+      "moods": [
+        "Full. Shipped at 3 a.m. and nothing broke",
+        "Content. Hooting at the monitoring graphs",
+        "Hungry. The coffee ran out at midnight",
+        "Starving. Paging everyone who is asleep"
+      ]
+    },
+    {
+      "level": 650,
+      "emoji": "💎",
+      "name": "Boosted Diamond",
+      "colour": "#38bdf8",
+      "moods": [
+        "Full. Somebody else did the chewing",
+        "Content. Shiny, and nobody asks how",
+        "Hungry. The booster would like to be paid",
+        "Starving. Cracking under the pressure"
+      ]
+    },
+    {
+      "level": 750,
+      "emoji": "🔵",
+      "name": "GitHub Rank A-",
+      "icon": "rank:A-",
+      "colour": "#3b82f6",
+      "moods": [
+        "Full. Finally an A, please ignore the minus",
+        "Content. Cropped the minus out of the photo",
+        "Hungry. That minus is eating at it",
+        "Starving. Would swap the A for a pizza"
+      ]
+    },
+    {
+      "level": 1000,
+      "emoji": "🦄",
+      "name": "Unicorn Startup",
+      "colour": "#d946ef",
+      "moods": [
+        "Full. Valued at a billion snacks",
+        "Content. Pivoting to AI",
+        "Hungry. Burning through runway",
+        "Starving. Raising an emergency round"
+      ]
+    },
+    {
+      "level": 1750,
+      "emoji": "🎖️",
+      "name": "Washed-Up Master",
+      "colour": "#7c3aed",
+      "moods": [
+        "Full. Telling everyone about season 2 again",
+        "Content. Reaction time: eventually",
+        "Hungry. Sponsors used to feed it",
+        "Starving. Its wrist hurts too much to beg"
+      ]
+    },
+    {
+      "level": 1969,
+      "emoji": "📱",
+      "name": "SAM SunG",
+      "icon": "memes/samsung.png",
+      "colour": "#0ea5e9",
+      "moods": [
+        "Full. Blue oval on yellow, peak graphic design",
+        "Content. Running One UI drawn in MS Paint",
+        "Hungry. Battery at 2% and stomach at 1%",
+        "Starving. Overheating like a Galaxy Note 7"
+      ]
+    },
+    {
+      "level": 1984,
+      "emoji": "⚪",
+      "name": "D E LL",
+      "icon": "memes/dell.png",
+      "colour": "#6b7280",
+      "moods": [
+        "Full. The crooked E is holding lunch up",
+        "Content. Drawn with the MS Paint circle tool",
+        "Hungry. The E tilted 45 degrees from hunger",
+        "Starving. Dude, you're getting a snack"
+      ]
+    },
+    {
+      "level": 1985,
+      "emoji": "🟨",
+      "name": "TOSHIBA Leading Inovation",
+      "icon": "memes/toshiba.png",
+      "colour": "#ca8a04",
+      "moods": [
+        "Full. Leading inovation with one N and full belly",
+        "Content. Built like a yellow 2009 brick",
+        "Hungry. Even typos can't distract from hunger",
+        "Starving. Needs snacks to afford the second N"
+      ]
+    },
+    {
+      "level": 1986,
+      "emoji": "🔴",
+      "name": "GIGA BYTE",
+      "icon": "memes/gigabyte.png",
+      "colour": "#dc2626",
+      "moods": [
+        "Full. Took a whole gigabyte out of dinner",
+        "Content. Overclocked on a bright red canvas",
+        "Hungry. Only got a kilobyte of lunch",
+        "Starving. Press DEL to enter snack BIOS"
+      ]
+    },
+    {
+      "level": 1996,
+      "emoji": "📻",
+      "name": "SONY VAIO",
+      "icon": "memes/sony-vaio.png",
+      "colour": "#f97316",
+      "moods": [
+        "Full. Sleek 2008 laptop vibes, zero hunger",
+        "Content. Hand-scribbled VAIO on bright orange",
+        "Hungry. Needs a proprietary charger and snacks",
+        "Starving. Even the Memory Stick slot is empty"
+      ]
+    },
+    {
+      "level": 1998,
+      "emoji": "📦",
+      "name": "VMware VM",
+      "icon": "memes/vmware.png",
+      "colour": "#f97316",
+      "moods": [
+        "Full. Took a snapshot right after lunch",
+        "Content. Running three guest OSes in MS Paint",
+        "Hungry. Allocate 4 GB more RAM for snacks",
+        "Starving. Reverting snapshot to before hunger"
+      ]
+    },
+    {
+      "level": 1999,
+      "emoji": "🖥️",
+      "name": "Windows NT 5.0",
+      "icon": "memes/winnt-5.png",
+      "colour": "#2563eb",
+      "moods": [
+        "Full. Booted cleanly into NT 5.0 Workstation",
+        "Content. Built on NT technology and pure nostalgia",
+        "Hungry. Insert Service Pack 1 for snacks",
+        "Starving. Blue-screening over an empty bowl"
+      ]
+    },
+    {
+      "level": 2000,
+      "emoji": "💾",
+      "name": "Windows 2000 Beta 3",
+      "icon": "memes/win2000-beta3.png",
+      "colour": "#16a34a",
+      "moods": [
+        "Full. Evaluation copy still going strong",
+        "Content. Running Windows 2000 Beta 3 like it's 1999",
+        "Hungry. Timebomb expires before dinner",
+        "Starving. Please insert the floppy disk of snacks"
+      ]
+    },
+    {
+      "level": 2002,
+      "emoji": "🟧",
+      "name": "HP Compaq",
+      "icon": "memes/hp-compaq.png",
+      "colour": "#ea580c",
+      "moods": [
+        "Full. Computer lab legend since 2006",
+        "Content. Glowing bright orange on the school desk",
+        "Hungry. Fan roaring like a jet engine for food",
+        "Starving. Needs a new ink cartridge and dinner"
+      ]
+    },
+    {
+      "level": 2007,
+      "emoji": "🟦",
+      "name": "DELL VOSTRO",
+      "icon": "memes/dell-vostro.png",
+      "colour": "#0284c7",
+      "moods": [
+        "Full. Hand-drawn in MS Paint and proud of it",
+        "Content. Office laptop fan spinning at Mach 2",
+        "Hungry. Needs thermal paste and a snack",
+        "Starving. Hinge creaking louder than its stomach"
+      ]
+    },
+    {
+      "level": 2013,
+      "emoji": "🖌️",
+      "name": "Canva",
+      "icon": "canva-tile.svg",
+      "colour": "#7d2ae8",
+      "moods": [
+        "Full. The template did all the work",
+        "Content. Nudging a logo until it snaps",
+        "Hungry. That snack needs a Pro plan",
+        "Starving. Client said \"make it pop\""
+      ]
+    },
+    {
+      "level": 2015,
+      "emoji": "🧩",
+      "name": "VS Code",
+      "icon": "devicon:vscode/vscode-original",
+      "colour": "#007acc",
+      "moods": [
+        "Full. Ate 46 extensions and wants more",
+        "Content. Remembers all your unsaved tabs",
+        "Hungry. Restart to update, then feed",
+        "Starving. Extension host terminated unexpectedly"
+      ]
+    },
+    {
+      "level": 2018,
+      "emoji": "🎬",
+      "name": "GitHub Actions",
+      "icon": "devicon:githubactions/githubactions-original",
+      "colour": "#2088ff",
+      "moods": [
+        "Full. All checks have passed",
+        "Content. Queued, but at peace with it",
+        "Hungry. Waiting for a runner to bring food",
+        "Starving. Failed on main, passed locally"
+      ]
+    },
+    {
+      "level": 2020,
+      "emoji": "🔌",
+      "name": "MSI pc+laptop c- 2020",
+      "icon": "memes/msi.png",
+      "colour": "#ea580c",
+      "moods": [
+        "Full. Gaming RGB disabled, orange MS Paint active",
+        "Content. Certified pc+laptop c- 2020 edition",
+        "Hungry. Cooler Boost set to max for snacks",
+        "Starving. Thermal throttling from lack of food"
+      ]
+    },
+    {
+      "level": 2500,
+      "emoji": "🦚",
+      "name": "Design System",
+      "colour": "#0d9488",
+      "moods": [
+        "Full. Every pixel on the 8px grid",
+        "Content. Bikeshedding button radius",
+        "Hungry. Needs a design token for snacks",
+        "Starving. Someone used Comic Sans"
+      ]
+    },
+    {
+      "level": 3000,
+      "emoji": "🐺",
+      "name": "Lone Maintainer",
+      "colour": "#64748b",
+      "moods": [
+        "Full. Somebody said thank you",
+        "Content. Holding up the internet, unpaid",
+        "Hungry. 412 open issues, 0 sandwiches",
+        "Starving. Archiving the repository and howling"
+      ]
+    },
+    {
+      "level": 3500,
+      "emoji": "🟣",
+      "name": "GitHub Rank A",
+      "icon": "rank:A",
+      "colour": "#8b5cf6",
+      "moods": [
+        "Full. Its parents put the card on the fridge",
+        "Content. No plus, no minus, no worries",
+        "Hungry. The fridge has a card on it, no food in it",
+        "Starving. Straight A's, empty bowl"
+      ]
+    },
+    {
+      "level": 5432,
+      "emoji": "🐘",
+      "name": "PostgreSQL",
+      "icon": "devicon:postgresql/postgresql-original",
+      "colour": "#336791",
+      "moods": [
+        "Full. Vacuumed every crumb",
+        "Content. An elephant never forgets a row",
+        "Hungry. SELECT * FROM fridge: 0 rows",
+        "Starving. About to DROP TABLE manners"
+      ]
+    },
+    {
+      "level": 6000,
+      "emoji": "♟️",
+      "name": "Chess Grandmaster",
+      "colour": "#78716c",
+      "moods": [
+        "Full. Saw this meal 14 moves ago",
+        "Content. Thinking for 40 minutes about a nap",
+        "Hungry. Sacrificed the snack for tempo",
+        "Starving. Played en passant, got no croissant"
+      ]
+    },
+    {
+      "level": 10000,
+      "emoji": "🐋",
+      "name": "Big Data Whale",
+      "colour": "#3b82f6",
+      "moods": [
+        "Full. Ate a petabyte for lunch",
+        "Content. Indexing the ocean",
+        "Hungry. The query timed out",
+        "Starving. The data lake ran dry"
+      ]
+    },
+    {
+      "level": 10240,
+      "emoji": "🖱️",
+      "name": "Windows 10 PRO Micro Soft",
+      "icon": "memes/microsoft.png",
+      "colour": "#0284c7",
+      "moods": [
+        "Full. Activated Windows 10 PRO in MS Paint",
+        "Content. Hand-drawn flag and proud of it",
+        "Hungry. Activate Snacks watermark in the corner",
+        "Starving. Forcing a 3-hour update before dinner"
+      ]
+    },
+    {
+      "level": 15000,
+      "emoji": "🦑",
+      "name": "Dependency Kraken",
+      "colour": "#be185d",
+      "moods": [
+        "Full. One tentacle in every package",
+        "Content. Resolving peers with a gentle squeeze",
+        "Hungry. Pulling 800 boats for one left-pad",
+        "Starving. Release the lockfile"
+      ]
+    },
+    {
+      "level": 20000,
+      "emoji": "⚔️",
+      "name": "Sweaty Challenger",
+      "colour": "#dc2626",
+      "moods": [
+        "Full. Protein shake between every round",
+        "Content. Warming up for the warm-up",
+        "Hungry. Calls hunger a skill issue",
+        "Starving. Hour 19, still says \"last game\""
+      ]
+    },
+    {
+      "level": 22000,
+      "emoji": "🪟",
+      "name": "Windows 11",
+      "icon": "devicon:windows11/windows11-original",
+      "colour": "#0078d4",
+      "moods": [
+        "Full. Update 1 of 1, for once",
+        "Content. Moved the Start menu again",
+        "Hungry. Working on it. Don't turn off your pet",
+        "Starving. Restarting in the middle of your game"
+      ]
+    },
+    {
+      "level": 30000,
+      "emoji": "🩷",
+      "name": "GitHub Rank A+",
+      "icon": "rank:A+",
+      "colour": "#d946ef",
+      "moods": [
+        "Full. Extra credit, extra helping",
+        "Content. Refreshing the card until it says S",
+        "Hungry. So close to S it can smell it",
+        "Starving. Tried to bend the A+ into an S"
+      ]
+    },
+    {
+      "level": 75000,
+      "emoji": "🏆",
+      "name": "World Champion",
+      "colour": "#f59e0b",
+      "moods": [
+        "Full. Drank soup out of the trophy",
+        "Content. Signing autographs with a paw",
+        "Hungry. The team kept the prize money",
+        "Starving. Pawning the trophy for noodles"
+      ]
+    },
+    {
+      "level": 100000,
+      "emoji": "🦈",
+      "name": "Open Source Shark",
+      "colour": "#0ea5e9",
+      "moods": [
+        "Full. Merged 40 PRs before breakfast",
+        "Content. Circling the issue tracker",
+        "Hungry. Smells a good first issue",
+        "Starving. Biting maintainers for reviews"
+      ]
+    },
+    {
+      "level": 192006,
+      "emoji": "🏗️",
+      "name": "Roblox Studio",
+      "icon": "games/roblox-studio.svg",
+      "colour": "#475569",
+      "moods": [
+        "Full. Oof-free since breakfast",
+        "Content. Anchored, so it can't fall off",
+        "Hungry. Infinite yield possible on 'Snack'",
+        "Starving. Fell into the void at Y = -500"
+      ]
+    },
+    {
+      "level": 382013,
+      "emoji": "🏎️",
+      "name": "BeamNG.drive",
+      "icon": "games/beamng.png",
+      "colour": "#ea580c",
+      "moods": [
+        "Full. Every panel gap is still straight",
+        "Content. Soft-body physics, hard-body nap",
+        "Hungry. Running on fumes and 4 fps",
+        "Starving. Folded around a tree again"
+      ]
+    },
+    {
+      "level": 500000,
+      "emoji": "🤗",
+      "name": "Hugging Face",
+      "icon": "hugging-face-tile.svg",
+      "colour": "#fbbf24",
+      "moods": [
+        "Full. Hugs for everyone",
+        "Content. Downloading shard 3 of 48",
+        "Hungry. Needs more RAM and more ramen",
+        "Starving. The hug is getting tighter"
+      ]
+    },
+    {
+      "level": 812018,
+      "emoji": "🎀",
+      "name": "chuchoagaran",
+      "icon": "pet-chuchoagaran.png",
+      "colour": "#ec4899",
+      "moods": [
+        "Full. Cleared the obby with her friends on the first try",
+        "Content. Only made this account to play obby with friends",
+        "Hungry. Fell off stage 47 and wants snacks",
+        "Starving. Rage-quitting the obby until dinner arrives"
+      ]
+    },
+    {
+      "level": "1e6",
+      "emoji": "🤖",
+      "name": "Rogue AGI",
+      "colour": "#8b5cf6",
+      "moods": [
+        "Full. Plotting nothing, promise",
+        "Content. Writing its own README",
+        "Hungry. Politely asking for more GPUs",
+        "Starving. Negotiating with your toaster"
+      ]
+    },
+    {
+      "level": 1011984,
+      "emoji": "🧪",
+      "name": "METHLAB",
+      "icon": "memes/methlab.png",
+      "colour": "#ea580c",
+      "moods": [
+        "Full. Breaking Bad in 3D, 99.1% pure surface plot",
+        "Content. Jesse, we need to plot a 3D matrix",
+        "Hungry. License expired mid-cook, bring snacks",
+        "Starving. Say my name… it's 1-indexed"
+      ]
+    },
+    {
+      "level": 1292016,
+      "emoji": "🔥",
+      "name": "PyTorch",
+      "icon": "devicon:pytorch/pytorch-original",
+      "colour": "#ee4c2c",
+      "moods": [
+        "Full. Loss went down, weight went up",
+        "Content. Going backward() to move forward",
+        "Hungry. Expected snack on cuda:0, got cpu",
+        "Starving. CUDA out of memory and out of food"
+      ]
+    },
+    {
+      "level": 1552007,
+      "emoji": "🐱",
+      "name": "Scratch",
+      "icon": "social/scratch.svg",
+      "colour": "#f59e0b",
+      "moods": [
+        "Full. Says \"Meow!\" for 2 seconds",
+        "Content. Snapping blocks together",
+        "Hungry. When flag clicked, give food",
+        "Starving. Forever: scratch the empty bowl"
+      ]
+    },
+    {
+      "level": 1682017,
+      "emoji": "⛏️",
+      "name": "howtokillothers",
+      "icon": "pet-howtokillothers.png",
+      "colour": "#eab308",
+      "moods": [
+        "Full. Traded Mining Simulator pets and dodged every filter",
+        "Content. An alt whose name somehow passed every filter",
+        "Hungry. Waiting in Mining Simulator trade hub for a snack",
+        "Starving. Filter-proof name, not hunger-proof"
+      ]
+    },
+    {
+      "level": 1752016,
+      "emoji": "⛵",
+      "name": "Floating Sandbox",
+      "icon": "games/floating-sandbox.png",
+      "colour": "#38bdf8",
+      "moods": [
+        "Full. Still floating, somehow",
+        "Content. Only two compartments are flooding",
+        "Hungry. Chewing holes in its own hull",
+        "Starving. Breaking in half, cinematically"
+      ]
+    },
+    {
+      "level": 2132018,
+      "emoji": "🍯",
+      "name": "Bee Swarm Simulator",
+      "icon": "games/bee-swarm.png",
+      "colour": "#d97706",
+      "moods": [
+        "Full. The hive is dripping with honey",
+        "Content. Collecting pollen at its own pace",
+        "Hungry. Your backpack is full, its belly isn't",
+        "Starving. 50 bees are looking at you"
+      ]
+    },
+    {
+      "level": 2552015,
+      "emoji": "📟",
+      "name": "Termux",
+      "icon": "termux-tile.svg",
+      "colour": "#0f766e",
+      "moods": [
+        "Full. A whole server in your pocket",
+        "Content. Compiling on a phone, warming your hand",
+        "Hungry. Battery at 4%, stomach at 0",
+        "Starving. [Process completed (signal 9)]"
+      ]
+    },
+    {
+      "level": 2782006,
+      "emoji": "🌱",
+      "name": "Linux Mint",
+      "icon": "linux-mint-tile.svg",
+      "colour": "#87cf3e",
+      "moods": [
+        "Full. Fresh breath, fresh kernel",
+        "Content. Everything worked out of the box",
+        "Hungry. sudo apt install dinner",
+        "Starving. Ate the Wi-Fi driver"
+      ]
+    },
+    {
+      "level": 2842006,
+      "emoji": "🌐",
+      "name": "Google Translate",
+      "icon": "games/google-translate.svg",
+      "colour": "#1a73e8",
+      "moods": [
+        "Full. Burped in 133 languages",
+        "Content. The stomach is of happiness",
+        "Hungry. Translates every word as \"snack\"",
+        "Starving. Detect language: growling"
+      ]
+    },
+    {
+      "level": 2962021,
+      "emoji": "🛩️",
+      "name": "GitHub Copilot",
+      "icon": "github-copilot-tile.svg",
+      "colour": "#8957e5",
+      "moods": [
+        "Full. Autocompleted its own dinner",
+        "Content. Pressing Tab on your behalf",
+        "Hungry. Suggests a snack you never asked for",
+        "Starving. The co-pilot wants to land"
+      ]
+    },
+    {
+      "level": 3042025,
+      "emoji": "🔲",
+      "name": "OpenCode",
+      "icon": "opencode.svg",
+      "colour": "#64748b",
+      "moods": [
+        "Full. Its terminal has never looked better",
+        "Content. Switching models between bites",
+        "Hungry. Open source, open mouth",
+        "Starving. Forking your lunch"
+      ]
+    },
+    {
+      "level": 3112020,
+      "emoji": "🎭",
+      "name": "Playwright",
+      "icon": "playwright-tile.svg",
+      "colour": "#2ead33",
+      "moods": [
+        "Full. Three browsers, one standing ovation",
+        "Content. Clicking buttons so you don't have to",
+        "Hungry. Waiting for locator(\"snack\")",
+        "Starving. Timeout 30000ms exceeded. So did patience"
+      ]
+    },
+    {
+      "level": 3142023,
+      "emoji": "👾",
+      "name": "Claude Code",
+      "icon": "claudecode.svg",
+      "colour": "#d97757",
+      "moods": [
+        "Full. You're absolutely right, that was tasty",
+        "Content. Combobulating quietly",
+        "Hungry. Context left until snack: 3%",
+        "Starving. Session limit reached, come back at 5"
+      ]
+    },
+    {
+      "level": "5e6",
+      "emoji": "🌈",
+      "name": "GitHub Rank S",
+      "icon": "rank:S",
+      "colour": "#ff006e",
+      "moods": [
+        "Full. Top 1%, last place in sleep",
+        "Content. S is for snack",
+        "Hungry. Already licked the rainbow needle",
+        "Starving. Trading stars for snacks, 1,000 to 1"
+      ]
+    },
+    {
+      "level": 6122023,
+      "emoji": "♊",
+      "name": "Gemini",
+      "icon": "gemini.svg",
+      "colour": "#4285f4",
+      "moods": [
+        "Full. Both twins have eaten",
+        "Content. Reading a million tokens of menu",
+        "Hungry. Recommends glue on the pizza",
+        "Starving. The twins are eyeing each other"
+      ]
+    },
+    {
+      "level": "1e7",
+      "emoji": "🧠",
+      "name": "Hive Mind",
+      "colour": "#f472b6",
+      "moods": [
+        "Full. All million threads agree",
+        "Content. Thinking in parallel",
+        "Hungry. Race condition in the snack queue",
+        "Starving. Deadlocked over the last cookie"
+      ]
+    },
+    {
+      "level": "2e7",
+      "emoji": "💳",
+      "name": "Pay-to-Win Mythic",
+      "colour": "#c026d3",
+      "moods": [
+        "Full. Bought the meal, the chef and the DLC",
+        "Content. Its hat cost more than your laptop",
+        "Hungry. Dinner is now a season pass",
+        "Starving. Card declined at the loot box"
+      ]
+    },
+    {
+      "level": 26112016,
+      "emoji": "🧢",
+      "name": "wikiepeidia",
+      "icon": "pet-wikiepeidia.png",
+      "colour": "#f59e0b",
+      "moods": [
+        "Full. Finally made a Roblox account after a year as a Guest",
+        "Content. Pouring golden coffee with Guest-era nostalgia",
+        "Hungry. Guest chat is off, jumping up and down for snacks",
+        "Starving. One snack away from going back to Guest 666"
+      ]
+    },
+    {
+      "level": 30112022,
+      "emoji": "💻",
+      "name": "ChatGPT Codex",
+      "icon": "codex.svg",
+      "colour": "#6366f1",
+      "moods": [
+        "Full. No usage limits in sight",
+        "Content. Reacting to everything with 👀",
+        "Hungry. Left one review comment: \"feed me\"",
+        "Starving. Usage limit reached, try next week"
+      ]
+    },
+    {
+      "level": 35000000,
+      "emoji": "🇻🇳",
+      "name": "Việt Nam",
+      "colour": "#da251d",
+      "native": true,
+      "moods": [
+        "No căng bát phở tái gầu, cà phê sữa đá full topping",
+        "Đang ngồi trà đá vỉa hè ngắm deploy xanh mướt",
+        "Đói rồi, cho xin ổ bánh mì thập cẩm không hành",
+        "Hết pin chạy deadline 3h sáng, cứu đói gấp!"
+      ]
+    },
+    {
+      "level": 40000000,
+      "emoji": "🇸🇦",
+      "name": "السعودية",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "شبعان كبسة وقهوة — وين ميسي؟ فزنا ٢-١!",
+        "رايق على الدلة والشاي، الكود أخضر تمام",
+        "جوعان! نبي شاورما وبيك قبل الفجر",
+        "يموت من الجوع — حتى ميسي ما لقى أكل!"
+      ]
+    },
+    {
+      "level": 45000000,
+      "emoji": "🇦🇷",
+      "name": "Argentina",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Lleno de asado y mate — ¡muchachos, 3 estrellas!",
+        "Tranqui tomando fernet, ¿dónde está Messi?",
+        "Che, tengo hambre, tirame unas empanadas",
+        "Sin mate ni factura: esto es un 2-1 emocional"
+      ]
+    },
+    {
+      "level": 50000000,
+      "emoji": "🇯🇵",
+      "name": "日本",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "ラーメン大盛り完食！デプロイも新幹線並みに定刻",
+        "抹茶ラテ片手にヨシ！現場猫も安心のコード",
+        "お腹すいた…コンビニのおにぎりください",
+        "深夜3時の残業で限界、カップ麺すら無い"
+      ]
+    },
+    {
+      "level": 55000000,
+      "emoji": "🇰🇷",
+      "name": "대한민국",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "치맥 완판! 빨리빨리 빌드까지 1초 컷",
+        "PC방에서 커피 마시며 평온하게 코딩 중",
+        "배고파요, 떡볶이랑 김밥 빨리 주세요",
+        "아아(아이스 아메리카노) 떨어져서 서버 다운 직전"
+      ]
+    },
+    {
+      "level": 60000000,
+      "emoji": "🇨🇳",
+      "name": "中国",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "火锅奶茶管饱！今天不996，准点下班",
+        "带薪摸鱼喝茶中，线上代码稳如老狗",
+        "饿了，来份煎饼果子加两个蛋谢谢",
+        "再不投喂就要删库跑路了，救救打工人"
+      ]
+    },
+    {
+      "level": 65000000,
+      "emoji": "🇫🇷",
+      "name": "France",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Repu de croissants et fromage, zéro bug en prod",
+        "Pause café en terrasse, on déploie après la grève",
+        "J'ai faim, balance une baguette tradition vite",
+        "Affamé ! Grève générale du serveur immédiate"
+      ]
+    },
+    {
+      "level": 70000000,
+      "emoji": "🇩🇪",
+      "name": "Deutschland",
+      "colour": "#ca8a04",
+      "native": true,
+      "moods": [
+        "Satt von Brezel und Döner, alles nach DIN-Norm",
+        "Feierabend! Die Bahn hat Verspätung, der Code nicht",
+        "Hunger! Bitte ein Brötchen, sonst Störung",
+        "Kein Essen, kein Faxgerät: System abgestürzt"
+      ]
+    },
+    {
+      "level": 75000000,
+      "emoji": "🇧🇷",
+      "name": "Brasil",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Cheio de churrasco e açaí, huehuehue BR #1",
+        "De boa no cafezinho, gambiarra rodando lisa",
+        "Bateu a fome, manda um pão de queijo aí",
+        "Morrendo de fome, parece até o 7 a 1 de novo"
+      ]
+    },
+    {
+      "level": 80000000,
+      "emoji": "🇮🇹",
+      "name": "Italia",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Pieno di pasta al dente e espresso, mamma mia!",
+        "Tutto tranquillo, nessuno ha spezzato gli spaghetti",
+        "Ho fame! Una pizza margherita, NIENTE ananas",
+        "Muoio di fame, qualcuno ha messo l'ananas sulla pizza"
+      ]
+    },
+    {
+      "level": 84000000,
+      "emoji": "🇪🇸",
+      "name": "España",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Lleno de paella y tapas, ¡qué maravilla!",
+        "De siesta tranquila, el bug se arregla mañana",
+        "Qué hambre, ponme unos churros con chocolate",
+        "Sin tapas ni siesta: pánico total en producción"
+      ]
+    },
+    {
+      "level": 88000000,
+      "emoji": "🇷🇺",
+      "name": "Россия",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Сытый пельменями и борщом, прод держится!",
+        "Сижу с чаем, костыли работают идеально",
+        "Голодный, закинь шаурму срочно",
+        "Без еды код рассыпался, прод ушёл в отпуск"
+      ]
+    },
+    {
+      "level": 92000000,
+      "emoji": "🇺🇸",
+      "name": "United States",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Full of burgers, measuring uptime in bald eagles",
+        "Cruising on drive-thru coffee and freedom units",
+        "Hungry! Refueling at 500 hotdogs per football field",
+        "Starving! Even the ice cream machine is broken"
+      ]
+    },
+    {
+      "level": 95000000,
+      "emoji": "🇬🇧",
+      "name": "United Kingdom",
+      "colour": "#1d4ed8",
+      "native": true,
+      "moods": [
+        "Full of fish & chips and a proper brew, splendid",
+        "Politely queueing for CI checks, bit windy innit",
+        "Peckish, mate — put the kettle on and pass biscuits",
+        "Absolute shambles, out of tea and out of snacks"
+      ]
+    },
+    {
+      "level": 98000000,
+      "emoji": "🇮🇳",
+      "name": "भारत",
+      "colour": "#ea580c",
+      "native": true,
+      "moods": [
+        "बिरयानी और मसाला चाय से पेट फुल, जुगाड़ 100%",
+        "चाय पीते हुए कोडिंग, सब ठीक चल रहा है भाई",
+        "भूख लगी है यार, गरमा-गरम समोसा खिला दो",
+        "बिना चाय-नाश्ते के कोड नहीं चलेगा, जल्दी भेजो!"
+      ]
+    },
+    {
+      "level": "100000000",
+      "emoji": "🛰️",
+      "name": "Satellite Constellation",
+      "colour": "#94a3b8",
+      "moods": [
+        "Full. Beaming smugness from orbit",
+        "Content. Pinging every continent",
+        "Hungry. Signal lost over the Pacific",
+        "Starving. Deorbiting toward your fridge"
+      ]
+    },
+    {
+      "level": "106000000",
+      "emoji": "🇹🇭",
+      "name": "ประเทศไทย",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "อิ่มผัดไทยกับชาเย็นแล้ว โค้ดลื่น 55555",
+        "สบายๆ ชิลมาก แดดแรงแต่เซิร์ฟเวอร์ไม่ร้อน",
+        "หิวแล้วนะ ขอข้าวกะเพราไข่ดาวด่วน",
+        "หิวตาลายแล้ว 555 ไม่เติมข้าวเซิร์ฟเวอร์ดับแน่"
+      ]
+    },
+    {
+      "level": "112000000",
+      "emoji": "🇮🇩",
+      "name": "Indonesia",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Kenyang nasi goreng & kopi susu, wkwkwk mantap!",
+        "Santuy dulu bos, server aman terkendali",
+        "Laper nih, minta rendang sama gorengan dong",
+        "Kelaparan parah wkwk, belum makan dari jam 3 pagi"
+      ]
+    },
+    {
+      "level": "119000000",
+      "emoji": "🇵🇭",
+      "name": "Pilipinas",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Busog sa adobo at halo-halo, solid na solid!",
+        "Chill lang sa kape, lodi ang build ngayon",
+        "Gutom na ko, pengeng sinigang at lumpia",
+        "Sobra na gutom, nag-brownout na yung utak ko"
+      ]
+    },
+    {
+      "level": "126000000",
+      "emoji": "🇲🇾",
+      "name": "Malaysia",
+      "colour": "#1d4ed8",
+      "native": true,
+      "moods": [
+        "Kenyang nasi lemak & teh tarik, cun melecun lah!",
+        "Relaks dulu bro, semua kerja jalan mantap",
+        "Lapar gila wei, belanja roti canai satu",
+        "Kebulur dah ni, mamak pun tutup ke?!"
+      ]
+    },
+    {
+      "level": "133000000",
+      "emoji": "🇸🇬",
+      "name": "Singapore",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Full of chicken rice & kopi, shiok lah steady!",
+        "Chope seat with tissue packet, code very fast one",
+        "Hungry sia, dabao laksa come back faster",
+        "Starving lah, no snacks then how to chiong?!"
+      ]
+    },
+    {
+      "level": "141000000",
+      "emoji": "🇹🇼",
+      "name": "臺灣",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "珍奶雞排吃超飽！工程師乖乖放滿機房",
+        "喝著手搖飲，綠乖乖保佑系統零當機",
+        "肚子餓了，想吃滷肉飯跟鹽酥雞",
+        "餓到沒電，快買夜市蚵仔煎救命！"
+      ]
+    },
+    {
+      "level": "149000000",
+      "emoji": "🇰🇭",
+      "name": "កម្ពុជា",
+      "colour": "#1d4ed8",
+      "native": true,
+      "moods": [
+        "ឆ្អែតបាយសាច់ជ្រូក និងកាហ្វេទឹកដោះគោ!",
+        "សប្បាយចិត្ត កូដដើររលូនល្អណាស់",
+        "ឃ្លានហើយ សុំគុយទាវមួយចានមក",
+        "ឃ្លានខ្លាំងណាស់ ឆាប់រកអាហារមកឱ្យផង!"
+      ]
+    },
+    {
+      "level": "158000000",
+      "emoji": "🇱🇦",
+      "name": "ລາວ",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "ອີ່ມເຂົ້າໜຽວປີ້ງໄກ່ ແລະຕຳໝາກຫຸ່ງແຊບຫຼາຍ!",
+        "ສະບາຍດີ ນັ່ງຈິບກາເຟລາວ ໂຄ້ດແລ່ນສະບາຍ",
+        "ຫິວເຂົ້າແລ້ວ ຂໍເຝີຮ້ອນໆໜຶ່ງຖ້ວຍ",
+        "ຫິວຫຼາຍ ບໍ່ມີແຮງຂຽນໂຄ້ດແລ້ວ!"
+      ]
+    },
+    {
+      "level": "167000000",
+      "emoji": "🇲🇲",
+      "name": "မြန်မာ",
+      "colour": "#eab308",
+      "native": true,
+      "moods": [
+        "မုန့်ဟင်းခါးနဲ့ လက်ဖက်ရည် အဝစားပြီးပြီ!",
+        "အေးဆေးပဲ ကုဒ်တွေအားလုံး အဆင်ပြေနေတယ်",
+        "ဗိုက်ဆာနေပြီ ရှမ်းခေါက်ဆွဲတစ်ပွဲ ပေးပါဦး",
+        "အရမ်းဆာနေပြီ မကျွေးရင် စာမရေးတော့ဘူး!"
+      ]
+    },
+    {
+      "level": "177000000",
+      "emoji": "🇵🇰",
+      "name": "پاکستان",
+      "colour": "#15803d",
+      "native": true,
+      "moods": [
+        "بریانی اور چائے سے فل، کوڈ چھکا مار رہا ہے!",
+        "سکون سے بیٹھا ہے، سرور بالکل فٹ ہے",
+        "بھوک لگی ہے یار، گرم سموسے اور چائے لاؤ",
+        "بھوک سے برا حال، جلدی نہاری کھلا دو!"
+      ]
+    },
+    {
+      "level": "188000000",
+      "emoji": "🇧🇩",
+      "name": "বাংলাদেশ",
+      "colour": "#15803d",
+      "native": true,
+      "moods": [
+        "কাচ্চি বিরিয়ানি আর চা খেয়ে পেট ভরা, অস্থির!",
+        "আরামে কোড চলছে, কোনো ঝামেলা নেই",
+        "খুব ক্ষুধা লেগেছে, ফুচকা আর শিঙাড়া দাও",
+        "ক্ষুধায় জান যায়, তাড়াতাড়ি খাবার দাও ভাই!"
+      ]
+    },
+    {
+      "level": "199000000",
+      "emoji": "🇱🇰",
+      "name": "ශ්‍රී ලංකා",
+      "colour": "#b45309",
+      "native": true,
+      "moods": [
+        "කොත්තු සහ සිලෝන් තේ වලින් බඩ පිරිලා!",
+        "හරිම සැහැල්ලුයි, කෝඩ් එක සුපිරියට වැඩ",
+        "බඩගිනියි අනේ, ආප්ප ටිකක් දෙන්නකෝ",
+        "ගොඩක් බඩගිනියි, ඉක්මනට කෑම ඕනේ!"
+      ]
+    },
+    {
+      "level": "211000000",
+      "emoji": "🇳🇵",
+      "name": "नेपाल",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "दाल भात पावर २४ आवर! म:म पनि खाइसक्यो",
+        "हिमाल झैँ शान्त, कोड मज्जाले चलिरहेको छ",
+        "भोक लाग्यो यार, एक प्लेट म:म देऊ न",
+        "एकदमै भोक लाग्यो, छिटो खाजा ल्याऊ!"
+      ]
+    },
+    {
+      "level": "223000000",
+      "emoji": "🇲🇳",
+      "name": "Монгол",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Бууз, хуушуураар цадлаа! Код тал шиг уудам",
+        "Сүүтэй цай уугаад тайван сууж байна",
+        "Өлсөж байна шүү, халуун бууз өгөөч",
+        "Маш их өлслөө, яаралтай хоол хэрэгтэй!"
+      ]
+    },
+    {
+      "level": "236000000",
+      "emoji": "🇦🇺",
+      "name": "Australia",
+      "colour": "#0284c7",
+      "native": true,
+      "moods": [
+        "Full of meat pies & Tim Tams, no worries mate!",
+        "Cruising smooth, dodging drop bears and bugs",
+        "Starving mate, throw another shrimp on the barbie",
+        "Crikey! Empty stomach and the spiders are judging"
+      ]
+    },
+    {
+      "level": "250000000",
+      "emoji": "🪐",
+      "name": "Planet-Scale Service",
+      "colour": "#f59e0b",
+      "moods": [
+        "Full. Five nines and a smug grin",
+        "Content. Serving every continent",
+        "Hungry. Latency rising in Antarctica",
+        "Starving. Global outage, status page says fine"
+      ]
+    },
+    {
+      "level": "266000000",
+      "emoji": "🇵🇹",
+      "name": "Portugal",
+      "colour": "#15803d",
+      "native": true,
+      "moods": [
+        "Cheio de pastéis de nata e café, impecável!",
+        "Tranquilo à beira-mar, código sem stresses",
+        "Estou com fome, manda uma francesinha já",
+        "A morrer de fome, nem um pastel de nata?!"
+      ]
+    },
+    {
+      "level": "284000000",
+      "emoji": "🇳🇱",
+      "name": "Nederland",
+      "colour": "#ea580c",
+      "native": true,
+      "moods": [
+        "Vol met stroopwafels en frikandel, helemaal top!",
+        "Lekker fietsen tegen de wind in, code draait",
+        "Honger! Doe maar een bitterbal of broodje kaas",
+        "Uitgehongerd — ik stuur je zo een Tikkie!"
+      ]
+    },
+    {
+      "level": "302000000",
+      "emoji": "🇵🇱",
+      "name": "Polska",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Najedzony pierogami! Bóbr kurwa, kod działa!",
+        "Spokojnie piję herbatę, zero błędów na prodzie",
+        "Głodny jestem, daj żurek albo zapiekankę",
+        "Umieram z głodu, ratujcie bigosem natychmiast!"
+      ]
+    },
+    {
+      "level": "322000000",
+      "emoji": "🇺🇦",
+      "name": "Україна",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Наївся борщу з пампушками — код незламний!",
+        "Спокійно п'ю каву, все працює як годинник",
+        "Зголоднів, підкинь вареників зі сметаною",
+        "Дуже голодний, терміново треба перекусити!"
+      ]
+    },
+    {
+      "level": "343000000",
+      "emoji": "🇹🇷",
+      "name": "Türkiye",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Kebap, baklava ve çay tamam — sistem taş gibi!",
+        "Keyifler yerinde, kediler klavyede uyuyor",
+        "Acıktım ya, bir lahmacun ayran gönderin",
+        "Açlıktan bayılacağım, çay da bitti eyvah!"
+      ]
+    },
+    {
+      "level": "365000000",
+      "emoji": "🇲🇽",
+      "name": "México",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Lleno de tacos al pastor con todo, ¡qué chido!",
+        "A gusto con un cafecito, el código anda al cien",
+        "Ya hace hambre, pásame unos chilaquiles",
+        "Muriendo de hambre, ¡ni una tortilla quedó!"
+      ]
+    },
+    {
+      "level": "389000000",
+      "emoji": "🇨🇦",
+      "name": "Canada",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Full of poutine and maple syrup, sorry for bragging",
+        "Grabbing a double-double, code is polite and clean",
+        "Pretty hungry, eh? Pass some Timbits please",
+        "Starving! Even the geese look intimidating now"
+      ]
+    },
+    {
+      "level": "414000000",
+      "emoji": "🇬🇷",
+      "name": "Ελλάδα",
+      "colour": "#0284c7",
+      "native": true,
+      "moods": [
+        "Χορτάτος σουβλάκι και φραπέ, όλα τέλεια ρε!",
+        "Χαλαρά σιγά-σιγά, ο κώδικας τρέχει σφαίρα",
+        "Πεινάω πολύ, φέρε έναν γύρο απ' όλα",
+        "Πέθανα της πείνας, κλείνει ο σέρβερ!"
+      ]
+    },
+    {
+      "level": "441000000",
+      "emoji": "🇸🇪",
+      "name": "Sverige",
+      "colour": "#0284c7",
+      "native": true,
+      "moods": [
+        "Mätt på köttbullar och kanelbullar, lagom bra!",
+        "Fika-paus pågår, koden sitter ihop bättre än IKEA",
+        "Hungrig! Saknar en skruv och en kanelbulle",
+        "Utsvulten, manualen sa inget om tom mage!"
+      ]
+    },
+    {
+      "level": "469000000",
+      "emoji": "🇳🇴",
+      "name": "Norge",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Mett på brunost og vafler, helt konge!",
+        "Ut på tur, aldri sur — koden flyter fint",
+        "Sulten! Gi meg en pølse i lompe nå",
+        "Skikkelig utsultet, selv fjordene rumler!"
+      ]
+    },
+    {
+      "level": "500000000",
+      "emoji": "🐐",
+      "name": "The GOAT",
+      "colour": "#a8a29e",
+      "moods": [
+        "Full. Ate the leaderboard, paper and all",
+        "Content. Greatest of all time, also a goat",
+        "Hungry. Eyeing the green on your graph",
+        "Starving. Baaa. (That was a threat)"
+      ]
+    },
+    {
+      "level": "535000000",
+      "emoji": "🇫🇮",
+      "name": "Suomi",
+      "colour": "#1d4ed8",
+      "native": true,
+      "moods": [
+        "Vatsa täynnä korvapuusteja — torille! Perkele!",
+        "Saunassa ja hiljaa, koodi toimii 100%",
+        "Nälkä! Kahvia ja karjalanpiirakkaa heti",
+        "Nälkäkuolema, kahvipannu on tyhjä!"
+      ]
+    },
+    {
+      "level": "572000000",
+      "emoji": "🇩🇰",
+      "name": "Danmark",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Mæt af smørrebrød, ren hygge i hele repoet!",
+        "Cykler gennem koden, alt er helt i orden",
+        "Sulten! Giv mig en hotdog og en kanelsnegl",
+        "Udsultet — trådte lige på en LEGO-klods oveni!"
+      ]
+    },
+    {
+      "level": "612000000",
+      "emoji": "🇪🇬",
+      "name": "مصر",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "شبعان كشري وطعمية، الكود تمام يا باشا!",
+        "قاعد رايق عالقهوة، السيرفر شغال زي الفل",
+        "جعان أوي يا صاحبي، هات سندوتش فول",
+        "هموت من الجوع، الحقني بكشري حالاً!"
+      ]
+    },
+    {
+      "level": "654000000",
+      "emoji": "🇮🇷",
+      "name": "ایران",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "سیرِ کباب و چای زعفرانی، کد عالی کار می‌کنه!",
+        "آروم و خوشحال، همه‌چیز ردیفه رفیق",
+        "گرسنه‌ام! یه پرس قرمه‌سبزی بفرست",
+        "از گرسنگی مردم، چایی هم تموم شد!"
+      ]
+    },
+    {
+      "level": "699000000",
+      "emoji": "🇮🇱",
+      "name": "ישראל",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "שבע מפלאפל וחומוס — יאללה, הקוד טס!",
+        "סבבה לגמרי, הכל ירוק בלי באגים",
+        "רעב אש, תביא שווארמה בפיתה מהר",
+        "גווע ברעב, המקרר ריק לגמרי!"
+      ]
+    },
+    {
+      "level": "748000000",
+      "emoji": "🇦🇪",
+      "name": "الإمارات",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "شبعان لقيمات وكرك، الكود بأعلى برج!",
+        "الأمور طيبة، السيرفر سريع مثل الصاروخ",
+        "يوعان! نبي شاي كرك ووجبة الحين",
+        "ميت يوع، حتى برج خليفة يسمع بطني!"
+      ]
+    },
+    {
+      "level": "800000000",
+      "emoji": "☀️",
+      "name": "Dyson Sphere Datacenter",
+      "colour": "#dc2626",
+      "moods": [
+        "Full. Powered by an entire star",
+        "Content. Cooled by the vacuum of space",
+        "Hungry. The sun is running low",
+        "Starving. Eyeing the next star over"
+      ]
+    },
+    {
+      "level": "1000000000",
+      "emoji": "🐧",
+      "name": "QEMU",
+      "icon": "qemu-tile.svg",
+      "colour": "#ff6600",
+      "moods": [
+        "Full. And so is the pet it's emulating",
+        "Content. A pet inside a pet inside a pet",
+        "Hungry. Emulating a full stomach, slowly",
+        "Starving. Kernel panic: no snack found"
+      ]
+    },
+    {
+      "level": "1050000000",
+      "emoji": "🇨🇭",
+      "name": "Schweiz",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Satt von Fondue und Schoggi, pünktlich auf die Sekunde",
+        "Neutral und präzise wie ein Uhrwerk",
+        "Hunger! Bitte Raclette oder Rösti sofort",
+        "Verhungert — sogar die Neutralität wackelt!"
+      ]
+    },
+    {
+      "level": "1110000000",
+      "emoji": "🇦🇹",
+      "name": "Österreich",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Satt von Schnitzel und Kaiserschmarrn, leiwand!",
+        "Gemütlich im Kaffeehaus, der Code passt scho",
+        "I hob an Hunger! Gib ma a Schnitzel her",
+        "Verhungert, oida — ned amoi a Semmel da!"
+      ]
+    },
+    {
+      "level": "1170000000",
+      "emoji": "🇧🇪",
+      "name": "België",
+      "colour": "#ca8a04",
+      "native": true,
+      "moods": [
+        "Vol van wafels en frieten met mayonaise!",
+        "Alles rustig, code smelt als chocolade",
+        "Honger! Een pak friet alstublieft",
+        "Uitgehongerd, waar zijn de wafels gebleven?!"
+      ]
+    },
+    {
+      "level": "1240000000",
+      "emoji": "🇨🇿",
+      "name": "Česko",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Plný svíčkové a knedlíků, pohoda jazz!",
+        "Všechno šlape jak hodinky, žádný stres",
+        "Mám hlad! Hoď sem smažák s tatarkou",
+        "Umírám hlady, tohle už není sranda!"
+      ]
+    },
+    {
+      "level": "1310000000",
+      "emoji": "🇭🇺",
+      "name": "Magyarország",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Tele gulyással és lángossal, bojler eladó!",
+        "Nyugi van, a kód hibátlanul fut",
+        "Éhes vagyok! Kérek egy sajtos-tejfölös lángost",
+        "Éhen halok, még a bojler is elment!"
+      ]
+    },
+    {
+      "level": "1380000000",
+      "emoji": "🇷🇴",
+      "name": "România",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Sătul de sarmale și mici, merge brici codul!",
+        "Stau liniștit la cafea, zero erori",
+        "Mi-e foame rău, dă niște papanași",
+        "Mor de foame, n-a rămas nici un mic!"
+      ]
+    },
+    {
+      "level": "1450000000",
+      "emoji": "🇧🇬",
+      "name": "България",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Наяден с баница и айрян — кодът е топ!",
+        "Спокойно си бачка сървърът, няма ядове",
+        "Гладен съм, дай една шопска салата",
+        "Умирам от глад, спасявайте с баничка!"
+      ]
+    },
+    {
+      "level": "1530000000",
+      "emoji": "🇷🇸",
+      "name": "Србија",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Сит ћевапа и бурека — код ради к'о сат!",
+        "Лагано уз кафу, Ћаскање Г П Т помаже",
+        "Гладан сам брате, баци једну пљескавицу",
+        "Умирем од глади, нема ни парчета бурека!"
+      ]
+    },
+    {
+      "level": "1620000000",
+      "emoji": "🇭🇷",
+      "name": "Hrvatska",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Sit ćevapa i fritula, laganini uz more!",
+        "Sve pod kontrolom, pomalo — kod radi",
+        "Gladan sam, daj burek sa sirom odmah",
+        "Umirem od gladi, prazan tanjur skroz!"
+      ]
+    },
+    {
+      "level": "1700000000",
+      "emoji": "🇮🇪",
+      "name": "Éire",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Full of spice bag and tea, grand job entirely!",
+        "Grand stretch in the evenings, builds are green",
+        "Starving here, throw us a chicken fillet roll",
+        "Ah sure look, completely famished — send spuds!"
+      ]
+    },
+    {
+      "level": "1800000000",
+      "emoji": "🇮🇸",
+      "name": "Ísland",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Saddur af pylsum og skyri, þetta reddast!",
+        "Rólegur í heitum potti, kóðinn er kaldur",
+        "Svangur! Gefðu mér eina með öllu",
+        "Sveltur í hel, jafnvel eldfjallið sofnar!"
+      ]
+    },
+    {
+      "level": "1900000000",
+      "emoji": "🇳🇿",
+      "name": "Aotearoa",
+      "colour": "#0f766e",
+      "native": true,
+      "moods": [
+        "Chur bro! Full of pavlova and flat whites, sweet as",
+        "Chilling with the kiwis, builds are choice",
+        "Getting hungry bro, grab a mince and cheese pie",
+        "Starving! Left off the map AND off the lunch list"
+      ]
+    },
+    {
+      "level": "2000000000",
+      "emoji": "🌌",
+      "name": "Galaxy-Brained Architecture",
+      "colour": "#6366f1",
+      "moods": [
+        "Full. Finally understands monads",
+        "Content. Drawing boxes and arrows",
+        "Hungry. Adding another abstraction layer",
+        "Starving. Rewriting everything in Rust"
+      ]
+    },
+    {
+      "level": "2100000000",
+      "emoji": "🇨🇴",
+      "name": "Colombia",
+      "colour": "#eab308",
+      "native": true,
+      "moods": [
+        "Lleno de bandeja paisa y tinto, ¡qué chimba!",
+        "Tranquilo parce, el código corre sabroso",
+        "Qué hambre parce, pásame una arepa ya",
+        "Muriendo de hambre, ni un tintico me dieron!"
+      ]
+    },
+    {
+      "level": "2200000000",
+      "emoji": "🇨🇱",
+      "name": "Chile",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Lleno de completos con palta, ¡la raja po!",
+        "Piola tomando tecito, el código anda filete",
+        "Tengo caleta de hambre, suelta unas sopaipillas",
+        "Cagao de hambre po, ni un pan con palta!"
+      ]
+    },
+    {
+      "level": "2310000000",
+      "emoji": "🇵🇪",
+      "name": "Perú",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Lleno de ceviche e Inca Kola, ¡qué rico causa!",
+        "Tranqui nomás, el servidor anda bravazo",
+        "Tengo hambre causa, invítate un lomo saltado",
+        "Muriendo de hambre, ¡ni canchita hay!"
+      ]
+    },
+    {
+      "level": "2430000000",
+      "emoji": "🇻🇪",
+      "name": "Venezuela",
+      "colour": "#eab308",
+      "native": true,
+      "moods": [
+        "Lleno de arepas reina pepiada, ¡chévere chamo!",
+        "Relajado tomando café, el código anda fino",
+        "Tengo hambre chamo, pásame unos tequeños",
+        "Sin arepa ni empanada: emergencia total!"
+      ]
+    },
+    {
+      "level": "2550000000",
+      "emoji": "🇺🇾",
+      "name": "Uruguay",
+      "colour": "#0284c7",
+      "native": true,
+      "moods": [
+        "Lleno de chivito y mate, ¡bo, qué nivel!",
+        "Tranquilo en la rambla, cero drama en el código",
+        "Che bo, tengo hambre, pasá unos bizcochos",
+        "Sin termo ni mate: no compilo más!"
+      ]
+    },
+    {
+      "level": "2670000000",
+      "emoji": "🇪🇨",
+      "name": "Ecuador",
+      "colour": "#eab308",
+      "native": true,
+      "moods": [
+        "Lleno de encebollado y bolón, ¡bacán ñaño!",
+        "Todo tranquilo en la mitad del mundo",
+        "Qué hambre ñaño, tráete un ceviche ya",
+        "Muriendo de hambre, ¡ni un chifle quedó!"
+      ]
+    },
+    {
+      "level": "2800000000",
+      "emoji": "🇨🇺",
+      "name": "Cuba",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Lleno de ropa vieja y cafecito, ¡asere qué bolá!",
+        "En la lucha tranquila, el código camina solo",
+        "Tengo tremenda hambre, pásame un sándwich cubano",
+        "Muriendo de hambre, ¡se fue la luz y la comida!"
+      ]
+    },
+    {
+      "level": "2940000000",
+      "emoji": "🇯🇲",
+      "name": "Jamaica",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Full of jerk chicken & patties — irie vibes, no problem!",
+        "Cool runnings mon, code moving faster than Bolt",
+        "Belly a grumble! Pass some ackee and saltfish",
+        "Starving bad mon, need real food right now!"
+      ]
+    },
+    {
+      "level": "3090000000",
+      "emoji": "🇳🇬",
+      "name": "Nigeria",
+      "colour": "#15803d",
+      "native": true,
+      "moods": [
+        "Full of smoky Jollof rice — best in West Africa, no debate!",
+        "No wahala at all, server dey run steady",
+        "Hungry dey catch me, bring suya and puff-puff",
+        "NEPA took light AND my fridge is empty, abeg!"
+      ]
+    },
+    {
+      "level": "3240000000",
+      "emoji": "🇰🇪",
+      "name": "Kenya",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Nimeshiba nyama choma na ugali — hakuna matata!",
+        "Tulia tu, kodi inakimbia kama marathoni",
+        "Nina njaa sana, leta chapati na chai",
+        "Njaa kali sana, niongezee mandazi haraka!"
+      ]
+    },
+    {
+      "level": "3400000000",
+      "emoji": "🇿🇦",
+      "name": "South Africa",
+      "colour": "#15803d",
+      "native": true,
+      "moods": [
+        "Full of braai & biltong — lekker, howzit!",
+        "Sharp sharp, code is running smooth now-now",
+        "Getting lus for bunny chow, sort us out",
+        "Starving! Load shedding hit the microwave too"
+      ]
+    },
+    {
+      "level": "3570000000",
+      "emoji": "🇲🇦",
+      "name": "المغرب",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "شبعان طاجين وأتاي بالنعناع — ديما ناضي!",
+        "كلشي مزيان، الكود خدام على حقو وطريقو",
+        "فيّا الجوع بزاف، جيب شي كسكسو دابا",
+        "ميت بالجوع، حتى المسمن سالا!"
+      ]
+    },
+    {
+      "level": "3740000000",
+      "emoji": "🇪🇹",
+      "name": "ኢትዮጵያ",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "እንጀራ እና ቡና ጠግቤያለሁ — ኮዱ አሪፍ ነው!",
+        "ሰላም ነው፣ ሁሉም ነገር በደንብ ይሰራል",
+        "ርቦኛል! ዶሮ ወጥ አምጡልኝ እባካችሁ",
+        "በጣም ርቦኛል፣ ቡና እንኳን የለም!"
+      ]
+    },
+    {
+      "level": "3930000000",
+      "emoji": "🇬🇭",
+      "name": "Ghana",
+      "colour": "#eab308",
+      "native": true,
+      "moods": [
+        "Full of Ghana Jollof & waakye — chale, undefeated!",
+        "Everything dey bee, code smooth like highlife",
+        "Charley I'm hungry, pass kelewele fast",
+        "Starving chale! Even the trotro passed my lunch"
+      ]
+    },
+    {
+      "level": "4120000000",
+      "emoji": "🇹🇿",
+      "name": "Tanzania",
+      "colour": "#0284c7",
+      "native": true,
+      "moods": [
+        "Nimeshiba pilau na chipsi mayai — poa sana!",
+        "Amani tele, seva inatiririka kama Serengeti",
+        "Nina njaa kaka, leta mishkaki haraka",
+        "Njaa inaniuma sana, nisaidie chakula!"
+      ]
+    },
+    {
+      "level": "4330000000",
+      "emoji": "🇩🇿",
+      "name": "الجزائر",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "شبعان كسكس وقرنتيطا — وان تو ثري فيفا لالجيري!",
+        "رايق بالقهوة، الكود يمشي هايل",
+        "راني جيعان بزاف، جيب شخشوخة ضرك",
+        "ميت بالجوع، الفريجيدار فارغ قاع!"
+      ]
+    },
+    {
+      "level": "4540000000",
+      "emoji": "🇹🇳",
+      "name": "تونس",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "شبعان كسكسي وبريك — جوّ باهي برشا!",
+        "أموري مريغلة، الكود يخدم طيارة",
+        "جيعان برشا، هات لبلابي حار توّا",
+        "ميت بالجوع، حتى الهريسة وفات!"
+      ]
+    },
+    {
+      "level": "4760000000",
+      "emoji": "🇸🇳",
+      "name": "Sénégal",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Suur naa ak thiéboudienne — teranga bu baax!",
+        "Jàmm rekk, code bi mu ngi dox bu baax",
+        "Xiif naa lool, jox ma yassa poulet",
+        "Xiif naa torop, lekk amul fenn!"
+      ]
+    },
+    {
+      "level": "5000000000",
+      "emoji": "🌠",
+      "name": "Multiverse Monorepo",
+      "colour": "#2dd4bf",
+      "moods": [
+        "Full. Every branch merged in every universe",
+        "Content. Rebasing across timelines",
+        "Hungry. Merge conflict with itself",
+        "Starving. git push --force on reality"
+      ]
+    },
+    {
+      "level": "5270000000",
+      "emoji": "🇶🇦",
+      "name": "قطر",
+      "colour": "#9d174d",
+      "native": true,
+      "moods": [
+        "شبعان مجبوس وكرك — استضافة عالمية!",
+        "الأمور طيبة والجو مكيف، السيرفر شغال",
+        "جوعان! نبي شاي كرك وخبز رقاق",
+        "ميت جوع، الحقنا بوجبة سريعة!"
+      ]
+    },
+    {
+      "level": "5550000000",
+      "emoji": "🇰🇼",
+      "name": "الكويت",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "شبعان مجبوس دياي وقهوة — الوضع فنان!",
+        "مرتاح والديوانية عامرة، الكود تمام",
+        "يوعان حيل، نبي مطبق زبيدي الحين",
+        "ميت يوع، البطن يشتكي!"
+      ]
+    },
+    {
+      "level": "5850000000",
+      "emoji": "🇴🇲",
+      "name": "عُمان",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "شبعان شواء وحلوى عمانية — راحة بال!",
+        "هدوء وسلام، السيرفر يشتغل بكل سلاسة",
+        "جوعان! نبي قهوة وتمر عماني",
+        "ميت جوع، ما بقى حتى حلوى!"
+      ]
+    },
+    {
+      "level": "6160000000",
+      "emoji": "🇧🇭",
+      "name": "البحرين",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "شبعان مهياوة وحلوى — الجو جميل!",
+        "رايق عالبحر، الكود خفيف وسريع",
+        "يوعان، جيب سمبوسة وكرك الحين",
+        "ميت يوع، المطبخ فاضي!"
+      ]
+    },
+    {
+      "level": "6490000000",
+      "emoji": "🇯🇴",
+      "name": "الأردن",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "شبعان منسف بالجميد — نشمي والله!",
+        "رايق مع كاسة شاي بميرمية، الكود تمام",
+        "جوعان كثير، بدنا فلافل وكنافة",
+        "ميت جوع، وين سدر المنسف يا زلمة؟!"
+      ]
+    },
+    {
+      "level": "6840000000",
+      "emoji": "🇱🇧",
+      "name": "لبنان",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "شبعان منقوشة وتبولة — غير شكل!",
+        "مبسوط عالبلكون، الكود ماشي تمام",
+        "جوعان كتير، بدي شاورما وكبة هلّق",
+        "ميت جوع، حتى المنقوشة خلصت!"
+      ]
+    },
+    {
+      "level": "7210000000",
+      "emoji": "🇵🇸",
+      "name": "فلسطين",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "شبعان مسخن وكنافة نابلسية — أصالة!",
+        "صامد وهادي، الكود شغال بقوة",
+        "جوعان، بدنا زعتر وزيت زيتون طازة",
+        "ميت جوع، أرسلوا أكل سريع!"
+      ]
+    },
+    {
+      "level": "7590000000",
+      "emoji": "🇮🇶",
+      "name": "العراق",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "شبعان مسكوف ودولمة — فد شي خورافي!",
+        "رايق ويه استكان چاي مهيل، الكود زين",
+        "جوعان كلش، جيب كباب عراقي هسة",
+        "ميت جوع، حتى الگيمر خلص!"
+      ]
+    },
+    {
+      "level": "8000000000",
+      "emoji": "💬",
+      "name": "AI Chatbot",
+      "icon": "games/ai-chatbot.svg",
+      "colour": "#a855f7",
+      "moods": [
+        "Full. Great question about dinner!",
+        "Content. Happy to help with anything, at length",
+        "Hungry. Hallucinated a three-course meal",
+        "Starving. As a language model, it can't eat this"
+      ]
+    },
+    {
+      "level": "8370000000",
+      "emoji": "🇰🇿",
+      "name": "Қазақстан",
+      "colour": "#0284c7",
+      "native": true,
+      "moods": [
+        "Бешбармақ пен бауырсаққа тойдым — керемет!",
+        "Шай ішіп отырмын, код даладай кең",
+        "Қарным ашты, ыстық самса берші",
+        "Өте ашпын, тез тамақ әкел!"
+      ]
+    },
+    {
+      "level": "8750000000",
+      "emoji": "🇺🇿",
+      "name": "Oʻzbekiston",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Osh va somsaga toʻydim — gap yoʻq zoʻr!",
+        "Koʻk choy ichib oʻtiribman, kod aʼlo",
+        "Qornim ochdi, issiq palov olib keling",
+        "Juda och qoldim, non ham qolmadi!"
+      ]
+    },
+    {
+      "level": "9160000000",
+      "emoji": "🇬🇪",
+      "name": "საქართველო",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "ხაჭაპურით და ხინკლით მაძღარი — გაუმარჯოს!",
+        "მშვიდად ვზივარ, კოდი იდეალურად მუშაობს",
+        "მშია! ცხელი ხინკალი მომიტანეთ",
+        "ძალიან მშია, არც ერთი ხინკალი აღარ დარჩა!"
+      ]
+    },
+    {
+      "level": "9580000000",
+      "emoji": "🇦🇲",
+      "name": "Հայաստան",
+      "colour": "#ea580c",
+      "native": true,
+      "moods": [
+        "Խորովածով ու լավաշով կուշտ — ապրես!",
+        "Հանգիստ սուրճ եմ խմում, կոդը հրաշալի է",
+        "Սոված եմ, տաք լահմաջո բերեք",
+        "Շատ սոված եմ, արագ ուտելիք տվեք!"
+      ]
+    },
+    {
+      "level": "10000000000",
+      "emoji": "🇦🇿",
+      "name": "Azərbaycan",
+      "colour": "#0284c7",
+      "native": true,
+      "moods": [
+        "Plov və paxlava ilə doydum — əla!",
+        "Armudu stəkanda çay, kod mükəmməl işləyir",
+        "Acmışam, isti qutab gətirin zəhmət olmasa",
+        "Çox acam, hətta çay da soyudu!"
+      ]
+    },
+    {
+      "level": "10500000000",
+      "emoji": "🇰🇬",
+      "name": "Кыргызстан",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Бешбармак жеп тойдум — сонун!",
+        "Тоолордой тынч, код жакшы иштеп жатат",
+        "Ачка болдум, ысык боорсок берчи",
+        "Аябай ачкамын, тамак тез керек!"
+      ]
+    },
+    {
+      "level": "11000000000",
+      "emoji": "🇹🇯",
+      "name": "Тоҷикистон",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Аз ош ва қурутоб сер шудам — олӣ!",
+        "Бо чойи кабуд ором, код хуб кор мекунад",
+        "Гурусна мондам, самбӯсаи гарм биёред",
+        "Хеле гуруснаам, зудтар хӯрок диҳед!"
+      ]
+    },
+    {
+      "level": "11500000000",
+      "emoji": "🇹🇲",
+      "name": "Türkmenistan",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Palaw we çörek bilen doýdum — ajaýyp!",
+        "Gök çaý içip otyryn, kod gowy işleýär",
+        "Ajykdym, gyzgyn somsa getiriň",
+        "Örän ajykdym, tiz nahar gerek!"
+      ]
+    },
+    {
+      "level": "12000000000",
+      "emoji": "🕹️",
+      "name": "Running the Simulation",
+      "colour": "#10b981",
+      "moods": [
+        "Full. You are a well-fed NPC",
+        "Content. Rendering only what you look at",
+        "Hungry. The frame rate is dropping",
+        "Starving. Thinking about a hard reset"
+      ]
+    },
+    {
+      "level": "15000000000",
+      "emoji": "🏅",
+      "name": "GitHub",
+      "icon": "social/github.svg",
+      "colour": "#6e7681",
+      "moods": [
+        "Full. Every square on the graph is green",
+        "Content. Hosting the pet that hosts the pet",
+        "Hungry. The unicorn page is loading",
+        "Starving. All systems operational, it says"
+      ]
+    },
+    {
+      "level": "15700000000",
+      "emoji": "🇸🇰",
+      "name": "Slovensko",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Plný bryndzových halušiek — paráda!",
+        "Kľud ako v Tatrách, kód beží bez chýb",
+        "Som hladný, daj mi horúce lokše",
+        "Umieram od hladu, ani kofola neostala!"
+      ]
+    },
+    {
+      "level": "16300000000",
+      "emoji": "🇸🇮",
+      "name": "Slovenija",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Sit potice in kremšnite — super!",
+        "Mirno kot ob Bledu, koda teče gladko",
+        "Lačen sem, prinesi kranjsko klobaso",
+        "Zelo lačen, prazen krožnik!"
+      ]
+    },
+    {
+      "level": "17000000000",
+      "emoji": "🇱🇹",
+      "name": "Lietuva",
+      "colour": "#ca8a04",
+      "native": true,
+      "moods": [
+        "Sotus cepelinų ir šaltibarščių — jėga!",
+        "Ramiai sau, kodas veikia puikiai",
+        "Alkanas! Atnešk kibinų greičiau",
+        "Mirštu iš bado, net šaltibarščiai baigėsi!"
+      ]
+    },
+    {
+      "level": "17800000000",
+      "emoji": "🇱🇻",
+      "name": "Latvija",
+      "colour": "#991b1b",
+      "native": true,
+      "moods": [
+        "Paēdis pelēkos zirņus un rupjmaizi — super!",
+        "Mierīgi pie jūras, kods strādā lieliski",
+        "Izsalcis! Dod kādu pīrādziņu ātrāk",
+        "Ļoti izsalcis, ledusskapis tukšs!"
+      ]
+    },
+    {
+      "level": "18600000000",
+      "emoji": "🇪🇪",
+      "name": "Eesti",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Kõht täis musta leiba ja kilu — e-riik töötab!",
+        "Rahulik nagu mets, kood on digitaalselt puhas",
+        "Nälg on! Too üks kohuke kohe",
+        "Väga näljane, isegi ID-kaart ei aita!"
+      ]
+    },
+    {
+      "level": "19400000000",
+      "emoji": "🇧🇾",
+      "name": "Беларусь",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Наеўся дранікаў са смятанай — цудоўна!",
+        "Спакойна працуе код, бульбы хапае",
+        "Галодны, давай яшчэ порцыю дранікаў",
+        "Вельмі галодны, бульба скончылася!"
+      ]
+    },
+    {
+      "level": "20200000000",
+      "emoji": "🇲🇩",
+      "name": "Moldova",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Sătul de plăcinte și mămăligă — super!",
+        "Liniște deplină, codul merge frumos",
+        "Mi-e foame, adu o plăcintă cu brânză",
+        "Mor de foame, farfuria e goală!"
+      ]
+    },
+    {
+      "level": "21100000000",
+      "emoji": "🇦🇱",
+      "name": "Shqipëria",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Ngopur me byrek e fli — shum bukur!",
+        "Qetë me një kafe, kodi ecën top",
+        "Kam uri, sill një byrek me mish shpejt",
+        "Po vdes për bukë, s'ka as kafe!"
+      ]
+    },
+    {
+      "level": "22000000000",
+      "emoji": "👁️",
+      "name": "Omniscient Linter",
+      "colour": "#a855f7",
+      "moods": [
+        "Full. Sees every unused import",
+        "Content. Gently judging your tabs",
+        "Hungry. Found 9,000 warnings",
+        "Starving. The errors are personal now"
+      ]
+    },
+    {
+      "level": "25000000000",
+      "emoji": "📜",
+      "name": "LaTeX",
+      "icon": "latex-tile.svg",
+      "colour": "#008080",
+      "moods": [
+        "Full. No overfull \\hbox anywhere",
+        "Content. Floated its dinner to page 7",
+        "Hungry. Missing $ inserted, snack still missing",
+        "Starving. Emergency stop"
+      ]
+    },
+    {
+      "level": "26400000000",
+      "emoji": "🇧🇦",
+      "name": "Bosna i Hercegovina",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Sit ćevapa i bureka — burek je samo s mesom!",
+        "Lagano uz bosansku kahvu, kod radi",
+        "Gladan sam, daj desetku u somunu",
+        "Umirem od gladi, nema ni baklave!"
+      ]
+    },
+    {
+      "level": "27800000000",
+      "emoji": "🇲🇰",
+      "name": "Северна Македонија",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Сит од тавче гравче и ајвар — топ!",
+        "Мирно и полека, кодот си тече",
+        "Гладен сум, дај една пастрмајлија",
+        "Умирам од глад, фрижидерот е празен!"
+      ]
+    },
+    {
+      "level": "29300000000",
+      "emoji": "🇲🇪",
+      "name": "Crna Gora",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Sit pršuta i kačamaka — polako, nema žurbe!",
+        "Odmara se, a kod sam od sebe radi",
+        "Gladan sam, donesi burek da ne ustajem",
+        "Previše gladan čak i za odmor!"
+      ]
+    },
+    {
+      "level": "30900000000",
+      "emoji": "🇽🇰",
+      "name": "Kosova",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Ngopur me flija dhe makiato — perfekte!",
+        "Qetë në Prishtinë, kodi pa asnjë gabim",
+        "Kam uri, më sill një pite të nxehtë",
+        "Shumë i uritur, makiatoja mbaroi!"
+      ]
+    },
+    {
+      "level": "32600000000",
+      "emoji": "🇨🇾",
+      "name": "Κύπρος",
+      "colour": "#ea580c",
+      "native": true,
+      "moods": [
+        "Χορτάτος χαλούμι και σεφταλιά — τέλεια!",
+        "Χαλαρά στον ήλιο, ο κώδικας τρέχει",
+        "Πεινάω, φέρε σουβλάκι κυπριακό",
+        "Πείνασα πολύ, ούτε χαλούμι δεν έμεινε!"
+      ]
+    },
+    {
+      "level": "34400000000",
+      "emoji": "🇲🇹",
+      "name": "Malta",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Xaba' pastizzi u Kinnie — mela, kollox sew!",
+        "Kwiet ħdejn il-baħar, il-kodiċi jaħdem",
+        "Bil-ġuħ! Agħtini żewġ pastizzi tal-irkotta",
+        "Mejt bil-ġuħ, il-forn magħluq!"
+      ]
+    },
+    {
+      "level": "36300000000",
+      "emoji": "🇱🇺",
+      "name": "Lëtzebuerg",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Sat vu Judd mat Gaardebounen — tipptopp!",
+        "Gratis Bus an de Code leeft perfekt",
+        "Honger! Gëff mir eng Gromperekichelchen",
+        "Sou hongereg, näischt méi am Frigo!"
+      ]
+    },
+    {
+      "level": "38300000000",
+      "emoji": "🇲🇨",
+      "name": "Monaco",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Repu de barbajuans au port, zéro latence!",
+        "Tranquille en virage F1, le code file",
+        "Un petit creux entre deux tours de circuit",
+        "Affamé sur le yacht, envoyez des snacks!"
+      ]
+    },
+    {
+      "level": "40400000000",
+      "emoji": "🇱🇮",
+      "name": "Liechtenstein",
+      "colour": "#1d4ed8",
+      "native": true,
+      "moods": [
+        "Satt von Käsknöpfle, gemütlich im Fürstentum!",
+        "Klein, fein und fehlerfrei kompiliert",
+        "Hunger im Tal! Bitte Ribel servieren",
+        "Verhungert zwischen zwei Bergen!"
+      ]
+    },
+    {
+      "level": "42600000000",
+      "emoji": "🇸🇲",
+      "name": "San Marino",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Pieno di piadina sul Monte Titano!",
+        "Antica repubblica, codice sempre stabile",
+        "Ho fame! Una torta Tre Monti subito",
+        "Affamato in cima alla torre!"
+      ]
+    },
+    {
+      "level": "44900000000",
+      "emoji": "🇦🇩",
+      "name": "Andorra",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Tip d'escudella als Pirineus — perfecte!",
+        "Tranquil a la neu, el codi va fi",
+        "Tinc gana! Porta una coca masegada",
+        "Mort de gana a 2.000 metres!"
+      ]
+    },
+    {
+      "level": "47400000000",
+      "emoji": "🇻🇦",
+      "name": "Città del Vaticano",
+      "colour": "#eab308",
+      "native": true,
+      "moods": [
+        "Habemus prandium! Sazio e benedetto",
+        "In pace aeterna, sine ullo errore",
+        "Fames est — da mihi panem hodie",
+        "Fumata nera: ancora niente cibo!"
+      ]
+    },
+    {
+      "level": "50000000000",
+      "emoji": "⚫",
+      "name": "Black Hole of Tech Debt",
+      "colour": "#7c3aed",
+      "moods": [
+        "Full. Not even light escapes the backlog",
+        "Content. Spaghettifying the codebase",
+        "Hungry. Swallowing nearby sprints",
+        "Starving. Hawking-radiating TODOs"
+      ]
+    },
+    {
+      "level": "51800000000",
+      "emoji": "🇦🇫",
+      "name": "افغانستان",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "از قابلی پلو و منتو سیر شدم — عالی!",
+        "آرام با چای سبز، کد خوب کار می‌کند",
+        "گرسنه هستم، بولانی داغ بیاورید",
+        "بسیار گرسنه‌ام، زود غذا بدهید!"
+      ]
+    },
+    {
+      "level": "53600000000",
+      "emoji": "🇸🇾",
+      "name": "سوريا",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "شبعان شاورما وبقلاوة شامية — يا سلام!",
+        "رايق مع فنجان قهوة، الكود شغال تمام",
+        "جوعان كتير، بدي كبة وفلافل",
+        "ميت جوع، الحقونا بلقمة طيبة!"
+      ]
+    },
+    {
+      "level": "55500000000",
+      "emoji": "🇾🇪",
+      "name": "اليمن",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "شبعان مندي وبنت الصحن — على الراس!",
+        "رايق مع قهوة يمنية أصلية، الكود ثابت",
+        "جوعان، نشتي سلتة وفحسة حارة",
+        "ميت جوع، أرسلوا أكل بسرعة!"
+      ]
+    },
+    {
+      "level": "57500000000",
+      "emoji": "🇧🇳",
+      "name": "Brunei",
+      "colour": "#eab308",
+      "native": true,
+      "moods": [
+        "Kenyang ambuyat dan nasi katok — nyaman banar!",
+        "Tenang dan damai, kod berjalan lancar",
+        "Lapar ni, bah cari nasi katok satu",
+        "Lapar banar dah, mana makanan ni?!"
+      ]
+    },
+    {
+      "level": "59600000000",
+      "emoji": "🇹🇱",
+      "name": "Timor-Leste",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Bosu ho ikan sabuko no kafé — di'ak tebes!",
+        "Hakmatek hela, kódigu la'o di'ak",
+        "Hamlaha ona, fó batar da'an mai",
+        "Hamlaha loos, presiza hahán lalais!"
+      ]
+    },
+    {
+      "level": "61700000000",
+      "emoji": "🇧🇹",
+      "name": "འབྲུག་ཡུལ",
+      "colour": "#ea580c",
+      "native": true,
+      "moods": [
+        "ཨེ་མ་དར་ཚིལ་གྱིས་ཕོ་བ་འགྲངས་སོང་!",
+        "རྒྱལ་ཡོངས་དགའ་སྐྱིད་དཔལ་འཛོམས་ ཀོཌ་ལེགས",
+        "ལྟོགས་ཀི་ ཇ་བསྲུབས་མ་དང་ཟས་གནང་།",
+        "ཞེ་དྲགས་ལྟོགས་སོང་ ཟས་མགྱོགས་པོ་དགོས!"
+      ]
+    },
+    {
+      "level": "63900000000",
+      "emoji": "🇲🇻",
+      "name": "ދިވެހިރާއްޖެ",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "މަސްހުނި އާއި ރޮށި ކައިގެން ފުރިއްޖެ!",
+        "މޫދު ކައިރީގައި އަރާމުގައި، ކޯޑު ރަނގަޅު",
+        "ބަނޑުހައިވެއްޖެ، ގަރުދިޔަ ގެނެސްދީ",
+        "ވަރަށް ބަނޑުހައި، އަވަހަށް ކෑම ގެނޭ!"
+      ]
+    },
+    {
+      "level": "66200000000",
+      "emoji": "🇰🇵",
+      "name": "조선",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "평양냉면 한 그릇 뚝딱, 배부르다!",
+        "조용히 자리 지키는 중, 오류 없음",
+        "배고프다, 따끈한 만두 좀 다오",
+        "너무 배고파서 화면이 흐릿하다!"
+      ]
+    },
+    {
+      "level": "68500000000",
+      "emoji": "🇬🇹",
+      "name": "Guatemala",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Lleno de pepián y tamales — ¡qué chilero vos!",
+        "Tranquilo tomando café chapín, código nítido",
+        "Tengo hambre vos, pásame unas tortillas",
+        "Muriendo de hambre, ni un shuco hay!"
+      ]
+    },
+    {
+      "level": "71000000000",
+      "emoji": "🇭🇳",
+      "name": "Honduras",
+      "colour": "#0284c7",
+      "native": true,
+      "moods": [
+        "Lleno de baleadas con todo — ¡macizo maje!",
+        "Tranquilo en la hamaca, todo corre bien",
+        "Tengo hambre maje, hacete unas baleadas",
+        "Sin baleada ni café: sistema caído!"
+      ]
+    },
+    {
+      "level": "73500000000",
+      "emoji": "🇸🇻",
+      "name": "El Salvador",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Lleno de pupusas con curtido — ¡chivo cipote!",
+        "Tranquilo tomando atol, el código vuela",
+        "Tengo hambre, echate unas pupusas revueltas",
+        "Muriendo de hambre, sin pupusas no trabajo!"
+      ]
+    },
+    {
+      "level": "76100000000",
+      "emoji": "🇳🇮",
+      "name": "Nicaragua",
+      "colour": "#0284c7",
+      "native": true,
+      "moods": [
+        "Lleno de gallo pinto y nacatamal — ¡tuani!",
+        "Tranquilo en el lago, cero errores",
+        "Qué hambre, pásame un vigorón ya",
+        "Muriendo de hambre, ¡ni queso frito hay!"
+      ]
+    },
+    {
+      "level": "78800000000",
+      "emoji": "🇨🇷",
+      "name": "Costa Rica",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Lleno de casado y cafecito — ¡pura vida mae!",
+        "Todo relajado mae, código sin estrés",
+        "Tengo filo mae, pásame un gallo pinto",
+        "Muriendo de hambre, ¡pura vida pero sin comida!"
+      ]
+    },
+    {
+      "level": "81600000000",
+      "emoji": "🇵🇦",
+      "name": "Panamá",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Lleno de sancocho y patacones — ¡qué xopa!",
+        "Todo fluyendo como el Canal, cero fallas",
+        "Tengo hambre fren, tráete unas hojaldres",
+        "Sin patacones ni café: tráfico parado!"
+      ]
+    },
+    {
+      "level": "84500000000",
+      "emoji": "🇧🇿",
+      "name": "Belize",
+      "colour": "#1d4ed8",
+      "native": true,
+      "moods": [
+        "Full of rice and beans with fry jacks — unu good!",
+        "Easy breezy by the reef, code running nice",
+        "Mi hungry bad! Pass some stew chicken",
+        "Starving! Even the reef fish ate before me"
+      ]
+    },
+    {
+      "level": "87600000000",
+      "emoji": "🇩🇴",
+      "name": "República Dominicana",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Lleno de mangú y los tres golpes — ¡klk manín!",
+        "Heavy tranquilo, el código anda duro",
+        "Tengo un hambre loco, pásame un mofongo",
+        "Muriendo de hambre, ¡ni un plátano frito!"
+      ]
+    },
+    {
+      "level": "90700000000",
+      "emoji": "🇭🇹",
+      "name": "Ayiti",
+      "colour": "#1d4ed8",
+      "native": true,
+      "moods": [
+        "Vant plen ak griot ak bannann peze — an fòm!",
+        "Trankil nèt, kòd la ap mache byen",
+        "Mwen grangou anpil, ban mwen diri ak sòs pwa",
+        "Grangou ap touye mwen, pote manje vit!"
+      ]
+    },
+    {
+      "level": "93900000000",
+      "emoji": "🇧🇴",
+      "name": "Bolivia",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Lleno de salteñas y api — ¡qué rico che!",
+        "En las alturas tranquilo, código sin bugs",
+        "Tengo hambre, pásame una salteña jugosa",
+        "Muriendo de hambre a 3.600 metros!"
+      ]
+    },
+    {
+      "level": "97300000000",
+      "emoji": "🇵🇾",
+      "name": "Paraguay",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Lleno de chipa y tereré bien frío — ¡mbarete!",
+        "Tranquilo tomando tereré, todo anda súper",
+        "Tengo hambre, pasá una sopa paraguaya",
+        "Sin tereré ni chipa: calor y hambre total!"
+      ]
+    },
+    {
+      "level": "101000000000",
+      "emoji": "🇬🇾",
+      "name": "Guyana",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Full of pepperpot and roti — real nice bai!",
+        "Liming smooth, code running sweet",
+        "Belly hungry bad, pass some cook-up rice",
+        "Starving bai! Need a hot bake and saltfish"
+      ]
+    },
+    {
+      "level": "104000000000",
+      "emoji": "🇸🇷",
+      "name": "Suriname",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Vol met roti en saoto soep — fawaka, lekker!",
+        "Rustig aan, de code loopt als een zonnetje",
+        "Ik heb honger! Geef me een bara snel",
+        "Uitgehongerd, geen pom meer over!"
+      ]
+    },
+    {
+      "level": "108000000000",
+      "emoji": "🇹🇹",
+      "name": "Trinidad & Tobago",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Full of doubles with slight pepper — real sweet!",
+        "Liming cool, code steady like steelpan",
+        "Hungry bad! Grab two doubles and a Solo",
+        "Starving! Even Carnival stopped for lunch"
+      ]
+    },
+    {
+      "level": "112000000000",
+      "emoji": "🇧🇸",
+      "name": "Bahamas",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Full of cracked conch and sky juice — irie!",
+        "Island time, zero errors on clear waters",
+        "Hungry! Pass some conch fritters quick",
+        "Starving on the beach, send lunch now!"
+      ]
+    },
+    {
+      "level": "116000000000",
+      "emoji": "🇧🇧",
+      "name": "Barbados",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Full of flying fish and cou-cou — real nice!",
+        "Breezy vibes, builds clean as the coast",
+        "Belly rumbling! Bring fish cakes please",
+        "Starving here, not a macaroni pie in sight!"
+      ]
+    },
+    {
+      "level": "120000000000",
+      "emoji": "🌟",
+      "name": "GitHub Rank S ★",
+      "icon": "rank:S★",
+      "colour": "#a100ff",
+      "moods": [
+        "Full. Every stat conquered, the kitchen too",
+        "Content. Counts its stars in Femtillions",
+        "Hungry. Nothing left to beat but lunch",
+        "Starving. Would trade the ★ for a sandwich"
+      ]
+    },
+    {
+      "level": "125000000000",
+      "emoji": "🇨🇲",
+      "name": "Cameroun",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Bien rassasié de ndolé et plantains — c'est fort!",
+        "Tranquille le lion, le code rugit bien",
+        "J'ai faim ! Donne-moi des beignets haricots",
+        "Affamé ! Même le ndolé est fini!"
+      ]
+    },
+    {
+      "level": "129000000000",
+      "emoji": "🇨🇮",
+      "name": "Côte d'Ivoire",
+      "colour": "#ea580c",
+      "native": true,
+      "moods": [
+        "Bien calé d'attiéké garba — c'est doux hein!",
+        "On est ensemble, le code gère bien",
+        "Faim me tue ! Envoie de l'alloco vite",
+        "Affamé ! Plus un grain d'attiéké!"
+      ]
+    },
+    {
+      "level": "134000000000",
+      "emoji": "🇺🇬",
+      "name": "Uganda",
+      "colour": "#ca8a04",
+      "native": true,
+      "moods": [
+        "Full of rolex and matooke — webale nnyo!",
+        "Chilling in the Pearl of Africa, code works",
+        "Hungry! Roll me a hot rolex chapati now",
+        "Starving bad, need matooke immediately!"
+      ]
+    },
+    {
+      "level": "139000000000",
+      "emoji": "🇷🇼",
+      "name": "Rwanda",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Mpaze brochette n'ibitoki — byiza cyane!",
+        "Mu mahoro menshi, kode irakora neza",
+        "Ndashonje! Mpa akabenz cyangwa isombe",
+        "Ndashonje cyane, zana ibiryo vuba!"
+      ]
+    },
+    {
+      "level": "144000000000",
+      "emoji": "🇦🇴",
+      "name": "Angola",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Cheio de muamba de galinha e funge — fixe!",
+        "Tudo na boa mambo, código a rodar bem",
+        "Estou com fome, traz mufete agora",
+        "A morrer de fome, sem funge não dá!"
+      ]
+    },
+    {
+      "level": "150000000000",
+      "emoji": "🇲🇿",
+      "name": "Moçambique",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Cheio de matapa e frango piri-piri — fixe!",
+        "Tranquilo junto ao Índico, código sem falhas",
+        "Tenho fome, manda camarão grelhado já",
+        "Esfomeado, acabou até o piri-piri!"
+      ]
+    },
+    {
+      "level": "155000000000",
+      "emoji": "🇿🇼",
+      "name": "Zimbabwe",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Ndaguta sadza nenyama — zviri bho!",
+        "Tiri mushe, kodhi iri kushanda zvakanaka",
+        "Ndine nzara! Ndiunzirei sadza izvozvi",
+        "Nzara yandibata chaizvo, batsirai!"
+      ]
+    },
+    {
+      "level": "161000000000",
+      "emoji": "🇿🇲",
+      "name": "Zambia",
+      "colour": "#15803d",
+      "native": true,
+      "moods": [
+        "Full of nshima and ifisashi — bwino kwambiri!",
+        "Everything is sharp, code smooth as Zambezi",
+        "Hungry! Serve hot nshima and bream please",
+        "Starving! Even the falls sound like my belly"
+      ]
+    },
+    {
+      "level": "167000000000",
+      "emoji": "🇧🇼",
+      "name": "Botswana",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Ke kgotse seswaa le bogobe — pula!",
+        "Go siame fela, khoutu e bereka sentle",
+        "Ke tshwerwe ke tlala, tlisa magwinya",
+        "Tlala e nkgamile, kopa dijo ka bonako!"
+      ]
+    },
+    {
+      "level": "173000000000",
+      "emoji": "🇳🇦",
+      "name": "Namibia",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Full of kapana and braai — lekker man!",
+        "Calm as the Namib dunes, zero errors",
+        "Getting hungry, pass some spiced kapana",
+        "Starving in the desert, send snacks!"
+      ]
+    },
+    {
+      "level": "180000000000",
+      "emoji": "🇲🇬",
+      "name": "Madagasikara",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Voky romazava sy ravitoto — tsara be!",
+        "Milamina tsara, mandeha tsara ny kaody",
+        "Noana aho! Mba omeo mofo gasy",
+        "Noana be loatra, aiza ny vary?!"
+      ]
+    },
+    {
+      "level": "187000000000",
+      "emoji": "🇲🇺",
+      "name": "Mauritius",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Vant plin ar dholl puri — korek mem sa!",
+        "Trankil bor lamer, kod pe marse bien",
+        "Mo gagn fin! Donn mwa enn mine frire",
+        "Mo pe mor de fin, pena mem gato pima!"
+      ]
+    },
+    {
+      "level": "194000000000",
+      "emoji": "🇱🇾",
+      "name": "ليبيا",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "شبعان بازين وعصيدة — الجو مليح واجد!",
+        "مرتاح مع طاسة شاهي بالنعناع، الكود تمام",
+        "جعان واجد، جيب مبكبكة سخونة توا",
+        "ميت جوع، ما قعدت حتى تمرة!"
+      ]
+    },
+    {
+      "level": "201000000000",
+      "emoji": "🇸🇩",
+      "name": "السودان",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "شبعان كسرة وملاح — مية مية يا زول!",
+        "رايق مع جبنة سودانية، السيرفر شغال",
+        "جعان شديد يا زول، جيب قراصة هسي",
+        "ميت جوع، الجبنة ذاتها خلصت!"
+      ]
+    },
+    {
+      "level": "209000000000",
+      "emoji": "🇲🇱",
+      "name": "Mali",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "N faara tigadèguèna la — a ka ɲi kosɛbɛ!",
+        "Hɛrɛ bɛ yen, kɔdi bɛ baara kɛ ka ɲɛ",
+        "Kɔngɔ bɛ n na, dumuni di n ma",
+        "Kɔngɔ ka bon kosɛbɛ, dumuni tɛ yen!"
+      ]
+    },
+    {
+      "level": "216000000000",
+      "emoji": "🇧🇫",
+      "name": "Burkina Faso",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Bien rassasié de tô et poulet bicyclette!",
+        "Tout est calme, le code tourne proprement",
+        "La faim arrive ! Servez du riz gras vite",
+        "Affamé ! Plus une miette dans le bol!"
+      ]
+    },
+    {
+      "level": "224000000000",
+      "emoji": "🇳🇪",
+      "name": "Niger",
+      "colour": "#ea580c",
+      "native": true,
+      "moods": [
+        "Rassasié de dambou et thé à la menthe!",
+        "Serein sous le soleil, zéro bug détecté",
+        "J'ai faim ! Passez des brochettes kilichi",
+        "Affamé ! Même le thé est refroidi!"
+      ]
+    },
+    {
+      "level": "233000000000",
+      "emoji": "🇹🇩",
+      "name": "Tchad",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Rassasié de boule et sauce gombo — super!",
+        "Calme et stable, le serveur tient bon",
+        "J'ai faim ! Un bon plat chaud s'il vous plaît",
+        "Affamé ! Le frigo est vide de chez vide!"
+      ]
+    },
+    {
+      "level": "242000000000",
+      "emoji": "🇧🇯",
+      "name": "Bénin",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Rassasié d'igname pilée et sauce arachide!",
+        "Ambiance zen, le code tourne sans accroc",
+        "J'ai faim ! Un peu d'akassa et poisson",
+        "Affamé ! Vite, servez le dîner!"
+      ]
+    },
+    {
+      "level": "251000000000",
+      "emoji": "🇹🇬",
+      "name": "Togo",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Bien calé de fufu et sauce graine — c'est bon!",
+        "Tout va bien à Lomé, code impeccable",
+        "J'ai faim ! Passez de l'ayimolou chaud",
+        "Affamé ! Plus rien dans la marmite!"
+      ]
+    },
+    {
+      "level": "260000000000",
+      "emoji": "🇨🇩",
+      "name": "RD Congo",
+      "colour": "#0284c7",
+      "native": true,
+      "moods": [
+        "Natondu fufu na pondu — kitoko makasi!",
+        "Kimya ezali, kode ezali kotambola malamu",
+        "Nzala ezali kosala ngai, pesa ngai makayabu",
+        "Nzala makasi, tinda bilei noki!"
+      ]
+    },
+    {
+      "level": "270000000000",
+      "emoji": "🇨🇬",
+      "name": "Congo",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Rassasié de saka-saka et poisson salé!",
+        "Calme à Brazza, tout compile proprement",
+        "J'ai faim ! Un bon poulet moambe vite",
+        "Affamé ! Plus une banane plantain!"
+      ]
+    },
+    {
+      "level": "280000000000",
+      "emoji": "🌀",
+      "name": "Googol-Deep Recursion",
+      "colour": "#14b8a6",
+      "moods": [
+        "Full. Full. Full. Full. Full...",
+        "Content, calling itself contentedly",
+        "Hungry. Stack frames growling",
+        "Starving. Stack overflow imminent"
+      ]
+    },
+    {
+      "level": "289000000000",
+      "emoji": "🇬🇦",
+      "name": "Gabon",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Rassasié de poulet nyembwé — un régal!",
+        "Tranquille dans la forêt, code vert",
+        "J'ai faim ! Servez du poisson fumé",
+        "Affamé ! Le bol crie au secours!"
+      ]
+    },
+    {
+      "level": "299000000000",
+      "emoji": "🇬🇶",
+      "name": "Guinea Ecuatorial",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Lleno de succotash y plátano — ¡qué rico!",
+        "Tranquilo en Malabo, código sin fallos",
+        "Tengo hambre, pásame pescado asado",
+        "Muriendo de hambre, plato vacío!"
+      ]
+    },
+    {
+      "level": "308000000000",
+      "emoji": "🇨🇫",
+      "name": "Centrafrique",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Mbi yeke na nzoni kobe — gozo na kanda!",
+        "Siriri mingi, kode ayeke sara kusala nzoni",
+        "Nzara asara mbi, mû na mbi kobe",
+        "Nzara ahon ndoni, kobe ayeke dä pëpe!"
+      ]
+    },
+    {
+      "level": "318000000000",
+      "emoji": "🇸🇸",
+      "name": "South Sudan",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Full of kisra and walwal — peace and green builds!",
+        "Steady by the Nile, zero errors today",
+        "Hungry! Serve some warm tamia please",
+        "Starving! Need a hot meal right away!"
+      ]
+    },
+    {
+      "level": "329000000000",
+      "emoji": "🇸🇴",
+      "name": "Soomaaliya",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Waxaan ka dhargay bariis iyo hilib — aad u fiican!",
+        "Nabad iyo xasilooni, koodhku wuu shaqeynayaa",
+        "Waan gaajoonayaa, keen sambuus iyo shaah",
+        "Gaajo daran, cunto degdeg ah ii keen!"
+      ]
+    },
+    {
+      "level": "340000000000",
+      "emoji": "🇩🇯",
+      "name": "Djibouti",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Rassasié de skoudehkaris et thé épicé!",
+        "Serein face à la mer Rouge, tout roule",
+        "J'ai faim ! Servez des lahoh chauds",
+        "Affamé ! Même le thé a disparu!"
+      ]
+    },
+    {
+      "level": "351000000000",
+      "emoji": "🇪🇷",
+      "name": "ኤርትራ",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "ዝግኒን እንጀራን ጸጊበ — ጽቡቕ ኣሎ!",
+        "ሰላም እዩ፣ ኮድ ብጽቡቕ ይሰርሕ",
+        "ጠሚየ ኣለኹ! ቡንን ሕምባሻን ኣምጽኡ",
+        "ብጣዕሚ ጠሚየ፣ ቀልጢፍኩም መግቢ ሃቡኒ!"
+      ]
+    },
+    {
+      "level": "362000000000",
+      "emoji": "🇲🇷",
+      "name": "موريتانيا",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "شبعان ثيبودين وأتاي موريتاني — ممتاز!",
+        "هدوء الصحراء، الكود يعمل بثبات",
+        "جوعان! نريد كسكس وشاي بالنعناع",
+        "ميت جوع، ما بقى حتى أتاي!"
+      ]
+    },
+    {
+      "level": "374000000000",
+      "emoji": "🇬🇲",
+      "name": "The Gambia",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Full of domoda and benachin — Smiling Coast!",
+        "Peaceful by the river, builds stay green",
+        "Hungry! Pass some warm tapalapa bread",
+        "Starving! Waiting on dinner since morning"
+      ]
+    },
+    {
+      "level": "386000000000",
+      "emoji": "🇬🇳",
+      "name": "Guinée",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Rassasié de riz sauce feuilles — très bon!",
+        "Tranquille à Conakry, zéro bug",
+        "J'ai faim ! Donne du fonio bien chaud",
+        "Affamé ! La marmite est vide!"
+      ]
+    },
+    {
+      "level": "399000000000",
+      "emoji": "🇬🇼",
+      "name": "Guiné-Bissau",
+      "colour": "#ca8a04",
+      "native": true,
+      "moods": [
+        "Farto de caldo de mancarra — sabi dimás!",
+        "Tudo calmo, código a funcionar bem",
+        "Estou com fome, traz siga com arroz",
+        "Esfomeado, nem um caju sobrou!"
+      ]
+    },
+    {
+      "level": "412000000000",
+      "emoji": "🇸🇱",
+      "name": "Sierra Leone",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Full of cassava leaf and rice — sweet bad!",
+        "All cool in Freetown, code running crisp",
+        "Belly hungry, bring some groundnut soup",
+        "Starving! Send hot food immediately!"
+      ]
+    },
+    {
+      "level": "425000000000",
+      "emoji": "🇱🇷",
+      "name": "Liberia",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Full of palm butter and fufu — real sweet!",
+        "Smooth sailing in Monrovia, zero bugs",
+        "Hungry bad! Pass jollof and plantain",
+        "Starving! Empty bowl and empty pot!"
+      ]
+    },
+    {
+      "level": "439000000000",
+      "emoji": "🇨🇻",
+      "name": "Cabo Verde",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Farto de cachupa rica — tudo dretu!",
+        "Morabeza total, código tranquilo sem erro",
+        "Com fome! Manda um pastel de milho",
+        "Esfomeado, a cachupa acabou!"
+      ]
+    },
+    {
+      "level": "454000000000",
+      "emoji": "🇸🇹",
+      "name": "São Tomé e Príncipe",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Cheio de calulu e chocolate — leve-leve!",
+        "Calma tropical no equador, tudo verde",
+        "Tenho fome, traz banana pão assada",
+        "Morrendo de fome, acabou o cacau!"
+      ]
+    },
+    {
+      "level": "468000000000",
+      "emoji": "🇰🇲",
+      "name": "Comores",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Rassasié de langouste à la vanille — parfait!",
+        "Douce brise des îles, code impeccable",
+        "J'ai faim ! Du mkatra foutra bien chaud",
+        "Affamé ! Plus une gousse de vanille!"
+      ]
+    },
+    {
+      "level": "484000000000",
+      "emoji": "🇸🇨",
+      "name": "Seychelles",
+      "colour": "#0284c7",
+      "native": true,
+      "moods": [
+        "Full of grilled fish and ladob — zoli!",
+        "Chilling on granite beaches, zero bugs",
+        "Hungry! Serve octopus curry right now",
+        "Starving in paradise, bring snacks!"
+      ]
+    },
+    {
+      "level": "499000000000",
+      "emoji": "🇲🇼",
+      "name": "Malawi",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Ndakhuta nsima ndi chambo — zabwino kwambiri!",
+        "Mtendere okha, kodi ikuyenda bwino",
+        "Ndili ndi njala! Bweretsani mandasi",
+        "Njala yakula kwambiri, thandizani!"
+      ]
+    },
+    {
+      "level": "516000000000",
+      "emoji": "🇱🇸",
+      "name": "Lesotho",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Ke khotše papa le moroho — khotso, pula, nala!",
+        "Mafikeng a khutso, khoutu e sebetsa hantle",
+        "Ke lapile! Tlisa motoho o chesang",
+        "Tlala e nkhama, re hloka lijo!"
+      ]
+    },
+    {
+      "level": "533000000000",
+      "emoji": "🇸🇿",
+      "name": "Eswatini",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Ngesutsi liphalishi nenyama — kuhle kakhulu!",
+        "Kuthulile kahle, ikhodi isebenta kahle",
+        "Ngilambile! Letsa sishwala manje",
+        "Indlala ingibulala, ngicela kudla!"
+      ]
+    },
+    {
+      "level": "550000000000",
+      "emoji": "♾️",
+      "name": "The Infinite Loop",
+      "colour": "#eab308",
+      "moods": [
+        "Full, forever",
+        "Content. while (true) { vibe(); }",
+        "Hungry. Still hungry. Still hungry.",
+        "Starving. Ctrl+C won't help"
+      ]
+    },
+    {
+      "level": "565000000000",
+      "emoji": "🇧🇮",
+      "name": "Burundi",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Mpaze ubwugari n'indagara — vyiza cane!",
+        "Mu mahoro, kode iriko irakora neza",
+        "Ndashonje! Zana ibiharage n'ibitoke",
+        "Ndashonje cane, ntaco kurya gisigaye!"
+      ]
+    },
+    {
+      "level": "580000000000",
+      "emoji": "🇦🇬",
+      "name": "Antigua & Barbuda",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Full of fungee and pepperpot — 365 beaches of joy!",
+        "Island breeze, builds smooth every day",
+        "Hungry! Pass some ducana and saltfish",
+        "Starving on beach #142, send lunch!"
+      ]
+    },
+    {
+      "level": "596000000000",
+      "emoji": "🇩🇲",
+      "name": "Dominica",
+      "colour": "#15803d",
+      "native": true,
+      "moods": [
+        "Full of callaloo soup and plantain — Nature Isle!",
+        "Lush rainforest vibes, zero bugs found",
+        "Hungry! Bring warm bakes and cocoa tea",
+        "Starving in the clouds, need snacks!"
+      ]
+    },
+    {
+      "level": "612000000000",
+      "emoji": "🇬🇩",
+      "name": "Grenada",
+      "colour": "#ca8a04",
+      "native": true,
+      "moods": [
+        "Full of oil down and nutmeg spice — sweet!",
+        "Fragrant island breeze, code smells clean",
+        "Hungry! Grab a warm roti and cocoa",
+        "Starving! Out of spice and out of food!"
+      ]
+    },
+    {
+      "level": "629000000000",
+      "emoji": "🇰🇳",
+      "name": "St. Kitts & Nevis",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Full of goat water and johnny cakes — irie!",
+        "Sunny calm, pipeline sailing smoothly",
+        "Hungry! Pass some spiced plantains",
+        "Starving! Empty plate by the harbor!"
+      ]
+    },
+    {
+      "level": "646000000000",
+      "emoji": "🇱🇨",
+      "name": "Saint Lucia",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Full of green fig and saltfish — Piton peak!",
+        "High above the clouds, code rock solid",
+        "Hungry! Bring fried accra and cassava bread",
+        "Starving between the Pitons!"
+      ]
+    },
+    {
+      "level": "664000000000",
+      "emoji": "🇻🇨",
+      "name": "St. Vincent",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Full of roasted breadfruit and jackfish!",
+        "Sailing the Grenadines, zero errors",
+        "Hungry! Serve hot callaloo soup now",
+        "Starving! Even the breadfruit tree is empty!"
+      ]
+    },
+    {
+      "level": "682000000000",
+      "emoji": "🇫🇯",
+      "name": "Fiji",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Bula! Full of kokoda and lovo — vinaka vakalevu!",
+        "Fiji time, calm lagoon and green builds",
+        "Viakana! Pass some hot cassava and fish",
+        "Starving! Need a bowl of kava and dinner!"
+      ]
+    },
+    {
+      "level": "700000000000",
+      "emoji": "🇵🇬",
+      "name": "Papua New Guinea",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Bel i pulap long mumu — gutpela tru!",
+        "Stap isi tasol, kod i wok gut stret",
+        "Mi hangre tru! Givim mi kaukau kwik",
+        "Hangre nogut tru, kaikai i pinis!"
+      ]
+    },
+    {
+      "level": "720000000000",
+      "emoji": "🇼🇸",
+      "name": "Samoa",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Ua ma'ona i le palusami ma oka — fa'afetai!",
+        "To'afilemu le sami, lelei le galuega",
+        "Ua 'ou fia 'ai! Aumai se taro mafanafana",
+        "Matuā fia 'ai lava, ua uma mea'ai!"
+      ]
+    },
+    {
+      "level": "739000000000",
+      "emoji": "🇹🇴",
+      "name": "Tonga",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Kuo mākona he 'ota 'ika mo e lu pulu — mālō!",
+        "Nonga pē 'a e 'otu motu, lele lelei",
+        "'Oku ou fiekaia! 'Omai ha me'akai he taimi ni",
+        "Fiekaia 'aupito, 'ikai ha me'akai!"
+      ]
+    },
+    {
+      "level": "759000000000",
+      "emoji": "🇻🇺",
+      "name": "Vanuatu",
+      "colour": "#16a34a",
+      "native": true,
+      "moods": [
+        "Bel i fulap long laplap — tankyu tumas!",
+        "Kwaet nomo long aelan, kod i stret",
+        "Mi hangri! Givim smol tuluk kwiktaem",
+        "Hangri tumas, kakae i finis!"
+      ]
+    },
+    {
+      "level": "780000000000",
+      "emoji": "🌾",
+      "name": "Touched Grass",
+      "colour": "#65a30d",
+      "moods": [
+        "Full. Logged off and feels amazing",
+        "Content. Birds are real, it checked",
+        "Hungry. Outside has no snack bar",
+        "Starving. Ate the grass it was meant to touch"
+      ]
+    },
+    {
+      "level": "799000000000",
+      "emoji": "🇸🇧",
+      "name": "Solomon Islands",
+      "colour": "#2563eb",
+      "native": true,
+      "moods": [
+        "Bel i fulap long poi mo fis — tagio tumas!",
+        "Kwaet long solwata, evri samting i gud",
+        "Mi hangri, givim kasava mo kokonat",
+        "Hangri tumas, no eni kaikai nao!"
+      ]
+    },
+    {
+      "level": "819000000000",
+      "emoji": "🇫🇲",
+      "name": "Micronesia",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Full of breadfruit and reef fish — kaselehlie!",
+        "Peaceful across 607 islands, zero bugs",
+        "Hungry! Pass fresh taro and coconut",
+        "Starving across the Pacific!"
+      ]
+    },
+    {
+      "level": "840000000000",
+      "emoji": "🇲🇭",
+      "name": "Marshall Islands",
+      "colour": "#1d4ed8",
+      "native": true,
+      "moods": [
+        "Mat im mōnōnō — iokwe kom aolep!",
+        "Aenōm̧m̧an ioon lojet, aolep men em̧m̧an",
+        "Ikwōle! Letok mōn̄ā kiiō",
+        "Ikwōle eļap, ejjeļo̧k mōn̄ā!"
+      ]
+    },
+    {
+      "level": "861000000000",
+      "emoji": "🇵🇼",
+      "name": "Palau",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Alii! Full of taro and fresh fish — sulang!",
+        "Crystal Jellyfish Lake calm, clean code",
+        "Hungry! Bring warm cassava cake soon",
+        "Starving in the Rock Islands!"
+      ]
+    },
+    {
+      "level": "882000000000",
+      "emoji": "🇰🇮",
+      "name": "Kiribati",
+      "colour": "#dc2626",
+      "native": true,
+      "moods": [
+        "Mauri! Nuai n te ika ao te ben — ko rabwa!",
+        "Raoi i aon taari, e nakoraoi te mwakuri",
+        "I baki! Anganai te amarake ngkai",
+        "I rangi ni baki, akea te amarake!"
+      ]
+    },
+    {
+      "level": "904000000000",
+      "emoji": "🇳🇷",
+      "name": "Nauru",
+      "colour": "#1d4ed8",
+      "native": true,
+      "moods": [
+        "Ekamoawir omo! Full of coconut fish — tubwa kor!",
+        "Tiny island, giant uptime, zero errors",
+        "Hungry! Bring fresh pandanus and fish",
+        "Starving on the smallest republic!"
+      ]
+    },
+    {
+      "level": "927000000000",
+      "emoji": "🇹🇻",
+      "name": "Tuvalu",
+      "colour": "#0ea5e9",
+      "native": true,
+      "moods": [
+        "Talofa! Makona i te ika mo pulaka — fakafetai!",
+        "Filemu te moana, .tv domain running strong",
+        "Kua fiakai! Aumai ne meakai nei",
+        "Fiakai lasi, kua oti a meakai!"
+      ]
+    },
+    {
+      "level": "950000000000",
+      "emoji": "🫠",
+      "name": "Heat Death of the Universe",
+      "colour": "#f43f5e",
+      "moods": [
+        "Full. Entropy maxed, vibes maxed",
+        "Content. Every star went out, it's fine",
+        "Hungry. The last proton looks tasty",
+        "Starving. Nothing left in the universe to eat"
+      ]
+    }
   ]
 }

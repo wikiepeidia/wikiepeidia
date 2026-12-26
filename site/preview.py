@@ -128,6 +128,7 @@ def preview(raw):
     result = board | {
         "login": login, "card": card,
         "pet": pet.render(state, now, payout_decay=decay_pct, payout_streak=streak_days),
+        **({"score": score, "conquered": bool(pa.conquered(rank, counts))} if rank else {}),
         "streak": streak_days, "notes": notes,
     }
     result["ladders"] = ladders(json.dumps(result))

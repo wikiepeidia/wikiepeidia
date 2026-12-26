@@ -1,4 +1,5 @@
 // Reads public GitHub data without a login, then hands it to the README's own Python (py/) to draw the cards.
+import { restoreBrand, syncBrand } from "./brand.js";
 import { countLookup } from "./counter.js";
 import { finishTranslate, mountLanguageSwitcher, onLanguageChange, tr, translate, translateCard } from "./i18n.js";
 import { ignite } from "./ignition.js";
@@ -45,21 +46,39 @@ const session = () => sessionStorage;
 // Kept in localStorage so a refresh or another tab still knows them; nothing about the visitor is stored.
 let spent = load(local, "quota") ?? {};
 
+function mergeQuota(a, b) {
+  const out = {};
+  const pause = Math.max(Number.isFinite(a?.pause) ? a.pause : 0, Number.isFinite(b?.pause) ? b.pause : 0);
+  if (pause) out.pause = pause;
+  const ok = (v) => v && Number.isFinite(v.left) && Number.isFinite(v.reset);
+  for (const name of Object.keys(LIMITS)) {
+    const x = ok(a?.[name]) ? a[name] : null, y = ok(b?.[name]) ? b[name] : null;
+    if (!x) { if (y) out[name] = y; continue; }
+    if (!y) { out[name] = x; continue; }
+    // Within one window the lowest remaining count is the latest; across windows keep the newer reset.
+    if (Math.abs(x.reset - y.reset) < 5000) {
+      out[name] = { left: Math.min(x.left, y.left), reset: Math.max(x.reset, y.reset) };
+    } else {
+      out[name] = x.reset >= y.reset ? x : y;
+    }
+  }
+  return out;
+}
+
 function count(path, response) {
   const bucket = path.startsWith("search/commits") ? "commits" : path.startsWith("search/") ? "issues" : "core";
   const header = (name) => Number(response.headers.get(name));
-  let left = header("x-ratelimit-remaining");
+  const left = header("x-ratelimit-remaining");
   const reset = header("x-ratelimit-reset") * 1000, blocked = response.status === 403 || response.status === 429;
+  // Always merge against the latest localStorage snapshot before saving so concurrent tabs never overwrite tighter limits.
+  spent = mergeQuota(spent, load(local, "quota"));
   if (blocked && (header("retry-after") || left || !reset)) {  // a block that isn't about the count
     // Kept apart from the counts, so a parallel request that did get through can't end the pause early
     spent.pause = Math.max(spent.pause ?? 0, Date.now() + (header("retry-after") || 60) * 1000);
     save(local, "quota", spent);
   }
   if (!reset) return;
-  const known = spent[bucket];
-  // Answers to parallel requests arrive out of order, so within one window the lowest count is the latest
-  if (known && Math.abs(known.reset - reset) < 5000) left = Math.min(left, known.left);
-  spent[bucket] = { left, reset };
+  spent = mergeQuota(spent, { [bucket]: { left, reset } });
   save(local, "quota", spent);
 }
 
@@ -343,6 +362,7 @@ function show(result, isExample = false) {
   const lbHref = example ? "leaderboard/" : `leaderboard/?user=${encodeURIComponent(result.login)}`;
   if ($("more-lb")) $("more-lb").href = lbHref;
   if ($("nav-lb")) $("nav-lb").href = lbHref;
+  syncBrand({ rank: result.rank ?? null, score: result.score, conquered: Boolean(result.conquered || result.tier === "Conqueror"), login: example ? null : result.login });
 }
 
 let latest = 0;
@@ -354,7 +374,15 @@ async function showExample() {
   const [card, pet, state] = await Promise.all([optional(`${PUBLISHED}/metrics-output/images/metrics-activity.svg`, "text"),
     optional(`${PUBLISHED}/pet-output/images/pet.svg`, "text"), optional(PET_STATE)]);
   const notes = state?.board ? ["Owner visits pay the raw roll only (no multipliers), since the owner's GitHub activity already grows the pet."] : [];
-  if (card && pet && turn === latest) show({ ...state?.board, login: "wikiepeidia", card, pet, notes, ladders: {}, giants: [] }, true);
+  if (card && pet && turn === latest) {
+    show({
+      ...state?.board,
+      rank: state?.board?.rank ?? state?.rank ?? null,
+      score: state?.score ?? null,
+      conquered: state?.board?.tier === "Conqueror",
+      login: "wikiepeidia", card, pet, notes, ladders: {}, giants: [],
+    }, true);
+  }
 }
 
 function setStatus(text, { failed = false, sr = false } = {}) {
@@ -428,6 +456,7 @@ $("user").addEventListener("input", showQuota);
 
 translate(document.documentElement);
 mountLanguageSwitcher();
+restoreBrand();
 finishTranslate();
 onLanguageChange(() => {
   showQuota();
@@ -436,7 +465,11 @@ onLanguageChange(() => {
   if (lastStatus) setStatus(lastStatus.text, lastStatus);
 });
 addEventListener("storage", ({ key }) => {  // another tab did a lookup
-  if (key === "quota") spent = load(local, "quota") ?? {};
+  if (key === "quota") {
+    const stored = load(local, "quota");
+    spent = stored ? mergeQuota(spent, stored) : {};
+    showQuota();
+  }
 });
 setInterval(showQuota, 1000);
 showQuota();

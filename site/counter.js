@@ -25,22 +25,50 @@ function show(value) {
   });
 }
 
+let stream = null, missing = false;
+let channel = null;
+try {
+  if (typeof BroadcastChannel === "function") channel = new BroadcastChannel("wikiepeidia-rank-counter");
+} catch { /* cross-tab updates are optional when site storage is blocked */ }
+if (channel) {
+  channel.onmessage = ({ data }) => {
+    if (Number.isSafeInteger(data)) { show(data); subscribe(); }
+  };
+}
+
+function subscribe() {
+  if (stream) return;
+  missing = false;
+  stream = new EventSource(`${API}/stream/${KEY}`);
+  stream.onmessage = (event) => {  // rolls live while other people use the page
+    try { show(JSON.parse(event.data).value); } catch { /* junk */ }
+  };
+}
+
 async function ask(action) {
   try {
     const response = await fetch(`${API}/${action}/${KEY}`, { signal: AbortSignal.timeout(6000), cache: "no-store" });
-    if (response.ok) show((await response.json()).value);
-    return response.ok;
+    if (response.ok) {
+      const { value } = await response.json();
+      show(value);
+      subscribe();
+      if (action === "hit" && Number.isSafeInteger(value)) channel?.postMessage(value);
+      return 200;
+    }
+    return response.status;
   } catch {
-    return false;  // counter service down or blocked: the page just has no counter
+    return 0;  // counter service down or blocked: the page just has no counter
   }
 }
 
 // Only the real page adds to the number; local copies and tests just read it
-export const countLookup = () => ask(location.hostname === "wikiepeidia.github.io" ? "hit" : "get");
+export const countLookup = () => ask(location.hostname === "wikiepeidia.github.io" ? "hit" : "get").then((status) => status === 200);
 
-ask("get").then((found) => {
-  if (!found) return;
-  new EventSource(`${API}/stream/${KEY}`).onmessage = (event) => {  // rolls live while other people use the page
-    try { show(JSON.parse(event.data).value); } catch { /* junk */ }
-  };
+ask("get").then((status) => {
+  if (status === 404) missing = true;
+});
+// If the page opened before the first /hit created the key, re-check when the visitor returns to the tab.
+// Keep `missing` true across temporary failures; subscribe() clears it once a read succeeds.
+document.addEventListener("visibilitychange", () => {
+  if (missing && !stream && document.visibilityState === "visible") ask("get");
 });

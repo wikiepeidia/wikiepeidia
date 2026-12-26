@@ -349,6 +349,7 @@ dl.lb-stats dd.lb-xp { color: var(--xp) }
 .lb-table tbody th.lb-user a:hover { text-decoration: underline }
 .lb-table tbody td.lb-rank { text-align: left }
 .lb-table tbody td.lb-xp { text-align: left; color: var(--xp) }
+.lb-xp-sub { display: block; margin-top: 2px; font: 500 11px/1.25 var(--font-mono); color: var(--muted) }
 .lb-table tbody td.lb-action { text-align: left }
 .lb-act { display: inline-block; padding: 2px 7px; font: 700 11px/1.2 var(--font-display); letter-spacing: .04em;
   text-transform: uppercase; border: 1px solid var(--line); border-radius: 2px; background: var(--bg); color: var(--muted) }

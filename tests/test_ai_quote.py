@@ -53,7 +53,7 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         self.assertIn("Code is optional", aq.SYSTEM_PROMPT)
         self.assertIn("GPT OSS 120B", aq.SYSTEM_PROMPT)
         for token in ("DOES NOT KNOW ENGLISH", "ZERO English words", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
-                      "mixes of languages", "last-resort fallback", "git push --force", "rm -rf", "印刷()", "千问",
+                      "mixes of languages", "last-resort fallback", "git push --force", "rm -rf", "印刷()", "千问", "Ћаскање Г П Т",
                       "localize/transliterate", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
                       'Import "pytorch" could not be resolved'):
             self.assertIn(token, aq.SYSTEM_PROMPT)

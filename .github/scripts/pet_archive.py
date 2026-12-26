@@ -17,24 +17,33 @@ SCHEMA = [
          login text NOT NULL,
          action text NOT NULL,
          xp text NOT NULL,
+         pure_xp text,
          treat text NOT NULL DEFAULT '',
          rank text,
          visited_at timestamptz NOT NULL,
          crit integer NOT NULL DEFAULT 1)""",
     """ALTER TABLE pet_visits ADD COLUMN IF NOT EXISTS crit integer NOT NULL DEFAULT 1""",
+    """ALTER TABLE pet_visits ADD COLUMN IF NOT EXISTS pure_xp text""",
     """CREATE INDEX IF NOT EXISTS pet_visits_visited_at_idx
          ON pet_visits (visited_at DESC, issue_number DESC)""",
     """CREATE TABLE IF NOT EXISTS pet_baselines (
          key text PRIMARY KEY,
          value bigint NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS pet_state (
+         key text PRIMARY KEY,
+         value jsonb NOT NULL)""",
 ]
 UPSERT_BASELINES = """INSERT INTO pet_baselines (key, value)
   SELECT b.key, (b.value)::bigint
   FROM jsonb_each_text($1::jsonb) b
   WHERE b.value ~ '^[0-9]+$'
   ON CONFLICT (key) DO UPDATE SET value = GREATEST(pet_baselines.value, EXCLUDED.value)"""
-UPSERT_VISITS = """INSERT INTO pet_visits (issue_number, login, action, xp, treat, rank, visited_at, crit)
+UPSERT_STATE = """INSERT INTO pet_state (key, value)
+  VALUES ($1::text, $2::jsonb)
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"""
+UPSERT_VISITS = """INSERT INTO pet_visits (issue_number, login, action, xp, pure_xp, treat, rank, visited_at, crit)
   SELECT (v->>'issue')::integer, v->>'login', v->>'action', v->>'xp',
+         NULLIF(v->>'pure_xp', ''),
          COALESCE(v->>'treat', ''), NULLIF(v->>'rank', ''), (v->>'visited_at')::timestamptz,
          GREATEST(1, COALESCE(NULLIF(v->>'crit', '')::integer, 1))
   FROM jsonb_array_elements($1::jsonb) v
@@ -70,7 +79,7 @@ def _parse_ts(text):
         return 0
 
 
-def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False):
+def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False, require_pure=False):
     out = []
     for row in rows:
         if len(row) < 7 or not row[1]:
@@ -92,11 +101,22 @@ def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False):
                 crit = max(1, int(row[7]))
             except (TypeError, ValueError):
                 crit = 1
+        pure_xp = None
+        if len(row) >= 9 and row[8] is not None and str(row[8]).strip():
+            try:
+                parsed_pure = int(row[8])
+                if parsed_pure >= 0:
+                    pure_xp = parsed_pure
+            except (TypeError, ValueError):
+                pass
+        if require_pure and (pure_xp is None or pure_xp <= 0):
+            continue
         out.append({
             "issue": issue,
             "login": row[1],
             "action": action,
             "xp": xp,
+            "pure_xp": pure_xp,
             "treat": treat,
             "rank": row[5] or None,
             "when": _parse_ts(row[6]),
@@ -110,7 +130,7 @@ def load_recent_visits(limit=1000):
     cap = max(1, int(limit))
     results = wakatime_archive.query([
         *((sql, []) for sql in SCHEMA),
-        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit
+        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit, pure_xp
             FROM pet_visits
             WHERE xp ~ '^(0|[1-9][0-9]*)$'
             ORDER BY visited_at DESC, issue_number DESC
@@ -122,20 +142,24 @@ def load_recent_visits(limit=1000):
 
 
 def load_top_visits(limit=1000):
-    """Return up to `limit` highest-XP eligible archived visits from Neon (exact decimal ordering), or None if unavailable."""
+    """Return up to `limit` highest measured Pure-XP eligible archived visits from Neon (excluding legacy rows
+    whose unboosted Pure XP is unknown), or None if unavailable."""
     cap = max(1, int(limit))
     results = wakatime_archive.query([
         *((sql, []) for sql in SCHEMA),
-        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit
+        ("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit, pure_xp
             FROM pet_visits
             WHERE xp ~ '^[1-9][0-9]*$'
+              AND pure_xp ~ '^[1-9][0-9]*$'
               AND NOT (action = 'code' AND treat <> '' AND treat <> '🍝')
-            ORDER BY length(xp) DESC, xp DESC, visited_at ASC, issue_number ASC
+            ORDER BY length(pure_xp) DESC, pure_xp DESC,
+                     length(xp) DESC, xp DESC,
+                     visited_at ASC, issue_number ASC
             LIMIT $1::integer""", [str(cap)]),
     ])
     if results is None:
         return None
-    return _rows_to_visits(results[-1], min_xp=1, exclude_snacks=True)
+    return _rows_to_visits(results[-1], min_xp=1, exclude_snacks=True, require_pure=True)
 
 
 def load_all_visits():
@@ -221,8 +245,55 @@ def flush_queue(state_path):
     return record_visits(queue)
 
 
+def load_state(key):
+    """Return a private JSON state dict from Neon (`pet_state`), or None if Neon is unavailable."""
+    if not isinstance(key, str) or not key:
+        return None
+    results = wakatime_archive.query([
+        *((sql, []) for sql in SCHEMA),
+        ("SELECT value::text FROM pet_state WHERE key = $1::text", [key]),
+    ])
+    if results is None:
+        return None
+    rows = results[-1]
+    if not rows or not rows[0] or not rows[0][0]:
+        return {}
+    try:
+        parsed = json.loads(rows[0][0])
+    except ValueError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def save_state(key, value):
+    """Persist a private JSON state dict into Neon (`pet_state`)."""
+    if not isinstance(key, str) or not key or not isinstance(value, dict):
+        return False
+    results = wakatime_archive.query([
+        *((sql, []) for sql in SCHEMA),
+        (UPSERT_STATE, [key, json.dumps(value, separators=(",", ":"))]),
+    ])
+    return results is not None
+
+
+def flush_state(key, state_path):
+    """Flush a runner-local private JSON file into Neon (`pet_state`) after publishing pet-output."""
+    path = Path(state_path)
+    if not path.exists():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf8"))
+    except (OSError, ValueError):
+        return False
+    return save_state(key, data)
+
+
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "--flush":
         flush_queue(sys.argv[2])
-        if len(sys.argv) >= 5 and sys.argv[3] == "--baselines":
-            flush_baselines(sys.argv[4])
+        args = sys.argv[3:]
+        for flag, fn in (("--baselines", flush_baselines), ("--merged", lambda p: flush_state("merged_others", p))):
+            if flag in args:
+                idx = args.index(flag)
+                if idx + 1 < len(args):
+                    fn(args[idx + 1])
