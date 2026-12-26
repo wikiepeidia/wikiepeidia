@@ -1,5 +1,5 @@
 <svg data-num-locale="vi" xmlns="http://www.w3.org/2000/svg" width="640" height="427" viewBox="0 0 640 427" role="img">
-<title>README pet: پاکستان (★4), level 1,3 Novemtrigintillion, 87% to next level. بھوک سے برا حال، جلدی نہاری کھلا دو! Activity multiplier ×2.253.</title>
+<title>README pet: Україна (★4), level 2,3 Quadragintillion, 21% to next level. Дуже голодний, терміново треба перекусити! Activity multiplier ×2.253.</title>
 <style>
 text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0 }
@@ -151,36 +151,37 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 }
 .rank-C { fill: #9a3412; font-weight: 600 } .rank-Cp { fill: #854d0e; font-weight: 600 } .rank-Bm { fill: #3f6212; font-weight: 600 } .rank-B { fill: #166534; font-weight: 600 } .rank-Bp { fill: #155e75; font-weight: 600 } .rank-Am { fill: #1e40af; font-weight: 600 } .rank-A { fill: #5b21b6; font-weight: 600 } .rank-Ap { fill: #86198f; font-weight: 600 } .rank-S { fill: #9d174d; font-weight: 600 } @media (prefers-color-scheme: dark) { .rank-C { fill: #fdba74 } .rank-Cp { fill: #fde047 } .rank-Bm { fill: #bef264 } .rank-B { fill: #86efac } .rank-Bp { fill: #67e8f9 } .rank-Am { fill: #93c5fd } .rank-A { fill: #c4b5fd } .rank-Ap { fill: #f0abfc } .rank-S { fill: #f9a8d4 } }</style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="426" rx="10"/>
-<text class="pet" x="68" y="67" text-anchor="middle" dominant-baseline="central">🇵🇰</text>
-<text class="name" x="128" y="38">پاکستان · level 1,3 Novemtrigintillion</text>
+<text class="pet" x="68" y="67" text-anchor="middle" dominant-baseline="central">🇺🇦</text>
+<text class="name" x="128" y="38">Україна · level 2,3 Quadragintillion</text>
 <rect class="cycle-pill cycle-2-bg" x="574.5" y="21.5" width="39" height="21" rx="11"/>
 <text class="cycle-txt cycle-2-txt" x="594" y="36" text-anchor="middle">★4</text>
-<text class="" x="128" y="58" translate="no">بھوک سے برا حال، جلدی نہاری کھلا دو!</text>
+<text class="" x="128" y="58" translate="no">Дуже голодний, терміново треба перекусити!</text>
 <defs>
 <linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat"><stop offset="0" stop-color="#ef4444"/><stop offset="0.143" stop-color="#f59e0b"/><stop offset="0.286" stop-color="#eab308"/><stop offset="0.429" stop-color="#22c55e"/><stop offset="0.571" stop-color="#06b6d4"/><stop offset="0.714" stop-color="#6366f1"/><stop offset="0.857" stop-color="#d946ef"/><stop offset="1" stop-color="#ef4444"/></linearGradient>
 <linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<clipPath id="fill"><rect x="128" y="71" width="424" height="18" rx="9"/></clipPath>
+<clipPath id="fill"><rect x="128" y="71" width="101" height="18" rx="9"/></clipPath>
 <filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>
 </defs>
 <rect class="track" x="128" y="71" width="486" height="18" rx="9"/>
 <g class="meter" opacity="0.4">
-<rect class="move pulse" x="128" y="71" width="424" height="18" rx="9" fill="url(#grow)" filter="url(#glow)"/>
-<rect class="bar" x="128" y="71" width="424" height="18" rx="9" fill="url(#grow)"/>
+<rect class="move pulse" x="128" y="71" width="101" height="18" rx="9" fill="url(#grow)" filter="url(#glow)"/>
+<rect class="bar" x="128" y="71" width="101" height="18" rx="9" fill="url(#grow)"/>
 <g clip-path="url(#fill)">
 <rect class="move rain" x="128" y="71" width="786" height="18" fill="url(#grow)"/>
-<rect class="gloss" x="128" y="72" width="424" height="5" fill="#fff" fill-opacity=".35"/>
+<rect class="gloss" x="128" y="72" width="101" height="5" fill="#fff" fill-opacity=".35"/>
 <rect class="move shine" x="68" y="71" width="60" height="18" fill="url(#shine)"/>
 </g>
-<text class="move spark" x="207" y="84" style="animation-delay:-0s">✨</text>
-<text class="move spark" x="461" y="84" style="animation-delay:-1.1s">✨</text>
+<text class="move spark" x="142" y="84" style="animation-delay:-0s">✨</text>
+<text class="move spark" x="172" y="84" style="animation-delay:-0.5s">✨</text>
+<text class="move spark" x="203" y="84" style="animation-delay:-1.1s">✨</text>
 </g>
 <rect class="xp-pct-bg" x="351.5" y="73" width="39" height="14" rx="7"/>
-<text class="xp-pct number" x="371" y="83.8" text-anchor="middle">87%</text>
-<text class="muted xp-meta" x="128" y="107">22,8 Novemtrigintillion / 26,1 Novemtrigintillion XP</text>
-<text class="muted xp-meta" x="614" y="107" text-anchor="end">3,3 Novemtrigintillion XP left</text>
+<text class="xp-pct number" x="371" y="83.8" text-anchor="middle">21%</text>
+<text class="muted xp-meta" x="128" y="107">9,6 Quadragintillion / 45,9 Quadragintillion XP</text>
+<text class="muted xp-meta" x="614" y="107" text-anchor="end">36,3 Quadragintillion XP left</text>
 <rect class="tile" x="26.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="36" y="143">Total XP farmed</text>
-<text class="value" x="36" y="163" textLength="91" lengthAdjust="spacingAndGlyphs">17 Novemseptuagintillion</text>
+<text class="value" x="36" y="163" textLength="91" lengthAdjust="spacingAndGlyphs">52,7 Unoctogintillion</text>
 <rect class="tile" x="145.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="155" y="143">🍖 Fed</text>
 <text class="value" x="155" y="163">2</text>
@@ -192,7 +193,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 <text class="value" x="393" y="163">×219.982</text>
 <rect class="tile" x="502.5" y="126.5" width="110" height="45" rx="6"/>
 <text class="key" x="512" y="143">Level bonus</text>
-<text class="value" x="512" y="163" textLength="91" lengthAdjust="spacingAndGlyphs">×469,7 Septenseptuagintillion</text>
+<text class="value" x="512" y="163" textLength="91" lengthAdjust="spacingAndGlyphs">×1,5 Octogintillion</text>
 <defs><clipPath id="boost-clip"><rect x="36" y="208" width="567" height="8" rx="4"/></clipPath><linearGradient id="boost-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="sg-2a"/><stop offset="1" class="sg-2b"/></linearGradient><pattern id="boost-chev" width="24" height="8" patternUnits="userSpaceOnUse"><path d="M0 0 L6 0 L10 4 L6 8 L0 8 L4 4 Z M12 0 L18 0 L22 4 L18 8 L12 8 L16 4 Z" fill="#fff" fill-opacity=".22"/></pattern><linearGradient id="boost-shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
 <rect class="decay-strip streak-strip-2" x="26.5" y="180.5" width="586" height="45" rx="6"/>
 <text class="head" x="36" y="199">🔥 Pet streak</text>
