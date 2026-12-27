@@ -108,13 +108,23 @@ class TestPreviewAndBuild(unittest.TestCase):
         self.assertEqual((res_owner["feed"], res_owner["play"], res_owner["code"]),
                          ("+5 to +15 XP", "+1 to +9 XP", "Up to +3,000 XP / 1K lines"))
 
-        for decay, streak, expect_text in ((0, 0, "×1.0"), (-7, 2, "×1.95"), (3, 0, "×0.7"), (10, 0, "×0.0")):
+        for decay, streak, expect_text in ((0, 0, "×1.0"), (-7, 2, "×1.82"), (3, 0, "×0.7"), (10, 0, "×0.0")):
             state = dict(pet.NEW_PET, xp=5000, decay=decay, streak=streak, active_day=today_day - 1)
             res = self._preview(pet=json.dumps(state))
             card = ET.fromstring(res["pet"])
             status = next(el for el in card if el.get("class", "").startswith("decay-status "))
             self.assertEqual(status.text.split(" · ")[0], res["decay"])
             self.assertEqual(res["decay"], expect_text)
+        # Devin Review regression: preview flags pre-scaling total multiplier & note consistently for full and partial stats
+        hi_pet = json.dumps(dict(pet.NEW_PET, xp=10**80, decay=-114, streak=6, active_day=today_day,
+                                 lines=[4_673_302, 2_161_847], badges={"pull-shark": 2}))
+        res_full_damped = self._preview(login="visitor", counts=[10000, 500, 50, 50, 200, 200], pet=hi_pet)
+        res_part_damped = self._preview(login="hidden", counts=[10000, None, 50, 50, 200, 200], pet=hi_pet)
+        self.assertTrue(res_full_damped["damped"])
+        self.assertTrue(res_part_damped["damped"])
+        self.assertTrue(any("pre-scaling" in n for n in res_full_damped["notes"]))
+        self.assertTrue(any("pre-scaling" in n for n in res_part_damped["notes"]))
+        self.assertFalse(res_owner["damped"])
 
     def test_build_site_bundle_isolation_and_offline_manifest(self):
         with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as workdir:

@@ -248,25 +248,60 @@ def side_quest(counts, target, alone):
     stuck = [i for i in range(6) if i not in easy and room[i] >= .05 * missing]
     if not stuck or missing <= 0:
         return {}
-    best = {}
+    teams, seen_teams = [], set()
     for order in (lambda i: (alone[i] < 10, -room[i]), lambda i: -alone[i]):
         team, helpers = list(stuck), sorted((i for i in easy if alone[i] > 1), key=order)
         while helpers and (team == stuck or missing > .75 * sum(room[i] for i in team)):
             team.append(helpers.pop(0))
-        share = missing / sum(room[i] for i in team)
-        for push in (0, 1, 2):
-            if best.keys() >= set(stuck) or share >= .99:
-                break
-            more = {}
+        key = tuple(team)
+        if key not in seen_teams:
+            seen_teams.add(key)
+            teams.append((team, missing / sum(room[i] for i in team)))
+    best = {}
+    for push in (0, 1, 2):
+        if best:
+            break
+        for team, share in teams:
+            if share >= .99:
+                continue
+            base = {}
             for i in team:
                 halvings = max(-math.log2(1 - share), push if i in stuck else 0)
-                more[i] = max(1, round(halvings * (1000, 50, 25, 2)[i] if i < 4 else (counts[i] + (50, 10)[i - 4]) * (2 ** halvings - 1)))
-            for i in sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i]))):
-                needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
-                more[i] = more[i] if needed is None else needed
-            quest = {i: amount for i, amount in more.items() if amount}
-            if len(quest) > 1 and max(quest.values()) <= MOST_OF_ANYTHING and all(quest.get(i, 0) <= .95 * alone[i] for i in easy):
-                best = max(best, quest, key=lambda option: len(option.keys() & set(stuck)))
+                exact = halvings * (1000, 50, 25, 2)[i] if i < 4 else (counts[i] + (50, 10)[i - 4]) * (2 ** halvings - 1)
+                base[i] = max(1, math.ceil(exact))
+            if push > 0:
+                candidates = []
+                for trim_seq in (
+                    sorted(team, key=lambda i: (i in stuck, -i)),
+                    sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i]))),
+                ):
+                    more = dict(base)
+                    for i in trim_seq:
+                        needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
+                        more[i] = more[i] if needed is None else needed
+                    candidates.append(more)
+            else:
+                more = dict(base)
+                for i in sorted(team, key=lambda i: (i in stuck, -i)):
+                    without = {k: v for k, v in more.items() if k != i}
+                    if len(without) > 1 and score(without) <= target:
+                        more.pop(i)
+                for i in sorted((k for k in more if k in easy or k >= 4), reverse=True):
+                    needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
+                    if needed is not None and needed < more[i]:
+                        more[i] = needed
+                if score(more) > target:
+                    for i in sorted(more):
+                        needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
+                        if needed is not None and needed > more[i]:
+                            more[i] = needed
+                            break
+                candidates = [more]
+            for more in candidates:
+                quest = {i: amount for i, amount in more.items() if amount}
+                if (len(quest) > 1 and max(quest.values()) <= MOST_OF_ANYTHING
+                        and all(quest.get(i, 0) <= .95 * alone[i] for i in easy)):
+                    best = max(best, quest, key=lambda option: len(option.keys() & set(stuck)))
     return best
 
 

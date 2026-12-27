@@ -83,6 +83,88 @@ class TestRankMathAndFormatting(unittest.TestCase):
             self.assertGreater(len(quest), 1)
             self.assertLessEqual(core.rank_score(*(c + quest.get(i, 0) for i, c in enumerate(counts))), 25.0)
 
+        # Smooth side_quest never bounces commits/PRs/issues/stars upward during monotonic Grade A- progress
+        a_minus_seq = (
+            (2859, 98, 36, 131, 37, 3),
+            (2864, 100, 37, 131, 37, 3),
+            (2869, 101, 39, 131, 37, 3),
+            (2873, 102, 40, 131, 37, 3),
+            (2879, 102, 40, 131, 37, 3),
+            (2881, 103, 41, 131, 37, 3),
+            (2886, 104, 41, 131, 37, 3),
+        )
+        prev_q = None
+        for step_counts in a_minus_seq:
+            step_alone = [core.rank_needs(step_counts, i, 25.0) for i in range(6)]
+            step_q = core.side_quest(step_counts, 25.0, step_alone)
+            self.assertGreater(len(step_q), 1)
+            self.assertLessEqual(core.rank_score(*(c + step_q.get(i, 0) for i, c in enumerate(step_counts))), 25.0)
+            if prev_q is not None:
+                self.assertEqual(set(step_q), set(prev_q))
+                for idx in step_q:
+                    self.assertLessEqual(step_q[idx], prev_q[idx], f"stat {idx} bounced upward at {step_counts}")
+            prev_q = step_q
+
+        # Devin Review regression: side_quest never includes a redundant task whose omission still hits target
+        dev_counts = (344, 10, 1, 1, 4, 30)
+        dev_alone = [core.rank_needs(dev_counts, i, 75.0) for i in range(6)]
+        dev_q = core.side_quest(dev_counts, 75.0, dev_alone)
+        self.assertGreater(len(dev_q), 1)
+        self.assertLessEqual(core.rank_score(*(c + dev_q.get(i, 0) for i, c in enumerate(dev_counts))), 75.0)
+        for omit in dev_q:
+            without = {k: v for k, v in dev_q.items() if k != omit}
+            self.assertGreater(core.rank_score(*(c + without.get(i, 0) for i, c in enumerate(dev_counts))), 75.0)
+
+        # CodeRabbit regression: star-only progress (901 -> 902 stars at target 25.0) decreases star suggestion
+        cr_901 = (200, 30, 100, 100, 901, 1000)
+        cr_902 = (200, 30, 100, 100, 902, 1000)
+        q_901 = core.side_quest(cr_901, 25.0, [core.rank_needs(cr_901, i, 25.0) for i in range(6)])
+        q_902 = core.side_quest(cr_902, 25.0, [core.rank_needs(cr_902, i, 25.0) for i in range(6)])
+        self.assertEqual((q_901[1], q_901[2]), (q_902[1], q_902[2]))
+        self.assertLess(q_902[4], q_901[4])
+
+        # Devin Review regressions: pre-prune candidate ranking & static trim order prevent follower jumps (111->112 and 3->4)
+        f_111 = (1345, 54, 43, 12, 258, 111)
+        f_112 = (1345, 54, 43, 12, 258, 112)
+        q_111 = core.side_quest(f_111, 25.0, [core.rank_needs(f_111, i, 25.0) for i in range(6)])
+        q_112 = core.side_quest(f_112, 25.0, [core.rank_needs(f_112, i, 25.0) for i in range(6)])
+        self.assertLessEqual(core.rank_score(*(c + q_112.get(i, 0) for i, c in enumerate(f_112))), 25.0)
+        self.assertLessEqual(q_112.get(5, 0), q_111.get(5, 0))
+
+        f_3 = (13, 9, 0, 2, 12, 3)
+        f_4 = (13, 9, 0, 2, 12, 4)
+        q_3 = core.side_quest(f_3, 75.0, [core.rank_needs(f_3, i, 75.0) for i in range(6)])
+        q_4 = core.side_quest(f_4, 75.0, [core.rank_needs(f_4, i, 75.0) for i in range(6)])
+        self.assertLessEqual(core.rank_score(*(c + q_4.get(i, 0) for i, c in enumerate(f_4))), 75.0)
+        self.assertLessEqual(q_4.get(5, 0), q_3.get(5, 0))
+
+        # Devin Review regressions: pushed trim fallback preserves A+ side quest & actual post-prune coverage avoids B+ star jumps
+        ap_counts = (8030, 82, 24, 49, 2265, 2934)
+        ap_alone = [core.rank_needs(ap_counts, i, 12.5) for i in range(6)]
+        ap_q = core.side_quest(ap_counts, 12.5, ap_alone)
+        self.assertGreater(len(ap_q), 1)
+        self.assertLessEqual(core.rank_score(*(c + ap_q.get(i, 0) for i, c in enumerate(ap_counts))), 12.5)
+        for idx, amount in ap_q.items():
+            if ap_alone[idx] is not None and ap_alone[idx] <= core.MOST_OF_ANYTHING:
+                self.assertLessEqual(amount, 0.95 * ap_alone[idx])
+
+        bp_52 = (1131, 5, 52, 1, 269, 81)
+        bp_53 = (1131, 5, 53, 1, 269, 81)
+        q_52 = core.side_quest(bp_52, 37.5, [core.rank_needs(bp_52, i, 37.5) for i in range(6)])
+        q_53 = core.side_quest(bp_53, 37.5, [core.rank_needs(bp_53, i, 37.5) for i in range(6)])
+        self.assertEqual(set(q_52), set(q_53))
+        self.assertLessEqual(q_53[4], q_52[4])
+        self.assertLessEqual(core.rank_score(*(c + q_53.get(i, 0) for i, c in enumerate(bp_53))), 37.5)
+
+        # Devin Review regression: fixed-order trim first on pushed ties keeps followers decreasing (1516->1517 at B)
+        bm_1516 = (232, 24, 123, 0, 24, 1516)
+        bm_1517 = (232, 24, 123, 0, 24, 1517)
+        q_1516 = core.side_quest(bm_1516, 62.5, [core.rank_needs(bm_1516, i, 62.5) for i in range(6)])
+        q_1517 = core.side_quest(bm_1517, 62.5, [core.rank_needs(bm_1517, i, 62.5) for i in range(6)])
+        self.assertLessEqual(core.rank_score(*(c + q_1516.get(i, 0) for i, c in enumerate(bm_1516))), 62.5)
+        self.assertLessEqual(core.rank_score(*(c + q_1517.get(i, 0) for i, c in enumerate(bm_1517))), 62.5)
+        self.assertLess(q_1517[5], q_1516[5])
+
     def test_contribution_metrics_and_streak_status_pills(self):
         today = date(2026, 12, 20)
         joined = date(2026, 1, 1)

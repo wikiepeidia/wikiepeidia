@@ -142,7 +142,8 @@ def _make_bonus_lookup(contrib_reader, owner, today):
 
 
 def _settle_extras_and_actions(state, mine, owner, now, lines_cache, prev_extras_count, scanned_extras,
-                               actions_reader, prev_checked, active_repos):
+                               actions_reader, prev_checked, active_repos, *, sweep_lv=None):
+    base_lv = stages.level(state["xp"]) if sweep_lv is None else sweep_lv
     extras_total, pending_baselines = 0, None
     if isinstance(lines_cache, dict):
         cur_extras_count = rules._cache_extras_count(lines_cache)
@@ -159,7 +160,7 @@ def _settle_extras_and_actions(state, mine, owner, now, lines_cache, prev_extras
             else:
                 delta = max(0, cur_extras_count - (prev_extras_count or 0))
             if delta:
-                extras_total = rules.grow_extras(state, delta, mine[1], now=now)
+                extras_total = rules.grow_extras(state, delta, mine[1], now=now, lv=base_lv)
         elif mine is None:
             lines_cache = dict(lines_cache)
             lines_cache.pop("extras", None)
@@ -190,7 +191,7 @@ def _settle_extras_and_actions(state, mine, owner, now, lines_cache, prev_extras
                 if found_runs is not None:
                     paid = max(0, int(found_runs))
                     if paid > 0:
-                        action_xp, action_crit, _ = rules.grow_actions(state, paid, mine[1], now=now)
+                        action_xp, action_crit, _ = rules.grow_actions(state, paid, mine[1], now=now, lv=base_lv)
                     state["actions_checked"] = now_stamp
                 elif now - since_ts >= 7 * rules.DAY:
                     state["actions_checked"] = now_stamp
@@ -277,12 +278,15 @@ def main(stats=pet_github.fetch_stats, clock=time.monotonic, since=None, now=Non
         visited = min(created, now) if math.isfinite(created) else now
         events.append((rules.utc_day(visited), issue["number"], (issue, visited)))
 
+    day_lv = {}
     for day, _, visit in sorted(events):
         day_bonus = bonus_for(day)
         if visit is None:
             counts = mine[2] if day == owner_day else state.get("seen") or mine[2]
             if day == owner_day or reviews[day]:
-                day_grown = rules.grow(state, counts, mine[1], reviews[day], now=day * rules.DAY, boost_bonus=day_bonus)
+                owner_lv = day_lv.setdefault(day, stages.level(state["xp"]))
+                day_grown = rules.grow(state, counts, mine[1], reviews[day], now=day * rules.DAY,
+                                       boost_bonus=day_bonus, lv=owner_lv)
                 grown += day_grown
                 if day_grown == 0 and day in merged_other_days:
                     rules.record_activity(state, day * rules.DAY, boost_bonus=day_bonus)
@@ -343,7 +347,8 @@ def main(stats=pet_github.fetch_stats, clock=time.monotonic, since=None, now=Non
         rules.record_activity(state, today * rules.DAY, boost_bonus=bonus_for(today))
 
     lines_cache, extras_total, pending_baselines, action_xp, action_crit = _settle_extras_and_actions(
-        state, mine, owner, now, lines_cache, prev_extras_count, scanned_extras, actions_reader, prev_checked, active_repos
+        state, mine, owner, now, lines_cache, prev_extras_count, scanned_extras, actions_reader, prev_checked, active_repos,
+        sweep_lv=day_lv.get(today),
     )
     still_open = {issue["number"] for issue in issues} if len(issues) < ISSUE_LIMIT else set(answered)
     state["answered"] = [n for n in answered[:-200] if n in still_open] + answered[-200:]

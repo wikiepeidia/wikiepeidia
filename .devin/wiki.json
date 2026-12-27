@@ -129,11 +129,11 @@
     },
     {
       "title": "Pet XP Economy: Rolls, Multipliers, Level Bonus, Decay, Streak & Pure XP",
-      "purpose": "Economy rules in .github/scripts/pet/rules.py: VISIT_ROLL (feed 5-15, play 1-9), CODE_ROLL (1-3/line), CRIT_TIERS (Lucky x5, Mega x25, Mythic x1000, Secret Ultra Lucky x240,905), rank_multiplier, stats_multiplier, GitHub achievement badge tiers (badges_bonus_num), level() and exact-int level_bonus, lines_bonus, Pet Streak & contribution-momentum boost/decay (current_decay, current_streak, record_activity), Pure XP leaderboard scoring vs total XP, owner raw-roll visits, and effort-weighted random XP per owner GitHub activity in grow().",
+      "purpose": "Economy rules in .github/scripts/pet/rules.py: VISIT_ROLL (feed 5-15, play 1-9), CODE_ROLL (1-3/line), CRIT_TIERS (Lucky x5, Mega x50, Mythic x1000, Secret Ultra Lucky x240,905) vs quiet ACTION_CRIT_TIERS (5% x5) and ACTION_PASSIVE_DIV (1/20) for CI passives, rank_multiplier, stats_multiplier, GitHub achievement badge tiers (badges_bonus_num), level() and linear-mastery level_bonus, smooth logarithmic surge damping (damp_gain), lines_bonus, quadratic power-law Pet Streak & contribution-momentum boost/decay (current_decay, current_streak, record_activity), Pure XP leaderboard scoring vs total XP, owner raw-roll visits, single-sweep level snapshotting in cli.py, and effort-weighted random XP per owner GitHub activity in grow().",
       "parent": "Virtual Pet",
       "page_notes": [
         {
-          "content": "Decay, boost, and Pet Streak: idle UTC days reduce the multiplier from x1.0 down to x0.0 (dormant after 10 idle days; next visit pays 0 XP and reopens at x0.1). Consecutive active UTC days build a Pet Streak with compounding growth influenced by contribution momentum (streak length, record runs, 30-day activity, and daily avg) and colour tiers. grow() pays only for counts above the owner's high-water marks (seen) plus new reviews, actions runs, and merged PRs to other repos."
+          "content": "Decay, boost, and Pet Streak: idle UTC days reduce the multiplier from x1.0 down to x0.0 (dormant after 10 idle days; next visit pays 0 XP and reopens at x0.1). Consecutive active UTC days build a quadratic power-law Pet Streak ((20 + p)^2 / 400) influenced by contribution momentum (streak length, record runs, 30-day activity, and daily avg; capped at MAX_CONTRIB_BOOST_BONUS = 8) and colour tiers. Smooth surge damping (damp_gain) log-compresses single-event gains above 1.5% of cur_xp while preserving monotonicity and raw_no_lv >= pure_gain, preventing double-exponential runaway. grow(), grow_extras(), and grow_actions() share a per-day level snapshot in cli.py so one sweep never triple-compounds."
         }
       ]
     },

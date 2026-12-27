@@ -97,7 +97,7 @@ def preview(raw):
     elif decay_pct > 0:
         notes.append("The pet has activity decay right now: each idle day takes 0.1 off its XP multiplier, and each active day restores 0.1.")
     elif decay_pct < 0:
-        notes.append("The pet has an active boost right now: single active days boost ×1.21, consecutive Pet Streak days surge ×1.61/day, and idle days step it back gently toward ×1.0 (then decay down to ×0.0).")
+        notes.append("The pet has an active boost right now: single active days start at ×1.21, consecutive Pet Streak days build quadratic power-law momentum, and idle days step it back gently toward ×1.0 (then decay down to ×0.0).")
     if rank:
         state.pop("cooldowns", None)  # show what a feed does even if this visitor just fed it
         is_owner = bool(state.get("owner")) and login.lower() == str(state["owner"]).lower()
@@ -124,7 +124,14 @@ def preview(raw):
         board["decay"] = least["decay"]
         board["lines_bonus"] = least["lines_bonus"]
         board["badges_bonus"] = least["badges_bonus"]
+        board["damped"] = any(
+            pet.raw_gain_parts(base, known_mult, lv, decay_pct, lines, badges)[0]
+            > pet.gain(base, known_mult, lv, decay_pct, lines, badges)
+            for base in (*(b for rolls in pet.VISIT_ROLL.values() for b in rolls), 1000 * pet.CODE_ROLL[0])
+        )
         board["counts"] = [None if count is None else f"{count:,}" for count in counts]
+    if board.get("damped"):
+        notes.append("Smooth surge scaling is active at this pet level: the multiplier total above is pre-scaling, while per-visit XP estimates already apply the logarithmic damper (crits still apply in full).")
     result = board | {
         "login": login, "card": card,
         "pet": pet.render(state, now, payout_decay=decay_pct, payout_streak=streak_days),

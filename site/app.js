@@ -353,13 +353,17 @@ function show(result, isExample = false) {
     who: example ? `For example, ${who} right now` : who, grade: result.rank ? `Rank ${result.rank}, ${result.tier}` : example ? null : NO_RANK,
     "pet-title": example || result.rank ? "The pet, if you interact with it" : "Estimate from the known stats",
     "rank-part": result.rank_part, "stats-part": result.stats_part, "level-bonus": result.level_bonus,
+    "multiplier-label": result.damped ? "Total multiplier (pre-scaling)" : "Total multiplier",
     multiplier: result.total_multiplier ?? result.multiplier,
     "decay-label": (result.streak >= 2 ? "🔥 Pet streak"
       : result.decay && !/^×[01]\.0+$|^×0\./.test(result.decay) ? "Pet boost" : "Pet decay"),
     decay: result.decay, "lines-bonus": result.lines_bonus, "badges-bonus": result.badges_bonus, feed: result.feed, play: result.play, code: result.code,
   };
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { texts[`n-${id}`] = result.counts?.[i]; });
-  for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text ?? "–");
+  for (const [id, text] of Object.entries(texts)) {
+    const el = $(id) || (id === "multiplier-label" ? $("multiplier")?.previousElementSibling : null);
+    if (el) el.textContent = tr(text ?? "–");
+  }
   const card = showImage("card", result.card, example ? `${who}'s README rank card` : !result.rank ? `${who}'s README rank card: rank unknown` : `${who}'s README rank card: grade ${result.rank}, ${result.tier}`);
   const petCard = showImage("pet", result.pet, example ? `${who}'s README pet` : !result.rank ? "The README pet right now" : `The README pet after a feed from ${who}: ${result.feed}`);
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));

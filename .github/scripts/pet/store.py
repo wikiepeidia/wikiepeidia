@@ -291,11 +291,14 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
     before = stages.level(state["xp"])
     decay_before, decay_after = rules.record_activity(state, now, boost_bonus=boost_bonus)
     crit_label, crit_mult = None, 1
+    raw_before_damp, gained_before_crit = 0, 0
     if is_owner:
         gained = 0 if decay_before == rules.DECAY_MAX or base <= 0 else int(base)
         pure_xp = gained
     else:
-        gained = rules.gain(base, mult, before, decay_before, state.get("lines"), state.get("badges"))
+        raw_before_damp = rules.raw_gain_parts(base, mult, before, decay_before, state.get("lines"), state.get("badges"))[0]
+        gained_before_crit = rules.gain(base, mult, before, decay_before, state.get("lines"), state.get("badges"))
+        gained = gained_before_crit
         pure_xp = rules.pure_gain(base, mult, decay_before)
         if gained > 0 and crit:
             crit_label, crit_mult = rules.roll_crit()
@@ -361,6 +364,8 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
         clean_badges = rules._clean_badges(state.get("badges"))
         if rules.badges_bonus_num(clean_badges) > rules.BADGE_ONE:
             rows.append((f"🏆 GitHub badges ({len(clean_badges)} unlocked)", rules.badges_bonus_text(clean_badges)))
+        if gained_before_crit > 0 and raw_before_damp > gained_before_crit:
+            rows.append(("⚖️ Smooth surge scaling (prevents exponential runaway)", f"+{stages.number(gained_before_crit)} XP"))
         if crit_mult > 1 and crit_label:
             rows.append((f"{crit_label} Lucky roll!", f"×{crit_mult:,}"))
         if pure_xp != gained and gained > 0:
