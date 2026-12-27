@@ -156,6 +156,15 @@ class TestRankMathAndFormatting(unittest.TestCase):
         self.assertLessEqual(q_53[4], q_52[4])
         self.assertLessEqual(core.rank_score(*(c + q_53.get(i, 0) for i, c in enumerate(bp_53))), 37.5)
 
+        # Devin Review regression: fixed-order trim first on pushed ties keeps followers decreasing (1516->1517 at B)
+        bm_1516 = (232, 24, 123, 0, 24, 1516)
+        bm_1517 = (232, 24, 123, 0, 24, 1517)
+        q_1516 = core.side_quest(bm_1516, 62.5, [core.rank_needs(bm_1516, i, 62.5) for i in range(6)])
+        q_1517 = core.side_quest(bm_1517, 62.5, [core.rank_needs(bm_1517, i, 62.5) for i in range(6)])
+        self.assertLessEqual(core.rank_score(*(c + q_1516.get(i, 0) for i, c in enumerate(bm_1516))), 62.5)
+        self.assertLessEqual(core.rank_score(*(c + q_1517.get(i, 0) for i, c in enumerate(bm_1517))), 62.5)
+        self.assertLess(q_1517[5], q_1516[5])
+
     def test_contribution_metrics_and_streak_status_pills(self):
         today = date(2026, 12, 20)
         joined = date(2026, 1, 1)

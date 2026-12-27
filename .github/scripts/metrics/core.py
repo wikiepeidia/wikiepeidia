@@ -272,8 +272,8 @@ def side_quest(counts, target, alone):
             if push > 0:
                 candidates = []
                 for trim_seq in (
-                    sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i]))),
                     sorted(team, key=lambda i: (i in stuck, -i)),
+                    sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i]))),
                 ):
                     more = dict(base)
                     for i in trim_seq:
