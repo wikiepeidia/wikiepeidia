@@ -55,7 +55,7 @@ ORDER BY tablename, indexname;
 -- Summary & Pure XP coverage
 SELECT
   COUNT(*) AS total_visits,
-  COUNT(*) FILTER (WHERE pure_xp ~ '^[1-9][0-9]*$') AS with_pure_xp,
+  COUNT(*) FILTER (WHERE pure_xp ~ '^(0|[1-9][0-9]*)$') AS with_pure_xp,
   COUNT(*) FILTER (WHERE pure_xp IS NULL OR pure_xp = '') AS missing_pure_xp,
   COUNT(*) FILTER (WHERE crit > 1) AS crit_visits,
   MIN(visited_at) AS first_visit_utc,

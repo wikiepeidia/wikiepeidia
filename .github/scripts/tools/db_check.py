@@ -34,7 +34,7 @@ OVERVIEW_QUERIES = [
 SAFE_TABLE_QUERIES = {
     "pet_visits": (
         "SELECT COUNT(*), "
-        "COUNT(*) FILTER (WHERE pure_xp ~ '^[1-9][0-9]*$'), "
+        "COUNT(*) FILTER (WHERE pure_xp ~ '^(0|[1-9][0-9]*)$'), "
         "COUNT(*) FILTER (WHERE pure_xp IS NULL OR pure_xp = ''), "
         "COUNT(*) FILTER (WHERE crit > 1), "
         "COALESCE(to_char(MIN(visited_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), '—'), "

@@ -271,6 +271,9 @@ class TestTools(unittest.TestCase):
         sql_text = (REPO_ROOT / "database" / "inspect.sql").read_text(encoding="utf8")
         for tbl in db_check.EXPECTED_TABLES:
             self.assertIn(tbl, sql_text)
+        # Devin Review regression: coverage queries count recorded "0" pure_xp scores (not only positive leaderboard rows)
+        self.assertIn("pure_xp ~ '^(0|[1-9][0-9]*)$'", db_check.SAFE_TABLE_QUERIES["pet_visits"])
+        self.assertIn("pure_xp ~ '^(0|[1-9][0-9]*)$'", sql_text)
 
         # Privacy guard: safe CI queries must never select raw private JSON blobs
         all_sql = "\n".join([*(s for s, _ in db_check.OVERVIEW_QUERIES), *db_check.SAFE_TABLE_QUERIES.values()])
