@@ -187,7 +187,7 @@
     },
     {
       "title": "CI Scheduling, Image Health Check and Publishing",
-      "purpose": "How workflows stay cheap, reliable, and fresh: tools/schedule_gate.py (skips backup schedule runs when an output branch was updated recently; manual/push/issue runs always proceed), tools/image_check.py & image-check.yml (verifies every README image from an output branch exists, is a valid SVG, and is fresher than its schedule limit, preventing silent stale cards like issue #46), staggered cron schedules, ai-quote.yml, snake.yml, pages.yml, crazy-max/ghaction-github-pages, pinned actions, and Dependabot."
+      "purpose": "How workflows stay cheap, reliable, and fresh: tools/schedule_gate.py (skips backup schedule runs when an output branch was updated recently; manual/push/issue runs always proceed), tools/image_check.py & image-check.yml (verifies every README image from an output branch exists, is a valid SVG, and is fresher than its schedule limit, preventing silent stale cards like issue #46), tools/db_check.py & manual db-check.yml plus database/inspect.sql (read-only, public-log-safe Neon Postgres health/schema diagnostics without dumping private JSON blobs), staggered cron schedules, ai-quote.yml, snake.yml, pages.yml, crazy-max/ghaction-github-pages, pinned actions, and Dependabot."
     },
     {
       "title": "Testing",

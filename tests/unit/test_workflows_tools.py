@@ -17,7 +17,7 @@ from unittest.mock import patch
 import yaml
 
 from tests.helpers import REPO_ROOT, SCRIPTS_DIR, WORKFLOWS_DIR
-from tools import image_check, repository_stats as rs, schedule_gate as sg
+from tools import db_check, image_check, repository_stats as rs, schedule_gate as sg
 
 README_PATH = REPO_ROOT / "README.md"
 SVG_MIN = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
@@ -262,6 +262,60 @@ class TestTools(unittest.TestCase):
             with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_OUTPUT": str(gh_out)}):
                 self.assertEqual(sg.main(["metrics-output", "7200"]), 0)
             self.assertEqual(gh_out.read_text(encoding="utf8").strip(), "should_run=true")
+
+    def test_db_check_read_only_privacy_and_partial_tables(self):
+        # Workflow is manual-only with contents:read and inspect.sql exists in database/
+        db_wf = _load_workflow("db-check.yml")
+        self.assertEqual(list(db_wf["on"].keys()), ["workflow_dispatch"])
+        self.assertEqual(db_wf["jobs"]["inspect"]["permissions"], {"contents": "read"})
+        sql_text = (REPO_ROOT / "database" / "inspect.sql").read_text(encoding="utf8")
+        for tbl in db_check.EXPECTED_TABLES:
+            self.assertIn(tbl, sql_text)
+        # Devin Review regression: coverage queries count recorded "0" pure_xp scores (not only positive leaderboard rows)
+        self.assertIn("pure_xp ~ '^(0|[1-9][0-9]*)$'", db_check.SAFE_TABLE_QUERIES["pet_visits"])
+        self.assertIn("pure_xp ~ '^(0|[1-9][0-9]*)$'", sql_text)
+
+        # Privacy guard: safe CI queries must never select raw private JSON blobs
+        all_sql = "\n".join([*(s for s, _ in db_check.OVERVIEW_QUERIES), *db_check.SAFE_TABLE_QUERIES.values()])
+        for forbidden in ("summary", "all_time_since_today", "stats_all_time", "jsonb_pretty", "DELETE ", "UPDATE ", "INSERT ", "DROP "):
+            self.assertNotIn(forbidden, all_sql)
+
+        # Missing DATABASE_URL returns non-zero cleanly
+        with contextlib.redirect_stdout(io.StringIO()):
+            report, err = db_check.run_check(endpoint_fn=lambda: None)
+        self.assertIsNone(report)
+        self.assertIn("DATABASE_URL", err)
+
+        # Partial tables (fresh DB missing pet_state & wakatime_snapshots) render cleanly to GITHUB_STEP_SUMMARY
+        calls = []
+
+        def fake_query(stmts):
+            calls.append(stmts)
+            if len(calls) == 1:
+                return [
+                    [["PostgreSQL 16.4, compiled by gcc", "neondb", "12 MB", "2026-12-27 12:00:00"]],
+                    [["pet_visits", "42", "32 kB", "16 kB", "48 kB"], ["wakatime_days", "10", "16 kB", "16 kB", "32 kB"]],
+                    [["pet_visits", "issue_number", "integer", "NO", ""]],
+                    [["pet_visits", "pet_visits_pkey", "CREATE UNIQUE INDEX pet_visits_pkey ON public.pet_visits (issue_number)"]],
+                ]
+            return [
+                [["42", "39", "3", "5", "2026-12-10 01:00", "2026-12-27 11:00"]],
+                [["10", "2026-12-18", "2026-12-27", "0", "2026-12-27 11:05"]],
+            ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            summary = Path(tmp) / "summary.md"
+            with patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}), \
+                 patch.object(db_check.wakatime_archive, "endpoint", return_value=("https://api.example/sql", "redacted")), \
+                 patch.object(db_check.wakatime_archive, "query", side_effect=fake_query), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(db_check.main(), 0)
+            out = summary.read_text(encoding="utf8")
+            self.assertIn("Neon Postgres Health & Schema Check", out)
+            self.assertIn("2/5 present", out)
+            self.assertIn("`pet_state`", out)
+            self.assertIn("| 42 | 39 | 3 | 5 |", out)
+            self.assertNotIn("redacted", out)
 
     def test_agents_wiki_easter_eggs_and_github_transport_isolation(self):
         # AGENTS.md stays under Devin Review's 16 KiB auto-load cap; DeepWiki stays <= 30 pages

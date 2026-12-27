@@ -371,6 +371,8 @@ class TestWorkflowsCross(unittest.TestCase):
             return seen
 
         for name, wf in self.WORKFLOWS.items():
+            if "push" not in wf["on"]:
+                continue
             patterns = list((wf["on"].get("push") or {}).get("paths") or [])
             scripts = {s for job in wf["jobs"].values() for step in job.get("steps") or []
                        for s in re.findall(r"python3?\s+(\.github/scripts/\S+\.py)", step.get("run") or "")
