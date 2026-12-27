@@ -105,7 +105,7 @@
     },
     {
       "title": "WakaTime Card and Neon Archive",
-      "purpose": ".github/scripts/metrics/wakatime_card.py (WakaTime API with WAKATIME_OAUTH_TOKEN, outlier-safe 50-week edge-to-edge contribution-graph banner with left-to-right fade, today's tachometer gauge, Top 7 + Others language breakdown, project bars, AI token usage and spend_vnd, themes from data/card-themes.json) and .github/scripts/metrics/wakatime_archive.py (Neon Postgres HTTP SQL archive via DATABASE_URL: remember, missing_ranges, store_days). Both are CI only.",
+      "purpose": ".github/scripts/metrics/wakatime_card.py (WakaTime API with WAKATIME_OAUTH_TOKEN, outlier-safe 50-week edge-to-edge contribution-graph banner with left-to-right fade, today's tachometer gauge, Top 7 + Others language breakdown, project bars, AI token usage and spend_vnd, themes from data/card-themes.json) and .github/scripts/metrics/wakatime_archive.py (Neon Postgres HTTP SQL archive via DATABASE_URL: remember with 7-day snapshot retention pruning, missing_ranges, store_days). Both are CI only.",
       "parent": "Metrics Workflow and Overview Card"
     },
     {

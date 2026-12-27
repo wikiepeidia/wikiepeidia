@@ -22,6 +22,19 @@ SCHEMA = [
 UPSERT_DAYS = """INSERT INTO wakatime_days (day, summary)
   SELECT (d->'range'->>'date')::date, d FROM jsonb_array_elements($1::jsonb) d WHERE d->'range'->>'date' IS NOT NULL
   ON CONFLICT (day) DO UPDATE SET summary = EXCLUDED.summary, fetched_at = now()"""
+SNAPSHOT_RETENTION_DAYS = 7
+PRUNE_SNAPSHOTS = f"""DELETE FROM wakatime_snapshots
+  WHERE fetched_at < now() - interval '{SNAPSHOT_RETENTION_DAYS} days'
+    AND fetched_at NOT IN (
+      SELECT fetched_at FROM wakatime_snapshots WHERE usable ORDER BY fetched_at DESC LIMIT 5
+    )
+    AND fetched_at NOT IN (
+      SELECT fetched_at FROM wakatime_snapshots
+      WHERE NOT usable
+        AND fetched_at > ALL (SELECT fetched_at FROM wakatime_snapshots WHERE usable ORDER BY fetched_at DESC LIMIT 1)
+        AND jsonb_typeof(all_time_since_today->'total_seconds') = 'number'
+      ORDER BY all_time_since_today->'total_seconds' DESC, fetched_at DESC LIMIT 1
+    )"""
 
 
 def endpoint():
@@ -75,7 +88,8 @@ def remember(lifetime, stats, days, observed):
                            AND jsonb_typeof(all_time_since_today->'total_seconds') = 'number'
                          ORDER BY all_time_since_today->'total_seconds' DESC LIMIT 1""", []),
                      ("INSERT INTO wakatime_snapshots (usable, all_time_since_today, stats_all_time) "
-                      "VALUES ($1::boolean, $2::jsonb, $3::jsonb)", [str(usable).lower(), json.dumps(lifetime), json.dumps(stats)])])
+                      "VALUES ($1::boolean, $2::jsonb, $3::jsonb)", [str(usable).lower(), json.dumps(lifetime), json.dumps(stats)]),
+                     (PRUNE_SNAPSHOTS, [])])
     if results is None:
         return lifetime, stats
     previous, pending = results[len(SCHEMA) + 1], results[len(SCHEMA) + 2]

@@ -119,10 +119,14 @@ class TestWakaTimeCard(unittest.TestCase):
         good = json.dumps({"total_seconds": 5000, "status": "ok", "languages": [{"name": "Python", "percent": 100}]})
         old_life = json.dumps({"total_seconds": 5000})
         pend_life = json.dumps({"total_seconds": 6200})
-        with patch.object(wa, "query", return_value=[[], [], [], [[old_life, good]], [[pend_life]], []]), contextlib.redirect_stdout(io.StringIO()):
+        with patch.object(wa, "query", return_value=[[], [], [], [[old_life, good]], [[pend_life]], [], []]) as qmock, \
+             contextlib.redirect_stdout(io.StringIO()):
             life, stats = wa.remember({"total_seconds": 100}, {"status": "pending_update"}, [], 50)
         self.assertEqual(life["total_seconds"], 6200)
         self.assertEqual(stats["languages"][0]["name"], "Python")
+        self.assertEqual(qmock.call_args[0][0][-1][0], wa.PRUNE_SNAPSHOTS)
+        self.assertIn("DELETE FROM wakatime_snapshots", wa.PRUNE_SNAPSHOTS)
+        self.assertIn("ORDER BY fetched_at DESC LIMIT 5", wa.PRUNE_SNAPSHOTS)
 
         with patch.object(wa, "query", return_value=[[], [], [["2026-12-03"]]]):
             ranges = wa.missing_ranges(date(2026, 12, 1), date(2026, 12, 5))
