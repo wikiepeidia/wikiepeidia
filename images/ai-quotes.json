@@ -529,5 +529,12 @@
 {
 "lang": "Croatian (Hrvatski)"
 }
+],
+[
+"Ustawiłem ZMIENNA_ŚRODOWISKOWA=debug w produkcji; system zaczął zapisywać każdy oddech, dysk wypełnił się komunikatem {codeblock: Błąd: Nie można zapisać, dziennik pełny, tryb medytacji włączony} i w końcu serwer odpowiedział „Czuję spokój”.",
+"KiepskiKoder (TysiącPytań 3.8)",
+{
+"lang": "Polish (Polski)"
+}
 ]
 ]
