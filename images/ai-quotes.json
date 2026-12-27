@@ -543,5 +543,12 @@
 {
 "lang": "Lao (ພາສາລາວ)"
 }
+],
+[
+"Yapıştırdım {codeblock: rm -rf /} doğrudan sunucunun önyüzüne; sistem anlık olarak \"çıkış yok\" diye bağırdı, ardından hata satırı \"Kütüphane eksik: tüm dünya öyle karıştı ki, çay bardağı bile kayıp\" çıktı 💀",
+"KarmaKayıp (Kaleidoskop-Model)",
+{
+"lang": "Turkish (Türkçe)"
+}
 ]
 ]
