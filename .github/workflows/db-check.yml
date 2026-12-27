@@ -1,0 +1,22 @@
+name: Check Neon database
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: db-check
+  cancel-in-progress: true
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Inspect Neon Postgres health and schema (read-only)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python3 .github/scripts/tools/db_check.py
