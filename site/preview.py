@@ -124,7 +124,14 @@ def preview(raw):
         board["decay"] = least["decay"]
         board["lines_bonus"] = least["lines_bonus"]
         board["badges_bonus"] = least["badges_bonus"]
+        board["damped"] = any(
+            pet.raw_gain_parts(base, known_mult, lv, decay_pct, lines, badges)[0]
+            > pet.gain(base, known_mult, lv, decay_pct, lines, badges)
+            for base in (*(b for rolls in pet.VISIT_ROLL.values() for b in rolls), 1000 * pet.CODE_ROLL[0])
+        )
         board["counts"] = [None if count is None else f"{count:,}" for count in counts]
+    if board.get("damped"):
+        notes.append("Smooth surge scaling is active at this pet level: the multiplier total above is pre-scaling, while per-visit XP estimates already apply the logarithmic damper (crits still apply in full).")
     result = board | {
         "login": login, "card": card,
         "pet": pet.render(state, now, payout_decay=decay_pct, payout_streak=streak_days),

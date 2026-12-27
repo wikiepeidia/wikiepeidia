@@ -116,8 +116,12 @@ NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "top
 with localcontext() as _ctx:
     _ctx.prec = 60
     _LN10 = Decimal(10).ln()
-    _LOG10_2 = Decimal(2).ln() / _LN10
+    _LN2 = Decimal(2).ln()
+    _LOG10_2 = _LN2 / _LN10
     _LOG10_BOOST_DEN = Decimal(BOOST_POLY_DEN).ln() / _LN10
+
+_DAMP_SCALE = 10**30
+_DAMP_SCALE_DEC = Decimal(_DAMP_SCALE)
 
 
 def _evo_ratio(s):
@@ -550,16 +554,14 @@ def lines_bonus_text(lines):
     return _fixed_bonus_text(lines_bonus_num(lines), LINES_ONE)
 
 
-def _log2_approx(value):
+def _ln_decimal(value):
+    """High-precision natural log of positive int `value` (exact to ~38+ digits across arbitrary int sizes)."""
     bits = value.bit_length()
-    shift = max(0, bits - 32)
-    return shift + math.log2(value >> shift)
-
-
-def _ln_ratio_milli(high, low):
-    if high <= low or low <= 0:
-        return 0
-    return max(0, int((_log2_approx(high) - _log2_approx(low)) * math.log(2) * 1000))
+    shift = max(0, bits - 128)
+    top = value >> shift
+    with localcontext() as ctx:
+        ctx.prec = 50
+        return Decimal(top).ln() + Decimal(shift) * _LN2
 
 
 def raw_gain_parts(base, mult, lv, decay_pct=0, lines=None, badges=None, *, scale_div=1):
@@ -586,7 +588,11 @@ def damp_gain(raw, raw_no_lv, lv, *, scale_div=1, decay_pct=0):
         xp_knee = xp_knee * (DECAY_MAX - dec) // DECAY_MAX
     knee = max(raw_no_lv, xp_knee)
     if knee > 0 and raw > knee:
-        return knee * (1000 + _ln_ratio_milli(raw, knee)) // 1000
+        with localcontext() as ctx:
+            ctx.prec = 50
+            frac = max(Decimal(0), _ln_decimal(raw) - _ln_decimal(knee))
+            scaled = int((frac * _DAMP_SCALE_DEC).to_integral_value())
+        return knee + (knee * scaled) // _DAMP_SCALE
     return raw
 
 
@@ -621,6 +627,7 @@ def board(rank, score, counts, xp, decay_pct=0, lines=None, *, owner_visit=False
     clean_lines, clean_badges = _clean_lines(lines), _clean_badges(badges)
     if owner_visit:
         dormant = decay_pct == DECAY_MAX
+        damped = False
         pays = {action: "+0 to +0 XP" if dormant else " to ".join(f"+{stages.number(base)}" for base in rolls) + " XP"
                 for action, rolls in VISIT_ROLL.items()}
         pays["code"] = f"Up to +{stages.number(0 if dormant else 1000 * CODE_ROLL[1])} XP / 1K lines"
@@ -629,10 +636,16 @@ def board(rank, score, counts, xp, decay_pct=0, lines=None, *, owner_visit=False
                 for action, rolls in VISIT_ROLL.items()}
         code_max = gain(1000 * CODE_ROLL[1], mult, lv, decay_pct, clean_lines, clean_badges)
         pays["code"] = f"Up to +{stages.number(code_max)} XP / 1K lines{' (before crits)' if code_max > 0 else ''}"
+        damped = any(
+            raw_gain_parts(base, mult, lv, decay_pct, clean_lines, clean_badges)[0]
+            > gain(base, mult, lv, decay_pct, clean_lines, clean_badges)
+            for base in (*(hi for _, hi in VISIT_ROLL.values()), 1000 * CODE_ROLL[1])
+        )
     return {
         "rank": rank, "tier": rank_card.tier(rank, counts),
         "multiplier": times(mult),
         "total_multiplier": total_multiplier_text(score, counts, lv, decay_pct, clean_lines, clean_badges),
+        "damped": damped,
         "rank_part": times(rank_multiplier(score)),
         "stats_part": times(stats_multiplier(counts)),
         "level_bonus": bonus_text(lv), "decay": decay_text(decay_pct),

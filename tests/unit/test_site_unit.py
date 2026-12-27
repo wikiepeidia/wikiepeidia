@@ -115,6 +115,16 @@ class TestPreviewAndBuild(unittest.TestCase):
             status = next(el for el in card if el.get("class", "").startswith("decay-status "))
             self.assertEqual(status.text.split(" · ")[0], res["decay"])
             self.assertEqual(res["decay"], expect_text)
+        # Devin Review regression: preview flags pre-scaling total multiplier & note consistently for full and partial stats
+        hi_pet = json.dumps(dict(pet.NEW_PET, xp=10**80, decay=-114, streak=6, active_day=today_day,
+                                 lines=[4_673_302, 2_161_847], badges={"pull-shark": 2}))
+        res_full_damped = self._preview(login="visitor", counts=[10000, 500, 50, 50, 200, 200], pet=hi_pet)
+        res_part_damped = self._preview(login="hidden", counts=[10000, None, 50, 50, 200, 200], pet=hi_pet)
+        self.assertTrue(res_full_damped["damped"])
+        self.assertTrue(res_part_damped["damped"])
+        self.assertTrue(any("pre-scaling" in n for n in res_full_damped["notes"]))
+        self.assertTrue(any("pre-scaling" in n for n in res_part_damped["notes"]))
+        self.assertFalse(res_owner["damped"])
 
     def test_build_site_bundle_isolation_and_offline_manifest(self):
         with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as workdir:

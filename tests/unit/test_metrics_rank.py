@@ -83,6 +83,28 @@ class TestRankMathAndFormatting(unittest.TestCase):
             self.assertGreater(len(quest), 1)
             self.assertLessEqual(core.rank_score(*(c + quest.get(i, 0) for i, c in enumerate(counts))), 25.0)
 
+        # Smooth side_quest never bounces commits/PRs/issues/stars upward during monotonic Grade A- progress
+        a_minus_seq = (
+            (2859, 98, 36, 131, 37, 3),
+            (2864, 100, 37, 131, 37, 3),
+            (2869, 101, 39, 131, 37, 3),
+            (2873, 102, 40, 131, 37, 3),
+            (2879, 102, 40, 131, 37, 3),
+            (2881, 103, 41, 131, 37, 3),
+            (2886, 104, 41, 131, 37, 3),
+        )
+        prev_q = None
+        for step_counts in a_minus_seq:
+            step_alone = [core.rank_needs(step_counts, i, 25.0) for i in range(6)]
+            step_q = core.side_quest(step_counts, 25.0, step_alone)
+            self.assertGreater(len(step_q), 1)
+            self.assertLessEqual(core.rank_score(*(c + step_q.get(i, 0) for i, c in enumerate(step_counts))), 25.0)
+            if prev_q is not None:
+                self.assertEqual(set(step_q), set(prev_q))
+                for idx in step_q:
+                    self.assertLessEqual(step_q[idx], prev_q[idx], f"stat {idx} bounced upward at {step_counts}")
+            prev_q = step_q
+
     def test_contribution_metrics_and_streak_status_pills(self):
         today = date(2026, 12, 20)
         joined = date(2026, 1, 1)

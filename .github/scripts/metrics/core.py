@@ -260,10 +260,18 @@ def side_quest(counts, target, alone):
             more = {}
             for i in team:
                 halvings = max(-math.log2(1 - share), push if i in stuck else 0)
-                more[i] = max(1, round(halvings * (1000, 50, 25, 2)[i] if i < 4 else (counts[i] + (50, 10)[i - 4]) * (2 ** halvings - 1)))
-            for i in sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i]))):
-                needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
-                more[i] = more[i] if needed is None else needed
+                exact = halvings * (1000, 50, 25, 2)[i] if i < 4 else (counts[i] + (50, 10)[i - 4]) * (2 ** halvings - 1)
+                more[i] = max(1, math.ceil(exact))
+            if push > 0:
+                for i in sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i]))):
+                    needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
+                    more[i] = more[i] if needed is None else needed
+            elif score(more) > target:
+                for i in sorted(team, key=lambda i: rank_worth(i, counts[i])):
+                    needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
+                    if needed is not None and needed > more[i]:
+                        more[i] = needed
+                        break
             quest = {i: amount for i, amount in more.items() if amount}
             if len(quest) > 1 and max(quest.values()) <= MOST_OF_ANYTHING and all(quest.get(i, 0) <= .95 * alone[i] for i in easy):
                 best = max(best, quest, key=lambda option: len(option.keys() & set(stuck)))

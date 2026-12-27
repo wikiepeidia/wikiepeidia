@@ -6,6 +6,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import tests.helpers  # noqa: F401
+from metrics import core
 import pet
 from pet import rules, stages
 
@@ -155,6 +156,26 @@ class TestMultipliersCritsDecayAndBoost(unittest.TestCase):
         g_decayed = rules.gain(10, s_mult, live_lv, 9, lines, badges)
         self.assertGreater(g_decayed, 0)
         self.assertLess(g_decayed * 8, g_normal)
+        # Devin Review regression: adjacent levels near a log-bucket boundary never dip (exact counterexample lv 2269->2270)
+        devin_counts = [3508, 103, 41, 131, 42, 3]
+        devin_mult = rules.multiplier(core.rank_score(*devin_counts), devin_counts)
+        prev_g = 0
+        for adj_lv in range(2250, 2301):
+            cur_g = rules.gain(10, devin_mult, adj_lv, 0)
+            self.assertGreaterEqual(cur_g, prev_g, f"dipped at lv={adj_lv}")
+            prev_g = cur_g
+        for giant_lv in (10**12, 10**170, 10**400):
+            self.assertGreaterEqual(
+                rules.gain(10, a_minus_mult, giant_lv + 1, -114, lines, badges),
+                rules.gain(10, a_minus_mult, giant_lv, -114, lines, badges),
+            )
+        # Devin Review regression: board() accurately flags when surge scaling is active vs undamped/owner visits
+        b_damped = rules.board("A+", 12.5, [10000, 500, 50, 50, 200, 200], live_xp, -114, lines, badges=badges)
+        b_owner = rules.board("A+", 12.5, [10000, 500, 50, 50, 200, 200], live_xp, -114, lines, owner_visit=True, badges=badges)
+        b_fresh = rules.board("C", 95.0, [10, 0, 0, 0, 0, 0], 0, 0)
+        self.assertTrue(b_damped["damped"])
+        self.assertFalse(b_owner["damped"])
+        self.assertFalse(b_fresh["damped"])
 
     def test_command_parser_cooldowns_board_and_passive_growth(self):
         cases = (

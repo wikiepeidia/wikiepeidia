@@ -353,6 +353,7 @@ function show(result, isExample = false) {
     who: example ? `For example, ${who} right now` : who, grade: result.rank ? `Rank ${result.rank}, ${result.tier}` : example ? null : NO_RANK,
     "pet-title": example || result.rank ? "The pet, if you interact with it" : "Estimate from the known stats",
     "rank-part": result.rank_part, "stats-part": result.stats_part, "level-bonus": result.level_bonus,
+    "multiplier-label": result.damped ? "Total multiplier (pre-scaling)" : "Total multiplier",
     multiplier: result.total_multiplier ?? result.multiplier,
     "decay-label": (result.streak >= 2 ? "🔥 Pet streak"
       : result.decay && !/^×[01]\.0+$|^×0\./.test(result.decay) ? "Pet boost" : "Pet decay"),
