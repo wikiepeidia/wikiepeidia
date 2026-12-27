@@ -108,7 +108,7 @@ class TestPreviewAndBuild(unittest.TestCase):
         self.assertEqual((res_owner["feed"], res_owner["play"], res_owner["code"]),
                          ("+5 to +15 XP", "+1 to +9 XP", "Up to +3,000 XP / 1K lines"))
 
-        for decay, streak, expect_text in ((0, 0, "×1.0"), (-7, 2, "×1.95"), (3, 0, "×0.7"), (10, 0, "×0.0")):
+        for decay, streak, expect_text in ((0, 0, "×1.0"), (-7, 2, "×1.82"), (3, 0, "×0.7"), (10, 0, "×0.0")):
             state = dict(pet.NEW_PET, xp=5000, decay=decay, streak=streak, active_day=today_day - 1)
             res = self._preview(pet=json.dumps(state))
             card = ET.fromstring(res["pet"])

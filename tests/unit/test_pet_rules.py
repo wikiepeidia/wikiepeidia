@@ -94,15 +94,19 @@ class TestMultipliersCritsDecayAndBoost(unittest.TestCase):
         # Next consecutive day enters 1-day Boost (-2 -> ×1.21)
         self.assertEqual(rules.record_activity(st, day0 + rules.DAY), (0, -2))
         self.assertEqual(rules.current_streak(st, day0 + rules.DAY), 1)
-        # Third consecutive day surges into 2d Pet Streak (-2 - 5 = -7)
-        self.assertEqual(rules.record_activity(st, day0 + 2 * rules.DAY), (-2, -7))
+        self.assertEqual(rules.decay_text(-2), "×1.21")
+        # Third consecutive day surges into 2d Pet Streak (-2 - 3 = -5 -> ×1.56)
+        self.assertEqual(rules.record_activity(st, day0 + 2 * rules.DAY), (-2, -5))
         self.assertEqual(rules.current_streak(st, day0 + 2 * rules.DAY), 2)
-        # Same-day top-up applies only positive contrib momentum delta
-        before, after = rules.record_activity(st, day0 + 2 * rules.DAY + 3600, boost_bonus=10)
-        self.assertEqual((before, after), (-7, -17))
-        # Missing 1 full UTC day resets streak to 0 and drops boost by 1 power
+        self.assertEqual(rules.decay_text(-5), "×1.56")
+        # Same-day top-up applies only positive contrib momentum delta (capped at MAX_CONTRIB_BOOST_BONUS = 8)
+        before, after = rules.record_activity(st, day0 + 2 * rules.DAY + 3600, boost_bonus=6)
+        self.assertEqual((before, after), (-5, -11))
+        # Missing 1 full UTC day resets streak to 0 and drops boost by 1 step
         self.assertEqual(rules.current_streak(st, day0 + 4 * rules.DAY), 0)
-        self.assertEqual(rules.current_decay(st, day0 + 4 * rules.DAY), -16)
+        self.assertEqual(rules.current_decay(st, day0 + 4 * rules.DAY), -10)
+        # Live decay=-114 auto-heals from ×52,332 to quadratic power-law ×44.89 (never exponential explosion)
+        self.assertEqual(rules.decay_text(-114), "×44.89")
         # Long idle hits dormancy (DECAY_MAX = 10 -> ×0.0); returning activity reopens at 9 (×0.1)
         self.assertEqual(rules.current_decay(st, day0 + 100 * rules.DAY), rules.DECAY_MAX)
         self.assertEqual(rules.decay_text(rules.DECAY_MAX), "×0.0")
@@ -116,6 +120,41 @@ class TestMultipliersCritsDecayAndBoost(unittest.TestCase):
         self.assertGreater(b_mid, b0)
         self.assertGreater(b_rec, b_mid)
         self.assertLessEqual(b_rec, rules.MAX_CONTRIB_BOOST_BONUS)
+
+    def test_smooth_surge_damper_monotonicity_and_anti_runaway(self):
+        seen = [3508, 104, 41, 131, 42, 3]
+        lines = [4_673_302, 2_161_847]
+        badges = {"pair-extraordinaire": 3, "pull-shark": 2, "quickdraw": 1, "yolo": 1}
+        # Strictly monotonic across ranks (C -> S) and never below pure_gain when not decayed
+        for lv in (0, 1, 1000, 10**12, 10**170):
+            gains = [rules.gain(10, rules.multiplier(sc, seen), lv, -114, lines, badges)
+                     for sc in (95.0, 50.0, 34.61, 25.0, 12.5, 1.0)]
+            self.assertEqual(gains, sorted(gains))
+            for sc, g in zip((95.0, 50.0, 34.61, 25.0, 12.5, 1.0), gains):
+                self.assertGreaterEqual(g, rules.pure_gain(10, rules.multiplier(sc, seen), -114))
+        # At live Cycle 4 (xp ~ 10^340), a single commit burst stays a modest % of cur_xp (never 10^6x cur_xp!)
+        live_xp = 286 * 10**338
+        live_lv = stages.level(live_xp)
+        a_minus_mult = rules.multiplier(34.61, seen)
+        burst = rules.gain(27, a_minus_mult, live_lv, -114, lines, badges)
+        self.assertLess(burst, live_xp // 10)  # < 10% of cur_xp per normal burst
+        # Automated Actions passive is a gentle idle trickle (< 0.2% of cur_xp per 2h sweep)
+        st = {"xp": live_xp, "seen": seen, "decay": -114, "streak": 6, "active_day": 20_814, "lines": lines, "badges": badges}
+        with patch.object(rules, "roll_crit", return_value=(None, 1)):
+            act_xp, _, _ = rules.grow_actions(st, 6, 34.61, now=20_814 * rules.DAY)
+        self.assertGreater(act_xp, 0)
+        self.assertLess(act_xp, live_xp // 500)
+        # Actions passive crit tiers never allow Mythic (x1000) or Secret Ultra Lucky (x240,905)
+        self.assertTrue(all(mult <= 5 for _, _, mult in rules.ACTION_CRIT_TIERS))
+        with patch.object(rules.random, "random", return_value=0.0):
+            _, act_crit_mult = rules.roll_crit(rules.ACTION_CRIT_TIERS)
+        self.assertEqual(act_crit_mult, 5)
+        # Positive activity decay genuinely cuts high-level damped gain proportionally (×0.1 stays ~10% of ×1.0)
+        s_mult = rules.multiplier(1.0, seen)
+        g_normal = rules.gain(10, s_mult, live_lv, 0, lines, badges)
+        g_decayed = rules.gain(10, s_mult, live_lv, 9, lines, badges)
+        self.assertGreater(g_decayed, 0)
+        self.assertLess(g_decayed * 8, g_normal)
 
     def test_command_parser_cooldowns_board_and_passive_growth(self):
         cases = (

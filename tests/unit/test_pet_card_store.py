@@ -200,6 +200,13 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
             self.assertIn("snack instead", snack)
             self.assertEqual(st["top"], top_before)
 
+            # High-level visit triggering smooth surge scaling transparently reports it in the receipt table
+            st_hi = store.hydrate_state({"xp": 10**60, "owner": "wikiepeidia", "decay": -100, "active_day": rules.utc_day(now),
+                                         "lines": [5_000_000, 1_000_000], "badges": {"pull-shark": 4}})
+            damped_reply = store.apply(st_hi, "carol", "feed", now, ("S", 1.0, [9999, 99, 99, 99, 999, 99], "full"))
+            self.assertIn("Smooth surge scaling", damped_reply)
+            self.assertNotIn("Smooth surge scaling", reply)
+
         # Legacy pre-Pure-XP records (len 7) are excluded from Top Pure XP rankings
         legacy_state = {"recent": [["old", "feed", now, "S", 999_999, "🍖", 1]]}
         self.assertEqual(store._seed_top(legacy_state), [])
@@ -265,6 +272,49 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
                  contextlib.redirect_stdout(io.StringIO()):
                 cli.main(stats=lambda u, full=True: None, now=now, lines=cli.pet_lines.fetch_code_lines)
             self.assertFalse((tmp / "pet-merged-state.json").exists())
+
+        # 3. Single-sweep level snapshot: grow + grow_extras + grow_actions in one run share starting lv (no triple-compounding)
+        with temp_workdir() as tmp:
+            saved_st = store.hydrate_state({
+                "xp": 10**40, "owner": "wikiepeidia", "rank": "A", "score": 25.0,
+                "seen": [100, 10, 5, 5, 10, 2], "decay": -40, "streak": 4, "active_day": rules.utc_day(now),
+                "checked": "2026-12-22T22:00:00Z", "actions_checked": "2026-12-22T22:00:00Z",
+                "lines": [2_000_000, 500_000], "badges": {"pull-shark": 2},
+            })
+            start_lv = stages.level(saved_st["xp"])
+            seen_lvs = []
+            orig_gain = rules.gain
+
+            def spy_gain(base, mult, lv, *args, **kwargs):
+                seen_lvs.append(lv)
+                return orig_gain(base, mult, lv, *args, **kwargs)
+
+            prev_cache = {"version": 2, "done": True, "owner": "wikiepeidia", "added": 2_000_000, "removed": 500_000, "stars": 10, "extras_count": 5, "tips": {}, "oids": []}
+
+            def fake_git(cmd, **kw):
+                spec = cmd[-1] if cmd else ""
+                if spec.endswith("images/pet.json"):
+                    return subprocess.CompletedProcess(cmd, 0, json.dumps(saved_st).encode(), b"")
+                if spec.endswith("images/pet-lines-cache.json"):
+                    return subprocess.CompletedProcess(cmd, 0, json.dumps(prev_cache).encode(), b"")
+                return subprocess.CompletedProcess(cmd, 1, b"", b"")
+
+            with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}), \
+                 patch.object(cli.subprocess, "run", side_effect=fake_git), \
+                 patch.object(cli, "pet_archive", None), \
+                 patch.object(rules, "gain", side_effect=spy_gain), \
+                 patch.object(rules, "roll_crit", return_value=(None, 1)), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                cli.main(
+                    stats=lambda u, full=True: ("A", 25.0, [110, 12, 6, 5, 10, 2], "full"),
+                    since=lambda u, a, b: 0,
+                    lines=lambda u, prev: ([2_000_000, 500_000], dict(prev_cache, extras_count=8)),
+                    actions=lambda u, a, b: 4,
+                    now=now,
+                )
+            # First 3 gain() calls are grow, grow_extras, grow_actions — all MUST share start_lv (followed by board() calls)
+            self.assertGreaterEqual(len(seen_lvs), 3)
+            self.assertEqual(seen_lvs[:3], [start_lv, start_lv, start_lv])
 
 
 if __name__ == "__main__":
