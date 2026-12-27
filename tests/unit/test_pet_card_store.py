@@ -131,23 +131,40 @@ class TestPetCardRendering(unittest.TestCase):
         st_giant = store.hydrate_state({"xp": 10**400, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "S", "score": 0.5})
         ET.fromstring(card.render(st_giant, now))
 
-        # WCAG 2.1 AA (>=4.5:1) audit for auto-ink selection across every stage color, rainbow stops, all 4 hunger tiers, and both themes
+        # WCAG 2.1 AA (>=4.5:1) audit: every solid stage color + EVERY SINGLE PIXEL (0..299) of the moving rainbow ink gradient across both themes & all 4 hunger tiers
         for name, (col, _) in stages.LOOKS.items():
             rgb = card._hex_rgb(col)
             for trk in ("#d1d9e0", "#30363d"):
                 t_rgb = card._hex_rgb(trk)
                 for glow in (0.4, 0.6, 0.85, 1.0):
                     ink, halo = card._bar_pct_ink((rgb,), glow, trk)
-                    comp = tuple(round(glow * a + (1.0 - glow) * b) for a, b in zip(rgb, t_rgb))
+                    comp = card._lerp_rgb(t_rgb, rgb, glow)
                     self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb(ink), comp), 4.5, f"{name} on {trk} glow={glow}")
                     self.assertEqual(halo, "", f"Solid stage {name} should not need stroke halo")
-        rb_rgbs = [card._hex_rgb(c) for c in dict.fromkeys(card.RAINBOW)]
+
+        def _eval_stops(stops, u):
+            for i in range(len(stops) - 1):
+                u0, c0 = stops[i]
+                u1, c1 = stops[i + 1]
+                if u0 == u1:
+                    continue
+                if u0 <= u <= u1:
+                    return card._lerp_rgb(card._hex_rgb(c0), card._hex_rgb(c1), (u - u0) / (u1 - u0))
+            return card._hex_rgb(stops[-1][1])
+
         for trk in ("#d1d9e0", "#30363d"):
             t_rgb = card._hex_rgb(trk)
             for glow in (0.4, 0.6, 0.85, 1.0):
-                ink, halo = card._bar_pct_ink(rb_rgbs, glow, trk)
-                min_cr = min(card._wcag_contrast(card._hex_rgb(ink), tuple(round(glow * a + (1.0 - glow) * b) for a, b in zip(r, t_rgb))) for r in rb_rgbs)
-                self.assertTrue(min_cr >= 4.5 or "paint-order: stroke fill" in halo, f"Rainbow on {trk} glow={glow} min_cr={min_cr:.2f}")
+                stops = card._rainbow_ink_stops(glow, trk)
+                for px in range(300):
+                    u = px / 300.0
+                    bg = card._lerp_rgb(t_rgb, card._sample_rainbow(u), glow)
+                    fg = _eval_stops(stops, u)
+                    self.assertGreaterEqual(card._wcag_contrast(fg, bg), 4.5, f"Rainbow px={px} on {trk} glow={glow}")
+        # Rainbow card inside-fill emits synced per-pixel ink mask + light/dark gradients
+        svg_rb_mask = card.render(store.hydrate_state({"xp": lo_rb + (hi_rb - lo_rb) // 2, "last_fed": now - 60}), now)
+        for token in ('id="pct-ink-light"', 'id="pct-ink-dark"', 'id="pct-mask"', 'class="move rain xp-pct-rain"'):
+            self.assertIn(token, svg_rb_mask)
         # Track-mode (outside fill) defaults pass WCAG AAA in both light and dark themes
         self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#1f2328"), card._hex_rgb("#d1d9e0")), 7.0)
         self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#f0f6fc"), card._hex_rgb("#30363d")), 7.0)

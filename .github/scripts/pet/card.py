@@ -1,9 +1,11 @@
 """Browser-safe SVG card rendering for the README pet (emojis + brand/stack/game/meme/AI icons + rank rings)."""
 
 import base64
+import colorsys
 import json
 import math
 import time
+from functools import lru_cache
 from html import escape
 from pathlib import Path
 
@@ -287,6 +289,14 @@ def _hex_rgb(code):
     return tuple(int(code[i:i + 2], 16) for i in (1, 3, 5))
 
 
+def _rgb_hex(rgb):
+    return "#{:02x}{:02x}{:02x}".format(*rgb)
+
+
+def _lerp_rgb(a, b, t):
+    return tuple(round(x * (1.0 - t) + y * t) for x, y in zip(a, b))
+
+
 def _wcag_contrast(a, b):
     def lum(rgb):
         lin = [v / 255.0 / 12.92 if v / 255.0 <= 0.03928 else ((v / 255.0 + 0.055) / 1.055) ** 2.4 for v in rgb]
@@ -295,17 +305,94 @@ def _wcag_contrast(a, b):
     return (l1 + 0.05) / (l2 + 0.05)
 
 
+def _harmonized_ink(bg_rgb, target_cr=5.0):
+    """Pick a vivid hue-harmonized bright or deep ink for bg_rgb, pulling toward pure white/black only as needed to guarantee WCAG AA (>= 4.5:1)."""
+    r, g, b = (v / 255.0 for v in bg_rgb)
+    h, _, s = colorsys.rgb_to_hls(r, g, b)
+    if s > 0.15:
+        bright_base = tuple(round(v * 255) for v in colorsys.hls_to_rgb((h + 0.36) % 1.0, 0.88, min(0.95, 0.65 + s * 0.3)))
+        deep_base = tuple(round(v * 255) for v in colorsys.hls_to_rgb((h + 0.06) % 1.0, 0.11, min(0.95, 0.65 + s * 0.3)))
+    else:
+        bright_base, deep_base = (240, 246, 252), (17, 24, 39)
+    w_cr = _wcag_contrast((255, 255, 255), bg_rgb)
+    b_cr = _wcag_contrast((0, 0, 0), bg_rgb)
+    want_bright = w_cr >= b_cr
+    base, anchor = (bright_base, (255, 255, 255)) if want_bright else (deep_base, (0, 0, 0))
+    best_cr = max(w_cr, b_cr)
+    need = max(min(4.54, best_cr), min(target_cr, best_cr - 0.005))
+    if _wcag_contrast(base, bg_rgb) >= need:
+        return base, want_bright
+    lo, hi = 0.0, 1.0
+    for _ in range(16):
+        mid = (lo + hi) / 2
+        if _wcag_contrast(_lerp_rgb(base, anchor, mid), bg_rgb) >= need:
+            hi = mid
+        else:
+            lo = mid
+    return _lerp_rgb(base, anchor, hi), want_bright
+
+
 def _bar_pct_ink(sample_rgbs, glow, track_hex):
-    """Auto-pick the highest-contrast text ink (#ffffff vs #05070a) over the composited fill; add a crisp halo only if worst-case < 4.5:1."""
+    """Auto-pick vivid hue-harmonized ink over composited stage colors; add a crisp halo only if a steep split drops worst-case below 4.5:1."""
     track = _hex_rgb(track_hex)
-    comps = [tuple(round(glow * c + (1.0 - glow) * t) for c, t in zip(rgb, track)) for rgb in sample_rgbs]
-    w_min = min(_wcag_contrast((255, 255, 255), c) for c in comps)
-    b_min = min(_wcag_contrast((5, 7, 10), c) for c in comps)
-    if w_min >= b_min:
-        halo = "paint-order: stroke fill; stroke: #0d1117; stroke-opacity: .72; stroke-width: 2.2px; stroke-linejoin: round" if w_min < 4.5 else ""
-        return "#ffffff", halo
-    halo = "paint-order: stroke fill; stroke: #ffffff; stroke-opacity: .72; stroke-width: 2.2px; stroke-linejoin: round" if b_min < 4.5 else ""
-    return "#05070a", halo
+    comps = [_lerp_rgb(track, rgb, glow) for rgb in sample_rgbs]
+    mid_comp = comps[len(comps) // 2]
+    ink_rgb, want_bright = _harmonized_ink(mid_comp)
+    anchor = (255, 255, 255) if want_bright else (0, 0, 0)
+    if min(_wcag_contrast(ink_rgb, c) for c in comps) < 4.5:
+        w_min = min(_wcag_contrast((255, 255, 255), c) for c in comps)
+        b_min = min(_wcag_contrast((0, 0, 0), c) for c in comps)
+        want_bright = w_min >= b_min
+        anchor = (255, 255, 255) if want_bright else (0, 0, 0)
+        lo, hi = 0.0, 1.0
+        for _ in range(14):
+            mid = (lo + hi) / 2
+            if min(_wcag_contrast(_lerp_rgb(ink_rgb, anchor, mid), c) for c in comps) >= 4.54:
+                hi = mid
+            else:
+                lo = mid
+        ink_rgb = _lerp_rgb(ink_rgb, anchor, hi)
+    worst = min(_wcag_contrast(ink_rgb, c) for c in comps)
+    if worst >= 4.5:
+        return _rgb_hex(ink_rgb), ""
+    halo_col = "#0d1117" if want_bright else "#ffffff"
+    return _rgb_hex(anchor), f"paint-order: stroke fill; stroke: {halo_col}; stroke-opacity: .72; stroke-width: 2.2px; stroke-linejoin: round"
+
+
+def _sample_rainbow(u):
+    rb = tuple(_hex_rgb(c) for c in RAINBOW)
+    seg = min(max(u, 0.0), 1.0) * (len(rb) - 1)
+    i = min(len(rb) - 2, int(seg))
+    return _lerp_rgb(rb[i], rb[i + 1], seg - i)
+
+
+@lru_cache(maxsize=32)
+def _rainbow_ink_stops(glow, track_hex):
+    """Build per-pixel synced rainbow-ink gradient stops with zero-width polarity steps so contrast stays >= 4.5:1 across all 300px."""
+    trk = _hex_rgb(track_hex)
+    n = 28
+    pts = []
+    for k in range(n + 1):
+        u = k / n
+        ink, pol = _harmonized_ink(_lerp_rgb(trk, _sample_rainbow(u), glow))
+        pts.append((u, ink, pol))
+    stops = []
+    for k, (u, ink, pol) in enumerate(pts):
+        if k > 0 and pol != pts[k - 1][2]:
+            lo, hi = pts[k - 1][0], u
+            for _ in range(12):
+                mid = (lo + hi) / 2
+                if _harmonized_ink(_lerp_rgb(trk, _sample_rainbow(mid), glow))[1] == pts[k - 1][2]:
+                    lo = mid
+                else:
+                    hi = mid
+            u_flip = round((lo + hi) / 2, 4)
+            ink_l, _ = _harmonized_ink(_lerp_rgb(trk, _sample_rainbow(lo), glow))
+            ink_r, _ = _harmonized_ink(_lerp_rgb(trk, _sample_rainbow(hi), glow))
+            stops.append((u_flip, _rgb_hex(ink_l)))
+            stops.append((u_flip, _rgb_hex(ink_r)))
+        stops.append((round(u, 4), _rgb_hex(ink)))
+    return tuple(stops)
 
 
 def meter(lv, done, glow, pct=None):
@@ -330,16 +417,23 @@ def meter(lv, done, glow, pct=None):
     anchor = "end" if inside else "start"
     lbl_left = (tx - label_w) if inside else tx
     lbl_right = tx if inside else (tx + label_w)
-    pct_style = []
-    if inside:
-        if is_rainbow:
-            samples = [_hex_rgb(c) for c in dict.fromkeys(RAINBOW)]
-        else:
-            s_rgb, e_rgb = _hex_rgb(start), _hex_rgb(end)
-            ts = (max(0.0, min(1.0, (width - label_w - 8) / track_w)),
-                  max(0.0, min(1.0, (width - label_w / 2 - 8) / track_w)),
-                  max(0.0, min(1.0, (width - 8) / track_w)))
-            samples = [tuple(round(a * (1.0 - t) + b * t) for a, b in zip(s_rgb, e_rgb)) for t in ts]
+    pct_defs, pct_style = [], []
+    if inside and is_rainbow:
+        l_stops = "".join(f'<stop offset="{u:g}" stop-color="{c}"/>' for u, c in _rainbow_ink_stops(glow, "#d1d9e0"))
+        d_stops = "".join(f'<stop offset="{u:g}" stop-color="{c}"/>' for u, c in _rainbow_ink_stops(glow, "#30363d"))
+        pct_defs = [
+            f'<linearGradient id="pct-ink-light" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat">{l_stops}</linearGradient>',
+            f'<linearGradient id="pct-ink-dark" gradientUnits="userSpaceOnUse" x1="128" x2="428" y1="0" y2="0" spreadMethod="repeat">{d_stops}</linearGradient>',
+            f'<mask id="pct-mask" maskUnits="userSpaceOnUse" x="128" y="71" width="{track_w}" height="18">'
+            f'<text class="xp-pct number" style="fill:#fff" x="{tx}" y="83.8" text-anchor="{anchor}">{pct_val}%</text></mask>',
+        ]
+        pct_style = ["<style>.xp-pct-rain { fill: url(#pct-ink-light) } @media (prefers-color-scheme: dark) { .xp-pct-rain { fill: url(#pct-ink-dark) } }</style>"]
+    elif inside:
+        s_rgb, e_rgb = _hex_rgb(start), _hex_rgb(end)
+        ts = (max(0.0, min(1.0, (width - label_w - 8) / track_w)),
+              max(0.0, min(1.0, (width - label_w / 2 - 8) / track_w)),
+              max(0.0, min(1.0, (width - 8) / track_w)))
+        samples = [_lerp_rgb(s_rgb, e_rgb, t) for t in ts]
         l_ink, l_halo = _bar_pct_ink(samples, glow, "#d1d9e0")
         d_ink, d_halo = _bar_pct_ink(samples, glow, "#30363d")
         l_rule = f"fill: {l_ink}{f'; {l_halo}' if l_halo else ''}"
@@ -362,6 +456,7 @@ def meter(lv, done, glow, pct=None):
         '<linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
         '<stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>',
         f'<clipPath id="fill"><rect {bar}/></clipPath>',
+        *pct_defs,
         *shine_defs,
         '<filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>',
         "</defs>",
@@ -388,10 +483,14 @@ def meter(lv, done, glow, pct=None):
             scx = sx + 6
             if scx < lbl_left - 10 or scx > lbl_right + 10:
                 out.append(f'<text class="move spark" x="{sx}" y="84" style="animation-delay:-{d}s">✨</text>')
-    return out + [
-        "</g>",
-        f'<text class="xp-pct number" x="{tx}" y="83.8" text-anchor="{anchor}">{pct_val}%</text>',
-    ]
+    if inside and is_rainbow:
+        pct_el = [
+            f'<g class="fx" mask="url(#pct-mask)"><rect class="move rain xp-pct-rain" x="128" y="71" width="{track_w + 300}" height="18"/></g>',
+            f'<text class="xp-pct number" x="{tx}" y="83.8" text-anchor="{anchor}" fill-opacity="0">{pct_val}%</text>',
+        ]
+    else:
+        pct_el = [f'<text class="xp-pct number" x="{tx}" y="83.8" text-anchor="{anchor}">{pct_val}%</text>']
+    return out + ["</g>", *pct_el]
 
 
 def decay_meter(decay_pct, streak=0):
