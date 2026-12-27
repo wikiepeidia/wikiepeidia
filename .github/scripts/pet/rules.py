@@ -7,7 +7,7 @@ import re
 import sys
 import time
 import unicodedata
-from decimal import Decimal, localcontext
+from decimal import Decimal, MAX_EMAX, localcontext
 from difflib import get_close_matches
 
 from metrics import infinite_number, rank_card
@@ -119,9 +119,6 @@ with localcontext() as _ctx:
     _LN2 = Decimal(2).ln()
     _LOG10_2 = _LN2 / _LN10
     _LOG10_BOOST_DEN = Decimal(BOOST_POLY_DEN).ln() / _LN10
-
-_DAMP_SCALE = 10**30
-_DAMP_SCALE_DEC = Decimal(_DAMP_SCALE)
 
 
 def _evo_ratio(s):
@@ -554,16 +551,6 @@ def lines_bonus_text(lines):
     return _fixed_bonus_text(lines_bonus_num(lines), LINES_ONE)
 
 
-def _ln_decimal(value):
-    """High-precision natural log of positive int `value` (exact to ~38+ digits across arbitrary int sizes)."""
-    bits = value.bit_length()
-    shift = max(0, bits - 128)
-    top = value >> shift
-    with localcontext() as ctx:
-        ctx.prec = 50
-        return Decimal(top).ln() + Decimal(shift) * _LN2
-
-
 def raw_gain_parts(base, mult, lv, decay_pct=0, lines=None, badges=None, *, scale_div=1):
     """Return (raw_before_damp, raw_without_level_bonus) before smooth surge damping."""
     decay_num, decay_den = decay_multiplier_pair(decay_pct)
@@ -578,7 +565,7 @@ def raw_gain_parts(base, mult, lv, decay_pct=0, lines=None, badges=None, *, scal
 
 
 def damp_gain(raw, raw_no_lv, lv, *, scale_div=1, decay_pct=0):
-    """Smoothly log-compress late-game surges above 1.5% of cur_xp while preserving monotonicity, decay, and raw_no_lv."""
+    """Smoothly log-compress late-game surges above 1.5% of cur_xp with adaptive precision (rounds once)."""
     if raw <= 0:
         return 0
     div = max(1, int(scale_div or 1))
@@ -588,11 +575,22 @@ def damp_gain(raw, raw_no_lv, lv, *, scale_div=1, decay_pct=0):
         xp_knee = xp_knee * (DECAY_MAX - dec) // DECAY_MAX
     knee = max(raw_no_lv, xp_knee)
     if knee > 0 and raw > knee:
+        knee_digits = (knee.bit_length() * 302) // 1000 + 1
+        prec = min(max(50, knee_digits + 25), 2000)
         with localcontext() as ctx:
-            ctx.prec = 50
-            frac = max(Decimal(0), _ln_decimal(raw) - _ln_decimal(knee))
-            scaled = int((frac * _DAMP_SCALE_DEC).to_integral_value())
-        return knee + (knee * scaled) // _DAMP_SCALE
+            ctx.prec = prec
+            ctx.Emax = min(MAX_EMAX, max(ctx.Emax, max(raw.bit_length(), knee.bit_length()) + 100))
+            ctx.Emin = -ctx.Emax
+            if raw.bit_length() <= 6000 and knee.bit_length() <= 6000:
+                damped = Decimal(knee) * (Decimal(1) + (Decimal(raw) / Decimal(knee)).ln())
+                return max(knee, int(damped))
+            keep_bits = prec * 4
+            ln2 = Decimal(2).ln()
+            sh_r, sh_k = max(0, raw.bit_length() - keep_bits), max(0, knee.bit_length() - keep_bits)
+            ln_ratio = max(Decimal(0), (Decimal(raw >> sh_r).ln() + Decimal(sh_r) * ln2)
+                           - (Decimal(knee >> sh_k).ln() + Decimal(sh_k) * ln2))
+            scale = 10 ** min(prec - 10, 1500)
+            return knee + (knee * int(ln_ratio * Decimal(scale))) // scale
     return raw
 
 

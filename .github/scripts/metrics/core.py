@@ -266,12 +266,21 @@ def side_quest(counts, target, alone):
                 for i in sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i]))):
                     needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
                     more[i] = more[i] if needed is None else needed
-            elif score(more) > target:
-                for i in sorted(team, key=lambda i: rank_worth(i, counts[i])):
+            else:
+                for i in sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i]))):
+                    without = {k: v for k, v in more.items() if k != i}
+                    if len(without) > 1 and score(without) <= target:
+                        more.pop(i)
+                for i in sorted((k for k in more if k in easy or k >= 4), key=lambda i: -rank_worth(i, counts[i])):
                     needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
-                    if needed is not None and needed > more[i]:
+                    if needed is not None and needed < more[i]:
                         more[i] = needed
-                        break
+                if score(more) > target:
+                    for i in sorted(more, key=lambda i: rank_worth(i, counts[i])):
+                        needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
+                        if needed is not None and needed > more[i]:
+                            more[i] = needed
+                            break
             quest = {i: amount for i, amount in more.items() if amount}
             if len(quest) > 1 and max(quest.values()) <= MOST_OF_ANYTHING and all(quest.get(i, 0) <= .95 * alone[i] for i in easy):
                 best = max(best, quest, key=lambda option: len(option.keys() & set(stuck)))

@@ -360,7 +360,10 @@ function show(result, isExample = false) {
     decay: result.decay, "lines-bonus": result.lines_bonus, "badges-bonus": result.badges_bonus, feed: result.feed, play: result.play, code: result.code,
   };
   ["commits", "prs", "issues", "reviews", "stars", "followers"].forEach((id, i) => { texts[`n-${id}`] = result.counts?.[i]; });
-  for (const [id, text] of Object.entries(texts)) $(id).textContent = tr(text ?? "–");
+  for (const [id, text] of Object.entries(texts)) {
+    const el = $(id) || (id === "multiplier-label" ? $("multiplier")?.previousElementSibling : null);
+    if (el) el.textContent = tr(text ?? "–");
+  }
   const card = showImage("card", result.card, example ? `${who}'s README rank card` : !result.rank ? `${who}'s README rank card: rank unknown` : `${who}'s README rank card: grade ${result.rank}, ${result.tier}`);
   const petCard = showImage("pet", result.pet, example ? `${who}'s README pet` : !result.rank ? "The README pet right now" : `The README pet after a feed from ${who}: ${result.feed}`);
   $("notes").replaceChildren(...result.notes.map((note) => Object.assign(document.createElement("li"), { textContent: tr(note) })));

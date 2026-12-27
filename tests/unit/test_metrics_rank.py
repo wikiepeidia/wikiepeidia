@@ -105,6 +105,24 @@ class TestRankMathAndFormatting(unittest.TestCase):
                     self.assertLessEqual(step_q[idx], prev_q[idx], f"stat {idx} bounced upward at {step_counts}")
             prev_q = step_q
 
+        # Devin Review regression: side_quest never includes a redundant task whose omission still hits target
+        dev_counts = (344, 10, 1, 1, 4, 30)
+        dev_alone = [core.rank_needs(dev_counts, i, 75.0) for i in range(6)]
+        dev_q = core.side_quest(dev_counts, 75.0, dev_alone)
+        self.assertGreater(len(dev_q), 1)
+        self.assertLessEqual(core.rank_score(*(c + dev_q.get(i, 0) for i, c in enumerate(dev_counts))), 75.0)
+        for omit in dev_q:
+            without = {k: v for k, v in dev_q.items() if k != omit}
+            self.assertGreater(core.rank_score(*(c + without.get(i, 0) for i, c in enumerate(dev_counts))), 75.0)
+
+        # CodeRabbit regression: star-only progress (901 -> 902 stars at target 25.0) decreases star suggestion
+        cr_901 = (200, 30, 100, 100, 901, 1000)
+        cr_902 = (200, 30, 100, 100, 902, 1000)
+        q_901 = core.side_quest(cr_901, 25.0, [core.rank_needs(cr_901, i, 25.0) for i in range(6)])
+        q_902 = core.side_quest(cr_902, 25.0, [core.rank_needs(cr_902, i, 25.0) for i in range(6)])
+        self.assertEqual((q_901[1], q_901[2]), (q_902[1], q_902[2]))
+        self.assertLess(q_902[4], q_901[4])
+
     def test_contribution_metrics_and_streak_status_pills(self):
         today = date(2026, 12, 20)
         joined = date(2026, 1, 1)

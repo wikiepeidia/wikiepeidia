@@ -164,11 +164,17 @@ class TestMultipliersCritsDecayAndBoost(unittest.TestCase):
             cur_g = rules.gain(10, devin_mult, adj_lv, 0)
             self.assertGreaterEqual(cur_g, prev_g, f"dipped at lv={adj_lv}")
             prev_g = cur_g
-        for giant_lv in (10**12, 10**170, 10**400):
+        for giant_lv in (10**12, 10**36, 10**170, 10**400):
             self.assertGreaterEqual(
                 rules.gain(10, a_minus_mult, giant_lv + 1, -114, lines, badges),
                 rules.gain(10, a_minus_mult, giant_lv, -114, lines, badges),
             )
+        # CodeRabbit regression: adaptive precision prevents quantization dips even around lv=10^36
+        prev_36 = 0
+        for delta in range(25):
+            cur_36 = rules.gain(10, devin_mult, 10**36 + delta, 0)
+            self.assertGreaterEqual(cur_36, prev_36, f"dipped at 10^36+{delta}")
+            prev_36 = cur_36
         # Devin Review regression: board() accurately flags when surge scaling is active vs undamped/owner visits
         b_damped = rules.board("A+", 12.5, [10000, 500, 50, 50, 200, 200], live_xp, -114, lines, badges=badges)
         b_owner = rules.board("A+", 12.5, [10000, 500, 50, 50, 200, 200], live_xp, -114, lines, owner_visit=True, badges=badges)
