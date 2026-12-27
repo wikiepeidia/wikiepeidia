@@ -37,7 +37,6 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .head { font-weight: 700; font-size: 14px }
 .muted { fill: #59636e; font-size: 13px }
 .xp-meta { fill: #59636e; font-size: 12px; font-variant-numeric: tabular-nums }
-.xp-pct-bg { fill: #ffffff; fill-opacity: .94; stroke: #656d76; stroke-opacity: .5; stroke-width: .85 }
 .xp-pct { fill: #1f2328; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums }
 .owner { fill: #0969da; font-weight: 600 }
 .who { font-size: 12px }
@@ -132,7 +131,6 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   text { fill: #e6edf3 }
   .surface { fill: #0d1117; stroke: #30363d }
   .muted, .key, .xp-meta { fill: #9198a1 }
-  .xp-pct-bg { fill: #0d1117; fill-opacity: .92; stroke: #8b949e; stroke-opacity: .55 }
   .xp-pct { fill: #f0f6fc }
   .owner, .board-dot-on { fill: #4493f8 }
   .board-dot, .track { fill: #30363d }
@@ -285,6 +283,31 @@ def cycle_pill(lv):
     ], pill_w
 
 
+def _hex_rgb(code):
+    return tuple(int(code[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _wcag_contrast(a, b):
+    def lum(rgb):
+        lin = [v / 255.0 / 12.92 if v / 255.0 <= 0.03928 else ((v / 255.0 + 0.055) / 1.055) ** 2.4 for v in rgb]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    l1, l2 = sorted((lum(a), lum(b)), reverse=True)
+    return (l1 + 0.05) / (l2 + 0.05)
+
+
+def _bar_pct_ink(sample_rgbs, glow, track_hex):
+    """Auto-pick crisp #ffffff or #05070a when a near-full bar (92-99%) tucks its label inside the fill."""
+    track = _hex_rgb(track_hex)
+    comps = [tuple(round(glow * c + (1.0 - glow) * t) for c, t in zip(rgb, track)) for rgb in sample_rgbs]
+    w_min = min(_wcag_contrast((255, 255, 255), c) for c in comps)
+    b_min = min(_wcag_contrast((5, 7, 10), c) for c in comps)
+    if w_min >= b_min:
+        halo = "paint-order: stroke fill; stroke: #0d1117; stroke-opacity: .72; stroke-width: 2.2px; stroke-linejoin: round" if w_min < 4.5 else ""
+        return "#ffffff", halo
+    halo = "paint-order: stroke fill; stroke: #ffffff; stroke-opacity: .72; stroke-width: 2.2px; stroke-linejoin: round" if b_min < 4.5 else ""
+    return "#05070a", halo
+
+
 def meter(lv, done, glow, pct=None):
     _, idx = stages.stage_cycle(lv)
     fx = {effect for effect, at in BAR_FX.items() if lv >= at}
@@ -295,21 +318,53 @@ def meter(lv, done, glow, pct=None):
     colours = RAINBOW if is_rainbow else (start, end)
     stops = "".join(f'<stop offset="{i / (len(colours) - 1):.3g}" stop-color="{c}"/>' for i, c in enumerate(colours))
     track_w = 486
+    done = min(1.0, max(0.0, done))
     width = round(track_w * done)
     bar = f'x="128" y="71" width="{width}" height="18" rx="9"'
     grad_x2 = 428 if is_rainbow else 128 + track_w
     pct_val = max(0, min(99, round(100 * done) if pct is None else int(pct)))
-    pill_w = 34 if pct_val < 10 else 40
-    pill_cx = 128 + track_w // 2
-    pill_x = pill_cx - pill_w // 2
+    label_w = 22 if pct_val < 10 else 28
+    # Sit cleanly after the fill tip on the constant-contrast gray track (0-91%); tuck inside right edge only when nearly full (92-99%)
+    outside = (track_w - width) >= (label_w + 14)
+    tx = (128 + width + 8) if outside else (128 + width - 8)
+    anchor = "start" if outside else "end"
+    lbl_left = tx if outside else (tx - label_w)
+    lbl_right = (tx + label_w) if outside else tx
+    pct_style, shine_defs = [], []
+    if not outside:
+        if is_rainbow:
+            samples = [_hex_rgb(c) for c in dict.fromkeys(RAINBOW)]
+        else:
+            s_rgb, e_rgb = _hex_rgb(start), _hex_rgb(end)
+            ts = (max(0.0, min(1.0, (width - label_w - 8) / track_w)),
+                  max(0.0, min(1.0, (width - label_w / 2 - 8) / track_w)),
+                  max(0.0, min(1.0, (width - 8) / track_w)))
+            samples = [tuple(round(a * (1.0 - t) + b * t) for a, b in zip(s_rgb, e_rgb)) for t in ts]
+        l_ink, l_halo = _bar_pct_ink(samples, glow, "#d1d9e0")
+        d_ink, d_halo = _bar_pct_ink(samples, glow, "#30363d")
+        l_rule = f"fill: {l_ink}{f'; {l_halo}' if l_halo else ''}"
+        d_rule = f"fill: {d_ink}{f'; {d_halo}' if d_halo else '; stroke: none'}"
+        pct_style = [f"<style>.xp-pct {{ {l_rule} }} @media (prefers-color-scheme: dark) {{ .xp-pct {{ {d_rule} }} }}</style>"]
+        if "shimmer" in fx:
+            fade_end = max(128, lbl_left - 2)
+            fade_start = max(128, fade_end - 14)
+            shine_defs = [
+                f'<linearGradient id="shine-fade" gradientUnits="userSpaceOnUse" x1="{fade_start}" x2="{fade_end}" y1="0" y2="0">'
+                '<stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>',
+                f'<mask id="shine-mask" maskUnits="userSpaceOnUse" x="128" y="71" width="{width}" height="18">'
+                f'<rect x="128" y="71" width="{fade_start - 128}" height="18" fill="#fff"/>'
+                f'<rect x="{fade_start}" y="71" width="{fade_end - fade_start}" height="18" fill="url(#shine-fade)"/></mask>',
+            ]
     out = [
         "<defs>",
         f'<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="{grad_x2}" y1="0" y2="0" spreadMethod="repeat">{stops}</linearGradient>',
         '<linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
         '<stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>',
         f'<clipPath id="fill"><rect {bar}/></clipPath>',
+        *shine_defs,
         '<filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>',
         "</defs>",
+        *pct_style,
         f'<rect class="track" x="128" y="71" width="{track_w}" height="18" rx="9"/>',
         f'<g class="meter" opacity="{glow}">',
     ]
@@ -320,20 +375,21 @@ def meter(lv, done, glow, pct=None):
     if is_rainbow:
         layers.append(f'<rect class="move rain" x="128" y="71" width="{track_w + 300}" height="18" fill="url(#grow)"/>')
     if "gloss" in fx:
-        layers.append(f'<rect class="gloss" x="128" y="72" width="{width}" height="5" fill="#fff" fill-opacity=".35"/>')
+        layers.append(f'<rect class="gloss" x="128" y="72" width="{width}" height="3.5" fill="#fff" fill-opacity=".35"/>')
     if "shimmer" in fx:
-        layers.append('<rect class="move shine" x="68" y="71" width="60" height="18" fill="url(#shine)"/>')
+        shine_rect = '<rect class="move shine" x="68" y="71" width="60" height="18" fill="url(#shine)"/>'
+        layers.append(f'<g mask="url(#shine-mask)">{shine_rect}</g>' if not outside else shine_rect)
     if layers:
         out += ['<g clip-path="url(#fill)">', *layers, "</g>"]
     if is_rainbow and width >= 30:
         for f, d in ((.2, 0), (.5, .5), (.8, 1.1)):
             sx = 128 + round(width * f) - 6
-            if abs((sx + 6) - pill_cx) > pill_w / 2 + 12:
+            scx = sx + 6
+            if outside or scx < lbl_left - 10 or scx > lbl_right + 10:
                 out.append(f'<text class="move spark" x="{sx}" y="84" style="animation-delay:-{d}s">✨</text>')
     return out + [
         "</g>",
-        f'<rect class="xp-pct-bg" x="{pill_x + .5:.1f}" y="73" width="{pill_w - 1}" height="14" rx="7"/>',
-        f'<text class="xp-pct number" x="{pill_cx}" y="83.8" text-anchor="middle">{pct_val}%</text>',
+        f'<text class="xp-pct number" x="{tx}" y="83.8" text-anchor="{anchor}">{pct_val}%</text>',
     ]
 
 
