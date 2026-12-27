@@ -58,7 +58,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <rect class="fx" width="480" height="86" rx="14" fill="url(#waka-scrim)" aria-hidden="true"/>
 <text x="18" y="28" class="kicker" text-anchor="start">WAKATIME  ·  ALL TIME</text>
 <text x="18" y="64" class="hero" text-anchor="start">227h 13m tracked</text>
-<text x="18" y="122" class="meta" text-anchor="start">28/12/2026  ·  as of 00:05</text>
+<text x="18" y="122" class="meta" text-anchor="start">28/12/2026  ·  as of 02:05</text>
 <text x="17" y="157" class="score" text-anchor="start">0 sec</text>
 <style>.heat { fill: #b91c1c } .heat-line { stroke: #b91c1c } @media (prefers-color-scheme: dark) { .heat { fill: #f87171 } .heat-line { stroke: #f87171 } }</style>
 <path d="M298 176A62 62 0 0 1 422 176" fill="none" class="gauge" stroke-width="2.5"/>
@@ -122,20 +122,20 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="30" y="272" class="meta" text-anchor="start">23 hrs 48 mins</text>
 <rect class="waka-tick" x="244" y="218" width="3" height="54" rx="1.5"/>
 <text x="256" y="230" class="meta" text-anchor="start">Estimated AI spend</text>
-<text x="256" y="253" class="name number" text-anchor="start">2.327.779.932 VND</text>
+<text x="256" y="253" class="name number" text-anchor="start">2.327.783.309 VND</text>
 <text x="256" y="272" class="meta" text-anchor="start">$89.677</text>
 <rect class="waka-tick" x="18" y="294" width="3" height="35" rx="1.5"/>
 <text x="30" y="306" class="meta" text-anchor="start">AI sessions</text>
-<text x="30" y="329" class="name number" text-anchor="start">1.652</text>
+<text x="30" y="329" class="name number" text-anchor="start">1.679</text>
 <rect class="waka-tick" x="244" y="294" width="3" height="35" rx="1.5"/>
 <text x="256" y="306" class="meta" text-anchor="start">AI prompts</text>
-<text x="256" y="329" class="name number" text-anchor="start">2.457</text>
+<text x="256" y="329" class="name number" text-anchor="start">2.514</text>
 <rect class="waka-tick" x="18" y="351" width="3" height="35" rx="1.5"/>
 <text x="30" y="363" class="meta" text-anchor="start">Total tokens</text>
-<text x="30" y="386" class="name number" text-anchor="start">73.512.643.998</text>
+<text x="30" y="386" class="name number" text-anchor="start">73.512.708.609</text>
 <rect class="waka-tick" x="244" y="351" width="3" height="35" rx="1.5"/>
 <text x="256" y="363" class="meta" text-anchor="start">Output tokens</text>
-<text x="256" y="386" class="name number" text-anchor="start">162.849.299</text>
+<text x="256" y="386" class="name number" text-anchor="start">162.854.827</text>
 <text x="16" y="432" class="name" text-anchor="start">Line changes</text>
 <defs><clipPath id="wb-linechanges-454-0"><rect x="240" y="444" width="140.9" height="8" rx="4"/></clipPath></defs>
 <text x="16" y="454" class="" text-anchor="start">AI</text>
@@ -175,101 +175,101 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <rect fill="#765bc7" x="240" y="612" width="0.2" height="8" rx="4"/>
 <text x="464" y="622" class="meta" text-anchor="end">131</text>
 <text x="16" y="658" class="name" text-anchor="start">Languages</text>
-<defs><clipPath id="wb-languages-680-0"><rect x="240" y="670" width="56.0" height="8" rx="4"/></clipPath><clipPath id="wb-languages-702-1"><rect x="240" y="692" width="28.2" height="8" rx="4"/></clipPath><clipPath id="wb-languages-790-5"><rect x="240" y="780" width="29.1" height="8" rx="4"/></clipPath></defs>
+<defs><clipPath id="wb-languages-680-0"><rect x="240" y="670" width="55.0" height="8" rx="4"/></clipPath><clipPath id="wb-languages-702-1"><rect x="240" y="692" width="29.2" height="8" rx="4"/></clipPath><clipPath id="wb-languages-790-5"><rect x="240" y="780" width="29.0" height="8" rx="4"/></clipPath></defs>
 <text x="16" y="680" class="" text-anchor="start">Markdown</text>
 <rect class="track" x="240" y="670" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="670" width="56.0" height="8" rx="4"/>
-<rect class="fx" x="241" y="671" width="54.0" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#287fc1" x="240" y="670" width="55.0" height="8" rx="4"/>
+<rect class="fx" x="241" y="671" width="53.0" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <g class="fx" clip-path="url(#wb-languages-680-0)"><polygon class="waka-scan" style="animation-delay:-1.20s" points="192,678 196,670 240,670 236,678" fill="url(#waka-scan-grad)"/></g>
-<text x="464" y="680" class="meta" text-anchor="end">39%</text>
+<text x="464" y="680" class="meta" text-anchor="end">38%</text>
 <text x="16" y="702" class="" text-anchor="start">Python</text>
 <rect class="track" x="240" y="692" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="692" width="28.2" height="8" rx="4"/>
-<rect class="fx" x="241" y="693" width="26.2" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#287fc1" x="240" y="692" width="29.2" height="8" rx="4"/>
+<rect class="fx" x="241" y="693" width="27.2" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <g class="fx" clip-path="url(#wb-languages-702-1)"><polygon class="waka-scan" style="animation-delay:-0.96s" points="192,700 196,692 240,692 236,700" fill="url(#waka-scan-grad)"/></g>
-<text x="464" y="702" class="meta" text-anchor="end">19%</text>
+<text x="464" y="702" class="meta" text-anchor="end">20%</text>
 <text x="16" y="724" class="" text-anchor="start">JSON</text>
 <rect class="track" x="240" y="714" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="714" width="8.9" height="8" rx="4"/>
-<rect class="fx" x="241" y="715" width="6.9" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#287fc1" x="240" y="714" width="8.8" height="8" rx="4"/>
+<rect class="fx" x="241" y="715" width="6.8" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <text x="464" y="724" class="meta" text-anchor="end">6%</text>
 <text x="16" y="746" class="" text-anchor="start">JavaScript</text>
 <rect class="track" x="240" y="736" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="736" width="5.3" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="736" width="5.5" height="8" rx="4"/>
 <text x="464" y="746" class="meta" text-anchor="end">4%</text>
 <text x="16" y="768" class="" text-anchor="start">Git Config</text>
 <rect class="track" x="240" y="758" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="758" width="3.3" height="8" rx="4"/>
+<rect fill="#287fc1" x="240" y="758" width="3.2" height="8" rx="4"/>
 <text x="464" y="768" class="meta" text-anchor="end">2%</text>
 <text x="16" y="790" class="" text-anchor="start">Other</text>
 <rect class="track" x="240" y="780" width="145" height="8" rx="4"/>
-<rect fill="#287fc1" x="240" y="780" width="29.1" height="8" rx="4"/>
-<rect class="fx" x="241" y="781" width="27.1" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#287fc1" x="240" y="780" width="29.0" height="8" rx="4"/>
+<rect class="fx" x="241" y="781" width="27.0" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <g class="fx" clip-path="url(#wb-languages-790-5)"><polygon class="waka-scan" style="animation-delay:-0.00s" points="192,788 196,780 240,780 236,788" fill="url(#waka-scan-grad)"/></g>
 <text x="464" y="790" class="meta" text-anchor="end">20%</text>
 <text x="16" y="826" class="name" text-anchor="start">Editors</text>
-<defs><clipPath id="wb-editors-848-0"><rect x="240" y="838" width="60.8" height="8" rx="4"/></clipPath><clipPath id="wb-editors-870-1"><rect x="240" y="860" width="49.5" height="8" rx="4"/></clipPath><clipPath id="wb-editors-892-2"><rect x="240" y="882" width="18.0" height="8" rx="4"/></clipPath><clipPath id="wb-editors-914-3"><rect x="240" y="904" width="15.7" height="8" rx="4"/></clipPath></defs>
+<defs><clipPath id="wb-editors-848-0"><rect x="240" y="838" width="59.4" height="8" rx="4"/></clipPath><clipPath id="wb-editors-870-1"><rect x="240" y="860" width="48.8" height="8" rx="4"/></clipPath><clipPath id="wb-editors-892-2"><rect x="240" y="882" width="18.6" height="8" rx="4"/></clipPath><clipPath id="wb-editors-914-3"><rect x="240" y="904" width="17.1" height="8" rx="4"/></clipPath></defs>
 <text x="16" y="848" class="" text-anchor="start">Codex Vscode</text>
 <rect class="track" x="240" y="838" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="838" width="60.8" height="8" rx="4"/>
-<rect class="fx" x="241" y="839" width="58.8" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#895cc7" x="240" y="838" width="59.4" height="8" rx="4"/>
+<rect class="fx" x="241" y="839" width="57.4" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <g class="fx" clip-path="url(#wb-editors-848-0)"><polygon class="waka-scan" style="animation-delay:-1.20s" points="192,846 196,838 240,838 236,846" fill="url(#waka-scan-grad)"/></g>
-<text x="464" y="848" class="meta" text-anchor="end">42%</text>
+<text x="464" y="848" class="meta" text-anchor="end">41%</text>
 <text x="16" y="870" class="" text-anchor="start">Claude Code</text>
 <rect class="track" x="240" y="860" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="860" width="49.5" height="8" rx="4"/>
-<rect class="fx" x="241" y="861" width="47.5" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#895cc7" x="240" y="860" width="48.8" height="8" rx="4"/>
+<rect class="fx" x="241" y="861" width="46.8" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <g class="fx" clip-path="url(#wb-editors-870-1)"><polygon class="waka-scan" style="animation-delay:-0.96s" points="192,868 196,860 240,860 236,868" fill="url(#waka-scan-grad)"/></g>
 <text x="464" y="870" class="meta" text-anchor="end">34%</text>
 <text x="16" y="892" class="" text-anchor="start">VS Code</text>
 <rect class="track" x="240" y="882" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="882" width="18.0" height="8" rx="4"/>
-<rect class="fx" x="241" y="883" width="16.0" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#895cc7" x="240" y="882" width="18.6" height="8" rx="4"/>
+<rect class="fx" x="241" y="883" width="16.6" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <g class="fx" clip-path="url(#wb-editors-892-2)"><polygon class="waka-scan" style="animation-delay:-0.72s" points="192,890 196,882 240,882 236,890" fill="url(#waka-scan-grad)"/></g>
-<text x="464" y="892" class="meta" text-anchor="end">12%</text>
+<text x="464" y="892" class="meta" text-anchor="end">13%</text>
 <text x="16" y="914" class="" text-anchor="start">Antigravity Desktop</text>
 <rect class="track" x="240" y="904" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="904" width="15.7" height="8" rx="4"/>
-<rect class="fx" x="241" y="905" width="13.7" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#895cc7" x="240" y="904" width="17.1" height="8" rx="4"/>
+<rect class="fx" x="241" y="905" width="15.1" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <g class="fx" clip-path="url(#wb-editors-914-3)"><polygon class="waka-scan" style="animation-delay:-0.48s" points="192,912 196,904 240,904 236,912" fill="url(#waka-scan-grad)"/></g>
-<text x="464" y="914" class="meta" text-anchor="end">11%</text>
-<text x="16" y="936" class="" text-anchor="start">OpenCode</text>
+<text x="464" y="914" class="meta" text-anchor="end">12%</text>
+<text x="16" y="936" class="" text-anchor="start">Antigravity</text>
 <rect class="track" x="240" y="926" width="145" height="8" rx="4"/>
-<rect fill="#895cc7" x="240" y="926" width="0.3" height="8" rx="4"/>
+<rect fill="#895cc7" x="240" y="926" width="0.4" height="8" rx="4"/>
 <text x="464" y="936" class="meta" text-anchor="end">0%</text>
 <text x="16" y="972" class="name" text-anchor="start">Projects</text>
-<defs><clipPath id="wb-projects-994-0"><rect x="240" y="984" width="36.8" height="8" rx="4"/></clipPath><clipPath id="wb-projects-1016-1"><rect x="240" y="1006" width="35.2" height="8" rx="4"/></clipPath><clipPath id="wb-projects-1038-2"><rect x="240" y="1028" width="11.3" height="8" rx="4"/></clipPath><clipPath id="wb-projects-1104-5"><rect x="240" y="1094" width="48.0" height="8" rx="4"/></clipPath></defs>
+<defs><clipPath id="wb-projects-994-0"><rect x="240" y="984" width="37.9" height="8" rx="4"/></clipPath><clipPath id="wb-projects-1016-1"><rect x="240" y="1006" width="34.4" height="8" rx="4"/></clipPath><clipPath id="wb-projects-1038-2"><rect x="240" y="1028" width="11.1" height="8" rx="4"/></clipPath><clipPath id="wb-projects-1104-5"><rect x="240" y="1094" width="48.3" height="8" rx="4"/></clipPath></defs>
 <text x="16" y="994" class="" text-anchor="start">wikiepeidia</text>
 <rect class="track" x="240" y="984" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="984" width="36.8" height="8" rx="4"/>
-<rect class="fx" x="241" y="985" width="34.8" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#188576" x="240" y="984" width="37.9" height="8" rx="4"/>
+<rect class="fx" x="241" y="985" width="35.9" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <g class="fx" clip-path="url(#wb-projects-994-0)"><polygon class="waka-scan" style="animation-delay:-1.20s" points="192,992 196,984 240,984 236,992" fill="url(#waka-scan-grad)"/></g>
-<text x="464" y="994" class="meta" text-anchor="end">25%</text>
+<text x="464" y="994" class="meta" text-anchor="end">26%</text>
 <text x="16" y="1016" class="" text-anchor="start">Internship-project</text>
 <rect class="track" x="240" y="1006" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="1006" width="35.2" height="8" rx="4"/>
-<rect class="fx" x="241" y="1007" width="33.2" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#188576" x="240" y="1006" width="34.4" height="8" rx="4"/>
+<rect class="fx" x="241" y="1007" width="32.4" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <g class="fx" clip-path="url(#wb-projects-1016-1)"><polygon class="waka-scan" style="animation-delay:-0.96s" points="192,1014 196,1006 240,1006 236,1014" fill="url(#waka-scan-grad)"/></g>
 <text x="464" y="1016" class="meta" text-anchor="end">24%</text>
 <text x="16" y="1038" class="" text-anchor="start">linux-chatgpt-edition</text>
 <rect class="track" x="240" y="1028" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="1028" width="11.3" height="8" rx="4"/>
-<rect class="fx" x="241" y="1029" width="9.3" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#188576" x="240" y="1028" width="11.1" height="8" rx="4"/>
+<rect class="fx" x="241" y="1029" width="9.1" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <g class="fx" clip-path="url(#wb-projects-1038-2)"><polygon class="waka-scan" style="animation-delay:-0.72s" points="192,1036 196,1028 240,1028 236,1036" fill="url(#waka-scan-grad)"/></g>
 <text x="464" y="1038" class="meta" text-anchor="end">8%</text>
 <text x="16" y="1060" class="" text-anchor="start">Mincecraft-mods-chatgpt</text>
 <rect class="track" x="240" y="1050" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="1050" width="8.1" height="8" rx="4"/>
-<rect class="fx" x="241" y="1051" width="6.1" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
-<text x="464" y="1060" class="meta" text-anchor="end">6%</text>
+<rect fill="#188576" x="240" y="1050" width="7.9" height="8" rx="4"/>
+<rect class="fx" x="241" y="1051" width="5.9" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<text x="464" y="1060" class="meta" text-anchor="end">5%</text>
 <text x="16" y="1082" class="" text-anchor="start">vn-weather-with-locatio…</text>
 <rect class="track" x="240" y="1072" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="1072" width="5.6" height="8" rx="4"/>
+<rect fill="#188576" x="240" y="1072" width="5.4" height="8" rx="4"/>
 <text x="464" y="1082" class="meta" text-anchor="end">4%</text>
 <text x="16" y="1104" class="" text-anchor="start">Other projects</text>
 <rect class="track" x="240" y="1094" width="145" height="8" rx="4"/>
-<rect fill="#188576" x="240" y="1094" width="48.0" height="8" rx="4"/>
-<rect class="fx" x="241" y="1095" width="46.0" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
+<rect fill="#188576" x="240" y="1094" width="48.3" height="8" rx="4"/>
+<rect class="fx" x="241" y="1095" width="46.3" height="2.4" rx="1.2" fill="#fff" fill-opacity=".28"/>
 <g class="fx" clip-path="url(#wb-projects-1104-5)"><polygon class="waka-scan" style="animation-delay:-0.00s" points="192,1102 196,1094 240,1094 236,1102" fill="url(#waka-scan-grad)"/></g>
 <text x="464" y="1104" class="meta" text-anchor="end">33%</text>
 <text x="16" y="1140" class="name" text-anchor="start">Categories</text>
@@ -282,7 +282,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fil
 <text x="464" y="1162" class="meta" text-anchor="end">96%</text>
 <text x="16" y="1184" class="" text-anchor="start">Writing Docs</text>
 <rect class="track" x="240" y="1174" width="145" height="8" rx="4"/>
-<rect fill="#bc6941" x="240" y="1174" width="3.2" height="8" rx="4"/>
+<rect fill="#bc6941" x="240" y="1174" width="3.1" height="8" rx="4"/>
 <text x="464" y="1184" class="meta" text-anchor="end">2%</text>
 <text x="16" y="1206" class="" text-anchor="start">Coding</text>
 <rect class="track" x="240" y="1196" width="145" height="8" rx="4"/>
