@@ -522,5 +522,12 @@
 {
 "lang": "Turkish (Türkçe)"
 }
+],
+[
+"Zamislio sam da promijenim varijablu `osoba` u Pythonu na 'nepoznata'; kod se izvršio, API je poslao odgovor, a poruka greške izgovorila je: {codeblock: TypeError: Ne može se čitati svojstva nepoznata (čitanje 'radost')} 😈",
+"Programer U 3 Ujutro (Ћаскање Г П Т)",
+{
+"lang": "Croatian (Hrvatski)"
+}
 ]
 ]
