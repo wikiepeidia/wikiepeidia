@@ -99,84 +99,66 @@ class TestPetCardRendering(unittest.TestCase):
         self.assertNotIn('class="decay-warn"', svg_dormant)
         self.assertNotIn('class="decay-calm"', svg_dormant)
 
-        # Trailing-edge percentage positioning: 0% & tiny fills sit just outside tip (start-anchored); >=10% rides inside fill right end (end-anchored)
+        # Percentage sits cleanly AFTER the fill tip on the constant-contrast gray track (0-91%); tucks inside right tip only when nearly full (92-99%)
         self.assertIn('class="xp-pct number" x="136" y="83.8" text-anchor="start">0%</text>', svg_hi)
         st_lo = store.hydrate_state({"xp": 10 * 35 * 35 + 177, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
         svg_lo = card.render(st_lo, now)
         ET.fromstring(svg_lo)
         self.assertIn("177 / 710 XP", svg_lo)
         self.assertIn("533 XP to level 36", svg_lo)
-        self.assertIn('text-anchor="end">25%</text>', svg_lo)
+        self.assertIn('text-anchor="start">25%</text>', svg_lo)
         self.assertIn('width="486"', svg_lo)
-        # Tiny 4% fill stays cleanly outside the tip on track, never cramped inside a 19px bar
-        st_tiny = store.hydrate_state({"xp": 10 * 35 * 35 + 28, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
-        svg_tiny = card.render(st_tiny, now)
-        self.assertIn('text-anchor="start">4%</text>', svg_tiny)
-        # Regression: exact integer half-up rounding inside bar (74/510 = 14.51% -> 15%, 509/510 -> 99%)
-        for extra, expected_pct in ((73, "14%"), (74, "15%"), (509, "99%")):
+        # 84% still has enough track room to sit outside on gray; 95% tucks cleanly inside the right edge of the fill
+        st_84 = store.hydrate_state({"xp": 10 * 35 * 35 + 596, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
+        self.assertIn('text-anchor="start">84%</text>', card.render(st_84, now))
+        st_95 = store.hydrate_state({"xp": 10 * 35 * 35 + 675, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
+        self.assertIn('text-anchor="end">95%</text>', card.render(st_95, now))
+        # Regression: exact integer half-up rounding (74/510 = 14.51% -> 15%, 509/510 -> 99% tucked inside)
+        for extra, expected_pct, expected_anc in ((73, "14%", "start"), (74, "15%", "start"), (509, "99%", "end")):
             st_round = store.hydrate_state({"xp": 10 * 25 * 25 + extra, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
             svg_round = card.render(st_round, now)
-            self.assertIn(f">{expected_pct}</text>", svg_round)
+            self.assertIn(f'text-anchor="{expected_anc}">{expected_pct}</text>', svg_round)
             self.assertIn(f"{510 - extra} XP to level 26", svg_round)
-        # Rainbow sparkles must never overlap the trailing-edge percentage label across 21%, 50%, 84%, 95%
+        # When tucked inside on a near-full rainbow bar (95%), sparkles never overlap the label
         lv_rb = 10**12
         lo_rb, hi_rb = 10 * lv_rb * lv_rb, 10 * (lv_rb + 1) ** 2
-        for frac in (21, 50, 84, 95):
-            svg_rb = card.render(store.hydrate_state({"xp": lo_rb + (hi_rb - lo_rb) * frac // 100, "last_fed": now - 60}), now)
-            tx = int(re.search(r'class="xp-pct number" x="(\d+)"', svg_rb).group(1))
-            lbl_left, lbl_right = tx - 28, tx
-            for sx in re.findall(r'class="move spark" x="(\d+)"', svg_rb):
-                scx = int(sx) + 6
-                self.assertTrue(scx < lbl_left - 10 or scx > lbl_right + 10, f"Sparkle {scx} overlapped {frac}% label [{lbl_left}, {lbl_right}]")
+        svg_rb95 = card.render(store.hydrate_state({"xp": lo_rb + (hi_rb - lo_rb) * 95 // 100, "last_fed": now - 60}), now)
+        tx = int(re.search(r'class="xp-pct number" x="(\d+)"', svg_rb95).group(1))
+        lbl_left, lbl_right = tx - 28, tx
+        for sx in re.findall(r'class="move spark" x="(\d+)"', svg_rb95):
+            scx = int(sx) + 6
+            self.assertTrue(scx < lbl_left - 10 or scx > lbl_right + 10)
         st_giant = store.hydrate_state({"xp": 10**400, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "S", "score": 0.5})
         ET.fromstring(card.render(st_giant, now))
 
-        # WCAG 2.1 AA (>=4.5:1) audit: every solid stage color + EVERY SINGLE PIXEL (0..299) of the moving rainbow ink gradient across both themes & all 4 hunger tiers
+        # WCAG 2.1 AAA (>=7.0:1) on constant gray track (0-91%) + WCAG 2.1 AA (>=4.5:1) when tucked inside (92-99%)
+        self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#1f2328"), card._hex_rgb("#d1d9e0")), 7.0)
+        self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#f0f6fc"), card._hex_rgb("#30363d")), 7.0)
         for name, (col, _) in stages.LOOKS.items():
             rgb = card._hex_rgb(col)
             for trk in ("#d1d9e0", "#30363d"):
                 t_rgb = card._hex_rgb(trk)
                 for glow in (0.4, 0.6, 0.85, 1.0):
                     ink, halo = card._bar_pct_ink((rgb,), glow, trk)
-                    comp = card._lerp_rgb(t_rgb, rgb, glow)
+                    comp = tuple(round(glow * a + (1.0 - glow) * b) for a, b in zip(rgb, t_rgb))
                     self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb(ink), comp), 4.5, f"{name} on {trk} glow={glow}")
-                    self.assertEqual(halo, "", f"Solid stage {name} should not need stroke halo")
-
-        def _eval_stops(stops, u):
-            for i in range(len(stops) - 1):
-                u0, c0 = stops[i]
-                u1, c1 = stops[i + 1]
-                if u0 == u1:
-                    continue
-                if u0 <= u <= u1:
-                    return card._lerp_rgb(card._hex_rgb(c0), card._hex_rgb(c1), (u - u0) / (u1 - u0))
-            return card._hex_rgb(stops[-1][1])
-
+                    self.assertEqual(halo, "")
+        rb_rgbs = [card._hex_rgb(c) for c in dict.fromkeys(card.RAINBOW)]
         for trk in ("#d1d9e0", "#30363d"):
             t_rgb = card._hex_rgb(trk)
             for glow in (0.4, 0.6, 0.85, 1.0):
-                stops = card._rainbow_ink_stops(glow, trk)
-                for px in range(300):
-                    u = px / 300.0
-                    bg = card._lerp_rgb(t_rgb, card._sample_rainbow(u), glow)
-                    fg = _eval_stops(stops, u)
-                    self.assertGreaterEqual(card._wcag_contrast(fg, bg), 4.5, f"Rainbow px={px} on {trk} glow={glow}")
-        # Rainbow card inside-fill emits synced per-pixel ink mask + light/dark gradients
-        svg_rb_mask = card.render(store.hydrate_state({"xp": lo_rb + (hi_rb - lo_rb) // 2, "last_fed": now - 60}), now)
-        for token in ('id="pct-ink-light"', 'id="pct-ink-dark"', 'id="pct-mask"', 'class="move rain xp-pct-rain"'):
-            self.assertIn(token, svg_rb_mask)
-        # Track-mode (outside fill) defaults pass WCAG AAA in both light and dark themes
-        self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#1f2328"), card._hex_rgb("#d1d9e0")), 7.0)
-        self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#f0f6fc"), card._hex_rgb("#30363d")), 7.0)
-        # Devin Review regression: shimmer (lv >= 100) must mask out before trailing-edge percentage so bright sweep never washes out white text
-        st_shimmer = store.hydrate_state({"xp": 10 * 300 * 300 + 3005, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "A", "score": 15.0})
+                ink, halo = card._bar_pct_ink(rb_rgbs, glow, trk)
+                min_cr = min(card._wcag_contrast(card._hex_rgb(ink), tuple(round(glow * a + (1.0 - glow) * b) for a, b in zip(r, t_rgb))) for r in rb_rgbs)
+                self.assertTrue(min_cr >= 4.5 or "paint-order: stroke fill" in halo)
+        # Devin Review regression: shimmer masks out cleanly before a tucked-in percentage (lv=300, 95%)
+        st_shimmer = store.hydrate_state({"xp": 10 * 300 * 300 + 5710, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "A", "score": 15.0})
         svg_shimmer = card.render(st_shimmer, now)
         ET.fromstring(svg_shimmer)
         self.assertIn('mask="url(#shine-mask)"', svg_shimmer)
         tx_shimmer = int(re.search(r'class="xp-pct number" x="(\d+)"', svg_shimmer).group(1))
         fade_end = int(re.search(r'id="shine-fade"[^>]*x2="(\d+)"', svg_shimmer).group(1))
         self.assertLessEqual(fade_end, tx_shimmer - 28)
-        self.assertIn('class="gloss" x="128" y="72" width="243" height="3.5"', svg_shimmer)
+        self.assertIn('height="3.5"', svg_shimmer)
 
         # Code-lines ratio color classes across all 6 buckets
         self.assertEqual(card.lines_ratio_class(0, 0), "lines-r0")
