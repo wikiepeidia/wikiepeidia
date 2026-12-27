@@ -76,9 +76,10 @@ class TestPetCardRendering(unittest.TestCase):
         ET.fromstring(svg_hi)
         for expected in ("★2", "tile-ultra", "ultra-stroke", "Pet streak", "400d Pet Streak",
                          "Total lines modified:", "Top 1 visit", "+50,000 XP", "+10 Million XP",
-                         "0 / 20 Trillion XP", "20 Trillion XP left", 'class="xp-pct-bg"', ">0%</text>",
+                         "0 / 20 Trillion XP", "20 Trillion XP left", 'class="xp-pct number"', ">0%</text>",
                          'class="boost-chev"', 'class="lines-stream"', 'class="lines-seam"'):
             self.assertIn(expected, svg_hi)
+        self.assertNotIn("xp-pct-bg", svg_hi)
         self.assertNotIn("progress:", svg_hi)
 
         # Distinct pet-bar animations across Boost (1d), Decay (0d calm, 3d warning, 10d dormant), and 1-sided Code Lines
@@ -98,55 +99,58 @@ class TestPetCardRendering(unittest.TestCase):
         self.assertNotIn('class="decay-warn"', svg_dormant)
         self.assertNotIn('class="decay-calm"', svg_dormant)
 
-        # Normal level shows percentage inside the bar and target next level below; giant XP past 10^308 never overflows
+        # Trailing-edge percentage positioning: 0% & tiny fills sit just outside tip (start-anchored); >=10% rides inside fill right end (end-anchored)
+        self.assertIn('class="xp-pct number" x="136" y="83.8" text-anchor="start">0%</text>', svg_hi)
         st_lo = store.hydrate_state({"xp": 10 * 35 * 35 + 177, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
         svg_lo = card.render(st_lo, now)
         ET.fromstring(svg_lo)
         self.assertIn("177 / 710 XP", svg_lo)
         self.assertIn("533 XP to level 36", svg_lo)
-        self.assertIn(">25%</text>", svg_lo)
+        self.assertIn('text-anchor="end">25%</text>', svg_lo)
         self.assertIn('width="486"', svg_lo)
+        # Tiny 4% fill stays cleanly outside the tip on track, never cramped inside a 19px bar
+        st_tiny = store.hydrate_state({"xp": 10 * 35 * 35 + 28, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
+        svg_tiny = card.render(st_tiny, now)
+        self.assertIn('text-anchor="start">4%</text>', svg_tiny)
         # Regression: exact integer half-up rounding inside bar (74/510 = 14.51% -> 15%, 509/510 -> 99%)
         for extra, expected_pct in ((73, "14%"), (74, "15%"), (509, "99%")):
             st_round = store.hydrate_state({"xp": 10 * 25 * 25 + extra, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
             svg_round = card.render(st_round, now)
             self.assertIn(f">{expected_pct}</text>", svg_round)
             self.assertIn(f"{510 - extra} XP to level 26", svg_round)
-        # Rainbow sparkles must never overlap the centered percentage pill (cx=371, half-width <= 20)
+        # Rainbow sparkles must never overlap the trailing-edge percentage label across 21%, 50%, 84%, 95%
         lv_rb = 10**12
         lo_rb, hi_rb = 10 * lv_rb * lv_rb, 10 * (lv_rb + 1) ** 2
-        svg_rb = card.render(store.hydrate_state({"xp": lo_rb + (hi_rb - lo_rb) * 95 // 100, "last_fed": now - 60}), now)
-        for sx in re.findall(r'class="move spark" x="(\d+)"', svg_rb):
-            self.assertGreater(abs((int(sx) + 6) - 371), 32)
+        for frac in (21, 50, 84, 95):
+            svg_rb = card.render(store.hydrate_state({"xp": lo_rb + (hi_rb - lo_rb) * frac // 100, "last_fed": now - 60}), now)
+            tx = int(re.search(r'class="xp-pct number" x="(\d+)"', svg_rb).group(1))
+            lbl_left, lbl_right = tx - 28, tx
+            for sx in re.findall(r'class="move spark" x="(\d+)"', svg_rb):
+                scx = int(sx) + 6
+                self.assertTrue(scx < lbl_left - 10 or scx > lbl_right + 10, f"Sparkle {scx} overlapped {frac}% label [{lbl_left}, {lbl_right}]")
         st_giant = store.hydrate_state({"xp": 10**400, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "S", "score": 0.5})
         ET.fromstring(card.render(st_giant, now))
 
-        # WCAG 2.1 AA (>=4.5:1) & AAA (>=7.0:1) contrast check parsed live from card.STYLE over every possible backdrop
-        def _rgb(h):
-            return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
-
-        def _lum(rgb):
-            lin = [c / 255.0 / 12.92 if c / 255.0 <= 0.03928 else ((c / 255.0 + 0.055) / 1.055) ** 2.4 for c in rgb]
-            return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
-
-        def _contrast(fg, bg):
-            l1, l2 = sorted((_lum(fg), _lum(bg)), reverse=True)
-            return (l1 + 0.05) / (l2 + 0.05)
-
-        light_css, dark_css = card.STYLE.split("@media (prefers-color-scheme: dark)", 1)
-        l_bg, l_op = re.search(r'\.xp-pct-bg\s*\{[^}]*fill:\s*(#[0-9a-fA-F]{6})[^}]*fill-opacity:\s*([.\d]+)', light_css).groups()
-        l_fg = re.search(r'\.xp-pct\s*\{[^}]*fill:\s*(#[0-9a-fA-F]{6})', light_css).group(1)
-        d_bg, d_op = re.search(r'\.xp-pct-bg\s*\{[^}]*fill:\s*(#[0-9a-fA-F]{6})[^}]*fill-opacity:\s*([.\d]+)', dark_css).groups()
-        d_fg = re.search(r'\.xp-pct\s*\{[^}]*fill:\s*(#[0-9a-fA-F]{6})', dark_css).group(1)
-        l_rgb, d_rgb, l_a, d_a = _rgb(l_bg), _rgb(d_bg), float(l_op), float(d_op)
-
-        backdrops = {"#000000", "#ffffff", "#d1d9e0", "#30363d", *card.RAINBOW, *(c for c, _ in stages.LOOKS.values())}
-        for bg_hex in backdrops:
-            bg = _rgb(bg_hex)
-            light_comp = tuple(round(l_a * p + (1.0 - l_a) * c) for p, c in zip(l_rgb, bg))
-            dark_comp = tuple(round(d_a * p + (1.0 - d_a) * c) for p, c in zip(d_rgb, bg))
-            self.assertGreaterEqual(_contrast(_rgb(l_fg), light_comp), 7.0, f"Light pill contrast on {bg_hex}")
-            self.assertGreaterEqual(_contrast(_rgb(d_fg), dark_comp), 7.0, f"Dark pill contrast on {bg_hex}")
+        # WCAG 2.1 AA (>=4.5:1) audit for auto-ink selection across every stage color, rainbow stops, all 4 hunger tiers, and both themes
+        for name, (col, _) in stages.LOOKS.items():
+            rgb = card._hex_rgb(col)
+            for trk in ("#d1d9e0", "#30363d"):
+                t_rgb = card._hex_rgb(trk)
+                for glow in (0.4, 0.6, 0.85, 1.0):
+                    ink, halo = card._bar_pct_ink((rgb,), glow, trk)
+                    comp = tuple(round(glow * a + (1.0 - glow) * b) for a, b in zip(rgb, t_rgb))
+                    self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb(ink), comp), 4.5, f"{name} on {trk} glow={glow}")
+                    self.assertEqual(halo, "", f"Solid stage {name} should not need stroke halo")
+        rb_rgbs = [card._hex_rgb(c) for c in dict.fromkeys(card.RAINBOW)]
+        for trk in ("#d1d9e0", "#30363d"):
+            t_rgb = card._hex_rgb(trk)
+            for glow in (0.4, 0.6, 0.85, 1.0):
+                ink, halo = card._bar_pct_ink(rb_rgbs, glow, trk)
+                min_cr = min(card._wcag_contrast(card._hex_rgb(ink), tuple(round(glow * a + (1.0 - glow) * b) for a, b in zip(r, t_rgb))) for r in rb_rgbs)
+                self.assertTrue(min_cr >= 4.5 or "paint-order: stroke fill" in halo, f"Rainbow on {trk} glow={glow} min_cr={min_cr:.2f}")
+        # Track-mode (outside fill) defaults pass WCAG AAA in both light and dark themes
+        self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#1f2328"), card._hex_rgb("#d1d9e0")), 7.0)
+        self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#f0f6fc"), card._hex_rgb("#30363d")), 7.0)
 
         # Code-lines ratio color classes across all 6 buckets
         self.assertEqual(card.lines_ratio_class(0, 0), "lines-r0")
