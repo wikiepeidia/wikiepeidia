@@ -248,42 +248,46 @@ def side_quest(counts, target, alone):
     stuck = [i for i in range(6) if i not in easy and room[i] >= .05 * missing]
     if not stuck or missing <= 0:
         return {}
-    best = {}
+    best, best_rank = {}, (-1, -1)
     for order in (lambda i: (alone[i] < 10, -room[i]), lambda i: -alone[i]):
         team, helpers = list(stuck), sorted((i for i in easy if alone[i] > 1), key=order)
         while helpers and (team == stuck or missing > .75 * sum(room[i] for i in team)):
             team.append(helpers.pop(0))
         share = missing / sum(room[i] for i in team)
         for push in (0, 1, 2):
-            if best.keys() >= set(stuck) or share >= .99:
+            if best_rank[0] >= len(stuck) or share >= .99:
                 break
             more = {}
             for i in team:
                 halvings = max(-math.log2(1 - share), push if i in stuck else 0)
                 exact = halvings * (1000, 50, 25, 2)[i] if i < 4 else (counts[i] + (50, 10)[i - 4]) * (2 ** halvings - 1)
                 more[i] = max(1, math.ceil(exact))
+            covered = len(more.keys() & set(stuck))
             if push > 0:
-                for i in sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i]))):
+                for i in sorted(team, key=lambda i: (i in stuck, -i)):
                     needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
                     more[i] = more[i] if needed is None else needed
+                covered = len({i for i, amount in more.items() if amount} & set(stuck))
             else:
-                for i in sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i]))):
+                for i in sorted(team, key=lambda i: (i in stuck, -i)):
                     without = {k: v for k, v in more.items() if k != i}
                     if len(without) > 1 and score(without) <= target:
                         more.pop(i)
-                for i in sorted((k for k in more if k in easy or k >= 4), key=lambda i: -rank_worth(i, counts[i])):
+                for i in sorted((k for k in more if k in easy or k >= 4), reverse=True):
                     needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
                     if needed is not None and needed < more[i]:
                         more[i] = needed
                 if score(more) > target:
-                    for i in sorted(more, key=lambda i: rank_worth(i, counts[i])):
+                    for i in sorted(more):
                         needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
                         if needed is not None and needed > more[i]:
                             more[i] = needed
                             break
             quest = {i: amount for i, amount in more.items() if amount}
             if len(quest) > 1 and max(quest.values()) <= MOST_OF_ANYTHING and all(quest.get(i, 0) <= .95 * alone[i] for i in easy):
-                best = max(best, quest, key=lambda option: len(option.keys() & set(stuck)))
+                cand_rank = (covered, -push)
+                if cand_rank > best_rank:
+                    best, best_rank = quest, cand_rank
     return best
 
 

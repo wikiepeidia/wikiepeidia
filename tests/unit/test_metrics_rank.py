@@ -123,6 +123,21 @@ class TestRankMathAndFormatting(unittest.TestCase):
         self.assertEqual((q_901[1], q_901[2]), (q_902[1], q_902[2]))
         self.assertLess(q_902[4], q_901[4])
 
+        # Devin Review regressions: pre-prune candidate ranking & static trim order prevent follower jumps (111->112 and 3->4)
+        f_111 = (1345, 54, 43, 12, 258, 111)
+        f_112 = (1345, 54, 43, 12, 258, 112)
+        q_111 = core.side_quest(f_111, 25.0, [core.rank_needs(f_111, i, 25.0) for i in range(6)])
+        q_112 = core.side_quest(f_112, 25.0, [core.rank_needs(f_112, i, 25.0) for i in range(6)])
+        self.assertLessEqual(core.rank_score(*(c + q_112.get(i, 0) for i, c in enumerate(f_112))), 25.0)
+        self.assertLessEqual(q_112.get(5, 0), q_111.get(5, 0))
+
+        f_3 = (13, 9, 0, 2, 12, 3)
+        f_4 = (13, 9, 0, 2, 12, 4)
+        q_3 = core.side_quest(f_3, 75.0, [core.rank_needs(f_3, i, 75.0) for i in range(6)])
+        q_4 = core.side_quest(f_4, 75.0, [core.rank_needs(f_4, i, 75.0) for i in range(6)])
+        self.assertLessEqual(core.rank_score(*(c + q_4.get(i, 0) for i, c in enumerate(f_4))), 75.0)
+        self.assertLessEqual(q_4.get(5, 0), q_3.get(5, 0))
+
     def test_contribution_metrics_and_streak_status_pills(self):
         today = date(2026, 12, 20)
         joined = date(2026, 1, 1)
