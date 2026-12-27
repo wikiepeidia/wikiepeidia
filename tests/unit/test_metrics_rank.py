@@ -138,6 +138,24 @@ class TestRankMathAndFormatting(unittest.TestCase):
         self.assertLessEqual(core.rank_score(*(c + q_4.get(i, 0) for i, c in enumerate(f_4))), 75.0)
         self.assertLessEqual(q_4.get(5, 0), q_3.get(5, 0))
 
+        # Devin Review regressions: pushed trim fallback preserves A+ side quest & actual post-prune coverage avoids B+ star jumps
+        ap_counts = (8030, 82, 24, 49, 2265, 2934)
+        ap_alone = [core.rank_needs(ap_counts, i, 12.5) for i in range(6)]
+        ap_q = core.side_quest(ap_counts, 12.5, ap_alone)
+        self.assertGreater(len(ap_q), 1)
+        self.assertLessEqual(core.rank_score(*(c + ap_q.get(i, 0) for i, c in enumerate(ap_counts))), 12.5)
+        for idx, amount in ap_q.items():
+            if ap_alone[idx] is not None and ap_alone[idx] <= core.MOST_OF_ANYTHING:
+                self.assertLessEqual(amount, 0.95 * ap_alone[idx])
+
+        bp_52 = (1131, 5, 52, 1, 269, 81)
+        bp_53 = (1131, 5, 53, 1, 269, 81)
+        q_52 = core.side_quest(bp_52, 37.5, [core.rank_needs(bp_52, i, 37.5) for i in range(6)])
+        q_53 = core.side_quest(bp_53, 37.5, [core.rank_needs(bp_53, i, 37.5) for i in range(6)])
+        self.assertEqual(set(q_52), set(q_53))
+        self.assertLessEqual(q_53[4], q_52[4])
+        self.assertLessEqual(core.rank_score(*(c + q_53.get(i, 0) for i, c in enumerate(bp_53))), 37.5)
+
     def test_contribution_metrics_and_streak_status_pills(self):
         today = date(2026, 12, 20)
         joined = date(2026, 1, 1)
