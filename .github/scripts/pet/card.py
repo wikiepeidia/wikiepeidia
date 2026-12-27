@@ -345,12 +345,24 @@ def meter(lv, done, glow, pct=None):
         l_rule = f"fill: {l_ink}{f'; {l_halo}' if l_halo else ''}"
         d_rule = f"fill: {d_ink}{f'; {d_halo}' if d_halo else '; stroke: none'}"
         pct_style = [f"<style>.xp-pct {{ {l_rule} }} @media (prefers-color-scheme: dark) {{ .xp-pct {{ {d_rule} }} }}</style>"]
+    shine_defs = []
+    if "shimmer" in fx and inside:
+        fade_end = max(128, lbl_left - 2)
+        fade_start = max(128, fade_end - 14)
+        shine_defs = [
+            f'<linearGradient id="shine-fade" gradientUnits="userSpaceOnUse" x1="{fade_start}" x2="{fade_end}" y1="0" y2="0">'
+            '<stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>',
+            f'<mask id="shine-mask" maskUnits="userSpaceOnUse" x="128" y="71" width="{width}" height="18">'
+            f'<rect x="128" y="71" width="{fade_start - 128}" height="18" fill="#fff"/>'
+            f'<rect x="{fade_start}" y="71" width="{fade_end - fade_start}" height="18" fill="url(#shine-fade)"/></mask>',
+        ]
     out = [
         "<defs>",
         f'<linearGradient id="grow" gradientUnits="userSpaceOnUse" x1="128" x2="{grad_x2}" y1="0" y2="0" spreadMethod="repeat">{stops}</linearGradient>',
         '<linearGradient id="shine"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
         '<stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>',
         f'<clipPath id="fill"><rect {bar}/></clipPath>',
+        *shine_defs,
         '<filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>',
         "</defs>",
         *pct_style,
@@ -364,9 +376,10 @@ def meter(lv, done, glow, pct=None):
     if is_rainbow:
         layers.append(f'<rect class="move rain" x="128" y="71" width="{track_w + 300}" height="18" fill="url(#grow)"/>')
     if "gloss" in fx:
-        layers.append(f'<rect class="gloss" x="128" y="72" width="{width}" height="5" fill="#fff" fill-opacity=".35"/>')
+        layers.append(f'<rect class="gloss" x="128" y="72" width="{width}" height="3.5" fill="#fff" fill-opacity=".35"/>')
     if "shimmer" in fx:
-        layers.append('<rect class="move shine" x="68" y="71" width="60" height="18" fill="url(#shine)"/>')
+        shine_rect = '<rect class="move shine" x="68" y="71" width="60" height="18" fill="url(#shine)"/>'
+        layers.append(f'<g mask="url(#shine-mask)">{shine_rect}</g>' if inside else shine_rect)
     if layers:
         out += ['<g clip-path="url(#fill)">', *layers, "</g>"]
     if is_rainbow and width >= 30:

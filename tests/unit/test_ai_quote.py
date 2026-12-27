@@ -51,13 +51,14 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         self.assertIn("{codeblock:", aq.SYSTEM_PROMPT)
         self.assertIn("wikiepeidia", aq.SYSTEM_PROMPT)
         self.assertIn("Code is optional", aq.SYSTEM_PROMPT)
-        self.assertIn("GPT OSS 120B", aq.SYSTEM_PROMPT)
+        self.assertNotIn("Ћаскање Г П Т", aq.SYSTEM_PROMPT)
         for token in ("DOES NOT KNOW ENGLISH", "ZERO English words", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
-                      "mixes of languages", "last-resort fallback", "git push --force", "rm -rf", "印刷()", "千问", "Ћаскање Г П Т",
-                      "localize/transliterate", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
+                      "MIX AS MANY NON-ENGLISH LANGUAGES", "last-resort fallback", "git push --force", "rm -rf", "印刷()",
+                      "localize/transliterate/mash", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
                       'Import "pytorch" could not be resolved'):
             self.assertIn(token, aq.SYSTEM_PROMPT)
-        self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 45)
+        self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 55)
+        self.assertGreaterEqual(sum("polyglot mix" in lang for lang in aq.TARGET_LANGUAGES), 10)
         self.assertTrue(all("English (" not in lang for lang in aq.TARGET_LANGUAGES))
         # Expanded non-Latin scripts (Khmer, Myanmar, Amharic, Persian, Urdu) stay upright
         for sample in ("ភាសាខ្មែរ", "မြန်မာ", "አማርኛ", "فارسی", "اردو"):
@@ -291,6 +292,8 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         self.assertIn(captured["body"]["model"], dict(aq.GROQ_MODELS))
         user_msg = captured["body"]["messages"][1]["content"]
         self.assertIn("Target language:", user_msg)
+        self.assertIn("mix as many non-English languages", user_msg)
+        self.assertNotIn("Ћаскање Г П Т", user_msg)
         self.assertIn("do NOT know English", user_msg)
         for key, value in dict(aq.GROQ_MODELS)[captured["body"]["model"]].items():
             self.assertEqual(captured["body"][key], value)

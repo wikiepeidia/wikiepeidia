@@ -499,9 +499,10 @@ def _wrap_segments(segments, max_chars=66, joins=None):
 def call_provider(name, url, api_key, model, extra_payload=None, history=(), target_language=None):
     chosen_lang = target_language or pick_target_language()
     user_content = (
-        f"Target language: {chosen_lang}. Remember: you do NOT know English (ZERO English words, slang, or acronyms!) — "
-        f"translate EVERY prose word, tech term (server/prod/bug/deploy), {{codeblock: ...}} CLI command/flag (like git push --force or rm -rf), "
-        f"code keyword/function, error message, AND literally translate/transliterate the author & model name (e.g. ChatGPT -> Ћаскање Г П Т / 聊天吉皮提) into {chosen_lang}!\n"
+        f"Target language: {chosen_lang}. Remember: you do NOT know English (ZERO English words, slang, tech acronyms, or error names!) — "
+        f"freely mix as many non-English languages & scripts as you want right inside one unhinged sentence, translate EVERY tech term, "
+        f"{{codeblock: ...}} CLI command/flag/keyword/error, AND invent a maximally unhinged multilingual nickname + non-English localization/mashup "
+        f"of your own real model name (zero English brands, never copy canned examples)!\n"
         f"{USER_PROMPT}\n"
         f"{json.dumps(list(history), ensure_ascii=False)}"
     )

@@ -151,6 +151,15 @@ class TestPetCardRendering(unittest.TestCase):
         # Track-mode (outside fill) defaults pass WCAG AAA in both light and dark themes
         self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#1f2328"), card._hex_rgb("#d1d9e0")), 7.0)
         self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#f0f6fc"), card._hex_rgb("#30363d")), 7.0)
+        # Devin Review regression: shimmer (lv >= 100) must mask out before trailing-edge percentage so bright sweep never washes out white text
+        st_shimmer = store.hydrate_state({"xp": 10 * 300 * 300 + 3005, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "A", "score": 15.0})
+        svg_shimmer = card.render(st_shimmer, now)
+        ET.fromstring(svg_shimmer)
+        self.assertIn('mask="url(#shine-mask)"', svg_shimmer)
+        tx_shimmer = int(re.search(r'class="xp-pct number" x="(\d+)"', svg_shimmer).group(1))
+        fade_end = int(re.search(r'id="shine-fade"[^>]*x2="(\d+)"', svg_shimmer).group(1))
+        self.assertLessEqual(fade_end, tx_shimmer - 28)
+        self.assertIn('class="gloss" x="128" y="72" width="243" height="3.5"', svg_shimmer)
 
         # Code-lines ratio color classes across all 6 buckets
         self.assertEqual(card.lines_ratio_class(0, 0), "lines-r0")
