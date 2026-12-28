@@ -208,9 +208,18 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
             self.assertIn("Smooth surge scaling", damped_reply)
             self.assertNotIn("Smooth surge scaling", reply)
 
-        # Legacy pre-Pure-XP records (len 7) are excluded from Top Pure XP rankings
-        legacy_state = {"recent": [["old", "feed", now, "S", 999_999, "🍖", 1]]}
+        # Legacy pre-Pure-XP records (len 7) are excluded from Pure-XP _seed_top,
+        # yet card.render() still falls back to them so the Last/Top carousel animation stays alive before the first Pure-XP visit
+        legacy_state = store.hydrate_state({
+            "xp": 1000, "last_fed": now - 60,
+            "recent": [["hinatanguyen", "feed", now, "C", 989], ["chuchoagaran", "play", now - 60, "C", 21]],
+            "top": [],
+        })
         self.assertEqual(store._seed_top(legacy_state), [])
+        svg_legacy = card.render(legacy_state, now)
+        ET.fromstring(svg_legacy)
+        for expected in ('class="board-page board-recent"', 'class="board-page board-top"', "🏆 Top 2 visits", "🥇", "+989 XP", "board-dots"):
+            self.assertIn(expected, svg_legacy)
 
         # Merge + dedup + dump_leaderboard
         merged = store.merge_visits(

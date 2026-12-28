@@ -559,6 +559,17 @@ def lines_meter(lines):
     ]
 
 
+def _legacy_top(state):
+    """Fallback ranking for pre-Pure-XP visits so the Top Visits carousel still animates until the first Pure-XP visit."""
+    rows = [
+        list(r) for r in (state.get("recent") or ())
+        if isinstance(r, (list, tuple)) and len(r) >= 5 and rules._clean_xp(r[4]) is not None
+        and not store._is_fallback_snack(r[1], r[5] if len(r) > 5 else "")
+    ]
+    rows.sort(key=lambda r: (-rules._clean_xp(r[4]), store._valid_when(r[2])))
+    return rows[:rules.RECENT]
+
+
 def render(state, now, *, payout_decay=None, payout_streak=None):
     lv = stages.level(state["xp"])
     emoji, name = stages.stage(lv)
@@ -584,8 +595,9 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         when = entry[2] if len(entry) > 2 else None
         grade = (entry[3] if len(entry) > 3 else None) or (state.get("rank") if user == owner else None)
         tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
-        given = (store._entry_pure_xp(entry) if ranked else
-                 (entry[4] if len(entry) > 4 and type(entry[4]) is int and entry[4] >= 0 else None))
+        raw_xp = entry[4] if len(entry) > 4 and type(entry[4]) is int and entry[4] >= 0 else None
+        pure_xp = store._entry_pure_xp(entry)
+        given = (pure_xp if pure_xp is not None else raw_xp) if ranked else raw_xp
         crit_cls = rules.crit_style(entry[6]) if len(entry) > 6 else ""
         if ranked:
             lead_mark = MEDALS[i] if i < len(MEDALS) else f'<tspan class="rank-num">#{i + 1}</tspan>'
@@ -634,7 +646,7 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         return parts
 
     shown = state["recent"][:rules.RECENT]
-    top_shown = store._seed_top(state)[:rules.RECENT]
+    top_shown = (store._seed_top(state) or _legacy_top(state))[:rules.RECENT]
     has_top = bool(shown and top_shown)
     recent_heading = f"🐾 Last {len(shown)} visitor{'s' * (len(shown) > 1)}" if shown else "Nobody has visited yet. Open an issue titled pet: feed"
     recent_items = [part for i, entry in enumerate(shown) for part in visitor(i, entry, ranked=False)]

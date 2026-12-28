@@ -346,14 +346,16 @@ class TestCard(unittest.TestCase):
             with self.subTest(trial=trial):
                 root = ET.fromstring(svg)
                 shown = min(len(state["recent"]), pet.RECENT)
+                top_shown = (pet.store._seed_top(state) or pet.card._legacy_top(state))[:pet.RECENT] if shown else []
+                total_cells = shown + len(top_shown)
                 height = int(root.get("height"))
-                rows = (shown + 1) // 2
+                rows = max((shown + 1) // 2, (len(top_shown) + 1) // 2)
                 self.assertEqual(height, pet.VISITORS_Y + 30 * rows + 20 if rows else pet.VISITORS_Y + 20)
                 ys = [float(y) for y in re.findall(r'<text[^>]* y="([\d.]+)"', svg)]
                 self.assertLessEqual(max(ys) + 4, height)
                 self.assertNotIn("<b>", svg)
-                self.assertEqual(svg.count('class="muted who"'), shown)
-                self.assertEqual(svg.count('class="gave diff-add"'), shown)
+                self.assertEqual(svg.count('class="muted who"'), total_cells)
+                self.assertEqual(svg.count('class="gave diff-add"'), total_cells)
                 bar = float(re.search(r'class="bar" x="128" y="71" width="([\d.]+)"', svg)[1])
                 self.assertTrue(0 <= bar <= 486)
 
