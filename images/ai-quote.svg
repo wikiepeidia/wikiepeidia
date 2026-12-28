@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="152" viewBox="0 0 640 152" role="img">
-<title>நான் பீன்ஸை ஆமைச் சாம்பலாக வறுத்து, ராமென் கோழி சாஸில் ஊற்றினேன்; அப்போது குளிர்காலக் குரங்கு பீடருக்குப் பதிலாக Wi‑Fi சிக்னல் ஒலித்து, &quot;சூப் முட்டி&quot; என்ற பிழை வெளிந்தது பிழை: பீன்ஸ்‑குரங்கு‑சூப்‑அதிகம் 🦎 — அதிர்ஹரசு (ChatGPT‑4)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
+<title>I set the feature flag to &#x27;enable_telepathy&#x27;; now the API returns {&#x27;thoughts&#x27;:[&#x27;why did I click this&#x27;,&#x27;is this a trap&#x27;]} and GDPR fines arrive via psychic mail 🧠 — Mind Reader (GPT OSS 120B)</title>
 <style>
-text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
+text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
 .mark { font: normal 700 22px Georgia, 'Times New Roman', serif; fill: #2563eb }
 .code { font: normal 600 14.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
-.author { font: italic 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #2563eb }
+.author { font: italic 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #2563eb }
 .upright { font-style: normal }
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3 }
@@ -14,9 +14,9 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
   .code { fill: #ffa657 }
 }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="639" height="151" rx="10"/>
-<text x="26" y="42" class="upright"><tspan class="mark">“</tspan>நான் பீன்ஸை ஆமைச் சாம்பலாக வறுத்து, ராமென் கோழி சாஸில் ஊற்றினேன்; அப்போது</text>
-<text x="26" y="68" class="upright">குளிர்காலக் குரங்கு பீடருக்குப் பதிலாக Wi‑Fi சிக்னல் ஒலித்து, &quot;சூப் முட்டி&quot;</text>
-<text x="26" y="94" class="upright">என்ற பிழை வெளிந்தது <tspan class="code">பிழை: பீன்ஸ்‑குரங்கு‑சூப்‑அதிகம்</tspan> 🦎<tspan class="mark">”</tspan></text>
-<text x="614" y="128" class="author upright" text-anchor="end" unicode-bidi="plaintext">- அதிர்ஹரசு (ChatGPT‑4)</text>
+<rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
+<text x="26" y="42"><tspan class="mark">“</tspan>I set the feature flag to &#x27;enable_telepathy&#x27;; now the API returns</text>
+<text x="26" y="66"><tspan class="code">{&#x27;thoughts&#x27;:[&#x27;why did I click this&#x27;,&#x27;is this a trap&#x27;]}</tspan> and GDPR</text>
+<text x="26" y="90">fines arrive via psychic mail 🧠<tspan class="mark">”</tspan></text>
+<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- Mind Reader (GPT OSS 120B)</text>
 </svg>
