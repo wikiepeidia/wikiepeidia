@@ -52,13 +52,14 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         self.assertIn("wikiepeidia", aq.SYSTEM_PROMPT)
         self.assertIn("Code is optional", aq.SYSTEM_PROMPT)
         self.assertNotIn("Ћаскање Г П Т", aq.SYSTEM_PROMPT)
-        for token in ("DOES NOT KNOW ENGLISH", "ZERO English words", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
-                      "MIX AS MANY NON-ENGLISH LANGUAGES", "last-resort fallback", "git push --force", "rm -rf", "印刷()",
-                      "localize/transliterate/mash", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
+        for token in ("DOES NOT KNOW ENGLISH", "for example Chinese", "STRICTLY ONE LANGUAGE PER QUOTE", "NEVER mix multiple languages",
+                      "ZERO English words", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
+                      "last-resort fallback", "git push --force", "rm -rf", "印刷()",
+                      "translate or transliterate BOTH the nickname AND your real model name", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
                       'Import "pytorch" could not be resolved'):
             self.assertIn(token, aq.SYSTEM_PROMPT)
-        self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 55)
-        self.assertGreaterEqual(sum("polyglot mix" in lang for lang in aq.TARGET_LANGUAGES), 10)
+        self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 50)
+        self.assertTrue(all("polyglot" not in lang.lower() and "mix of" not in lang.lower() for lang in aq.TARGET_LANGUAGES))
         self.assertTrue(all("English (" not in lang for lang in aq.TARGET_LANGUAGES))
         # Expanded non-Latin scripts (Khmer, Myanmar, Amharic, Persian, Urdu) stay upright
         for sample in ("ភាសាខ្មែរ", "မြန်မာ", "አማርኛ", "فارسی", "اردو"):
@@ -292,9 +293,10 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         self.assertIn(captured["body"]["model"], dict(aq.GROQ_MODELS))
         user_msg = captured["body"]["messages"][1]["content"]
         self.assertIn("Target language:", user_msg)
-        self.assertIn("mix as many non-English languages", user_msg)
+        self.assertIn("Strictly ONE language only", user_msg)
+        self.assertIn("NEVER mix other languages", user_msg)
         self.assertNotIn("Ћаскање Г П Т", user_msg)
-        self.assertIn("do NOT know English", user_msg)
+        self.assertIn("ZERO English words", user_msg)
         for key, value in dict(aq.GROQ_MODELS)[captured["body"]["model"]].items():
             self.assertEqual(captured["body"][key], value)
         self.assertEqual(captured["timeout"], 25)
@@ -530,6 +532,86 @@ class TestBylineAndRotation(unittest.TestCase):
             if aq._is_non_english(quote):
                 picked_non_en += 1
         self.assertAlmostEqual(picked_non_en / 500, aq.NON_ENGLISH_ROTATE_CHANCE, delta=0.05)
+
+    def test_legacy_polyglot_mix_quotes_deprioritized_while_localized_code_only_prioritized(self):
+        mix2 = ("混搭乱码", "Mix2", {"lang": "a chaotic hilarious mix of 2 non-English languages (e.g. Vietnamese + Chinese)"})
+        mix4 = ("Я переключил 推送_强制", "Mix4", {"lang": "a chaotic unhinged polyglot mix of 4+ non-English languages"})
+        untagged_fr_ar = (
+            "J'ai mis {codeblock: git push --force} dans le .bashrc à 3h du matin؛ le serveur a répondu « لا أستطيع العفو عنك » 💀",
+            "الهرطوقي الفرنسي (Claude 3.5)",
+        )
+        clean = ("本番環境で {codeblock: 印刷('助けて')} を実行した", "猫エンジニア (クウェン)", {"lang": "Japanese (日本語)"})
+        code_only_jp = ("{codeblock: 実行時例外：本番環境は有給休暇中です}", "消去係 (クウェン)", {"lang": "Japanese (日本語)"})
+        self.assertFalse(aq._card_is_non_english(mix2))
+        self.assertFalse(aq._card_is_non_english(mix4))
+        self.assertFalse(aq._card_is_non_english(untagged_fr_ar))
+        self.assertTrue(aq._is_polyglot_mix(untagged_fr_ar))
+        self.assertTrue(aq._card_is_non_english(clean))
+        # Devin Review regression: localized code-only Japanese quote must NOT be flagged as polyglot mix
+        self.assertFalse(aq._is_polyglot_mix(code_only_jp))
+        self.assertTrue(aq._card_is_non_english(code_only_jp))
+        archive = [mix2, mix4, untagged_fr_ar, clean, code_only_jp] + [(f"English joke {i}.", f"Bot {i}") for i in range(15)]
+        # Non-English priority rotation (90% path) picks only clean single-language non-English cards (never legacy mixes)
+        for seed in range(50):
+            rng = random.Random(seed)
+            rolls = iter([0.99, 0.10])  # skip new-quote API, take non-English priority branch
+            rng.random = lambda r=rolls: next(r)
+            picked_q, _, src = aq.choose_quote(list(archive), None, rng)
+            self.assertEqual(src, "rotated")
+            self.assertIn(picked_q, (clean[0], code_only_jp[0]))
+
+    def test_mixed_language_or_unlocalized_byline_fails_over_to_next_provider(self):
+        # Devin Review regression: mixed-language prose, untranslated codeblock, or unlocalized English byline
+        # for a non-Latin target triggers provider failover instead of being accepted & tagged as the target language.
+        mixed_jp_fr = ("本番を消した。 Le serveur a pris sa retraite.", "猫エンジニア (クウェン)")
+        unlocalized_author = ("本番環境を全部消して拍手喝采された 💀", "Chaos Bot (GPT OSS 120B)")
+        clean_jp = ("本番環境で {codeblock: ギット・プッシュ --強制} を実行した 💀", "猫エンジニア (クウェン)")
+        meta = {}
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
+             patch.object(aq, "pick_target_language", return_value="Japanese (日本語)"), \
+             patch.object(aq, "call_provider", side_effect=[mixed_jp_fr, unlocalized_author, clean_jp]) as provider, \
+             contextlib.redirect_stdout(io.StringIO()):
+            quote, author, from_api = aq.fetch_ai_quote(meta=meta)
+        self.assertTrue(from_api)
+        self.assertEqual((quote, author), clean_jp)
+        self.assertEqual(meta.get("lang"), "Japanese (日本語)")
+        self.assertEqual(provider.call_count, 3)
+
+        # Pure English fallback (even with a shrug kaomoji!) remains allowed without setting a fake lang tag
+        en_meta = {}
+        shrug_en = "I deleted prod and the server applauded ¯\\_(ツ)_/¯"
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
+             patch.object(aq, "pick_target_language", return_value="Japanese (日本語)"), \
+             patch.object(aq, "call_provider", return_value=(shrug_en, "Fallback Bot (GPT OSS)")):
+            quote, _, from_api = aq.fetch_ai_quote(meta=en_meta)
+        self.assertTrue(from_api)
+        self.assertEqual(quote, shrug_en)
+        self.assertNotIn("lang", en_meta)
+
+        # Attached kaomoji without space, real parenthesized Japanese/Greek words, underscore identifiers,
+        # localized code-only jokes, ASCII English code-only snippets, and Latin+CJK / Latin+English mixes
+        self.assertEqual(aq._validate_single_language("本番環境を消した¯\\_(ツ)_/¯", "猫 (クウェン)", "Japanese (日本語)"), "ok")
+        self.assertEqual(aq._validate_single_language("{codeblock: 実行時例外：本番環境は有給休暇中です}", "消去係 (クウェン)", "Japanese (日本語)"), "ok")
+        self.assertTrue(aq._has_verified_non_english_evidence("{codeblock: 実行時例外：本番環境は有給休暇中です}"))
+        self.assertEqual(aq._validate_single_language("本番で {codeblock: snake_case_error} が起きた", "猫 (クウェン)", "Japanese (日本語)"), "reject")
+        # Devin Review regressions:
+        # 1. Kaomoji filter recognizes standalone `(ツ)` without hiding real words containing ツ, ω, °, っ, or づ
+        self.assertEqual(aq._validate_single_language("J’ai supprimé la sauvegarde. Elle a porté plainte (ツ)", "Effaceur (Clôde)", "French (Français)"), "ok")
+        self.assertEqual(aq._validate_single_language("昨日(ツイッター)を消した", "猫 (クウェン)", "Japanese (日本語)"), "ok")
+        self.assertIn("ツイッター", aq._strip_kaomoji("昨日(ツイッター)を消した"))
+        self.assertIn("ωμέγα", aq._strip_kaomoji("Ελληνικά (ωμέγα)"))
+        self.assertIn("20°C", aq._strip_kaomoji("Temp (20°C)"))
+        # 2. Pure ASCII code-only snippets with lone `vi`/`el` stay English fallback, while multi-word localized ASCII errors keep non-English tag
+        self.assertFalse(aq._has_verified_non_english_evidence("{codeblock: vi /etc/hosts}"))
+        self.assertFalse(aq._has_verified_non_english_evidence("{codeblock: el.click()}"))
+        self.assertEqual(aq._validate_single_language("{codeblock: vi /etc/hosts}", "Bot (GPT)", "French (Français)"), "english_fallback")
+        self.assertTrue(aq._has_verified_non_english_evidence("{codeblock: berkas tidak dapat dibuka: berkas sudah menikah}"))
+        self.assertEqual(aq._validate_single_language("{codeblock: berkas tidak dapat dibuka: berkas sudah menikah}", "Hantu (Kwen)", "Indonesian (Bahasa Indonesia)"), "ok")
+        # 3. Native cognates (Danish `and`, Dutch `been`) pass cleanly while real mixed Latin+CJK / French+English prose rejects
+        self.assertEqual(aq._validate_single_language("Jeg slettede en and fra databasen; så slettede en and mig.", "Andebot (Kwen)", "Danish (Dansk)"), "ok")
+        self.assertEqual(aq._validate_single_language("Ik brak mijn been tijdens een deploy; het andere been viel ook uit.", "Bot (Kwen)", "Dutch (Nederlands)"), "ok")
+        self.assertEqual(aq._validate_single_language("J'ai cassé prod 删库 💀", "Robot (Claude)", "French (Français)"), "reject")
+        self.assertEqual(aq._validate_single_language("J'ai cassé the server because they never checked their logs 💀", "Robot (Claude)", "French (Français)"), "reject")
 
     def test_ascii_only_non_english_languages_keep_rotation_priority_via_lang_tag(self):
         # Devin Review regression: ASCII-only Malay/Swahili/Dutch quotes require positive non-English evidence
