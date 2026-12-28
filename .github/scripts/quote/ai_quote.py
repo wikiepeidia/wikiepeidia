@@ -46,11 +46,11 @@ API_BUDGET_FLOOR = 0.12
 SVG_NS = "{http://www.w3.org/2000/svg}"
 
 STYLE = """
-text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
+text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
 .mark { font: normal 700 22px Georgia, 'Times New Roman', serif; fill: #2563eb }
 .code { font: normal 600 14.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
-.author { font: italic 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #2563eb }
+.author { font: italic 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #2563eb }
 .upright { font-style: normal }
 @media (prefers-color-scheme: dark) {
   text { fill: #e6edf3 }
@@ -378,30 +378,50 @@ def _display_width(text):
     return sum(_cluster_width(cluster) for cluster in _graphemes(text))
 
 
-def _split_wide(token, max_chars):
-    chunks, cur, width = [], [], 0
+def _wide_script_px(ch):
+    """Estimated 16px glyph advance for wide complex scripts (Tamil, Myanmar, Malayalam, Khmer, Indic, etc.)."""
+    code = ord(ch)
+    if (0x0B80 <= code <= 0x0DFF or 0x0F00 <= code <= 0x109F or 0x1200 <= code <= 0x139F
+            or 0x1780 <= code <= 0x17FF or 0xA9E0 <= code <= 0xAA7F):
+        return 14.5  # Tamil, Telugu, Kannada, Malayalam, Sinhala, Tibetan, Myanmar, Ethiopic, Khmer
+    if 0x0900 <= code <= 0x0B7F or 0x0E00 <= code <= 0x0EFF or 0x10A0 <= code <= 0x10FF or 0x0530 <= code <= 0x058F:
+        return 12.5  # Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Thai, Lao, Georgian, Armenian
+    return 0.0
+
+
+def _has_tall_script(text):
+    return any(_wide_script_px(ch) > 0 for ch in text)
+
+
+def _split_wide(token, max_chars, max_px=None, is_code=False):
+    chunks, cur, width, px = [], [], 0, 0.0
     for cluster in _graphemes(token):
         w = _cluster_width(cluster)
-        if cur and w > 0 and width + w > max_chars:
+        cpx = _est_cluster_px(cluster, 16.0, is_code=is_code)
+        if cur and w > 0 and (width + w > max_chars or (max_px is not None and px + cpx > max_px)):
             chunks.append("".join(cur))
-            cur, width = [], 0
+            cur, width, px = [], 0, 0.0
         cur.append(cluster)
         width += w
+        px += cpx
     if cur:
         chunks.append("".join(cur))
     return chunks
 
 
-def _truncate_width(text, max_cols):
-    if _display_width(text) <= max_cols:
+def _truncate_width(text, max_cols, max_px=None, font_px=15.0):
+    if _display_width(text) <= max_cols and (max_px is None or _est_line_px(text, font_px) <= max_px):
         return text
-    out, width = [], 0
+    out, width, px = [], 0, 0.0
+    ell_px = 14.0 * (font_px / 16.0)
     for cluster in _graphemes(text):
         w = _cluster_width(cluster)
-        if width + w > max_cols - 1 and w > 0:
+        cpx = _est_cluster_px(cluster, font_px)
+        if w > 0 and (width + w > max_cols - 1 or (max_px is not None and px + cpx + ell_px > max_px)):
             break
         out.append(cluster)
         width += w
+        px += cpx
     return "".join(out).rstrip() + "…"
 
 
@@ -411,69 +431,79 @@ def _is_kaomoji_token(token):
     return any(ch in "\\_¯╯┻━◕ʕᴥ⌐■" for ch in token)
 
 
+def _est_cluster_px(cluster, font_px=16.0, is_code=False):
+    w = _cluster_width(cluster)
+    if w == 0:
+        return 0.0
+    scale, first = font_px / 16.0, cluster[0]
+    if _is_regional_indicator(first) or "\ufe0f" in cluster or "\u200d" in cluster or ord(first) >= 0x1F000:
+        return 21.5 * scale
+    if w == 2:
+        return 16.0 * scale
+    wide_px = _wide_script_px(first)
+    if wide_px:
+        return wide_px * scale
+    if is_code:
+        return 8.0 * scale
+    if first == "W":
+        return 14.5 * scale
+    if first in _WIDE_CHARS or 0x2500 <= ord(first) <= 0x25FF:
+        return 12.8 * scale
+    if "A" <= first <= "Z":
+        return 10.2 * scale
+    if first in _NARROW_CHARS:
+        return 4.6 * scale
+    return 8.2 * scale
+
+
 def _est_line_px(text, font_px=16.0, is_code=False):
-    scale, px = font_px / 16.0, 0.0
-    for cluster in _graphemes(text):
-        w = _cluster_width(cluster)
-        if w == 0:
-            continue
-        first = cluster[0]
-        if _is_regional_indicator(first) or "\ufe0f" in cluster or "\u200d" in cluster or ord(first) >= 0x1F000:
-            px += 21.5 * scale
-        elif w == 2:
-            px += 16.0 * scale
-        elif is_code:
-            px += 8.0 * scale
-        elif first == "W":
-            px += 14.5 * scale
-        elif first in _WIDE_CHARS or 0x2500 <= ord(first) <= 0x25FF:
-            px += 12.8 * scale
-        elif "A" <= first <= "Z":
-            px += 10.2 * scale
-        elif first in _NARROW_CHARS:
-            px += 4.6 * scale
-        else:
-            px += 8.2 * scale
-    return px
+    return sum(_est_cluster_px(cluster, font_px, is_code=is_code) for cluster in _graphemes(text))
 
 
 def _est_tokens_px(line_tokens):
     return sum(_est_line_px(part, 16.0, is_code=is_code) for is_code, part in line_tokens)
 
 
-def _wrap_segments(segments, max_chars=66, joins=None):
+def _wrap_segments(segments, max_chars=66, joins=None, max_px=572.0):
     tokens = [(True, value) if is_code else (False, part)
               for is_code, value in segments
               for part in ((value,) if is_code else re.findall(r"\S+|\s+", value))]
-    lines, current, line_len = [], [], 0
+    lines, current, line_len, line_px = [], [], 0, 0.0
+    space_px = _est_cluster_px(" ", 16.0)
 
     def flush():
-        nonlocal current, line_len
+        nonlocal current, line_len, line_px
         while current and not current[-1][0] and not current[-1][1].strip():
             current.pop()
         if current:
             lines.append(current)
-        current, line_len = [], 0
+        current, line_len, line_px = [], 0, 0.0
 
     for is_code, token in tokens:
         if not is_code and not token.strip():
-            if current and line_len < max_chars:
+            if current and line_len < max_chars and line_px + space_px <= max_px:
                 current.append((False, " "))
                 line_len += 1
+                line_px += space_px
             continue
         needed = _display_width(token)
-        if needed > max_chars:
+        tok_px = _est_line_px(token, 16.0, is_code=is_code)
+        # Split tokens that exceed column limit, OR exceed pixel limit when carrying wide/complex scripts
+        over_px = tok_px > max_px and (any(_wide_script_px(c) > 0 for c in token) or needed > max_chars)
+        if needed > max_chars or over_px:
             if current:
                 flush()
-            for n, chunk in enumerate(_split_wide(token, max_chars)):
+            split_px = max_px if over_px else None
+            for n, chunk in enumerate(_split_wide(token, max_chars, max_px=split_px, is_code=is_code)):
                 if n and joins is not None:
                     joins.append(len(lines))
                 lines.append([(is_code, chunk)])
             continue
-        if current and line_len + needed > max_chars:
+        if current and (line_len + needed > max_chars or line_px + tok_px > max_px):
             flush()
         current.append((is_code, token))
         line_len += needed
+        line_px += tok_px
     flush()
     return lines or [[(False, "")]]
 
@@ -561,8 +591,9 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
     author_upright = _needs_upright_font(clean_author)
     joins = []
     lines = _wrap_segments(segments, max_chars=66, joins=joins)
-    author_line = _truncate_width(f"- {clean_author}", 58)
-    line_height, start_y, width = 26 if (is_rtl or quote_upright) else 24, 42, 640
+    author_line = _truncate_width(f"- {clean_author}", 58, max_px=584.0, font_px=15.0)
+    tall = _has_tall_script(plain_title)
+    line_height, start_y, width = (28 if tall else 26 if (is_rtl or quote_upright) else 24), 42, 640
     author_y = start_y + (len(lines) - 1) * line_height + 34
     height = author_y + 24
     elements = [
@@ -588,7 +619,8 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
                 spans.append(escape(part))
         if idx == len(lines) - 1:
             spans.append(f'<tspan class="mark">{close_mark}</tspan>')
-        fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if _est_tokens_px(line_tokens) > 592 else ""
+        marks_px = (12.0 if idx == 0 else 0.0) + (12.0 if idx == len(lines) - 1 else 0.0)
+        fit = ' textLength="588" lengthAdjust="spacingAndGlyphs"' if _est_tokens_px(line_tokens) + marks_px > 588 else ""
         join = ' data-join="1"' if idx in joins else ""
         elements.append(f'<text x="{text_x}" y="{y}"{quote_cls}{dir_attrs}{fit}{join}>{"".join(spans)}</text>')
     author_cls = "author upright" if author_upright else "author"

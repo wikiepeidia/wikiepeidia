@@ -590,6 +590,33 @@ class TestMainIntegration(unittest.TestCase):
                 _parse_svg(wide_path)
                 self.assertIn('textLength="588" lengthAdjust="spacingAndGlyphs"', wide_svg)
                 self.assertGreaterEqual(wide_svg.count('<text x="26"'), 3)
+
+                # Wide Indic/Myanmar complex scripts (Tamil & Burmese) wrap by pixel width so lines never overflow 640px
+                tamil_q = (
+                    'நான் பீன்ஸை ஆமைச் சாம்பலாக வறுத்து, ராமென் கோழி சாஸில் ஊற்றினேன்; '
+                    'அப்போது குளிர்காலக் குரங்கு பீடருக்குப் பதிலாக Wi‑Fi சிக்னல் ஒலித்து, '
+                    '"சூப் முட்டி" என்ற பிழை வெளிந்தது {codeblock: பிழை: பீன்ஸ்‑குரங்கு‑சூப்‑அதிகம்} 🦎'
+                )
+                myanmar_q = (
+                    "ကျွန်တော် ကုဒ်တစ်ကြောင်း ဖျက်လိုက်တာနဲ့ ဆာဗာတစ်ခုလုံး ပေါက်ကွဲပြီး "
+                    "{codeblock: အမှား: ခေါက်ဆွဲ_ဆာဗာ_မီးလောင်_အမြန်ပြင်} လို့ ပေါ်လာတယ် 🦎"
+                )
+                for slug, q_text, auth, min_lines in (
+                    ("tamil", tamil_q, "அதிர்ஹரசு (ChatGPT‑4)", 4),
+                    ("myanmar", myanmar_q, "မြန်မာ ဘော့တ် (ဂျီမီနီ 4)", 3),
+                ):
+                    with self.subTest(script=slug):
+                        p = aq.render_quote_svg(q_text, auth, Path(tmp) / f"{slug}.svg")
+                        root = _parse_svg(p)
+                        raw = p.read_bytes()
+                        self.assertEqual(root.attrib["width"], "640")
+                        lines = [el for el in root if el.tag == f"{aq.SVG_NS}text" and "author" not in el.get("class", "")]
+                        self.assertGreaterEqual(len(lines), min_lines)  # wrapped tightly by pixel width, never overflowing 640px
+                        for ln in lines:
+                            txt = "".join(ln.itertext()).strip("“”")
+                            if "textLength=" not in ET.tostring(ln, encoding="unicode"):
+                                self.assertLessEqual(aq._est_line_px(txt, 16.0), 588.0)
+                        self.assertEqual(aq.card_from_svg(raw)[1], auth)
             finally:
                 os.chdir(cwd)
 
