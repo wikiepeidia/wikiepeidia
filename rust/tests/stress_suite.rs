@@ -6,20 +6,20 @@
 use std::collections::HashSet;
 use std::thread;
 
-use wikiepeidia_rust_tests::bignum::SciNum;
-use wikiepeidia_rust_tests::infinite_number::{
+use rank_engine::bignum::SciNum;
+use rank_engine::infinite_number::{
     format_readable_dec_str, format_readable_digits, full_name_from_exponent, tier1_name,
     tier1_root, MAX_NAMED_EXPONENT,
 };
-use wikiepeidia_rust_tests::pet::{
+use rank_engine::pet::{
     compute_gain, cycle_of, decay_multiplier_pair, level, level_bonus_u128, level_u128,
     lines_bonus_num, multiplier, pure_gain, rank_multiplier, roll, stage_cycle, stats_multiplier,
     DecayState, EventKind, Rng, BOOST_STEP, DECAY_MAX, EVO_MAX_STAGES, STREAK_STEP,
 };
-use wikiepeidia_rust_tests::rank::{
+use rank_engine::rank::{
     rank_needs, rank_score, rank_score_f64, readme_rank, RankCounts, RankStat,
 };
-use wikiepeidia_rust_tests::sim::{run_all_profiles, run_monte_carlo};
+use rank_engine::sim::{run_all_profiles, run_monte_carlo};
 
 fn has_forbidden_conway_liaison(lower: &str) -> bool {
     // Reject Conway-Wechsler liaisons & -nilli- chaining that violate Roblox/idle-game spelling.

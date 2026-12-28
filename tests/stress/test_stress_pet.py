@@ -214,7 +214,7 @@ class TestMessyIssueTitles(unittest.TestCase):
 
 class TestProperties(unittest.TestCase):
     def test_stress_level_and_bonus_never_go_down(self):
-        # Heavy multi-thousand sweeps run in tests/rust/; keep a fast Python sanity check on exact big ints.
+        # Heavy multi-thousand sweeps run in rust/; keep a fast Python sanity check on exact big ints.
         rng = random.Random(41)
         for k in [0, 1, 2, 3, 10**6, 10**50, 10**400] + [rng.randrange(10**rng.randint(1, 60)) for _ in range(30)]:
             self.assertEqual(pet.level(10 * k * k), k)
@@ -248,7 +248,7 @@ class TestProperties(unittest.TestCase):
                                     pet.multiplier(pa.rank_score(*counts), counts), counts)
 
     def test_stress_visits_with_real_dice_and_bonus_always_pay_at_least_the_roll(self):
-        # 1,000,000-trial Monte Carlo dice/crit sweep runs in tests/rust/; keep fast Python reply/store check.
+        # 1,000,000-trial Monte Carlo dice/crit sweep runs in rust/; keep fast Python reply/store check.
         rng = random.Random(44)
         random.seed(44)
         state = new_pet()
@@ -379,7 +379,7 @@ class TestPetDecayStress(unittest.TestCase):
         counts = [100, 10, 5, 10, 5, 1]
         now = 20_000 * self.DAY
         pet.grow(state, counts, 50.0, now=now)
-        # 50,000-step multi-year decay/streak sweep runs in tests/rust/; keep fast Python store+render check.
+        # 50,000-step multi-year decay/streak sweep runs in rust/; keep fast Python store+render check.
         for step in range(120):
             # Mix same-day bursts, next-day streaks, multi-day AFK, 100+ day hibernation, and backward clock skews
             jump = rng.choice([0, 0, 60, 3600, self.DAY, self.DAY, 2 * self.DAY, 11 * self.DAY, 120 * self.DAY, -7200])
@@ -972,7 +972,7 @@ class TestAnserAndIdlerStress(unittest.TestCase):
             self.assertEqual(pet.grow_extras(state, odd_n, 45.0, now=day0), 0)
 
     def test_giant_trillion_digit_scinum_json_and_svg_safety(self):
-        """Full 10y + 100y real-account progression sims run in tests/rust/ (~15ms); verify Python SciNum
+        """Full 10y + 100y real-account progression sims run in rust/ (~15ms); verify Python SciNum
         compact JSON (<4 KB), visitor apply(), and SVG rendering directly at trillion-digit XP."""
         now = 24_450 * self.DAY
         giant_xp = pet.bignum.SciNum.from_log10(Decimal("1.1e12"))

@@ -376,6 +376,248 @@ impl FromStr for SciNum {
     }
 }
 
+/// Hybrid exact-or-scientific non-negative big number for bit-exact early/mid-game boundaries
+/// (`Exact(u128)` up to `~3.4e38`) and O(1) trillion-digit precision (`Sci(SciNum)` past `u128`).
+#[derive(Clone, Copy, Debug)]
+pub enum PetNum {
+    /// Exact unsigned 128-bit integer (covers all Cycle 1 levels up to `10^12` & XP up to `10^38`).
+    Exact(u128),
+    /// Compact scientific big number for values `>= 10^38`.
+    Sci(SciNum),
+}
+
+const U128_SCI_CUTOFF: i128 = 38;
+
+impl PetNum {
+    /// Canonical zero value.
+    pub const ZERO: Self = Self::Exact(0);
+
+    /// Convert a [`SciNum`] into [`PetNum`] (keeping exact `u128` below `10^15` when lossless).
+    #[must_use]
+    pub fn from_scinum(s: SciNum) -> Self {
+        if s.is_zero() {
+            Self::ZERO
+        } else if s.exp() < 15 {
+            Self::Exact(s.to_u128_approx().unwrap_or(0))
+        } else {
+            Self::Sci(s)
+        }
+    }
+
+    /// Construct from `10^log10_v`.
+    #[must_use]
+    pub fn from_log10(log10_v: f64) -> Self {
+        Self::from_scinum(SciNum::from_log10(log10_v))
+    }
+
+    /// Parse a raw JSON number or scientific string (e.g. `"5000"`, 400-digit int, `"1.2e+5000"`).
+    #[must_use]
+    pub fn parse_raw(raw: &str) -> Option<Self> {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed.starts_with('-') {
+            return None;
+        }
+        if trimmed == "0" {
+            return Some(Self::ZERO);
+        }
+        if trimmed.bytes().all(|b| b.is_ascii_digit()) {
+            if let Ok(v) = trimmed.parse::<u128>() {
+                return Some(Self::Exact(v));
+            }
+            return trimmed.parse::<SciNum>().ok().map(Self::Sci);
+        }
+        if let Ok(s) = trimmed.parse::<SciNum>() {
+            if s.is_zero() {
+                return Some(Self::ZERO);
+            }
+            if s.exp() < U128_SCI_CUTOFF {
+                if let Some(exact) = s.to_u128_approx() {
+                    return Some(Self::Exact(exact));
+                }
+            }
+            return Some(Self::Sci(s));
+        }
+        // Fallback for decimal floats like "12.0"
+        let f: f64 = trimmed.parse().ok()?;
+        if !f.is_finite() || f < 0.0 {
+            return None;
+        }
+        if f < 1e15 {
+            Some(Self::Exact(f.floor() as u128))
+        } else {
+            Some(Self::Sci(SciNum::new(f, 0)))
+        }
+    }
+
+    /// Whether equal to zero.
+    #[must_use]
+    pub fn is_zero(self) -> bool {
+        match self {
+            Self::Exact(v) => v == 0,
+            Self::Sci(s) => s.is_zero(),
+        }
+    }
+
+    /// Convert to [`SciNum`].
+    #[must_use]
+    pub fn to_scinum(self) -> SciNum {
+        match self {
+            Self::Exact(v) => SciNum::from_u128(v),
+            Self::Sci(s) => s,
+        }
+    }
+
+    /// Approximate base-10 logarithm (`0.0` for zero).
+    #[must_use]
+    pub fn log10(self) -> f64 {
+        match self {
+            Self::Exact(0) => 0.0,
+            Self::Exact(v) => (v as f64).log10(),
+            Self::Sci(s) => s.log10(),
+        }
+    }
+
+    /// Base-10 integer exponent `floor(log10(self))` (`0` for zero).
+    #[must_use]
+    pub fn exp10(self) -> i128 {
+        match self {
+            Self::Exact(0) => 0,
+            Self::Exact(mut v) => {
+                let mut e = 0i128;
+                while v >= 10 {
+                    v /= 10;
+                    e += 1;
+                }
+                e
+            }
+            Self::Sci(s) => s.exp(),
+        }
+    }
+
+    /// Return exact `u128` if represented in `Exact` mode.
+    #[must_use]
+    pub const fn as_exact(self) -> Option<u128> {
+        match self {
+            Self::Exact(v) => Some(v),
+            Self::Sci(_) => None,
+        }
+    }
+
+    /// Addition (promotes to `Sci` on `u128` overflow).
+    #[must_use]
+    pub fn add_num(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Exact(a), Self::Exact(b)) => a.checked_add(b).map_or_else(
+                || Self::Sci(SciNum::from_u128(a) + SciNum::from_u128(b)),
+                Self::Exact,
+            ),
+            _ => Self::Sci(self.to_scinum() + other.to_scinum()),
+        }
+    }
+
+    /// Saturating subtraction (floors at zero).
+    #[must_use]
+    pub fn sub_num(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Exact(a), Self::Exact(b)) => Self::Exact(a.saturating_sub(b)),
+            _ => Self::from_scinum(self.to_scinum().sub_sat(other.to_scinum())),
+        }
+    }
+
+    /// Multiplication (promotes to `Sci` on `u128` overflow).
+    #[must_use]
+    pub fn mul_u128(self, factor: u128) -> Self {
+        if factor == 0 || self.is_zero() {
+            return Self::ZERO;
+        }
+        match self {
+            Self::Exact(a) => a.checked_mul(factor).map_or_else(
+                || Self::Sci(SciNum::from_u128(a) * SciNum::from_u128(factor)),
+                Self::Exact,
+            ),
+            Self::Sci(s) => Self::Sci(s * SciNum::from_u128(factor)),
+        }
+    }
+
+    /// Floor division by a positive `u128`.
+    #[must_use]
+    pub fn div_u128(self, denom: u128) -> Self {
+        if denom == 0 || self.is_zero() {
+            return Self::ZERO;
+        }
+        match self {
+            Self::Exact(a) => Self::Exact(a / denom),
+            Self::Sci(s) => {
+                let q = s
+                    .checked_div_floor(SciNum::from_u128(denom))
+                    .unwrap_or(SciNum::ZERO);
+                Self::from_scinum(q)
+            }
+        }
+    }
+
+    /// Exact integer square root (`floor(sqrt(self))`).
+    #[must_use]
+    pub fn isqrt(self) -> Self {
+        match self {
+            Self::Exact(n) => {
+                if n < 2 {
+                    return Self::Exact(n);
+                }
+                let mut x = 1u128 << ((128 - n.leading_zeros()).div_ceil(2));
+                loop {
+                    let next = u128::midpoint(x, n / x);
+                    if next >= x {
+                        return Self::Exact(x);
+                    }
+                    x = next;
+                }
+            }
+            Self::Sci(s) => {
+                let r = s.isqrt();
+                if r.exp() < U128_SCI_CUTOFF {
+                    if let Some(v) = r.to_u128_approx() {
+                        return Self::Exact(v);
+                    }
+                }
+                Self::Sci(r)
+            }
+        }
+    }
+}
+
+impl Default for PetNum {
+    fn default() -> Self {
+        Self::ZERO
+    }
+}
+
+impl PartialEq for PetNum {
+    fn eq(&self, other: &Self) -> bool {
+        match (*self, *other) {
+            (Self::Exact(a), Self::Exact(b)) => a == b,
+            _ => self.to_scinum() == other.to_scinum(),
+        }
+    }
+}
+
+impl Eq for PetNum {}
+
+impl PartialOrd for PetNum {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for PetNum {
+    fn cmp(&self, other: &Self) -> Ordering {
+        match (*self, *other) {
+            (Self::Exact(a), Self::Exact(b)) => a.cmp(&b),
+            _ => self.to_scinum().cmp(&other.to_scinum()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

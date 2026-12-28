@@ -2,7 +2,7 @@ name: Rank preview page
 
 on:
   pull_request:
-    paths: &paths [.github/workflows/pages.yml, 'site/**', 'tests/**', '.github/scripts/**', 'images/**']
+    paths: &paths [.github/workflows/pages.yml, 'site/**', 'rust/**', 'tests/**', '.github/scripts/**', 'images/**']
   push:
     branches: [main]
     paths: *paths
@@ -23,7 +23,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.14'  # what Pyodide runs in the visitor's browser
+          python-version: '3.14'
+      - run: rustup target add wasm32-unknown-unknown
       - run: pip install pyyaml playwright  # the tests use the runner's own Chrome
       - run: python tests/fast.py --all
       - run: python .github/scripts/tools/build_site.py _site

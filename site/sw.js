@@ -2,7 +2,9 @@
 // The network goes first, so nobody gets an old page unless it takes over 8 seconds to answer.
 const KEPT = "rank-preview";
 const FILES = [
-  "./", "details.html", "leaderboard/", "style.css", "app.js", "brand.js", "details.js", "i18n.js", "i18n-boot.js", "counter.js", "ignition.js", "leaderboard.js", "translations.json",
+  "./", "details.html", "leaderboard/", "style.css", "app.js", "wasm-engine.js", "brand.js", "details.js", "i18n.js", "i18n-boot.js", "counter.js", "ignition.js", "leaderboard.js", "translations.json",
+  "wasm/rank_engine.wasm",
+  "data/card-themes.json", "data/streak-copy.json", "data/pet-stages.json", "data/pet-countries.json",
   "fonts/archivo-latin.woff2", "fonts/archivo-latin-ext.woff2", "fonts/archivo-vietnamese.woff2",
   "fonts/be-vietnam-pro-400-latin.woff2", "fonts/be-vietnam-pro-400-latin-ext.woff2", "fonts/be-vietnam-pro-400-vietnamese.woff2",
   "fonts/be-vietnam-pro-500-latin.woff2", "fonts/be-vietnam-pro-500-latin-ext.woff2", "fonts/be-vietnam-pro-500-vietnamese.woff2",

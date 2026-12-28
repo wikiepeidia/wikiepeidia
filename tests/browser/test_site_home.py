@@ -1,4 +1,4 @@
-"""Playwright E2E tests for the home rank & pet calculator (reuses ONE pre-warmed Pyodide instance!)."""
+"""Playwright E2E tests for the home rank & pet calculator (powered by the local Rust WASM engine)."""
 
 import re
 import time
@@ -11,9 +11,9 @@ import pet
 class TestHomePage(BrowserTestCase):
     def test_lookup_cache_replacement_conqueror_pet_states_and_icons(self):
         page = self.shared_page()
-        # 1. First lookup boots Pyodide ONCE, draws both cards, and caches result in sessionStorage
+        # 1. First lookup boots the local Rust WASM engine, draws both cards, and caches result in sessionStorage
         self.look_up("octocat", page)
-        expect(page.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        expect(page.locator("#who")).to_have_text("@octocat", timeout=30_000)
         expect(page.locator("#n-commits")).to_have_text(f"{COUNTS[0]:,}")
         expect(page.locator("#card")).to_have_attribute("src", re.compile(r"^blob:"))
         expect(page.locator("#pet")).to_have_attribute("src", re.compile(r"^blob:"))
@@ -38,7 +38,7 @@ class TestHomePage(BrowserTestCase):
         conq_svg = page.evaluate("async () => (await fetch(document.querySelector('#pet').src)).text()")
         self.assertIn("★2", conq_svg)
 
-        # 3. Custom PNG icon (wikiepeidia avatar, lv 26,112,016) renders inlined data:image/png in Pyodide (dormant keeps level exact)
+        # 3. Custom PNG icon (wikiepeidia avatar, lv 26,112,016) renders inlined data:image/png in WASM (dormant keeps level exact)
         self.github.user = {"login": "dormantdev", "type": "User", "created_at": "2020-01-01T00:00:00Z", "public_repos": 2, "followers": 10}
         self.github.search = {"commits": 100, "prs": 5, "issues": 2, "reviews": 2}
         self.github.xp = 10 * (26_112_016 ** 2)
@@ -50,7 +50,7 @@ class TestHomePage(BrowserTestCase):
         png_svg = page.evaluate("async () => (await fetch(document.querySelector('#pet').src)).text()")
         self.assertIn("data:image/png;base64,", png_svg)
 
-        # 4. Stack SVG icon (Python devicon, lv 35) stays inlined as data:image/svg+xml in Pyodide
+        # 4. Stack SVG icon (Python devicon, lv 35) stays inlined as data:image/svg+xml in WASM
         self.github.user = {"login": "pydev", "type": "User", "created_at": "2020-01-01T00:00:00Z", "public_repos": 2, "followers": 10}
         self.github.xp = 10 * (35 ** 2)
         self.look_up("pydev", page)
@@ -87,7 +87,7 @@ class TestHomePage(BrowserTestCase):
         self.assertEqual(page.errors, [])
 
     def test_owner_board_xss_safety_quota_merge_and_counter_stream(self):
-        # Single origin + single Pyodide boot verifies owner board XSS safety, cross-tab quota merge, and two-tab counter stream!
+        # Single origin verifies owner board XSS safety, cross-tab quota merge, and two-tab counter stream!
         self.github.published = "all"
         self.github.poison = "<script>window.pwned = true</script>"
         self.github.uses = None
@@ -103,7 +103,7 @@ class TestHomePage(BrowserTestCase):
         self.assertEqual(self.github.github_calls(), [])
         self.assertFalse(t1.evaluate("Boolean(window.pwned)"))
 
-        # PR #22 cross-tab quota merge + first-hit counter stream across two open tabs in one Pyodide lookup
+        # PR #22 cross-tab quota merge + first-hit counter stream across two open tabs in one WASM lookup
         reset_s = int(time.time()) + 50
         self.github.headers = {"x-ratelimit-reset": str(reset_s)}
         self.github.uses = 0
@@ -112,7 +112,7 @@ class TestHomePage(BrowserTestCase):
         t1.get_by_label("GitHub username").fill("octocat")
         t1.evaluate("document.querySelector('#go').disabled = false")
         t1.get_by_role("button", name="Show my rank").click()
-        expect(t1.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        expect(t1.locator("#who")).to_have_text("@octocat", timeout=30_000)
         self.assertEqual(t1.evaluate("JSON.parse(localStorage.getItem('quota')).issues.left"), 1)
         self.github.headers = {}
         expect(t1.locator("#uses .sr")).to_have_text("Ranks checked here: 1", timeout=10_000)
@@ -123,9 +123,17 @@ class TestHomePage(BrowserTestCase):
         self.assertGreaterEqual(sum("/stream/" in u for u in self.github.calls), 2)
         self.assertEqual(t1.errors + t2.errors, [])
 
-    def test_tampered_pyodide_integrity_never_runs(self):
-        self.github.tampered = "pyodide.mjs"
-        page = self.open(context=self.new_context("en-US"))
+    def test_corrupt_wasm_module_fails_cleanly(self):
+        ctx = self.new_context("en-US")
+        ctx.route(
+            "**/rank_engine.wasm",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/wasm",
+                body=b"window.hacked = true; not valid wasm bytes",
+            ),
+        )
+        page = self.open(context=ctx)
         self.look_up("octocat", page)
         expect(page.locator("#status")).to_have_class("failed")
         self.assertFalse(page.evaluate("Boolean(window.hacked)"))

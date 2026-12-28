@@ -358,6 +358,125 @@ pub fn format_readable_dec_str(mantissa_str: &str, exponent: i128) -> String {
     format_readable_digits(neg, sig, total_exp)
 }
 
+/// Format a [`crate::bignum::PetNum`] with commas below `threshold` or Roblox/idle-game names.
+#[must_use]
+pub fn format_petnum(value: crate::bignum::PetNum, threshold: u128) -> String {
+    match value {
+        crate::bignum::PetNum::Exact(v) => format_readable_i128(v as i128, threshold),
+        crate::bignum::PetNum::Sci(s) => format_readable_sci(s.mantissa(), s.exp()),
+    }
+}
+
+/// Format a non-negative XP lower bound with `pet.number` scale, never rounding upward
+/// (matches `site/preview.py::_floor_xp`).
+#[must_use]
+pub fn floor_xp(value: crate::bignum::PetNum) -> String {
+    match value {
+        crate::bignum::PetNum::Exact(v) => {
+            if v < 1_000_000 {
+                return format_readable_i128(v as i128, 1_000_000);
+            }
+            let mut exp = 0u32;
+            let mut t = v;
+            while t >= 10 {
+                t /= 10;
+                exp += 1;
+            }
+            let unit_exp = (exp / 3) * 3 - 1;
+            let unit = 10u128.pow(unit_exp);
+            format_readable_i128(((v / unit) * unit) as i128, 1_000_000)
+        }
+        crate::bignum::PetNum::Sci(s) => {
+            if s.is_zero() {
+                return "0".to_owned();
+            }
+            let group_exp = (s.exp() / 3) * 3;
+            let shift = (s.exp() - group_exp) as i32;
+            let scaled = s.mantissa() * 10f64.powi(shift);
+            let floored = (scaled * 10.0).floor() / 10.0;
+            format_readable_sci(floored, group_exp)
+        }
+    }
+}
+
+/// Find every `[A-Z][a-z]+llion` scale name in `text` and return up to 26 ladder steps
+/// climbing through Million, Billion, ... up to that name (matches `site/preview.py::ladders`).
+#[must_use]
+pub fn ladders(text: &str) -> Vec<(String, Vec<String>)> {
+    let mut missing: Vec<String> = Vec::new();
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_uppercase() {
+            let start = i;
+            i += 1;
+            while i < bytes.len() && bytes[i].is_ascii_lowercase() {
+                i += 1;
+            }
+            let word = &text[start..i];
+            if word.len() > 5 && word.ends_with("llion") && !missing.iter().any(|w| w == word) {
+                missing.push(word.to_owned());
+            }
+        } else {
+            i += 1;
+        }
+    }
+    if missing.is_empty() {
+        return Vec::new();
+    }
+    let mut below: Vec<String> = Vec::new();
+    let mut found: Vec<(String, Vec<String>)> = Vec::new();
+    let mut exps: Vec<u64> = (6..30_000).step_by(3).collect();
+    exps.push(300_003);
+    for tier in 2u32..6 {
+        exps.push(3 * 1000u64.pow(tier) + 3);
+    }
+    for exp in exps {
+        if missing.is_empty() {
+            break;
+        }
+        let name = full_name_from_exponent(exp);
+        if let Some(pos) = missing.iter().position(|w| w == &name) {
+            missing.remove(pos);
+            let max_len = name.len() + 2;
+            let shorter: Vec<&String> = below.iter().filter(|step| step.len() <= max_len).collect();
+            let stride = shorter.len() / 25 + 1;
+            let mut steps: Vec<String> = shorter
+                .iter()
+                .step_by(stride)
+                .map(|s| (*s).clone())
+                .collect();
+            steps.push(name.clone());
+            found.push((name.clone(), steps));
+        }
+        below.push(name);
+    }
+    found
+}
+
+/// Real names of absurd numbers (Quintillion up to 60 letters) for Conqueror's dancing card.
+#[must_use]
+pub fn giants(rng: &mut crate::pet::Rng) -> Vec<String> {
+    use std::collections::BTreeSet;
+    let caps: [u64; 4] = [100, 1_000, 10_000, 10_000_000];
+    let mut names = BTreeSet::new();
+    for _ in 0..400 {
+        let cap = caps[rng.range_u64(0, 3) as usize];
+        let size = rng.range_u64(6, cap - 1);
+        let name = full_name_from_exponent(3 * size);
+        if name.len() <= 60 {
+            names.insert(name);
+        }
+    }
+    for i in 1u32..6 {
+        let name = full_name_from_exponent(3 * (10u64.pow(3 * i) + 1));
+        if name.len() <= 60 {
+            names.insert(name);
+        }
+    }
+    names.into_iter().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,5 +1,5 @@
 // Dedicated pet leaderboard page: Latest 1,000 visits (with Latest 3 visitors spotlight) and Top 1,000 Highest XP visits (Hall of Fame).
-// Fetches only pet-leaderboard.json (zero GitHub API calls and zero Pyodide download).
+// Fetches only pet-leaderboard.json (zero GitHub API calls and zero WASM download).
 import { readSavedBrand, restoreBrand, syncBrand } from "./brand.js";
 import { finishTranslate, mountLanguageSwitcher, onLanguageChange, tr, translate } from "./i18n.js";
 

@@ -1,7 +1,8 @@
-"""Draws the rank card and a pet preview for any GitHub user, inside the visitor's browser (Pyodide).
+"""Reference Python card preview oracle (parity-tested against the Rust WASM engine in rust/src/preview.rs).
 
-The page fetches public data (app.js) and passes it here; the cards come from the same metrics/ and
-pet/ packages that draw the README, so the page can't drift from it."""
+The live preview page runs the compiled Rust WASM engine (wasm/rank_engine.wasm) directly in the
+browser with zero CDN download; this module stays as the canonical Python reference so browser
+cards can never drift from the CI README cards."""
 
 import json
 import random
