@@ -62,6 +62,12 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 """
 
 _XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
+_KAOMOJI_SPAN = re.compile(
+    r"¯\\_\([^)]{1,8}\)_/¯"
+    r"|\([^)\s]{1,12}\)[╯ﾉ]\s*︵\s*[┻┬][━─][┻┬]"
+    r"|\([^)\s]{0,12}[ツ◕°□■ᴥω‿｡╯┻━][^\s)]{0,12}\)[づﾉ╯]*"
+    r"|[ʕっづ]\([^)\s]{1,12}\)[ʔづ]?"
+)
 _NARROW_CHARS = frozenset("ilI1|.,;:'!` ()[]{}/\\-tfjr")
 _WIDE_CHARS = frozenset("MWmw@%&")
 
@@ -137,16 +143,28 @@ def load_archive():
     return archive
 
 
+def _strip_kaomoji(text):
+    return _KAOMOJI_SPAN.sub(" ", str(text or ""))
+
+
+def _prose_or_code(text):
+    tokens = tokenize_quote(str(text or ""))
+    prose = _strip_kaomoji("".join(val for is_code, val in tokens if not is_code))
+    if any(unicodedata.category(ch).startswith("L") for ch in prose):
+        return prose
+    return _strip_kaomoji("".join(val for _, val in tokens))
+
+
 def _is_non_english(text):
-    prose = "".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code)
-    return any(ord(ch) > 127 and unicodedata.category(ch).startswith("L") for ch in prose)
+    sample = _prose_or_code(text)
+    return any(ord(ch) > 127 and unicodedata.category(ch).startswith("L") for ch in sample)
 
 
 def _has_verified_non_english_evidence(text):
     if _is_non_english(text):
         return True
-    prose = "".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code)
-    words = re.findall(r"[a-z]+(?:'[a-z]+)?", prose.lower())
+    sample = _prose_or_code(text)
+    words = re.findall(r"[a-z]+(?:'[a-z]+)?", sample.lower())
     if not words:
         return False
     non_en_hits = sum(word in _ASCII_NON_ENGLISH_WORDS for word in words)
@@ -196,7 +214,7 @@ def _letter_script(ch):
 
 def _script_counts(text, *, include_code=False, merge_cjk=True):
     parts = [val for is_code, val in tokenize_quote(str(text or "")) if include_code or not is_code]
-    cleaned = " ".join(tok for part in parts for tok in part.split() if not _is_kaomoji_token(tok))
+    cleaned = _strip_kaomoji(" ".join(parts))
     counts = {}
     for ch in cleaned:
         script = _letter_script(ch)
@@ -222,7 +240,6 @@ def _validate_single_language(quote, author, target_language):
     """Return 'ok', 'english_fallback', or 'reject' for a provider response against one target language."""
     expected = _target_scripts(target_language)
     q_all = _script_counts(quote, include_code=True, merge_cjk=False)
-    q_prose = _script_counts(quote, include_code=False, merge_cjk=False)
     a_all = _script_counts(author, include_code=True, merge_cjk=False)
     combined = dict(q_all)
     for script, n in a_all.items():
@@ -234,7 +251,7 @@ def _validate_single_language(quote, author, target_language):
     non_latin_total = sum(n for script, n in combined.items() if script != "LATIN")
     if non_latin_total == 0 and not _has_verified_non_english_evidence(quote):
         return "english_fallback"
-    if sum(q_prose.get(script, 0) for script in expected) < 3:
+    if sum(q_all.get(script, 0) for script in expected) < 3:
         return "reject"
     if any(n >= 3 for script, n in q_all.items() if script not in expected):
         return "reject"

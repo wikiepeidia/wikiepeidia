@@ -572,15 +572,22 @@ class TestBylineAndRotation(unittest.TestCase):
         self.assertEqual(meta.get("lang"), "Japanese (日本語)")
         self.assertEqual(provider.call_count, 3)
 
-        # Pure English fallback remains allowed when a model cannot write the target language, without setting a fake lang tag
+        # Pure English fallback (even with a shrug kaomoji!) remains allowed without setting a fake lang tag
         en_meta = {}
+        shrug_en = "I deleted prod and the server applauded ¯\\_(ツ)_/¯"
         with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
              patch.object(aq, "pick_target_language", return_value="Japanese (日本語)"), \
-             patch.object(aq, "call_provider", return_value=("Deleted prod on a Monday.", "Fallback Bot (GPT OSS)")):
+             patch.object(aq, "call_provider", return_value=(shrug_en, "Fallback Bot (GPT OSS)")):
             quote, _, from_api = aq.fetch_ai_quote(meta=en_meta)
         self.assertTrue(from_api)
-        self.assertEqual(quote, "Deleted prod on a Monday.")
+        self.assertEqual(quote, shrug_en)
         self.assertNotIn("lang", en_meta)
+
+        # Attached kaomoji without space, underscore code identifiers, and localized code-only jokes all validate cleanly
+        self.assertEqual(aq._validate_single_language("本番環境を消した¯\\_(ツ)_/¯", "猫 (クウェン)", "Japanese (日本語)"), "ok")
+        self.assertEqual(aq._validate_single_language("{codeblock: 実行時例外：本番環境は有給休暇中です}", "消去係 (クウェン)", "Japanese (日本語)"), "ok")
+        self.assertTrue(aq._has_verified_non_english_evidence("{codeblock: 実行時例外：本番環境は有給休暇中です}"))
+        self.assertEqual(aq._validate_single_language("本番で {codeblock: snake_case_error} が起きた", "猫 (クウェン)", "Japanese (日本語)"), "reject")
 
     def test_ascii_only_non_english_languages_keep_rotation_priority_via_lang_tag(self):
         # Devin Review regression: ASCII-only Malay/Swahili/Dutch quotes require positive non-English evidence
