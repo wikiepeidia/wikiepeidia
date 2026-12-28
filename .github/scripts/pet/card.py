@@ -551,7 +551,7 @@ def lines_meter(lines):
     bar_parts.insert(0, f'<defs>{"".join(defs)}</defs>')
     return [
         f'<rect class="lines-strip" x="{TILES_X + .5}" y="{LINES_Y + .5}" width="{DECAY_WIDTH - 1}" height="{LINES_H - 1}" rx="6"/>',
-        line(left, LINES_Y + 19, "Code lines", "head", width=160, px=14),
+        line(left, LINES_Y + 19, "💻 Code lines", "head", width=180, px=14),
         f'<text class="lines-status lines-accent {ratio_cls}" x="{left + track}" y="{LINES_Y + 19}" text-anchor="end"{status_attr}>{escape(status)}</text>',
         diff_el,
         f'<text class="muted lines-total" x="{left + track}" y="{LINES_Y + 35}" text-anchor="end"{tot_attr}>{escape(total_txt)}</text>',
