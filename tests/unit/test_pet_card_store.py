@@ -107,8 +107,9 @@ class TestPetCardRendering(unittest.TestCase):
         self.assertIn("177 / 710 XP", svg_lo)
         self.assertIn("533 XP to level 36", svg_lo)
         self.assertIn('text-anchor="start">25%</text>', svg_lo)
-        self.assertIn('width="486"', svg_lo)
-        # 84% still has enough track room to sit outside on gray; 95% tucks cleanly inside the right edge of the fill
+        self.assertIn('width="485"', svg_lo)
+        self.assertIn('class="xp-track"', svg_lo)
+        # 84% still has enough track room to sit outside on the light porcelain track; 95% tucks cleanly inside the right edge of the fill
         st_84 = store.hydrate_state({"xp": 10 * 35 * 35 + 596, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
         self.assertIn('text-anchor="start">84%</text>', card.render(st_84, now))
         st_95 = store.hydrate_state({"xp": 10 * 35 * 35 + 675, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "B+", "score": 45.0})
@@ -131,12 +132,12 @@ class TestPetCardRendering(unittest.TestCase):
         st_giant = store.hydrate_state({"xp": 10**400, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "S", "score": 0.5})
         ET.fromstring(card.render(st_giant, now))
 
-        # WCAG 2.1 AAA (>=7.0:1) on constant gray track (0-91%) + WCAG 2.1 AA (>=4.5:1) when tucked inside (92-99%)
-        self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#1f2328"), card._hex_rgb("#d1d9e0")), 7.0)
+        # WCAG 2.1 AAA (>=7.0:1) on porcelain light track (#04479e on #eef2f6) and dark track (#f0f6fc on #30363d) + WCAG 2.1 AA (>=4.5:1) when tucked inside (91-99%)
+        self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#04479e"), card._hex_rgb("#eef2f6")), 7.0)
         self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb("#f0f6fc"), card._hex_rgb("#30363d")), 7.0)
         for name, (col, _) in stages.LOOKS.items():
             rgb = card._hex_rgb(col)
-            for trk in ("#d1d9e0", "#30363d"):
+            for trk in ("#eef2f6", "#30363d"):
                 t_rgb = card._hex_rgb(trk)
                 for glow in (0.4, 0.6, 0.85, 1.0):
                     ink, halo = card._bar_pct_ink((rgb,), glow, trk)
@@ -144,7 +145,7 @@ class TestPetCardRendering(unittest.TestCase):
                     self.assertGreaterEqual(card._wcag_contrast(card._hex_rgb(ink), comp), 4.5, f"{name} on {trk} glow={glow}")
                     self.assertEqual(halo, "")
         rb_rgbs = [card._hex_rgb(c) for c in dict.fromkeys(card.RAINBOW)]
-        for trk in ("#d1d9e0", "#30363d"):
+        for trk in ("#eef2f6", "#30363d"):
             t_rgb = card._hex_rgb(trk)
             for glow in (0.4, 0.6, 0.85, 1.0):
                 ink, halo = card._bar_pct_ink(rb_rgbs, glow, trk)
