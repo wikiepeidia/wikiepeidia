@@ -87,45 +87,41 @@ class TestHomePage(BrowserTestCase):
         self.assertEqual(page.errors, [])
 
     def test_owner_board_xss_safety_quota_merge_and_counter_stream(self):
-        # Owner's published board renders with zero GitHub API calls and neutralizes <script> in SVG
+        # Single origin + single Pyodide boot verifies owner board XSS safety, cross-tab quota merge, and two-tab counter stream!
         self.github.published = "all"
         self.github.poison = "<script>window.pwned = true</script>"
+        self.github.uses = None
         ctx = self.new_context("en-US")
-        page = self.open(context=ctx)
-        expect(page.locator("#result")).to_be_visible()
-        expect(page.locator("#who")).to_contain_text("@wikiepeidia")
+        t1, t2 = ctx.new_page(), ctx.new_page()
+        for p in (t1, t2):
+            p.errors = []
+            p.on("pageerror", lambda err, _p=p: _p.errors.append(str(err)))
+            p.goto("https://wikiepeidia.github.io/wikiepeidia/", wait_until="domcontentloaded")
+        expect(t1.locator("#result")).to_be_visible()
+        expect(t1.locator("#who")).to_contain_text("@wikiepeidia")
+        expect(t1.locator("#uses")).to_be_hidden()
         self.assertEqual(self.github.github_calls(), [])
-        self.assertFalse(page.evaluate("Boolean(window.pwned)"))
+        self.assertFalse(t1.evaluate("Boolean(window.pwned)"))
 
-        # PR #22 cross-tab quota merge: tighter localStorage quota in same reset window is never inflated
+        # PR #22 cross-tab quota merge + first-hit counter stream across two open tabs in one Pyodide lookup
         reset_s = int(time.time()) + 50
         self.github.headers = {"x-ratelimit-reset": str(reset_s)}
-        page.evaluate(f"localStorage.setItem('quota', JSON.stringify({{issues: {{left: 1, reset: {reset_s * 1000}}}}}))")
-        page.get_by_label("GitHub username").fill("octocat")
-        page.evaluate("document.querySelector('#go').disabled = false")
-        page.get_by_role("button", name="Show my rank").click()
-        expect(page.locator("#who")).to_have_text("@octocat", timeout=90_000)
-        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('quota')).issues.left"), 1)
-        self.github.headers = {}
-
-        # PR #22 first-hit counter stream across two open tabs on real origin
-        ctx2 = self.new_context("en-US")
-        self.github.uses = None
-        t1, t2 = self.open(context=ctx2), self.open(context=ctx2)
-        t1.goto("https://wikiepeidia.github.io/wikiepeidia/")
-        t2.goto("https://wikiepeidia.github.io/wikiepeidia/")
-        expect(t1.locator("#uses")).to_be_hidden()
         self.github.uses = 0
         self.github.calls.clear()
-        self.look_up("octocat", t1)
-        expect(t1.locator("#result")).to_be_visible(timeout=90_000)
+        t1.evaluate(f"localStorage.setItem('quota', JSON.stringify({{issues: {{left: 1, reset: {reset_s * 1000}}}}}))")
+        t1.get_by_label("GitHub username").fill("octocat")
+        t1.evaluate("document.querySelector('#go').disabled = false")
+        t1.get_by_role("button", name="Show my rank").click()
+        expect(t1.locator("#who")).to_have_text("@octocat", timeout=90_000)
+        self.assertEqual(t1.evaluate("JSON.parse(localStorage.getItem('quota')).issues.left"), 1)
+        self.github.headers = {}
         expect(t1.locator("#uses .sr")).to_have_text("Ranks checked here: 1", timeout=10_000)
         expect(t2.locator("#uses .sr")).to_have_text("Ranks checked here: 1", timeout=10_000)
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline and sum("/stream/" in u for u in self.github.calls) < 2:
             t2.wait_for_timeout(50)
         self.assertGreaterEqual(sum("/stream/" in u for u in self.github.calls), 2)
-        self.assertEqual(page.errors + t1.errors + t2.errors, [])
+        self.assertEqual(t1.errors + t2.errors, [])
 
     def test_tampered_pyodide_integrity_never_runs(self):
         self.github.tampered = "pyodide.mjs"

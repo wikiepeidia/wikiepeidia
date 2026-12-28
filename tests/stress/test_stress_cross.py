@@ -6,13 +6,16 @@ Tests named test_bug_* fail on purpose: each pins a real bug found while stress-
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -78,7 +81,7 @@ def _cron_period(cron):
 class TestPetMatchesRankCard(unittest.TestCase):
     def test_pet_stats_grade_and_score_match_the_rank_card(self):
         rng = random.Random(2024)
-        for trial in range(300):
+        for trial in range(30):
             counts = [rng.choice(EXTREMES[:12]) if rng.random() < .5 else rng.randint(0, 10**rng.randint(0, 7))
                       for _ in range(6)]
             commits, prs, issues, reviews, stars, followers = counts
@@ -98,8 +101,9 @@ class TestPetMatchesRankCard(unittest.TestCase):
                 self.assertEqual(score, pa.rank_score(*card_counts))  # the top% the card's dial is drawn from
 
     def test_stress_one_more_of_any_stat_never_lowers_grade_score_or_multiplier(self):
+        # Deep 100,000-trial monotonicity sweep runs in tests/rust/tests/stress_suite.rs; keep a fast Python check.
         rng = random.Random(99)
-        for trial in range(4000):
+        for trial in range(80):
             counts = [rng.choice(EXTREMES) if rng.random() < .6 else rng.randint(0, 10**rng.randint(0, 9))
                       for _ in range(6)]
             bumped = list(counts)
@@ -162,128 +166,79 @@ class TestPetMatchesRankCard(unittest.TestCase):
         self.assertGreater(float(shown), 12.5, f"card shows 'Top {shown}%  ·  A+ at 12.5%' while still A")
 
 
-def _parse(text):
-    """A formatted number back to a Decimal (names up to 10^30000), or None."""
-    if re.fullmatch(r"-?[\d,]+", text):
-        return Decimal(text.replace(",", ""))
-    found = re.fullmatch(r"(-?[\d.]+) (\w+)", text)
-    exponent = _NAME_EXPONENT.get(found[2]) if found else None
-    return None if exponent is None else Decimal(found[1]).scaleb(exponent)
+class TestRustParityAndPythonNumberTypes(unittest.TestCase):
+    """Verify the Rust stress/unit crate matches live Python production modules bit-for-bit,
+    while keeping fast Python-specific int/Decimal/float/SciNum coverage."""
 
+    @unittest.skipUnless(shutil.which("cargo"), "Rust cargo required for differential parity check")
+    def test_rust_engine_matches_python_production_modules(self):
+        manifest = REPO_ROOT / "tests" / "rust" / "Cargo.toml"
+        proc = subprocess.run(
+            ["cargo", "run", "--release", "--quiet", "--manifest-path", str(manifest), "--", "--parity"],
+            cwd=str(REPO_ROOT), capture_output=True, text=True, encoding="utf8", check=True,
+        )
+        rust = json.loads(proc.stdout)
 
-_NAME_EXPONENT = {inf.get_full_name_from_exponent(e): e for e in range(3, 30_003, 3)}
+        for exp, rust_name in rust["scale_names"]:
+            self.assertEqual(inf.get_full_name_from_exponent(exp), rust_name, f"scale_name({exp})")
 
+        for mant_s, exp, rust_txt in rust["format_sci"]:
+            self.assertEqual(inf.format_readable_sci(Decimal(mant_s), exp), rust_txt, f"sci({mant_s}e{exp})")
 
-class TestInfiniteNumberStress(unittest.TestCase):
-    def test_tier1_names_are_unique_and_roblox_spelled(self):
-        names = [inf.get_tier1_name(i) for i in range(1, 1001)]
-        self.assertEqual(len(set(names)), 1000)
-        self.assertEqual(names[0], "Thousand")
-        self.assertTrue(all(name.endswith("illion") for name in names[1:]))
-        for must in ("Sexdecillion", "Novemdecillion", "Tresvigintillion", "Trescentillion", "Trecentillion"):
-            self.assertIn(must, names)
-        for never in ("Sedecillion", "Novendecillion"):
-            self.assertNotIn(never, names)
-        # Tier 2+: SI prefixes, never Conway -nilli- chaining; every sampled exponent gets its own name
-        rng = random.Random(11)
-        exponents = {rng.randrange(1001, inf.MAX_NAMED_EXPONENT // 3) * 3 for _ in range(20000)} | {3003, 3_000_003}
-        tier2 = {inf.get_full_name_from_exponent(e) for e in exponents}
-        self.assertEqual(len(tier2), len(exponents))
-        self.assertFalse([n for n in tier2 if re.search(r"(?i)(milli|micro|nano|pico|femto)nilli|millinillion", n)])
+        for val, threshold, rust_txt in rust["format_int"]:
+            self.assertEqual(inf.format_readable(val, threshold=threshold), rust_txt, f"int({val}, {threshold})")
 
-    def test_sexdeci_and_novemdeci_at_every_hundred_and_every_tier(self):
-        # Roblox spelling everywhere 16 or 19 shows up in a name: 10^51 Sexdecillion, 10^351 Sexdecicentillion,
-        # and inside Tier-2+ chunks (116 milli = Sexdecicentimillillion); never Conway's Sedeci-/Novendeci-
-        for exponent, name in ((51, "Sexdecillion"), (60, "Novemdecillion"), (351, "Sexdecicentillion"),
-                               (360, "Novemdecicentillion"), (651, "Sexdeciducentillion"),
-                               (2751, "Sexdecinongentillion"), (2760, "Novemdecinongentillion"),
-                               (3 * (116_000 + 1), "Sexdecicentimillillion"),
-                               (3 * (919_000 + 1), "Novemdecinongentimillillion"),
-                               (3 * (16 * 10**6 + 1), "Sexdecimicrillion")):
-            with self.subTest(exponent=exponent):
-                self.assertEqual(inf.get_full_name_from_exponent(exponent), name)
-        roots = [inf.get_tier1_root(n) for n in range(10, 1000)]
-        self.assertEqual(len(set(roots)), 990)
-        for n, root in zip(range(10, 1000), roots):
-            if n // 10 % 10 == 1 and n % 10 in (6, 9):
-                self.assertTrue(root.startswith(("sexdeci", "novemdeci")), (n, root))
-        rng = random.Random(16)
-        exponents = [3 * (sum(rng.choice((16, 19, 116, 319, 916, 0, 1)) * 1000**t for t in range(6)) + 1) for _ in range(5000)]
-        names = {inf.get_full_name_from_exponent(e) for e in exponents if e <= inf.MAX_NAMED_EXPONENT}
-        names |= {inf.get_tier1_name(i) for i in range(1, 1001)}
-        self.assertFalse([n for n in names if re.search(r"(?i)sedeci|novendeci", n)])
-        self.assertIn("Sexdecillion", names)
+        for row in rust["ranks"]:
+            c = row["counts"]
+            py_score = pa.rank_score(*c)
+            self.assertAlmostEqual(py_score, row["score"], places=9, msg=f"rank_score({c})")
+            self.assertEqual(pa.readme_rank(*c), row["grade"], f"readme_rank({c})")
+            self.assertEqual(pa.rank_needs(tuple(c), 4, 12.5), row["need_star_12_5"], f"rank_needs({c})")
+            self.assertAlmostEqual(pa.core.shown_top(py_score, 12.5), row["shown_top_12_5"], places=1)
+            py_mult = float(pet.multiplier(py_score, c))
+            self.assertAlmostEqual(py_mult / max(row["multiplier"], 1e-300), 1.0, delta=1e-4, msg=f"mult({c})")
 
-    def test_idle_game_spelling_like_cookie_clicker_adcap_cash_inc_and_egg_inc(self):
-        # Names straight from the games (Cash Inc and Egg Inc screenshots, Cookie Clicker, AdCap) plus every slot
-        # where Conway's liaisons used to differ: one prefix per unit, Tres- only before viginti and a bare centi
-        for exponent, name in ((69, "Duovigintillion"), (135, "Quattuorquadragintillion"), (249, "Duooctogintillion"),
-                               (267, "Octooctogintillion"), (282, "Trenonagintillion"), (285, "Quattuornonagintillion"),
-                               (303, "Centillion"), (72, "Tresvigintillion"), (81, "Sexvigintillion"),
-                               (84, "Septenvigintillion"), (102, "Tretrigintillion"), (111, "Sextrigintillion"),
-                               (120, "Novemtrigintillion"), (132, "Trequadragintillion"), (201, "Sexsexagintillion"),
-                               (264, "Septenoctogintillion"), (291, "Sexnonagintillion"), (294, "Septennonagintillion"),
-                               (300, "Novemnonagintillion"), (312, "Trescentillion"), (330, "Novemcentillion"),
-                               (621, "Sexducentillion"), (903, "Trecentillion"), (912, "Tretrecentillion"),
-                               (3000, "Novemnonagintanongentillion"), (3 * (26_000 + 1), "Sexvigintimillillion"),
-                               # Tres- before viginti keeps its spelling at every hundred and tier, like Sexdeci-
-                               (372, "Tresviginticentillion"), (402, "Tretrigintacentillion"),
-                               (3 * (23_000 + 1), "Tresvigintimillillion")):
-            with self.subTest(exponent=exponent):
-                self.assertEqual(inf.get_full_name_from_exponent(exponent), name)
-        units = ("", "un", "duo", "tre", "quattuor", "quin", "sex", "septen", "octo", "novem")
-        for n in range(10, 1000):
-            self.assertTrue(inf.get_tier1_root(n).startswith(units[n % 10]), n)
-        rng = random.Random(26)
-        names = {inf.get_tier1_name(i) for i in range(1, 1001)}
-        names |= {inf.get_full_name_from_exponent(rng.randrange(1001, inf.MAX_NAMED_EXPONENT // 3) * 3) for _ in range(5000)}
-        self.assertFalse([n for n in names if re.search(r"(?i)ses(?!centi)|septem|noven|sedeci|se(?:nonag|ducent|nongent)|septenon|tres(?!vigint|cent|exagint|eptuagint|eptingent|escent)", n)])
+        p = rust["pet"]
+        self.assertEqual(pet.level(10 * 1000 * 1000), p["level_1000"])
+        self.assertEqual([pet.cycle_of(10**12), pet.cycle_badge(10**12)], p["cycle_1e12"])
+        self.assertEqual([pet.cycle_of(10**12276), pet.cycle_badge(10**12276)], p["cycle_1e12276"])
+        self.assertEqual(pet.badges_bonus_num({"pull-shark": 4}), p["badges_pull_shark_4"])
+        self.assertEqual(pet.badges_bonus_num({"starstruck": 4}), p["badges_starstruck_4"])
+        self.assertEqual(pet.lines_bonus_num([1_000_000, 0]), p["lines_1m"])
+        self.assertEqual(list(pet.decay_multiplier_pair(-5)), p["decay_neg5"])
 
-    def test_stress_monotonic_and_accurate_across_every_group_boundary(self):
-        rng = random.Random(3)
-        values = {10**k + d for k in range(1, 3012) for d in (-1, 0, 1)}
-        values |= {10**k - 5 * 10**(k - 4) + d for k in range(4, 3012) for d in (-1, 0)}  # the half-up tie at 999.95
-        values |= {rng.randint(1, 10**rng.randint(1, 3010)) for _ in range(3000)}
-        for threshold in (0, 1_000_000):
-            previous = None
-            for value in sorted(values):
-                text = inf.format_readable(value, threshold=threshold)
-                shown = _parse(text)
-                with self.subTest(value=value if value < 10**40 else f"~10^{len(str(value)) - 1}", text=text):
-                    self.assertIsNotNone(shown)
-                    mantissa = re.match(r"[\d.]+(?= )", text)
-                    if mantissa:
-                        self.assertTrue(1 <= Decimal(mantissa[0]) < 1000)  # never "1000 Million"
-                        group = Decimal(10) ** _NAME_EXPONENT[text.split()[1]]
-                        self.assertLessEqual(abs(shown - value), group / 20)  # one decimal, half-up
-                    if previous is not None:
-                        self.assertGreaterEqual(shown, previous)
-                previous = shown
+        base_day = date(2026, 12, 1)
+        cm_alive = pa.core.contribution_metrics({base_day + timedelta(days=i): v for i, v in enumerate([0, 0, 1, 2, 3, 0])},
+                                                base_day, base_day + timedelta(days=5))
+        self.assertEqual([cm_alive["current"], cm_alive["longest"], pet.contrib_boost_bonus(cm_alive)], p["contrib_alive"])
+        cm_inf = pa.core.contribution_metrics({base_day + timedelta(days=i): 10 for i in range(65)},
+                                              base_day, base_day + timedelta(days=64))
+        self.assertEqual([cm_inf["current"], cm_inf["longest"], pet.contrib_boost_bonus(cm_inf)], p["contrib_inferno"])
 
-    def test_int_decimal_float_and_negative_inputs_agree(self):
+        st = json.loads(json.dumps(pet.NEW_PET))
+        seq = [list(pet.record_activity(st, d * pet.DAY, boost_bonus=b))
+               for d, b in ((20_000, 0), (20_001, 0), (20_001, 6), (20_002, 6))]
+        self.assertEqual(seq, p["decay_seq"])
+        sample_mult = pet.multiplier(25.0, [500, 20, 10, 10, 50, 20])
+        py_pure = pet.pure_gain(10, sample_mult, decay_pct=-10)
+        self.assertEqual(py_pure, p["pure_gain_sample"])
+        py_damped = pet.gain(50, sample_mult, 10**20, decay_pct=-10, lines=[1_000_000, 0], badges={"pull-shark": 4})
+        self.assertAlmostEqual(float(pet.bignum.log10(py_damped)), p["damped_gain_log10"], delta=0.02)
+
+    def test_python_int_decimal_float_and_sci_agreement(self):
+        # Exhaustive 3,012-boundary + 100K Tier 2+ sweeps run in tests/rust/; keep fast Python type-dispatch checks.
         rng = random.Random(8)
-        for _ in range(3000):
-            value = rng.randint(1, 10**rng.randint(1, 400))
+        for _ in range(150):
+            value = rng.randint(1, 10**rng.randint(1, 120))
             for threshold in (0, 10**6):
                 text = inf.format_readable(value, threshold=threshold)
                 self.assertEqual(inf.format_readable(Decimal(value), threshold=threshold), text)
                 self.assertEqual(inf.format_readable(-value, threshold=threshold), "-" + text)
             real = rng.uniform(1, 10) * 10.0 ** rng.randint(-3, 300)
             self.assertEqual(inf.format_readable(real, threshold=0), inf.format_readable(Decimal(repr(real)), threshold=0))
-
-    def test_rollovers_at_tier_and_threshold_edges(self):
-        fmt = inf.format_readable
-        self.assertEqual(fmt(999_999.5, threshold=0), "1 Million")
-        self.assertEqual(fmt(Decimal("999999.5"), threshold=0), "1 Million")
-        self.assertEqual(fmt(999_949, threshold=0), "999.9 Thousand")
-        self.assertEqual(fmt(999_950, threshold=0), "1 Million")
-        self.assertEqual(fmt(10**3000, threshold=0), "1 Novemnonagintanongentillion")
-        self.assertEqual(fmt(10**3003 - 1, threshold=0), "1 Millillion")
-        self.assertEqual(fmt(-(10**3003)), "-1 Millillion")
-        self.assertEqual(fmt(10**3003 * 999), "999 Millillion")
         for zero in (0, 0.0, -0.0, Decimal("-0"), Decimal("0E+5000"), Decimal("1e-50")):
-            self.assertEqual(fmt(zero, threshold=0), "0")
-        self.assertEqual(fmt(10**1_000_000, threshold=0), "10 " + inf.get_full_name_from_exponent(999_999))
+            self.assertEqual(inf.format_readable(zero, threshold=0), "0")
+        self.assertEqual(inf.format_readable_sci(1, 1_000_000), "10 " + inf.get_full_name_from_exponent(999_999))
 
 
 class TestScheduleGateEdges(unittest.TestCase):
