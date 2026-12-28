@@ -198,12 +198,14 @@ pub fn rank_score_f64(raw: [f64; 6]) -> f64 {
     let stars = clean(raw[4]);
     let followers = clean(raw[5]);
 
-    let weighted = 2.0 * exp_cdf(commits, 1000.0)
+    // Group the exponential terms separately from the star+follower sum to match Python's
+    // exact IEEE-754 associativity at exact grade cutoffs (e.g. 37.5% A-).
+    let exp_part = 2.0 * exp_cdf(commits, 1000.0)
         + 3.0 * exp_cdf(prs, 50.0)
         + exp_cdf(issues, 25.0)
-        + exp_cdf(reviews, 2.0)
-        + 4.0 * (stars / (stars + 50.0))
-        + (followers / (followers + 10.0));
+        + exp_cdf(reviews, 2.0);
+    let social_part = 4.0 * stars / (stars + 50.0) + followers / (followers + 10.0);
+    let weighted = exp_part + social_part;
     100.0 * (1.0 - weighted / 12.0)
 }
 
@@ -430,6 +432,12 @@ mod tests {
             assert_eq!(Grade::from_score(limit), grade, "limit={limit}");
         }
         assert_eq!(Grade::from_score(12.500_001), Grade::A);
+
+        // Exact 37.5% cutoff: 3.0 + (4*550/600 + 50/60) = 3.0 + 4.5 = 7.5 -> 37.5% (A-)
+        let exact_aminus = RankCounts::from_array([1000, 50, 0, 2, 550, 50]);
+        assert_eq!(rank_score(exact_aminus).to_bits(), 37.5_f64.to_bits());
+        assert_eq!(readme_rank(exact_aminus), Grade::AMinus);
+        assert_eq!(rank_needs(exact_aminus, RankStat::Stars, 37.5), Some(0));
     }
 
     #[test]
