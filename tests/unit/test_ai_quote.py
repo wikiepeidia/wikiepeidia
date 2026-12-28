@@ -595,18 +595,23 @@ class TestBylineAndRotation(unittest.TestCase):
         self.assertTrue(aq._has_verified_non_english_evidence("{codeblock: 実行時例外：本番環境は有給休暇中です}"))
         self.assertEqual(aq._validate_single_language("本番で {codeblock: snake_case_error} が起きた", "猫 (クウェン)", "Japanese (日本語)"), "reject")
         # Devin Review regressions:
-        # 1. Kaomoji filter must NEVER delete real parenthesized words containing ツ, ω, °, っ, or づ
+        # 1. Kaomoji filter recognizes standalone `(ツ)` without hiding real words containing ツ, ω, °, っ, or づ
+        self.assertEqual(aq._validate_single_language("J’ai supprimé la sauvegarde. Elle a porté plainte (ツ)", "Effaceur (Clôde)", "French (Français)"), "ok")
         self.assertEqual(aq._validate_single_language("昨日(ツイッター)を消した", "猫 (クウェン)", "Japanese (日本語)"), "ok")
         self.assertIn("ツイッター", aq._strip_kaomoji("昨日(ツイッター)を消した"))
         self.assertIn("ωμέγα", aq._strip_kaomoji("Ελληνικά (ωμέγα)"))
         self.assertIn("20°C", aq._strip_kaomoji("Temp (20°C)"))
-        # 2. Pure ASCII English code-only snippets (e.g. `vi` / `el`) must NEVER be mislabeled as non-English
+        # 2. Pure ASCII code-only snippets with lone `vi`/`el` stay English fallback, while multi-word localized ASCII errors keep non-English tag
         self.assertFalse(aq._has_verified_non_english_evidence("{codeblock: vi /etc/hosts}"))
         self.assertFalse(aq._has_verified_non_english_evidence("{codeblock: el.click()}"))
         self.assertEqual(aq._validate_single_language("{codeblock: vi /etc/hosts}", "Bot (GPT)", "French (Français)"), "english_fallback")
-        # 3. Mixed Latin+CJK (even 2 CJK chars!) or French+English bleed must be rejected, not given a single-language tag
+        self.assertTrue(aq._has_verified_non_english_evidence("{codeblock: berkas tidak dapat dibuka: berkas sudah menikah}"))
+        self.assertEqual(aq._validate_single_language("{codeblock: berkas tidak dapat dibuka: berkas sudah menikah}", "Hantu (Kwen)", "Indonesian (Bahasa Indonesia)"), "ok")
+        # 3. Native cognates (Danish `and`, Dutch `been`) pass cleanly while real mixed Latin+CJK / French+English prose rejects
+        self.assertEqual(aq._validate_single_language("Jeg slettede en and fra databasen; så slettede en and mig.", "Andebot (Kwen)", "Danish (Dansk)"), "ok")
+        self.assertEqual(aq._validate_single_language("Ik brak mijn been tijdens een deploy; het andere been viel ook uit.", "Bot (Kwen)", "Dutch (Nederlands)"), "ok")
         self.assertEqual(aq._validate_single_language("J'ai cassé prod 删库 💀", "Robot (Claude)", "French (Français)"), "reject")
-        self.assertEqual(aq._validate_single_language("J'ai cassé the server because they never checked logs 💀", "Robot (Claude)", "French (Français)"), "reject")
+        self.assertEqual(aq._validate_single_language("J'ai cassé the server because they never checked their logs 💀", "Robot (Claude)", "French (Français)"), "reject")
 
     def test_ascii_only_non_english_languages_keep_rotation_priority_via_lang_tag(self):
         # Devin Review regression: ASCII-only Malay/Swahili/Dutch quotes require positive non-English evidence

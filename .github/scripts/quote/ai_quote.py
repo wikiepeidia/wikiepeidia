@@ -64,14 +64,15 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 _XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
 _KAOMOJI_SPAN = re.compile(
     r"¯\\_\([^)]{1,8}\)_/¯"
+    r"|\(ツ\)"
     r"|\([^)\s]{1,12}\)[╯ﾉ]\s*︵\s*[┻┬][━─][┻┬]"
     r"|(?:[ʕっづ]\s*)?\([^)\s]{0,8}[◕□■ᴥ‿⌐┻━╯][^)\s]{0,8}\)[ʔづﾉ╯]*"
     r"|ʕ[^)\s]{1,8}ʔ"
 )
 _STRICT_ENGLISH_WORDS = frozenset({
-    "the", "and", "were", "that", "this", "with", "from", "they", "their", "would", "could", "should",
+    "the", "that", "this", "with", "they", "their", "would", "could", "should",
     "because", "instead", "never", "always", "every", "about", "after", "before", "your", "which", "where",
-    "when", "while", "into", "only", "other", "there", "these", "those", "being", "been", "does",
+    "when", "while", "into", "other", "there", "these", "those",
     "doesn't", "don't", "didn't", "won't", "can't", "it's", "i'm", "i've", "you're", "we're", "they're",
 })
 _NARROW_CHARS = frozenset("ilI1|.,;:'!` ()[]{}/\\-tfjr")
@@ -172,13 +173,16 @@ def _is_non_english(text):
 def _has_verified_non_english_evidence(text):
     if _is_non_english(text):
         return True
-    # Only match ASCII non-English words against prose, never against ASCII code identifiers
-    words = re.findall(r"[a-z]+(?:'[a-z]+)?", _prose_only(text).lower())
-    if not words:
-        return False
-    non_en_hits = sum(word in _ASCII_NON_ENGLISH_WORDS for word in words)
-    en_hits = sum(word in _ENGLISH_EVIDENCE_WORDS for word in words)
-    return (non_en_hits >= 2 and non_en_hits > en_hits) or (non_en_hits >= 1 and en_hits == 0)
+    prose_words = re.findall(r"[a-z]+(?:'[a-z]+)?", _prose_only(text).lower())
+    if prose_words:
+        non_en_hits = sum(word in _ASCII_NON_ENGLISH_WORDS for word in prose_words)
+        en_hits = sum(word in _ENGLISH_EVIDENCE_WORDS for word in prose_words)
+        return (non_en_hits >= 2 and non_en_hits > en_hits) or (non_en_hits >= 1 and en_hits == 0)
+    # Code-only ASCII quotes require strong multi-word evidence (>=2 distinct non-English words) so lone `vi`/`el` stay English
+    code_words = re.findall(r"[a-z]+(?:'[a-z]+)?", _prose_or_code(text).lower())
+    non_en_distinct = len({word for word in code_words if word in _ASCII_NON_ENGLISH_WORDS})
+    en_hits = sum(word in _ENGLISH_EVIDENCE_WORDS for word in code_words)
+    return non_en_distinct >= 2 and non_en_distinct > en_hits
 
 
 def _letter_script(ch):
@@ -265,7 +269,7 @@ def _validate_single_language(quote, author, target_language):
         if not _has_verified_non_english_evidence(quote):
             return "english_fallback"
         prose_words = re.findall(r"[a-z]+(?:'[a-z]+)?", _prose_only(quote).lower())
-        if sum(w in _STRICT_ENGLISH_WORDS for w in prose_words) >= 2:
+        if len({w for w in prose_words if w in _STRICT_ENGLISH_WORDS}) >= 3:
             return "reject"
         return "ok"
     non_latin_total = sum(n for script, n in combined.items() if script != "LATIN")
