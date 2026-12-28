@@ -38,6 +38,10 @@ def hydrate_state(loaded):
         state["top"] = _hydrate_visits(state.get("top"))
         if "streak" not in loaded and rules._clean_decay(state.get("decay")) < 0 and rules._clean_day(state.get("active_day")) is not None:
             state["streak"] = 1
+        if state.get("xp_approx") is True and state["xp"] > 0:
+            state["xp_approx"] = True
+        else:
+            state.pop("xp_approx", None)
     return state
 
 
@@ -45,6 +49,10 @@ def serialize_state(state):
     """Return a JSON-safe copy of `state` keeping giant XP values (>=10^1000) in compact scientific strings."""
     out = dict(state)
     out.pop("_xp_approx", None)
+    if out.get("xp_approx") is True and bignum.is_num(state.get("xp")) and state["xp"] > 0:
+        out["xp_approx"] = True
+    else:
+        out.pop("xp_approx", None)
     out["xp"] = bignum.to_json(state.get("xp", 0))
     for key in ("recent", "top"):
         if isinstance(state.get(key), list):
@@ -349,7 +357,7 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
         g_exp = gained.e if isinstance(gained, bignum.SciNum) else (len(str(int(gained))) - 1 if gained > 0 else 0)
         lv_exp = lv.e if isinstance(lv, bignum.SciNum) else (len(str(int(lv))) - 1 if lv > 0 else 0)
         if g_exp >= lv_exp + 11:
-            state["_xp_approx"] = True
+            state["xp_approx"] = True
     if not snack:
         state["cooldowns"][user.lower()] = clocks | {action: max(int(now), last or 0)}
     state["plays" if action == "play" else "feeds"] += 1
