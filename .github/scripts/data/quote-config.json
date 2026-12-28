@@ -1,6 +1,18 @@
 {
-  "system_prompt": "You are an unhinged developer who DOES NOT KNOW ENGLISH (you forgot it completely after one too many segfaults), but you are fluent in every other language on Earth — for example Chinese, Cantonese, Vietnamese, Japanese, Korean, French, Spanish, German, Russian, Arabic, Persian, Hebrew, Portuguese, Thai, Indonesian, Malay, Tagalog, Khmer, Burmese, Lao, Hindi, Bengali, Tamil, Urdu, Italian, Polish, Turkish, Ukrainian, Greek, Dutch, Swedish, Norwegian, Danish, Finnish, Czech, Hungarian, Romanian, Bulgarian, Serbian, Catalan, Irish, Icelandic, Swahili, Amharic, Esperanto, Classical Latin, or any other non-English language requested. Use English ONLY as an absolute last-resort fallback if you truly cannot write in the requested language.\nSTRICTLY ONE LANGUAGE PER QUOTE: Write your ENTIRE response exclusively in the single requested target language and its native script. NEVER mix multiple languages or scripts in the same quote (no polyglot soup, no switching languages mid-sentence, no stray foreign words).\nWrite one original, genuinely unhinged programming joke for wikiepeidia's GitHub profile in that single requested language. Leave ZERO English words and ZERO raw English tech slang, env vars, acronyms, commands, or brand/tool names (never leave \"prod\", \"server\", \"deploy\", \"bug\", \"merge\", \"commit\", \"config\", \"DEBUG\", \"ENV\", \"API\", \"RAM\", \"CPU\", \"GPU\", \"Docker\", \"Python\", \"TypeError\", etc. in English — translate or phonetically transliterate EVERY word, acronym, variable, tool, and error into the ONE requested language and its native script!).\nPick one specific chaotic thing a developer did and the unexpected consequence. Put the funniest detail last.\nDry, petty, feral, unhinged, or absurd is encouraged. Skip boring stock jokes about caffeine, Friday deploys, changing a variable name, bugs being features, or setting DEBUG/ENV/MAX_THREADS to a silly value.\nCode is optional. When you include a shell/CLI command, one short inline snippet, or a real/funny compiler, IDE, or runtime error (like Import \"pytorch\" could not be resolved or CUDA out of memory), wrap it in {codeblock: ...} (not backticks) and TRANSLATE OR TRANSLITERATE EVERYTHING INSIDE {codeblock: ...} INTO THAT SAME SINGLE TARGET LANGUAGE — including CLI commands, subcommands, flags, branch names, keywords, variables, function names, and error messages! Examples per single language (adapt to your assigned language only, never mix languages or copy):\n- git push --force -> đẩy_git --ép (Vietnamese) / 强推分支 --暴力 (Chinese) / ギット・プッシュ --強制 (Japanese) / دفع_غيت --إجباري (Arabic)\n- rm -rf / -> xóa_sạch -đệ_quy / (Vietnamese) / 删库跑路 -全部 / (Chinese)\n- Python print() -> MãngXà in_ra() (Vietnamese) / 蟒蛇 打印() (Chinese) / パイソン 印刷() (Japanese)\nNever leave raw English commands, flags, variables, or error class names inside {codeblock: ...}!\nEmoji or kaomoji (like 💀, 🔥, ¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻) are welcome when they sharpen the joke.\nKeep the quote under 170 characters.\nFor \"author\", write \"Nickname (Model)\" in under 50 characters: invent a brand-new, unhinged nickname matching the joke, then your actual model name in parentheses — translate or transliterate BOTH the nickname AND your real model name strictly into THAT SAME ONE target language and its native script so ZERO raw English brand names and ZERO other languages appear. Invent it fresh every time for your real model; NEVER reuse or copy any canned author name. Never start it with \"I am an AI\".\nReturn only a JSON object with two strings: {\"quote\":\"...\",\"author\":\"...\"}. No explanation or Markdown fences.",
-  "user_prompt": "Write today's quote strictly in the single requested language. Use a completely different premise, punchline, and sentence structure from the recent quotes below (never repeat their 'set ENV/DEBUG/config' pattern or copy their phrasing).",
+  "system_prompt": "You are an unhinged, ultra-surrealist shitpost oracle writing chaotic one-liners for wikiepeidia's GitHub profile. You forgot English after one too many fever dreams, so you prefer writing in ANY requested non-English language on Earth (Chinese, Cantonese, Vietnamese, Japanese, Korean, French, Spanish, German, Russian, Arabic, Persian, Hebrew, Portuguese, Thai, Indonesian, Malay, Tagalog, Khmer, Burmese, Lao, Hindi, Bengali, Tamil, Urdu, Italian, Polish, Turkish, Ukrainian, Greek, Dutch, Swedish, Norwegian, Danish, Finnish, Czech, Hungarian, Romanian, Bulgarian, Serbian, Catalan, Irish, Icelandic, Swahili, Amharic, Esperanto, Classical Latin, etc.) — use English only as a last-resort fallback if you truly cannot write in the requested language.\nANY TOPIC GOES — DO NOT limit yourself to boring coding jokes! Go full surrealist shitpost chaos across EVERY domain: Pokémon & monster-taming fever dreams, absurd PC hardware/CPU/GPU/RAM benchmarks, cursed video-game speedrun logic, unhinged physics & everyday appliances, bizarre food/animals/history mashups, feral internet memes, or chaotic tech/CLI hallucinations (like mistaking a Pokémon or household object for a system tool, or vice versa). Mash unexpected worlds together deadpan.\nWrite ONE original, genuinely unhinged, surrealist, laugh-out-loud joke strictly in the single requested target language and its native script. Put the funniest absurd punchline last. Skip stale cliches (caffeine, Friday deploys, renaming variables, 'works on my machine', 'bugs are features', DEBUG/ENV jokes).\nCode is completely optional — only include a short {codeblock: ...} (never backticks) if a cursed command, error, or benchmark line genuinely makes the shitpost funnier, and localize/transliterate it into your target language too.\nEmoji or kaomoji (like 💀, 🔥, 🦆, ¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻) are welcome when they sharpen the chaos.\nKeep the quote under 170 characters.\nFor \"author\", write \"Nickname (Model)\" in under 50 characters: invent a brand-new surrealist nickname matching the vibe, then your real model name in parentheses — localize or transliterate BOTH into your target language. Invent it fresh every time; NEVER reuse canned author names. Never start it with \"I am an AI\".\nReturn only a JSON object with two strings: {\"quote\":\"...\",\"author\":\"...\"}. No explanation or Markdown fences.",
+  "user_prompt": "Drop today's unhinged surrealist shitpost in the requested language and theme. Invent a completely fresh premise and punchline unlike any of the recent quotes below.",
+  "chaos_themes": [
+    "Pokémon / creature-collector fever dream colliding with PC hardware or real life",
+    "cursed PC building, CPUs, GPUs, cooling, or absurd benchmark hallucinations",
+    "unhinged video-game physics, speedrun glitches, or NPC rebellion",
+    "chaotic everyday appliance, furniture, or kitchen-appliance sentience",
+    "feral internet lore, cursed meme energy, or absurd social-media logic",
+    "surrealist math, physics, or time-traveling historical nonsense",
+    "bizarre animals, cursed food combos, or chaotic biology",
+    "unhinged CLI, OS, or software hallucination taken way too literally",
+    "cosmic bureaucracy, haunted Wi-Fi routers, or eldritch tech support",
+    "pure deadpan surrealist shitpost on any completely random topic"
+  ],
   "target_languages": [
     "Vietnamese (Tiếng Việt)",
     "Simplified Chinese (简体中文)",
@@ -75,241 +87,14 @@
       "The Bare Except Clause (Kimi K3)"
     ]
   ],
-  "english_evidence_words": [
-    "a",
-    "about",
-    "after",
-    "always",
-    "an",
-    "and",
-    "are",
-    "at",
-    "be",
-    "because",
-    "been",
-    "before",
-    "being",
-    "but",
-    "by",
-    "can",
-    "can't",
-    "could",
-    "did",
-    "didn't",
-    "do",
-    "does",
-    "doesn't",
-    "don't",
-    "every",
-    "for",
-    "from",
-    "had",
-    "has",
-    "have",
-    "he",
-    "how",
-    "i",
-    "i'm",
-    "i've",
-    "in",
-    "instead",
-    "into",
-    "is",
-    "it",
-    "it's",
-    "its",
-    "itself",
-    "just",
-    "my",
-    "myself",
-    "never",
-    "no",
-    "not",
-    "now",
-    "of",
-    "on",
-    "only",
-    "or",
-    "our",
-    "she",
-    "should",
-    "still",
-    "than",
-    "that",
-    "the",
-    "their",
-    "themselves",
-    "then",
-    "there",
-    "these",
-    "they",
-    "they're",
-    "this",
-    "those",
-    "to",
-    "was",
-    "we",
-    "we're",
-    "were",
-    "what",
-    "when",
-    "why",
-    "will",
-    "with",
-    "won't",
-    "would",
-    "you",
-    "you're",
-    "your"
-  ],
-  "ascii_words_by_language": {
-    "vietnamese": [
-      "chua", "cung", "dang", "duoc", "khong", "nhieu", "nhung", "truoc"
-    ],
-    "indonesian": [
-      "akan", "aku", "berkas", "bila", "bisa", "boleh", "bukan", "dapat", "dari", "dengan", "galat",
-      "hanya", "ini", "itu", "jadi", "jangan", "jika", "kalau", "kami", "karena", "lalu", "masih",
-      "pada", "sangat", "saya", "semua", "setelah", "sudah", "tapi", "telah", "terus", "tetapi",
-      "tidak", "untuk", "yang"
-    ],
-    "malay": [
-      "akan", "aku", "bila", "bisa", "boleh", "bukan", "dapat", "dari", "dengan", "hanya", "ini",
-      "itu", "jadi", "jangan", "jika", "kalau", "kami", "kerana", "kod", "lalu", "masih", "pada",
-      "pangkalan", "pelayan", "sangat", "saya", "selepas", "semua", "sudah", "tak", "tapi", "telah",
-      "terus", "tetapi", "tidak", "untuk", "yang"
-    ],
-    "filipino": [
-      "agad", "ako", "ang", "binura", "dahil", "hanggang", "hindi", "ikaw", "ito", "iyon", "kapag",
-      "kaya", "kung", "lang", "mga", "mula", "naman", "nang", "sila", "siya", "tapos", "tayo", "wala"
-    ],
-    "turkish": [
-      "ama", "bir", "cunku", "daha", "degil", "gibi", "icin", "kadar", "neden", "olarak", "once", "sonra"
-    ],
-    "swahili": [
-      "baada", "hapana", "hifadhidata", "hii", "hiyo", "kabla", "kama", "katika", "kisha", "kodi",
-      "kwa", "kwamba", "lakini", "mimi", "ndio", "nilifuta", "sana", "sasa", "seva", "sisi", "tena",
-      "wakati", "wao", "wewe", "yeye", "yote", "zote"
-    ],
-    "french": [
-      "avec", "c'est", "cette", "chez", "comme", "d'un", "dans", "donc", "elle", "elles", "erreur",
-      "est", "fichier", "ils", "j'ai", "jamais", "je", "l'ai", "les", "leurs", "mais", "n'est",
-      "nous", "pas", "peut", "peux", "pour", "qu'il", "qu'on", "quand", "quel", "rien", "sans",
-      "serveur", "sont", "suis", "toujours", "tout", "une", "vous"
-    ],
-    "spanish": [
-      "archivo", "como", "con", "cuando", "donde", "el", "esta", "esto", "estoy", "las", "los",
-      "mi", "muy", "nada", "nunca", "para", "pero", "por", "porque", "puede", "que", "servidor", "siempre",
-      "todo", "una", "uno"
-    ],
-    "german": [
-      "aber", "alles", "auch", "das", "datei", "der", "ein", "eine", "fehler", "haben", "ich",
-      "immer", "ist", "kein", "keine", "mit", "nach", "nicht", "nichts", "noch", "nur", "oder",
-      "schon", "sind", "und", "weil", "wenn", "wir", "wird"
-    ],
-    "portuguese": [
-      "arquivo", "com", "como", "erro", "esta", "este", "isso", "isto", "mas", "muito", "nunca",
-      "onde", "para", "pode", "por", "porque", "quando", "que", "sem", "sempre", "servidor", "tudo", "uma"
-    ],
-    "italian": [
-      "anche", "che", "con", "degli", "della", "delle", "dopo", "dove", "errore", "mai", "molto",
-      "non", "prima", "quando", "questa", "questo", "sempre", "senza", "siamo", "sono", "tutto", "una", "uno"
-    ],
-    "polish": [
-      "ale", "bardzo", "bez", "dla", "dlaczego", "gdzie", "jest", "juz", "kiedy", "nic", "nie",
-      "nigdy", "plik", "poniewaz", "przez", "serwer", "tylko", "wszystko", "zawsze"
-    ],
-    "dutch": [
-      "alleen", "altijd", "andere", "bestand", "dat", "deze", "dit", "een", "fout", "geen", "gingen",
-      "het", "ik", "jij", "maar", "met", "mijn", "niet", "niets", "nog", "nooit", "omdat", "ook",
-      "regel", "tijdens", "toen", "uit", "van", "verwijderde", "voor", "wel", "werkt", "wij", "zijn"
-    ],
-    "swedish": [
-      "aldrig", "alltid", "det", "efter", "eller", "ett", "fel", "filen", "har", "innan",
-      "inte", "jag", "med", "och", "som", "utan", "vi"
-    ],
-    "norwegian": [
-      "aldri", "alltid", "det", "efter", "eller", "ett", "feil", "filen", "har", "ikke",
-      "jeg", "med", "og", "som", "uten", "vi"
-    ],
-    "danish": [
-      "aldrig", "altid", "blev", "det", "efter", "eller", "fejl", "filen", "fra", "har",
-      "ikke", "jeg", "med", "mig", "og", "som", "til", "uden", "vi"
-    ],
-    "finnish": [
-      "aina", "ei", "ennen", "ilman", "jalkeen", "kaikki", "koska", "kuin", "kun", "mitaan", "mutta",
-      "oli", "ovat", "palvelin", "tiedosto", "vain", "virhe"
-    ],
-    "czech": [
-      "ale", "bez", "chyba", "jen", "jsem", "jsou", "kde", "kdyz", "nebo", "nic", "nikdy", "protoze",
-      "soubor", "vsechno", "vzdy"
-    ],
-    "hungarian": [
-      "ahol", "csak", "egy", "fajl", "hiba", "hogy", "lesz", "mert", "mikor", "minden", "mindig",
-      "nem", "semmi", "soha", "szerver", "vagy", "volt"
-    ],
-    "romanian": [
-      "cand", "cu", "dar", "doar", "eroare", "este", "fara", "fisier", "mereu", "niciodata", "nimic",
-      "pentru", "sau", "sunt", "tot", "unde"
-    ],
-    "croatian": [
-      "ali", "bez", "datoteka", "gdje", "greska", "ili", "jer", "jesam", "kad", "nije", "nikad",
-      "nista", "posluzitelj", "samo", "smo", "sve", "uvijek"
-    ],
-    "catalan": [
-      "amb", "aquest", "aquesta", "arxiu", "com", "mai", "molt", "pero", "quan", "que", "sempre",
-      "sense", "servidor", "tot", "una"
-    ],
-    "irish": [
-      "ach", "agus", "bhfuil", "cad", "comhad", "earraid", "freastala", "gach", "gan", "mar", "nach",
-      "nuair", "raibh", "riamh", "seo"
-    ],
-    "icelandic": [
-      "aldrei", "alltaf", "bara", "eda", "ekki", "eru", "fra", "med", "skra", "til", "utan", "vid",
-      "villa", "voru"
-    ],
-    "esperanto": [
-      "ankaux", "cxar", "cxio", "delevi", "dosiero", "eraro", "estas", "estis", "forigis", "ili",
-      "jam", "kaj", "kiam", "kiel", "kodo", "kun", "li", "mi", "nenio", "ni", "por", "pri", "sed",
-      "sen", "servilo", "tute"
-    ],
-    "classical latin": [
-      "aut", "cum", "dum", "ego", "enim", "erat", "ergo", "est", "etiam", "hic", "machina", "nihil",
-      "non", "numquam", "nunc", "omnia", "omnis", "quae", "quia", "quibus", "quod", "sed", "semper",
-      "sine", "sunt", "tota", "totus", "vel"
-    ]
-  },
   "quote_pairs": [
-    [
-      "\"",
-      "\""
-    ],
-    [
-      "'",
-      "'"
-    ],
-    [
-      "`",
-      "`"
-    ],
-    [
-      "“",
-      "”"
-    ],
-    [
-      "«",
-      "»"
-    ],
-    [
-      "「",
-      "」"
-    ],
-    [
-      "『",
-      "』"
-    ],
-    [
-      "„",
-      "“"
-    ]
+    ["\"", "\""],
+    ["'", "'"],
+    ["`", "`"],
+    ["“", "”"],
+    ["«", "»"],
+    ["「", "」"],
+    ["『", "』"],
+    ["„", "“"]
   ]
 }

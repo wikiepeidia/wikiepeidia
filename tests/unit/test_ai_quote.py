@@ -50,15 +50,13 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
     def test_prompt_mentions_codeblock_model_reveal_and_repo_owner(self):
         self.assertIn("{codeblock:", aq.SYSTEM_PROMPT)
         self.assertIn("wikiepeidia", aq.SYSTEM_PROMPT)
-        self.assertIn("Code is optional", aq.SYSTEM_PROMPT)
+        self.assertIn("Code is completely optional", aq.SYSTEM_PROMPT)
         self.assertNotIn("Ћаскање Г П Т", aq.SYSTEM_PROMPT)
-        for token in ("DOES NOT KNOW ENGLISH", "for example Chinese", "STRICTLY ONE LANGUAGE PER QUOTE", "NEVER mix multiple languages",
-                      "ZERO English words", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
-                      "last-resort fallback", "git push --force", "rm -rf", "印刷()",
-                      "translate or transliterate BOTH the nickname AND your real model name", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
-                      'Import "pytorch" could not be resolved'):
+        for token in ("ultra-surrealist shitpost", "Pokémon", "hardware", "last-resort fallback",
+                      "Emoji or kaomoji", "¯\\_(ツ)_/¯", "localize or transliterate BOTH"):
             self.assertIn(token, aq.SYSTEM_PROMPT)
         self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 50)
+        self.assertGreaterEqual(len(aq.CHAOS_THEMES), 8)
         self.assertTrue(all("polyglot" not in lang.lower() and "mix of" not in lang.lower() for lang in aq.TARGET_LANGUAGES))
         self.assertTrue(all("English (" not in lang for lang in aq.TARGET_LANGUAGES))
         # Expanded non-Latin scripts (Khmer, Myanmar, Amharic, Persian, Urdu) stay upright
@@ -293,10 +291,8 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         self.assertIn(captured["body"]["model"], dict(aq.GROQ_MODELS))
         user_msg = captured["body"]["messages"][1]["content"]
         self.assertIn("Target language:", user_msg)
-        self.assertIn("Strictly ONE language only", user_msg)
-        self.assertIn("NEVER mix other languages", user_msg)
+        self.assertIn("Chaos theme:", user_msg)
         self.assertNotIn("Ћаскање Г П Т", user_msg)
-        self.assertIn("ZERO English words", user_msg)
         for key, value in dict(aq.GROQ_MODELS)[captured["body"]["model"]].items():
             self.assertEqual(captured["body"][key], value)
         self.assertEqual(captured["timeout"], 25)
@@ -477,20 +473,54 @@ class TestBylineAndRotation(unittest.TestCase):
         self.assertIsNone(aq.card_from_svg(b"<svg"))
         self.assertIsNone(aq.card_from_svg(b'<svg xmlns="http://www.w3.org/2000/svg"><title>no byline</title></svg>'))
 
-    def test_rotation_mostly_reuses_and_sometimes_asks_for_new(self):
+    def test_smart_api_budget_and_uniform_random_rotation(self):
+        # Smart adaptive API budget: fills small archive fast (100%), then tapers down as archive grows to save API calls
+        self.assertEqual(aq.api_generate_chance(0), 1.0)
+        self.assertEqual(aq.api_generate_chance(11), 1.0)
+        self.assertEqual(aq.api_generate_chance(12), 0.50)
+        self.assertEqual(aq.api_generate_chance(30), 0.30)
+        self.assertEqual(aq.api_generate_chance(80), 0.20)
+        self.assertEqual(aq.api_generate_chance(250), aq.API_BUDGET_FLOOR)
+        self.assertLess(aq.api_generate_chance(250), aq.api_generate_chance(30))
+
         archive = [(f"Archived joke number {n}.", f"Bot {n} (GPT OSS 120B)") for n in range(30)]
         with patch.object(aq, "fetch_ai_quote", return_value=("Fresh joke.", "Fresh (Kimi K3)", True)) as fetch:
             sources = [aq.choose_quote(list(archive), archive[0][0], random.Random(seed))[2] for seed in range(2000)]
         self.assertEqual(set(sources), {"new", "rotated"})
-        self.assertAlmostEqual(sources.count("new") / len(sources), aq.NEW_QUOTE_CHANCE, delta=0.03)
-        self.assertEqual(fetch.call_count, sources.count("new"))  # API calls only for new quotes
-        # A rotation never re-shows the card that's up right now
-        with patch.object(aq, "fetch_ai_quote") as fetch:
-            for seed in range(300):
+        self.assertAlmostEqual(sources.count("new") / len(sources), aq.api_generate_chance(len(archive)), delta=0.03)
+        self.assertEqual(fetch.call_count, sources.count("new"))  # API calls only when budget decides to generate
+        # FORCE_NEW_QUOTE=1 overrides smart budgeting on manual dispatch
+        with patch.dict(os.environ, {"FORCE_NEW_QUOTE": "1"}), \
+             patch.object(aq, "fetch_ai_quote", return_value=("Forced fresh.", "Forced (K3)", True)) as fetch:
+            rng = random.Random(0)
+            rng.random = lambda: 0.99
+            self.assertEqual(aq.choose_quote(list(archive), archive[0][0], rng), ("Forced fresh.", "Forced (K3)", "new"))
+            fetch.assert_called_once()
+        # A rotation never re-shows the card that's up right now, and picks uniformly across ALL archived languages/entries
+        mixed_archive = [
+            ("Plain English archived joke.", "Bot 1"),
+            ("Xóa nhầm prod lúc 3 giờ sáng 💀", "Thánh Xóa (千问 3.8)", {"lang": "Vietnamese (Tiếng Việt)"}),
+            ("本番環境で 印刷('助けて') を実行した", "猫エンジニア (クウェン)", {"lang": "Japanese (日本語)"}),
+            ("J'ai cassé prod avec Farfetch'd", "Canard (Clôde)"),
+        ]
+        counts = {c[0]: 0 for c in mixed_archive}
+        with patch.object(aq, "fetch_ai_quote") as fetch, patch.object(aq, "MIN_ARCHIVE", 0):
+            for seed in range(400):
                 rng = random.Random(seed)
                 rng.random = lambda: 0.99  # always rotate
-                self.assertNotEqual(aq.choose_quote(list(archive), archive[5][0], rng)[0], archive[5][0])
+                q, _, src = aq.choose_quote(list(mixed_archive), mixed_archive[0][0], rng)
+                self.assertEqual(src, "rotated")
+                self.assertNotEqual(q, mixed_archive[0][0])
+                counts[q] += 1
             fetch.assert_not_called()
+        for q in (c[0] for c in mixed_archive[1:]):
+            self.assertGreater(counts[q], 90)  # ~133 each out of 400 (uniform pure random, zero regex bias)
+
+        # load_archive stays backwards compatible with both legacy 2-tuples and 3-tuples carrying lang metadata
+        raw_saved = json.dumps([["Quote A", "Bot A", {"lang": "Japanese (日本語)"}], ["Quote B", "Bot B"]]).encode("utf8")
+        with patch.object(aq, "_git_show", return_value=raw_saved):
+            loaded = aq.load_archive()
+        self.assertEqual(loaded, [("Quote A", "Bot A", {"lang": "Japanese (日本語)"}), ("Quote B", "Bot B")])
 
     def test_new_quotes_are_archived_and_failures_fall_back_to_rotation(self):
         small = [("Only joke.", "Solo (GPT OSS 120B)")]
@@ -502,185 +532,6 @@ class TestBylineAndRotation(unittest.TestCase):
         with patch.object(aq, "fetch_ai_quote", return_value=fallback):
             self.assertEqual(aq.choose_quote(list(small), None, random.Random(0))[2], "rotated")  # API down: reuse
             self.assertEqual(aq.choose_quote([], None, random.Random(0))[2], "fallback")  # nothing to reuse
-
-    def test_rotation_prioritizes_non_english_archived_quotes(self):
-        self.assertFalse(aq._is_non_english("I set DEBUG=1 and broke prod 💀"))
-        self.assertFalse(aq._is_non_english("Error {codeblock: 印刷()} in plain English"))
-        self.assertTrue(aq._is_non_english("Xóa nhầm nhánh main rồi 💀"))
-        self.assertTrue(aq._is_non_english("删库跑路了 {codeblock: 打印('再见')}"))
-        self.assertTrue(aq._is_non_english("J'ai cassé la prod avec {codeblock: rm -rf}"))
-        self.assertTrue(aq._is_non_english("Удалил продакшен случайно"))
-        self.assertTrue(aq._is_non_english("حذفت قاعدة البيانات بالغلط"))
-
-        archive = [(f"Plain English archived joke {n}.", f"Bot {n}") for n in range(30)] + [
-            ("Xóa nhầm prod lúc 3 giờ sáng 💀", "Thánh Xóa (千问 3.8)"),
-            ("本番環境で {codeblock: 印刷('助けて')} を実行した", "猫エンジニア (クウェン)"),
-        ]
-        picked_non_en = 0
-        for seed in range(500):
-            rng = random.Random(seed)
-            orig_random = rng.random
-            first = [True]
-            def no_api():
-                if first[0]:
-                    first[0] = False
-                    return 0.99  # always rotate
-                return orig_random()
-            rng.random = no_api
-            quote, _, src = aq.choose_quote(list(archive), None, rng)
-            self.assertEqual(src, "rotated")
-            if aq._is_non_english(quote):
-                picked_non_en += 1
-        self.assertAlmostEqual(picked_non_en / 500, aq.NON_ENGLISH_ROTATE_CHANCE, delta=0.05)
-
-    def test_legacy_polyglot_mix_quotes_deprioritized_while_localized_code_only_prioritized(self):
-        mix2 = ("混搭乱码", "Mix2", {"lang": "a chaotic hilarious mix of 2 non-English languages (e.g. Vietnamese + Chinese)"})
-        mix4 = ("Я переключил 推送_强制", "Mix4", {"lang": "a chaotic unhinged polyglot mix of 4+ non-English languages"})
-        untagged_fr_ar = (
-            "J'ai mis {codeblock: git push --force} dans le .bashrc à 3h du matin؛ le serveur a répondu « لا أستطيع العفو عنك » 💀",
-            "الهرطوقي الفرنسي (Claude 3.5)",
-        )
-        clean = ("本番環境で {codeblock: 印刷('助けて')} を実行した", "猫エンジニア (クウェン)", {"lang": "Japanese (日本語)"})
-        code_only_jp = ("{codeblock: 実行時例外：本番環境は有給休暇中です}", "消去係 (クウェン)", {"lang": "Japanese (日本語)"})
-        self.assertFalse(aq._card_is_non_english(mix2))
-        self.assertFalse(aq._card_is_non_english(mix4))
-        self.assertFalse(aq._card_is_non_english(untagged_fr_ar))
-        self.assertTrue(aq._is_polyglot_mix(untagged_fr_ar))
-        self.assertTrue(aq._card_is_non_english(clean))
-        # Devin Review regression: localized code-only Japanese quote must NOT be flagged as polyglot mix
-        self.assertFalse(aq._is_polyglot_mix(code_only_jp))
-        self.assertTrue(aq._card_is_non_english(code_only_jp))
-        archive = [mix2, mix4, untagged_fr_ar, clean, code_only_jp] + [(f"English joke {i}.", f"Bot {i}") for i in range(15)]
-        # Non-English priority rotation (90% path) picks only clean single-language non-English cards (never legacy mixes)
-        for seed in range(50):
-            rng = random.Random(seed)
-            rolls = iter([0.99, 0.10])  # skip new-quote API, take non-English priority branch
-            rng.random = lambda r=rolls: next(r)
-            picked_q, _, src = aq.choose_quote(list(archive), None, rng)
-            self.assertEqual(src, "rotated")
-            self.assertIn(picked_q, (clean[0], code_only_jp[0]))
-
-    def test_mixed_language_or_unlocalized_byline_fails_over_to_next_provider(self):
-        # Devin Review regression: mixed-language prose, untranslated codeblock, or unlocalized English byline
-        # for a non-Latin target triggers provider failover instead of being accepted & tagged as the target language.
-        mixed_jp_fr = ("本番を消した。 Le serveur a pris sa retraite.", "猫エンジニア (クウェン)")
-        unlocalized_author = ("本番環境を全部消して拍手喝采された 💀", "Chaos Bot (GPT OSS 120B)")
-        clean_jp = ("本番環境で {codeblock: ギット・プッシュ --強制} を実行した 💀", "猫エンジニア (クウェン)")
-        meta = {}
-        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
-             patch.object(aq, "pick_target_language", return_value="Japanese (日本語)"), \
-             patch.object(aq, "call_provider", side_effect=[mixed_jp_fr, unlocalized_author, clean_jp]) as provider, \
-             contextlib.redirect_stdout(io.StringIO()):
-            quote, author, from_api = aq.fetch_ai_quote(meta=meta)
-        self.assertTrue(from_api)
-        self.assertEqual((quote, author), clean_jp)
-        self.assertEqual(meta.get("lang"), "Japanese (日本語)")
-        self.assertEqual(provider.call_count, 3)
-
-        # Pure English fallback (even with a shrug kaomoji!) remains allowed without setting a fake lang tag
-        en_meta = {}
-        shrug_en = "I deleted prod and the server applauded ¯\\_(ツ)_/¯"
-        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
-             patch.object(aq, "pick_target_language", return_value="Japanese (日本語)"), \
-             patch.object(aq, "call_provider", return_value=(shrug_en, "Fallback Bot (GPT OSS)")):
-            quote, _, from_api = aq.fetch_ai_quote(meta=en_meta)
-        self.assertTrue(from_api)
-        self.assertEqual(quote, shrug_en)
-        self.assertNotIn("lang", en_meta)
-
-        # Attached kaomoji without space, real parenthesized Japanese/Greek words, underscore identifiers,
-        # localized code-only jokes, ASCII English code-only snippets, and Latin+CJK / Latin+English mixes
-        self.assertEqual(aq._validate_single_language("本番環境を消した¯\\_(ツ)_/¯", "猫 (クウェン)", "Japanese (日本語)"), "ok")
-        self.assertEqual(aq._validate_single_language("{codeblock: 実行時例外：本番環境は有給休暇中です}", "消去係 (クウェン)", "Japanese (日本語)"), "ok")
-        self.assertTrue(aq._has_verified_non_english_evidence("{codeblock: 実行時例外：本番環境は有給休暇中です}"))
-        self.assertEqual(aq._validate_single_language("本番で {codeblock: snake_case_error} が起きた", "猫 (クウェン)", "Japanese (日本語)"), "reject")
-        # Devin Review regressions:
-        # 1. Kaomoji filter recognizes standalone `(ツ)` without hiding real words containing ツ, ω, °, っ, or づ
-        self.assertEqual(aq._validate_single_language("J’ai supprimé la sauvegarde. Elle a porté plainte (ツ)", "Effaceur (Clôde)", "French (Français)"), "ok")
-        self.assertEqual(aq._validate_single_language("昨日(ツイッター)を消した", "猫 (クウェン)", "Japanese (日本語)"), "ok")
-        self.assertIn("ツイッター", aq._strip_kaomoji("昨日(ツイッター)を消した"))
-        self.assertIn("ωμέγα", aq._strip_kaomoji("Ελληνικά (ωμέγα)"))
-        self.assertIn("20°C", aq._strip_kaomoji("Temp (20°C)"))
-        # 2. Pure ASCII code-only shell commands (`vi /etc/php.ini`, `vi /etc/hosts`, `sed ...`, `el.click()`) stay English fallback,
-        #    while multi-word localized ASCII errors keep their tag ONLY for the matching language (never a wrong target language!)
-        for raw_cmd in ("{codeblock: vi /etc/hosts}", "{codeblock: vi /etc/php.ini}", "{codeblock: el.click()}",
-                        "{codeblock: sed 's/healthy/haunted/g' deployment.yaml}"):
-            self.assertFalse(aq._has_verified_non_english_evidence(raw_cmd), raw_cmd)
-            for lang in ("French (Français)", "Indonesian (Bahasa Indonesia)", "Swedish (Svenska)", "Spanish (Español)"):
-                self.assertEqual(aq._validate_single_language(raw_cmd, "Bot (GPT)", lang), "english_fallback", (raw_cmd, lang))
-        id_err = "{codeblock: berkas tidak dapat dibuka: berkas sudah menikah}"
-        self.assertTrue(aq._has_verified_non_english_evidence(id_err, "Indonesian (Bahasa Indonesia)"))
-        self.assertFalse(aq._has_verified_non_english_evidence(id_err, "French (Français)"))
-        self.assertEqual(aq._validate_single_language(id_err, "Hantu (Kwen)", "Indonesian (Bahasa Indonesia)"), "ok")
-        self.assertEqual(aq._validate_single_language("{codeblock: Pelayan tidak bisa.}", "Hantu (Kwen)", "Indonesian (Bahasa Indonesia)"), "ok")
-        self.assertEqual(aq._validate_single_language("Mi computadora exige vacaciones.", "Bot (Kwen)", "Spanish (Español)"), "ok")
-        self.assertEqual(aq._validate_single_language("Bare metal crashed.", "Bot (GPT)", "Danish (Dansk)"), "english_fallback")
-        self.assertEqual(aq._validate_single_language("Bare metal crashed.", "Bot (GPT)", "Japanese (日本語)"), "english_fallback")
-        self.assertEqual(aq._validate_single_language(id_err, "Hantu (Kwen)", "French (Français)"), "reject")
-        self.assertEqual(aq._validate_single_language("Pelayan terus tidur selepas saya beri arahan bangun.", "Bot (Kwen)", "French (Français)"), "reject")
-        self.assertEqual(aq._validate_single_language("{codeblock: berkas tidak dapat dibuka because they never checked their logs}", "Hantu (Kwen)", "Indonesian (Bahasa Indonesia)"), "reject")
-        # 3. Native cognates (Danish `and`, Dutch `been`) pass cleanly while real mixed Latin+CJK / French+English prose rejects
-        self.assertEqual(aq._validate_single_language("Jeg slettede en and fra databasen; så slettede en and mig.", "Andebot (Kwen)", "Danish (Dansk)"), "ok")
-        self.assertEqual(aq._validate_single_language("Ik brak mijn been tijdens een deploy; het andere been viel ook uit.", "Bot (Kwen)", "Dutch (Nederlands)"), "ok")
-        self.assertEqual(aq._validate_single_language("J'ai cassé prod 删库 💀", "Robot (Claude)", "French (Français)"), "reject")
-        self.assertEqual(aq._validate_single_language("J'ai cassé the server because they never checked their logs 💀", "Robot (Claude)", "French (Français)"), "reject")
-
-    def test_ascii_only_non_english_languages_keep_rotation_priority_via_lang_tag(self):
-        # Devin Review regression: ASCII-only Malay/Swahili/Dutch quotes require positive non-English evidence
-        # before receiving a language tag; low-stopword English fallbacks and uncertain ASCII text stay untagged.
-        malay = "Pelayan terus tidur selepas saya beri arahan bangun."
-        swahili = "Nilifuta hifadhidata ya uzalishaji na seva ikalala."
-        low_stopword_en = "I set a global MAX_WORKERS; pods keep spawning themselves and broke."
-        uncertain_en = "Shipped broken code, server died."
-        self.assertTrue(aq._has_verified_non_english_evidence(malay))
-        self.assertTrue(aq._has_verified_non_english_evidence(swahili))
-        self.assertFalse(aq._has_verified_non_english_evidence(low_stopword_en))
-        self.assertFalse(aq._has_verified_non_english_evidence(uncertain_en))
-
-        archive = []
-        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
-                patch.object(aq, "pick_target_language", return_value="Malay (Bahasa Melayu)"), \
-                patch.object(aq, "call_provider", return_value=(malay, "Tukang Kod (Q3)")):
-            aq.choose_quote(archive, None, random.Random(0))
-        self.assertEqual(archive[-1], (malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}))
-        self.assertTrue(aq._card_is_non_english(archive[-1]))
-
-        # Low-stopword English fallback and uncertain ASCII text stay untagged even when Malay was requested
-        for fallback_quote in (low_stopword_en, uncertain_en):
-            with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
-                    patch.object(aq, "pick_target_language", return_value="Malay (Bahasa Melayu)"), \
-                    patch.object(aq, "call_provider", return_value=(fallback_quote, "Fallback Bot (Q3)")):
-                aq.choose_quote(archive, None, random.Random(0))
-            self.assertEqual(archive[-1], (fallback_quote, "Fallback Bot (Q3)"))
-            self.assertFalse(aq._card_is_non_english(archive[-1]))
-
-        # load_archive preserves optional 3rd metadata dict alongside legacy 2-tuples
-        raw_saved = json.dumps([[malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}], [low_stopword_en, "Bot"]]).encode("utf8")
-        with patch.object(aq, "_git_show", return_value=raw_saved):
-            loaded = aq.load_archive()
-        self.assertEqual(loaded, [(malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}), (low_stopword_en, "Bot")])
-
-        # Rotation prioritizes the tagged ASCII-only Malay quote equally with Japanese over English legacy quotes
-        rot_archive = [(f"Plain English archived joke {n}.", f"Bot {n}") for n in range(30)] + [
-            (malay, "Tukang Kod (Q3)", {"lang": "Malay (Bahasa Melayu)"}),
-            (swahili, "Mhandisi (Q3)", {"lang": "Swahili (Kiswahili)"}),
-        ]
-        picked_non_en = 0
-        for seed in range(400):
-            rng = random.Random(seed)
-            orig_random = rng.random
-            first = [True]
-            def no_api():
-                if first[0]:
-                    first[0] = False
-                    return 0.99
-                return orig_random()
-            rng.random = no_api
-            quote, _, src = aq.choose_quote(list(rot_archive), None, rng)
-            self.assertEqual(src, "rotated")
-            if quote in (malay, swahili):
-                picked_non_en += 1
-        self.assertAlmostEqual(picked_non_en / 400, aq.NON_ENGLISH_ROTATE_CHANCE, delta=0.05)
 
     def test_prompt_shows_last_24_but_repeats_are_checked_against_all(self):
         history = [f"Old joke {n} about a very specific bug." for n in range(100)]

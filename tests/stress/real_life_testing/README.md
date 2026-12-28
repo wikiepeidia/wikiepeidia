@@ -11,4 +11,14 @@ Real GitHub answers, recorded once, so [`tests/test_real_life.py`](../test_real_
 
 Only public data is kept: the owner's repository list is cut to the public ANSER repo, private PRs are left out, and people are kept by login only.
 
-To record again (logged in to `gh` as the owner): `python tests/real_life_testing/record.py`. The numbers in the test that come from GitHub (95 master commits, 33 merges, 23 burst commits) may need updating after that.
+To record again (logged in to `gh` as the owner): `python tests/stress/real_life_testing/record.py`. The numbers in the test that come from GitHub (95 master commits, 33 merges, 23 burst commits) may need updating after that.
+
+## Local Rust Stress & 100-Year Simulator (`rust_stress/`)
+
+For ultra-fast local stress testing outside CI (zero external crate dependencies, pure `std` + `std::thread::scope` across every CPU core):
+
+```bash
+cargo run --release --manifest-path tests/stress/real_life_testing/rust_stress/Cargo.toml
+```
+
+Runs 6 × 100-year (219,000 simulated days) real-account progressions (`sindresorhus` `S ★`, `antfu` `S`, `wikiepeidia` `A-`, `Active B+`, `Casual C`, `AFK CI-only`) plus 1,000,000 Monte Carlo crit & `SciNum` monotonicity trials and `infinite_number` Roblox/idle-game naming checks in ~20 ms.

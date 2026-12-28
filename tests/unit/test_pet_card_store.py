@@ -405,7 +405,11 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
         svg = card.render(st, now)
         ET.fromstring(svg)
         self.assertIn("★", svg)
-        # Devin Review regression (PRRT_kwDOQZnrXM7Je_Dd): nonzero compact SciNum bar must show nonzero earned XP
+        # 4-box stretched 2x2 Bento grid (290px wide boxes + split Fed/Played divider)
+        self.assertEqual(card.TILE_W, 290)
+        self.assertIn('width="289" height="47" rx="7"', svg)
+        self.assertIn('class="tile-div"', svg)
+        # Devin Review regression (PRRT_kwDOQZnrXM7Je_Dd): nonzero compact SciNum bar must show nonzero earned XP (never "0 / ... XP")
         st_94 = store.hydrate_state({"xp": bignum.SciNum.from_log10(bignum.Decimal("1000")), "last_fed": now - 60, "owner": "wikiepeidia", "rank": "A", "score": 15.0})
         svg_94 = card.render(st_94, now)
         ET.fromstring(svg_94)
