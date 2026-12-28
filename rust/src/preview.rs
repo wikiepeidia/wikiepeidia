@@ -15,9 +15,10 @@ use crate::infinite_number::{
 };
 use crate::json::{self, write_str, JsonVal};
 use crate::pet::{
-    badges_bonus_text, bonus_text, decay_text, gain_exact_or_damped, level_pet, lines_bonus_text,
-    multiplier_sci, pure_gain_pet, rank_multiplier_sci, stats_multiplier, times, times_sci,
-    total_multiplier_text, DecayState, PetState, Rng, VisitRow, DECAY_MAX,
+    badges_bonus_text, bonus_text, decay_text, gain_exact_or_damped, is_damped_gain_approx,
+    level_pet, lines_bonus_text, multiplier_sci, pure_gain_pet, rank_multiplier_sci,
+    stats_multiplier, times, times_sci, total_multiplier_text, DecayState, PetState, Rng, VisitRow,
+    DECAY_MAX,
 };
 use crate::pet_card;
 use crate::rank::{conquered, rank_score, readme_rank, Grade, RankCounts};
@@ -203,6 +204,11 @@ pub fn hydrate_pet_state(raw_pet: Option<&str>) -> PetState {
         state.seen = RankCounts::from_array(seen);
     }
 
+    state.xp_approx = val
+        .get("_xp_approx")
+        .and_then(JsonVal::as_bool)
+        .unwrap_or(false);
+
     state
 }
 
@@ -253,17 +259,17 @@ fn apply_preview_feed(
     let today = (now.floor() as i64).div_euclid(86_400);
     let (decay_before, _) = state.decay_state.record_activity(today, 0);
 
-    let (gained, pure_xp) = if is_owner {
+    let (raw_gain, gained, pure_xp) = if is_owner {
         let g = if decay_before == DECAY_MAX || base == 0 {
             PetNum::zero()
         } else {
             PetNum::from_u128(u128::from(base))
         };
-        (g.clone(), g)
+        (g.clone(), g.clone(), g)
     } else {
         let badge_refs: Vec<(&str, i64)> =
             state.badges.iter().map(|(k, v)| (k.as_str(), *v)).collect();
-        let (_, g) = gain_exact_or_damped(
+        let (raw, g) = gain_exact_or_damped(
             data,
             base,
             mult,
@@ -273,10 +279,14 @@ fn apply_preview_feed(
             &badge_refs,
         );
         let p = pure_gain_pet(base, mult, decay_before);
-        (g, p)
+        (raw, g, p)
     };
 
     state.xp = state.xp.add_num(&gained);
+    let after_lv = level_pet(&state.xp);
+    if !is_owner && is_damped_gain_approx(&raw_gain, &gained, &after_lv) {
+        state.xp_approx = true;
+    }
     state.feeds = state.feeds.saturating_add(1);
     state.last_fed = Some(now);
 

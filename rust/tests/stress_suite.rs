@@ -774,6 +774,7 @@ fn stress_parallel_pet_and_rank_card_svg_fuzz_xml_and_emojis() {
                             rank: grades[i % grades.len()],
                             score: rng.f64() * 100.0,
                             seen: RankCounts::from_array([2500, 120, 40, 90, 50, 30]),
+                            xp_approx: i % 3 == 0,
                         };
                         let svg = pet_card::render(d_ref, &state, now, None, None);
                         assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>\n"));

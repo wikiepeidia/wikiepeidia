@@ -1543,6 +1543,15 @@ pub struct PetState {
     pub score: f64,
     /// Owner seen activity counts.
     pub seen: RankCounts,
+    /// True when XP includes a surge-damped gain whose precision is coarser than one level span.
+    pub xp_approx: bool,
+}
+
+/// Whether a surge-damped gain lacks single-level precision (rounding error could shift the
+/// single-level XP remainder), so the progress meter should render smooth `stage_progress`.
+#[must_use]
+pub fn is_damped_gain_approx(raw: &PetNum, gained: &PetNum, lv_after: &PetNum) -> bool {
+    raw != gained && !gained.is_zero() && gained.exp10() >= lv_after.exp10() + 11
 }
 
 /// Format a pet card number with compact scientific fallback past `max_chars` (matches `pet/card.py::_fit_num`).

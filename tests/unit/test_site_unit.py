@@ -206,6 +206,17 @@ class TestPreviewAndBuild(unittest.TestCase):
                                         pet=json.dumps(dict(pet.NEW_PET, xp=10**25 + 10**13, last_fed=PET_NOW - 100))),
             "live_367_digit_exact": asked(counts=[2560, None, 20, 65, 12, 30],
                                           pet=json.dumps(dict(pet.NEW_PET, xp=int("5" + "3" * 366), last_fed=PET_NOW - 100))),
+            "ranked_damped_367_digit_feed": asked(
+                login="visitor",
+                counts=[1800, 140, 45, 220, 25, 18],
+                pet=json.dumps(dict(pet.NEW_PET, xp=int("5" + "3" * 366), owner="wikiepeidia", rank="A-",
+                                    score=35.967, last_fed=PET_NOW - 100, active_day=today_day)),
+            ),
+            "exact_37_5_cutoff": asked(
+                login="cutoff",
+                counts=[1000, 50, 0, 2, 550, 50],
+                pet=json.dumps(dict(pet.NEW_PET, xp=5000, last_fed=PET_NOW - 100)),
+            ),
             "fractional_low_rank_high_pet": asked(login="newbie", counts=[1, 0, 0, 0, 0, 0],
                                                   pet=json.dumps(dict(pet.NEW_PET, xp=10**80, decay=0,
                                                                       active_day=today_day, last_fed=PET_NOW - 100))),
@@ -276,7 +287,12 @@ const dec = new TextDecoder();
             "login", "conquered", "streak", "notes",
         )
         for name, payload in cases.items():
-            py_res = self._preview(**payload)
+            if name == "ranked_damped_367_digit_feed":
+                # Match the exact seed passed to WASM (`(67890 << 32) | 12345`) for byte-for-byte SVG parity
+                with patch("random.getrandbits", return_value=(67890 << 32) | 12345):
+                    py_res = self._preview(**payload)
+            else:
+                py_res = self._preview(**payload)
             w_res = wasm_results[name]
             with self.subTest(case=name):
                 self.assertNotIn("error", w_res)
@@ -303,6 +319,7 @@ const dec = new TextDecoder();
                     "unknown_missing_pr",
                     "exact_1e25_halfway",
                     "live_367_digit_exact",
+                    "ranked_damped_367_digit_feed",
                     "sci_truncation_9_9e0",
                     "legacy_dormant_zero_xp",
                 ):
@@ -313,6 +330,11 @@ const dec = new TextDecoder();
                     self.assertIn("Unhatched Ticket", w_res["pet"])
                 if name == "legacy_dormant_zero_xp":
                     self.assertNotIn('<g class="board-page board-top">', w_res["pet"])
+                if name == "ranked_damped_367_digit_feed":
+                    self.assertTrue(w_res["damped"])
+                if name == "exact_37_5_cutoff":
+                    self.assertEqual(w_res["rank"], "A-")
+                    self.assertEqual(w_res["score"], 37.5)
 
     def test_emoji_fonts_last_and_brand_counter_js_regressions(self):
         fonts = re.search(r"font: 15px ([^;]+);", pet.STYLE)[1]
