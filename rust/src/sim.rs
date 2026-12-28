@@ -66,6 +66,8 @@ pub struct SimReport {
     pub crits_hit: u64,
     /// Secret Ultra Lucky (`x240,905`) crits triggered over the full run.
     pub ultras_hit: u64,
+    /// Accumulated GitHub activity counts at the end of the simulation.
+    pub final_totals: RankCounts,
 }
 
 /// The six canonical real-account profiles (`sindresorhus`, `antfu`, `wikiepeidia`, `B+`, `C`, `AFK`).
@@ -280,6 +282,7 @@ pub fn simulate(p: &Profile, days: u32, seed: u64) -> SimReport {
         scale_10y,
         crits_hit,
         ultras_hit,
+        final_totals: totals,
     }
 }
 
@@ -401,6 +404,15 @@ mod tests {
         };
         let r_low = simulate(&low, 365, 7);
         let r_high = simulate(&high, 365, 7);
+        assert_eq!(
+            r_low.final_totals.reviews, 365,
+            "expected daily reviews to accumulate 1/day across 365 active days"
+        );
+        assert_eq!(
+            r_high.final_totals.reviews,
+            365 * 500,
+            "expected daily reviews to accumulate 500/day across 365 active days"
+        );
         assert!(
             r_high.y1 > r_low.y1 + 2.5,
             "expected high daily reviews to boost multiplier + XP: low={:.2}, high={:.2}",

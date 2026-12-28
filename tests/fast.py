@@ -185,7 +185,7 @@ def main(argv):
             batches = [b for b in batches if b]
             worker_count = min(cores, len(batches))
 
-            if len(batches) == 1:
+            if len(batches) == 1 and rust_future is None:
                 done = [run(batches[0])]
             else:
                 with ProcessPoolExecutor(worker_count) as pool:

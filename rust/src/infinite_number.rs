@@ -271,11 +271,12 @@ pub fn format_readable_digits(neg: bool, sig: &[u8], total_exp: i128) -> String 
         return format!("{sign}1e{}", comma_u128(rounded_exp as u128));
     }
 
+    let final_int_digits = (rounded_exp - group_exp + 1) as usize;
     let mut whole = String::with_capacity(6);
-    for &d in &digits[..int_digits] {
-        let _ = write!(whole, "{d}");
+    for i in 0..final_int_digits {
+        let _ = write!(whole, "{}", digits.get(i).copied().unwrap_or(0));
     }
-    let frac = digits[int_digits];
+    let frac = digits.get(final_int_digits).copied().unwrap_or(0);
     let name = full_name_from_exponent(group_exp as u64);
     if frac == 0 {
         format!("{sign}{whole} {name}")
@@ -575,6 +576,10 @@ mod tests {
 
     #[test]
     fn rounding_rollovers_thresholds_and_ceiling() {
+        assert_eq!(format_readable_i128(9950, 0), "10 Thousand");
+        assert_eq!(format_readable_i128(99_950, 0), "100 Thousand");
+        assert_eq!(format_readable_i128(9_950_000, 1_000_000), "10 Million");
+        assert_eq!(format_readable_i128(99_950_000, 1_000_000), "100 Million");
         assert_eq!(format_readable_i128(999_999, 1_000_000), "999,999");
         assert_eq!(format_readable_i128(1_000_000, 1_000_000), "1 Million");
         assert_eq!(
