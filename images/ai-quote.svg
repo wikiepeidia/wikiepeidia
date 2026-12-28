@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="172" viewBox="0 0 640 172" role="img">
-<title>Ustawiłem ZMIENNA_ŚRODOWISKOWA=debug w produkcji; system zaczął zapisywać każdy oddech, dysk wypełnił się komunikatem Błąd: Nie można zapisać, dziennik pełny, tryb medytacji włączony i w końcu serwer odpowiedział „Czuję spokój”. — KiepskiKoder (TysiącPytań 3.8)</title>
+<title>Ich ersetzte die Variable PRODUKTION durch KAOS und ließ das Build‑Script lösche -rf *.*. Der Server jubelte „Endlich frei!“ und dann explodierte die Konsole mit Laufzeitfehler: Speicher ist jetzt Urlaub 😂 — ChaosKobold (PlauderKI)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -15,9 +15,9 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="639" height="171" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>Ustawiłem ZMIENNA_ŚRODOWISKOWA=debug w produkcji; system zaczął</text>
-<text x="26" y="66">zapisywać każdy oddech, dysk wypełnił się komunikatem</text>
-<text x="26" y="90"><tspan class="code">Błąd: Nie można zapisać, dziennik pełny, tryb medytacji włączony</tspan> i</text>
-<text x="26" y="114">w końcu serwer odpowiedział „Czuję spokój”.<tspan class="mark">”</tspan></text>
-<text x="614" y="148" class="author" text-anchor="end" unicode-bidi="plaintext">- KiepskiKoder (TysiącPytań 3.8)</text>
+<text x="26" y="42"><tspan class="mark">“</tspan>Ich ersetzte die Variable <tspan class="code">PRODUKTION</tspan> durch <tspan class="code">KAOS</tspan> und ließ das</text>
+<text x="26" y="66">Build‑Script <tspan class="code">lösche -rf *.*</tspan>. Der Server jubelte „Endlich frei!“</text>
+<text x="26" y="90">und dann explodierte die Konsole mit</text>
+<text x="26" y="114"><tspan class="code">Laufzeitfehler: Speicher ist jetzt Urlaub</tspan> 😂<tspan class="mark">”</tspan></text>
+<text x="614" y="148" class="author" text-anchor="end" unicode-bidi="plaintext">- ChaosKobold (PlauderKI)</text>
 </svg>
