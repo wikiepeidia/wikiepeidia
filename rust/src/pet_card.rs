@@ -339,7 +339,7 @@ fn portrait(data: &EngineData, stage_idx: usize) -> Vec<String> {
     )]
 }
 
-fn cycle_pill(lv: PetNum) -> (Vec<String>, i32) {
+fn cycle_pill(lv: &PetNum) -> (Vec<String>, i32) {
     let sci = lv.to_scinum();
     let c = cycle_of(sci);
     if c <= 1 {
@@ -469,14 +469,14 @@ fn bar_pct_ink(samples: &[[u8; 3]], glow: f64, track_hex: &str) -> (&'static str
     }
 }
 
-fn meter(data: &EngineData, lv: PetNum, done: f64, glow: f64, pct: i32) -> Vec<String> {
+fn meter(data: &EngineData, lv: &PetNum, done: f64, glow: f64, pct: i32) -> Vec<String> {
     let (_, idx) = stage_cycle_exact(data, lv);
-    let has_grad = lv >= PetNum::Exact(3);
-    let has_gloss = lv >= PetNum::Exact(10);
-    let has_shimmer = lv >= PetNum::Exact(100);
-    let has_glow = lv >= PetNum::Exact(10_000);
-    let has_pulse = lv >= PetNum::Exact(10_000_000);
-    let is_rainbow = lv >= PetNum::Exact(100_000_000_000);
+    let has_grad = lv >= &PetNum::from_u128(3);
+    let has_gloss = lv >= &PetNum::from_u128(10);
+    let has_shimmer = lv >= &PetNum::from_u128(100);
+    let has_glow = lv >= &PetNum::from_u128(10_000);
+    let has_pulse = lv >= &PetNum::from_u128(10_000_000);
+    let is_rainbow = lv >= &PetNum::from_u128(100_000_000_000);
 
     let start = &data.stages[idx].colour;
     let nxt_idx = if idx + 1 >= data.stages.len() {
@@ -1103,22 +1103,25 @@ fn valid_when_key(when: Option<f64>) -> f64 {
 
 fn seed_top(state: &PetState) -> Vec<VisitRow> {
     let source = state.top.as_deref().unwrap_or(state.recent.as_slice());
+    let zero = PetNum::zero();
     let mut valid: Vec<VisitRow> = source
         .iter()
         .filter(|r| {
             r.xp.is_some()
-                && r.pure_xp.is_some_and(|p| !p.is_zero())
+                && r.pure_xp.as_ref().is_some_and(|p| !p.is_zero())
                 && !is_fallback_snack(&r.action, &r.treat)
         })
         .cloned()
         .collect();
     valid.sort_by(|a, b| {
         b.pure_xp
-            .unwrap_or(PetNum::ZERO)
-            .cmp(&a.pure_xp.unwrap_or(PetNum::ZERO))
+            .as_ref()
+            .unwrap_or(&zero)
+            .cmp(a.pure_xp.as_ref().unwrap_or(&zero))
             .then_with(|| {
-                b.xp.unwrap_or(PetNum::ZERO)
-                    .cmp(&a.xp.unwrap_or(PetNum::ZERO))
+                b.xp.as_ref()
+                    .unwrap_or(&zero)
+                    .cmp(a.xp.as_ref().unwrap_or(&zero))
             })
             .then_with(|| valid_when_key(a.when).total_cmp(&valid_when_key(b.when)))
     });
@@ -1127,15 +1130,19 @@ fn seed_top(state: &PetState) -> Vec<VisitRow> {
 }
 
 fn legacy_top(state: &PetState) -> Vec<VisitRow> {
+    let zero = PetNum::zero();
     let mut rows: Vec<VisitRow> = state
         .recent
         .iter()
-        .filter(|r| r.xp.is_some() && !is_fallback_snack(&r.action, &r.treat))
+        .filter(|r| {
+            r.xp.as_ref().is_some_and(|v| !v.is_zero()) && !is_fallback_snack(&r.action, &r.treat)
+        })
         .cloned()
         .collect();
     rows.sort_by(|a, b| {
-        b.xp.unwrap_or(PetNum::ZERO)
-            .cmp(&a.xp.unwrap_or(PetNum::ZERO))
+        b.xp.as_ref()
+            .unwrap_or(&zero)
+            .cmp(a.xp.as_ref().unwrap_or(&zero))
             .then_with(|| valid_when_key(a.when).total_cmp(&valid_when_key(b.when)))
     });
     rows.truncate(RECENT_MAX);
@@ -1164,9 +1171,9 @@ fn render_visitor(
         format!(r#" class="{gcls}""#)
     };
     let given = if ranked {
-        entry.pure_xp.or(entry.xp)
+        entry.pure_xp.as_ref().or(entry.xp.as_ref())
     } else {
-        entry.xp
+        entry.xp.as_ref()
     };
     let ccls = crit_style(entry.crit);
     let lead_mark = if ranked {
@@ -1333,45 +1340,50 @@ pub fn render(
     payout_decay: Option<i64>,
     payout_streak: Option<u64>,
 ) -> String {
-    let xp = state.xp;
+    let xp = &state.xp;
     let lv = level_pet(xp);
-    let (_, stage_idx) = stage_cycle_exact(data, lv);
+    let (_, stage_idx) = stage_cycle_exact(data, &lv);
     let evo = &data.stages[stage_idx];
 
-    let (done, pct, span, cur_xp, need_xp) = match (xp, lv) {
-        (PetNum::Exact(x_u), PetNum::Exact(l_u)) if l_u < 1_000_000_000_000 => {
-            let low = 10u128.saturating_mul(l_u).saturating_mul(l_u);
-            let high = 10u128.saturating_mul(l_u + 1).saturating_mul(l_u + 1);
-            let sp = high.saturating_sub(low).max(1);
-            let cur = x_u.saturating_sub(low);
-            let need = high.saturating_sub(x_u);
-            let d = (((cur.saturating_mul(10_000) / sp) as f64) / 10_000.0).min(1.0);
-            let p = if cur == 0 {
-                0
-            } else {
-                ((cur.saturating_mul(200) + sp) / (2 * sp)).min(99) as i32
-            };
-            (
-                d,
-                p,
-                PetNum::Exact(sp),
-                PetNum::Exact(cur),
-                PetNum::Exact(need),
-            )
-        }
-        _ => {
-            let d = stage_progress(data, lv);
-            let p = ((100.0 * d).round() as i32).clamp(0, 99);
-            let sp = lv.mul_u128(20);
-            let num_done = (d * 10_000.0).round() as u128;
-            let cur = if num_done > 0 {
-                sp.mul_u128(num_done).div_u128(10_000)
-            } else {
-                PetNum::ZERO
-            };
-            let need = sp.sub_num(cur);
-            (d, p, sp, cur, need)
-        }
+    let (done, pct, span, cur_xp, need_xp) = if let (PetNum::Int(x_b), PetNum::Int(l_b)) = (xp, &lv)
+    {
+        let low = l_b.mul(l_b).mul_u64(10);
+        let l1 = l_b.add_u64(1);
+        let high = l1.mul(&l1).mul_u64(10);
+        let raw_sp = high.sub_sat(&low);
+        let sp = if raw_sp.is_zero() {
+            crate::bignum::BigUint::from_u128(1)
+        } else {
+            raw_sp
+        };
+        let cur = x_b.sub_sat(&low);
+        let need = high.sub_sat(x_b);
+        let done_bp = cur.mul_u64(10_000).div_small_quot(&sp, 10_000);
+        let d = ((done_bp as f64) / 10_000.0).min(1.0);
+        let p = if cur.is_zero() {
+            0
+        } else {
+            cur.mul_u64(200).add(&sp).div_small_quot(&sp.mul_u64(2), 99) as i32
+        };
+        (
+            d,
+            p,
+            PetNum::from_big(sp),
+            PetNum::from_big(cur),
+            PetNum::from_big(need),
+        )
+    } else {
+        let d = stage_progress(data, &lv);
+        let p = ((100.0 * d).round() as i32).clamp(0, 99);
+        let sp = lv.mul_u128(20);
+        let num_done = (d * 10_000.0).round() as u128;
+        let cur = if num_done > 0 {
+            sp.mul_u128(num_done).div_u128(10_000)
+        } else {
+            PetNum::zero()
+        };
+        let need = sp.sub_num(&cur);
+        (d, p, sp, cur, need)
     };
 
     let tier = hunger(state.last_fed, now);
@@ -1493,19 +1505,23 @@ pub fn render(
         s
     };
 
-    let lv_txt = fit_card_num(lv, 1_000_000_000, 32);
-    let next_lv_txt = fit_card_num(lv.add_num(PetNum::Exact(1)), 1_000_000_000, 32);
-    let need_txt = fit_card_num(need_xp, 1_000_000_000_000, 30);
+    let lv_txt = fit_card_num(&lv, 1_000_000_000, 32);
+    let next_lv_txt = fit_card_num(&lv.add_num(&PetNum::from_u128(1)), 1_000_000_000, 32);
+    let need_txt = fit_card_num(&need_xp, 1_000_000_000_000, 30);
     let xp_left = if next_lv_txt == lv_txt {
         format!("{need_txt} XP left")
     } else {
         format!("{need_txt} XP to level {next_lv_txt}")
     };
-    let mut lv_bonus_txt = bonus_text(data, lv);
+    let mut lv_bonus_txt = bonus_text(data, &lv);
     if lv_bonus_txt.len() > 32 {
         lv_bonus_txt = format!(
             "×{}",
-            fit_card_num(level_bonus_pet(data, lv).div_u128(BONUS_ONE), 1_000_000, 30)
+            fit_card_num(
+                &level_bonus_pet(data, &lv).div_u128(BONUS_ONE),
+                1_000_000,
+                30
+            )
         );
     }
 
@@ -1638,7 +1654,7 @@ pub fn render(
         String::new()
     };
     let badge = cycle_badge(lv.to_scinum());
-    let (cycle_parts, pill_w) = cycle_pill(lv);
+    let (cycle_parts, pill_w) = cycle_pill(&lv);
     let name_w = if pill_w > 0 {
         f64::from(486 - pill_w - 10)
     } else {
@@ -1715,7 +1731,7 @@ pub fn render(
             None
         )
     );
-    for p in meter(data, lv, done, glow, pct) {
+    for p in meter(data, &lv, done, glow, pct) {
         let _ = writeln!(out, "{p}");
     }
     let _ = writeln!(
@@ -1726,8 +1742,8 @@ pub fn render(
             107,
             &format!(
                 "{} / {} XP",
-                fit_card_num(cur_xp, 1_000_000_000_000, 30),
-                fit_card_num(span, 1_000_000_000_000, 30)
+                fit_card_num(&cur_xp, 1_000_000_000_000, 30),
+                fit_card_num(&span, 1_000_000_000_000, 30)
             ),
             "muted xp-meta",
             270.0,
@@ -1793,6 +1809,6 @@ pub fn render(
 
 /// Format a non-negative [`PetNum`] with `pet.number` scale (threshold 1M).
 #[must_use]
-pub fn number_text(v: PetNum) -> String {
+pub fn number_text(v: &PetNum) -> String {
     format_petnum(v, 1_000_000)
 }

@@ -3,7 +3,7 @@
 //!
 //! Mirrors `.github/scripts/pet/{stages,rules}.py`.
 
-use crate::bignum::{PetNum, SciNum};
+use crate::bignum::{BigUint, PetNum, SciNum};
 use crate::data::EngineData;
 use crate::infinite_number::{
     comma_u128, format_petnum, format_readable_i128, format_readable_sci, MAX_NAMED_EXPONENT,
@@ -536,12 +536,12 @@ pub fn multiplier_sci(score: f64, counts: RankCounts) -> SciNum {
 #[must_use]
 pub fn pure_gain_pet(base: u64, mult: SciNum, decay_pct: i64) -> PetNum {
     if decay_pct.min(DECAY_MAX) == DECAY_MAX || base == 0 || mult.is_zero() {
-        return PetNum::ZERO;
+        return PetNum::zero();
     }
     let bm = mult.mul_f64(base as f64);
     if bm.exp() < 15 {
         let v = (bm.mantissa() * 10f64.powi(bm.exp() as i32)).floor() as u128;
-        PetNum::Exact(v.max(1))
+        PetNum::from_u128(v.max(1))
     } else {
         PetNum::from_scinum(bm)
     }
@@ -925,18 +925,18 @@ pub fn roll_action_crit(rng: &mut Rng) -> f64 {
 
 /// Pet level for a hybrid [`PetNum`] XP value.
 #[must_use]
-pub fn level_pet(xp: PetNum) -> PetNum {
+pub fn level_pet(xp: &PetNum) -> PetNum {
     xp.div_u128(10).isqrt()
 }
 
 /// Exact Expanding Infinite Scaled Cycle `(cycle, local_idx)` using the 305 sorted stage thresholds.
 #[must_use]
-pub fn stage_cycle_exact(data: &EngineData, lv: PetNum) -> (u64, usize) {
+pub fn stage_cycle_exact(data: &EngineData, lv: &PetNum) -> (u64, usize) {
     let n = data.stages.len();
     if lv.is_zero() || n <= 1 {
         return (1, 0);
     }
-    if let PetNum::Exact(exact_lv) = lv {
+    if let Some(exact_lv) = lv.as_u128() {
         if exact_lv < 1_000_000_000_000 {
             let idx = data.stages.partition_point(|s| s.level <= exact_lv);
             return (1, idx.saturating_sub(1));
@@ -944,7 +944,7 @@ pub fn stage_cycle_exact(data: &EngineData, lv: PetNum) -> (u64, usize) {
     }
     let exp10 = lv.exp10();
     if exp10 < 12 {
-        let exact_lv = lv.as_exact().unwrap_or(0);
+        let exact_lv = lv.as_u128().unwrap_or(0);
         let idx = data.stages.partition_point(|s| s.level <= exact_lv);
         return (1, idx.saturating_sub(1));
     }
@@ -960,7 +960,7 @@ pub fn stage_cycle_exact(data: &EngineData, lv: PetNum) -> (u64, usize) {
 
 /// Smooth `[0.0, 0.9999]` within-stage fractional progress for giant Cycle 2+ levels.
 #[must_use]
-pub fn stage_progress(data: &EngineData, lv: PetNum) -> f64 {
+pub fn stage_progress(data: &EngineData, lv: &PetNum) -> f64 {
     let n = data.stages.len();
     if lv.is_zero() || n <= 1 || lv.exp10() < 12 {
         return 0.0;
@@ -976,7 +976,7 @@ pub fn stage_progress(data: &EngineData, lv: PetNum) -> f64 {
 
 /// Global stage index `(cycle - 1) * (len(STAGES) - 1) + local_idx`.
 #[must_use]
-pub fn stage_index_exact(data: &EngineData, lv: PetNum) -> u64 {
+pub fn stage_index_exact(data: &EngineData, lv: &PetNum) -> u64 {
     let (cycle, local_idx) = stage_cycle_exact(data, lv);
     let per_cycle = data.stages.len().saturating_sub(1).max(1) as u64;
     (cycle.saturating_sub(1))
@@ -1066,70 +1066,65 @@ pub fn lines_bonus_text(added: u128, removed: u128) -> String {
 
 /// Exact level bonus as [`PetNum`] (matches `pet/rules.py::level_bonus`).
 #[must_use]
-pub fn level_bonus_pet(data: &EngineData, lv: PetNum) -> PetNum {
+pub fn level_bonus_pet(data: &EngineData, lv: &PetNum) -> PetNum {
     let idx = stage_index_exact(data, lv).min(EVO_MAX_STAGES);
-    let num = u128::from(EVO_STEP + idx);
+    let num = EVO_STEP + idx;
     let den = u128::from(EVO_STEP);
     match lv {
-        PetNum::Exact(exact) if exact <= 10_000_000_000_000 => {
-            let base = BONUS_ONE
-                .saturating_add((BONUS_ONE / 1000).saturating_mul(exact))
-                .saturating_add(exact.saturating_mul(exact));
-            base.checked_mul(num).map_or_else(
-                || {
-                    let s = SciNum::from_u128(exact);
-                    PetNum::Sci((s * s).mul_f64((num as f64) / (den as f64)))
-                },
-                |v| PetNum::Exact(v / den),
-            )
+        PetNum::Int(exact) if exact.dec_digits() <= 498 => {
+            let base = BigUint::from_u128(BONUS_ONE)
+                .add(&exact.mul_u64((BONUS_ONE / 1000) as u64))
+                .add(&exact.mul(exact));
+            PetNum::from_big(base.mul_u64(num).div_u128(den))
         }
         _ => {
             let s = lv.to_scinum();
-            PetNum::Sci((s * s).mul_f64((num as f64) / (den as f64)))
+            PetNum::from_scinum((s * s).mul_f64((num as f64) / (den as f64)))
         }
     }
 }
 
 /// Formatted level bonus text matching `pet/rules.py::bonus_text`.
 #[must_use]
-pub fn bonus_text(data: &EngineData, lv: PetNum) -> String {
+pub fn bonus_text(data: &EngineData, lv: &PetNum) -> String {
     let bonus = level_bonus_pet(data, lv);
-    match bonus {
+    match &bonus {
         PetNum::Sci(s) => {
             let ratio = s
                 .checked_div_floor(SciNum::from_u128(BONUS_ONE))
                 .unwrap_or(SciNum::ZERO);
-            format!("×{}", format_petnum(PetNum::from_scinum(ratio), 1_000_000))
+            format!("×{}", format_petnum(&PetNum::from_scinum(ratio), 1_000_000))
         }
-        PetNum::Exact(b) => {
-            if b >= 1_000_000_000_000u128.saturating_mul(BONUS_ONE) {
-                return format!(
-                    "×{}",
-                    format_readable_i128((b / BONUS_ONE) as i128, 1_000_000)
-                );
+        PetNum::Int(b_big) => {
+            if let Some(b) = b_big.to_u128() {
+                if b < 1_000_000_000_000u128.saturating_mul(BONUS_ONE) {
+                    let exact_lv = lv.as_u128().unwrap_or(0);
+                    let idx = stage_index_exact(data, lv).min(EVO_MAX_STAGES);
+                    let num = u128::from(EVO_STEP + idx);
+                    let den = u128::from(EVO_STEP);
+                    let step = ((BONUS_ONE / 1000) + 2 * exact_lv + 1).saturating_mul(num) / den;
+                    let mut places = 0u32;
+                    while places < 3 && step.saturating_mul(10u128.pow(places)) < BONUS_ONE {
+                        places += 1;
+                    }
+                    let scale = 10u128.pow(places);
+                    let rounded = (b.saturating_mul(scale) + BONUS_ONE / 2) / BONUS_ONE;
+                    let whole = rounded / scale;
+                    let part = rounded % scale;
+                    if places > 0 {
+                        return format!(
+                            "×{}.{part:0width$}",
+                            comma_u128(whole),
+                            width = places as usize
+                        );
+                    }
+                    return format!("×{}", comma_u128(whole));
+                }
             }
-            let exact_lv = lv.as_exact().unwrap_or(0);
-            let idx = stage_index_exact(data, lv).min(EVO_MAX_STAGES);
-            let num = u128::from(EVO_STEP + idx);
-            let den = u128::from(EVO_STEP);
-            let step = ((BONUS_ONE / 1000) + 2 * exact_lv + 1).saturating_mul(num) / den;
-            let mut places = 0u32;
-            while places < 3 && step.saturating_mul(10u128.pow(places)) < BONUS_ONE {
-                places += 1;
-            }
-            let scale = 10u128.pow(places);
-            let rounded = (b.saturating_mul(scale) + BONUS_ONE / 2) / BONUS_ONE;
-            let whole = rounded / scale;
-            let part = rounded % scale;
-            if places > 0 {
-                format!(
-                    "×{}.{part:0width$}",
-                    comma_u128(whole),
-                    width = places as usize
-                )
-            } else {
-                format!("×{}", comma_u128(whole))
-            }
+            format!(
+                "×{}",
+                format_petnum(&PetNum::Int(b_big.div_u128(BONUS_ONE)), 1_000_000)
+            )
         }
     }
 }
@@ -1215,72 +1210,69 @@ pub fn gain_exact_or_damped(
     data: &EngineData,
     base: u64,
     mult: SciNum,
-    lv: PetNum,
+    lv: &PetNum,
     decay_pct: i64,
     lines: [u128; 2],
     badges: &[(&str, i64)],
 ) -> (PetNum, PetNum) {
     let (dec_num, dec_den) = decay_multiplier_pair(decay_pct);
     if dec_num == 0 || base == 0 || mult.is_zero() {
-        return (PetNum::ZERO, PetNum::ZERO);
+        return (PetNum::zero(), PetNum::zero());
     }
     let lines_num = lines_bonus_num(lines[0], lines[1]);
     let badge_num = u128::from(badges_bonus_num(badges));
 
     let lv_b = level_bonus_pet(data, lv);
     let base_mult = mult.mul_f64(base as f64);
-    let raw_no_lv_log10 = base_mult.log10()
-        + (dec_num as f64 / dec_den as f64).log10()
-        + (lines_num as f64 / LINES_ONE as f64).log10()
-        + (badge_num as f64 / BADGE_ONE as f64).log10();
 
-    // Exact integer path when all intermediates fit comfortably in u128
-    let raw_before_damp = if base_mult.exp() < 15 {
-        let bm_exact = (base_mult.mantissa() * 10f64.powi(base_mult.exp() as i32)).floor() as u128;
-        if let Some(lv_b_exact) = lv_b.as_exact() {
-            let ext_num = bm_exact
-                .checked_mul(dec_num)
-                .and_then(|v| v.checked_mul(lines_num))
-                .and_then(|v| v.checked_mul(badge_num));
-            let ext_den = dec_den
-                .checked_mul(LINES_ONE)
-                .and_then(|v| v.checked_mul(u128::from(BADGE_ONE)));
-            match (ext_num, ext_den) {
-                (Some(en), Some(ed)) if ed > 0 => en
-                    .checked_mul(lv_b_exact)
-                    .and_then(|n| ed.checked_mul(BONUS_ONE).map(|d| PetNum::Exact(n / d)))
-                    .unwrap_or_else(|| {
-                        PetNum::from_log10(
-                            raw_no_lv_log10 + (lv_b_exact as f64 / BONUS_ONE as f64).log10(),
-                        )
-                    }),
-                _ => PetNum::from_log10(
-                    raw_no_lv_log10 + (lv_b.log10() - (BONUS_ONE as f64).log10()),
-                ),
-            }
+    // Match Python `int(base * mult)` truncation BEFORE multiplying by decay/lines/badges/level_bonus.
+    let (raw_before_damp, raw_no_lv) = if base_mult.exp() < 15 {
+        let bm_exact = if base_mult.is_zero() {
+            0u128
         } else {
-            PetNum::from_log10(raw_no_lv_log10 + (lv_b.log10() - (BONUS_ONE as f64).log10()))
+            (base_mult.mantissa() * 10f64.powi(base_mult.exp() as i32))
+                .floor()
+                .max(0.0) as u128
+        };
+        if bm_exact == 0 {
+            return (PetNum::zero(), PetNum::from_u128(1));
         }
+        let ext_num = BigUint::from_u128(bm_exact)
+            .mul(&BigUint::from_u128(dec_num))
+            .mul(&BigUint::from_u128(lines_num))
+            .mul(&BigUint::from_u128(badge_num));
+        let ext_den = dec_den * LINES_ONE * u128::from(BADGE_ONE);
+        let raw_no_lv = PetNum::from_big(ext_num.div_u128(ext_den));
+        let raw_before_damp = match &lv_b {
+            PetNum::Int(lv_big) => {
+                PetNum::from_big(ext_num.mul(lv_big).div_u128(ext_den * BONUS_ONE))
+            }
+            PetNum::Sci(lv_sci) => {
+                let raw_no_lv_log10 = (bm_exact as f64).log10()
+                    + (dec_num as f64 / dec_den as f64).log10()
+                    + (lines_num as f64 / LINES_ONE as f64).log10()
+                    + (badge_num as f64 / BADGE_ONE as f64).log10();
+                PetNum::from_log10(raw_no_lv_log10 + (lv_sci.log10() - (BONUS_ONE as f64).log10()))
+            }
+        };
+        (raw_before_damp, raw_no_lv)
     } else {
-        PetNum::from_log10(raw_no_lv_log10 + (lv_b.log10() - (BONUS_ONE as f64).log10()))
-    };
-
-    let raw_no_lv = if raw_no_lv_log10 < 15.0 {
-        let v = 10f64.powf(raw_no_lv_log10).floor().max(0.0) as u128;
-        PetNum::Exact(v)
-    } else {
-        PetNum::from_log10(raw_no_lv_log10)
+        let raw_no_lv_log10 = base_mult.log10()
+            + (dec_num as f64 / dec_den as f64).log10()
+            + (lines_num as f64 / LINES_ONE as f64).log10()
+            + (badge_num as f64 / BADGE_ONE as f64).log10();
+        let raw_no_lv = PetNum::from_log10(raw_no_lv_log10);
+        let raw_before_damp =
+            PetNum::from_log10(raw_no_lv_log10 + (lv_b.log10() - (BONUS_ONE as f64).log10()));
+        (raw_before_damp, raw_no_lv)
     };
 
     let cur_xp = match lv {
-        PetNum::Exact(k) => k
-            .checked_mul(k)
-            .and_then(|sq| sq.checked_mul(10))
-            .map_or_else(
-                || PetNum::Sci((lv.to_scinum() * lv.to_scinum()).mul_f64(10.0)),
-                PetNum::Exact,
-            ),
-        PetNum::Sci(s) => PetNum::Sci((s * s).mul_f64(10.0)),
+        PetNum::Int(k) if k.dec_digits() <= 499 => PetNum::from_big(k.mul(k).mul_u64(10)),
+        _ => {
+            let s = lv.to_scinum();
+            PetNum::from_scinum((s * s).mul_f64(10.0))
+        }
     };
     let dec = decay_pct.min(DECAY_MAX);
     let mut xp_knee = cur_xp.mul_u128(60).div_u128(1000);
@@ -1316,20 +1308,20 @@ pub fn gain_exact_or_damped(
         }
         let log10_out = log10_knee + (1.0 + ln_ratio).ln() / LN10 + d_res;
         if d_res == 0.0 {
-            if let Some(k_exact) = knee.as_exact() {
+            if let Some(k_exact) = knee.as_u128() {
                 if k_exact < 10_000_000_000_000_000 {
                     let v = ((k_exact as f64) * (1.0 + ln_ratio)).floor() as u128;
-                    return (raw_before_damp, PetNum::Exact(v.max(k_exact).max(1)));
+                    return (raw_before_damp, PetNum::from_u128(v.max(k_exact).max(1)));
                 }
             }
         }
         PetNum::from_log10(log10_out)
     } else {
-        raw_before_damp
+        raw_before_damp.clone()
     };
 
     let final_gain = if damped.is_zero() {
-        PetNum::Exact(1)
+        PetNum::from_u128(1)
     } else {
         damped
     };
@@ -1342,7 +1334,7 @@ pub fn total_multiplier_text(
     data: &EngineData,
     score: f64,
     counts: RankCounts,
-    lv: PetNum,
+    lv: &PetNum,
     decay_pct: i64,
     lines: [u128; 2],
     badges: &[(&str, i64)],
@@ -1355,6 +1347,28 @@ pub fn total_multiplier_text(
     let lv_b = level_bonus_pet(data, lv);
     let lines_num = lines_bonus_num(lines[0], lines[1]);
     let badge_num = u128::from(badges_bonus_num(badges));
+
+    if mult.exp() < 12 {
+        if let PetNum::Int(ref lv_big) = lv_b {
+            let ext_num = (mult.mantissa() * 10f64.powi((mult.exp() + 3) as i32))
+                .floor()
+                .max(0.0) as u128;
+            let total_num = BigUint::from_u128(ext_num)
+                .mul(lv_big)
+                .mul(&BigUint::from_u128(dec_num))
+                .mul(&BigUint::from_u128(lines_num))
+                .mul(&BigUint::from_u128(badge_num));
+            let total_den = 1000 * BONUS_ONE * dec_den * LINES_ONE * u128::from(BADGE_ONE);
+            let half = BigUint::from_u128(total_den / 2);
+            let tenths = total_num.mul_u64(10).add(&half).div_u128(total_den);
+            if let Some(t) = tenths.to_u128().filter(|&v| v < 10_000) {
+                return format!("×{}.{}", t / 10, t % 10);
+            }
+            let rounded = total_num.add(&half).div_u128(total_den);
+            let val = PetNum::from_big(rounded).max(PetNum::from_u128(1000));
+            return format!("×{}", format_petnum(&val, 1_000_000));
+        }
+    }
 
     let log10_total = mult.log10()
         + (lv_b.log10() - (BONUS_ONE as f64).log10())
@@ -1375,7 +1389,7 @@ pub fn total_multiplier_text(
     }
     format!(
         "×{}",
-        format_petnum(PetNum::from_log10(log10_total), 1_000_000)
+        format_petnum(&PetNum::from_log10(log10_total), 1_000_000)
     )
 }
 
@@ -1449,7 +1463,7 @@ pub struct PetState {
 
 /// Format a pet card number with compact scientific fallback past `max_chars` (matches `pet/card.py::_fit_num`).
 #[must_use]
-pub fn fit_card_num(value: PetNum, threshold: u128, max_chars: usize) -> String {
+pub fn fit_card_num(value: &PetNum, threshold: u128, max_chars: usize) -> String {
     let text = format_petnum(value, threshold);
     if text.len() <= max_chars {
         return text;
@@ -1601,5 +1615,33 @@ mod tests {
         assert!(g > SciNum::from_u128(p));
         assert_eq!(p, pure_gain(10, mult, 0));
         assert_eq!(pure_gain(10, mult, DECAY_MAX), 0);
+    }
+
+    #[test]
+    fn gain_exact_or_damped_truncates_fractional_base_mult_before_bonuses() {
+        let bundle = format!(
+            r#"{{"card_themes":{},"streak_copy":{},"pet_stages":{},"pet_countries":{}}}"#,
+            include_str!("../../.github/scripts/data/card-themes.json"),
+            include_str!("../../.github/scripts/data/streak-copy.json"),
+            include_str!("../../.github/scripts/data/pet-stages.json"),
+            include_str!("../../.github/scripts/data/pet-countries.json"),
+        );
+        let data = EngineData::from_bundle_json(&bundle).expect("repo data");
+        // base=1, mult=1.9 -> int(1 * 1.9) == 1 (exact match to Python raw_gain_parts), NOT 1.9
+        let lv = PetNum::from_log10(40.0);
+        let (raw_19, gain_19) =
+            gain_exact_or_damped(&data, 1, SciNum::new(1.9, 0), &lv, 0, [0, 0], &[]);
+        let (raw_10, gain_10) =
+            gain_exact_or_damped(&data, 1, SciNum::new(1.0, 0), &lv, 0, [0, 0], &[]);
+        assert_eq!(raw_19, raw_10);
+        assert_eq!(gain_19, gain_10);
+
+        // base=5, mult=1.9 -> int(5 * 1.9) == 9, matching base=9, mult=1.0
+        let (raw_5_19, gain_5_19) =
+            gain_exact_or_damped(&data, 5, SciNum::new(1.9, 0), &lv, 0, [0, 0], &[]);
+        let (raw_9_10, gain_9_10) =
+            gain_exact_or_damped(&data, 9, SciNum::new(1.0, 0), &lv, 0, [0, 0], &[]);
+        assert_eq!(raw_5_19, raw_9_10);
+        assert_eq!(gain_5_19, gain_9_10);
     }
 }

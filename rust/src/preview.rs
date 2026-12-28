@@ -114,7 +114,7 @@ fn hydrate_pet_state(raw_pet: Option<&str>) -> PetState {
         return state;
     }
 
-    state.xp = parse_petnum(val.get("xp"), true).unwrap_or(PetNum::ZERO);
+    state.xp = parse_petnum(val.get("xp"), true).unwrap_or_else(PetNum::zero);
     state.feeds = clean_u128(val.get("feeds"));
     state.plays = clean_u128(val.get("plays"));
     state.last_fed = val
@@ -203,21 +203,22 @@ fn is_fallback_snack(row: &VisitRow) -> bool {
 }
 
 fn top_eligible(row: &VisitRow) -> bool {
-    let xp_pos = row.xp.is_some_and(|v| !v.is_zero());
-    let pure_pos = row.pure_xp.is_some_and(|v| !v.is_zero());
+    let xp_pos = row.xp.as_ref().is_some_and(|v| !v.is_zero());
+    let pure_pos = row.pure_xp.as_ref().is_some_and(|v| !v.is_zero());
     xp_pos && pure_pos && !is_fallback_snack(row)
 }
 
 fn sort_top(rows: &mut Vec<VisitRow>) {
+    let zero = PetNum::zero();
     rows.sort_by(|a, b| {
-        let pa = a.pure_xp.unwrap_or(PetNum::ZERO);
-        let pb = b.pure_xp.unwrap_or(PetNum::ZERO);
-        let xa = a.xp.unwrap_or(PetNum::ZERO);
-        let xb = b.xp.unwrap_or(PetNum::ZERO);
+        let pa = a.pure_xp.as_ref().unwrap_or(&zero);
+        let pb = b.pure_xp.as_ref().unwrap_or(&zero);
+        let xa = a.xp.as_ref().unwrap_or(&zero);
+        let xb = b.xp.as_ref().unwrap_or(&zero);
         let wa = a.when.unwrap_or(f64::INFINITY);
         let wb = b.when.unwrap_or(f64::INFINITY);
-        pb.cmp(&pa)
-            .then_with(|| xb.cmp(&xa))
+        pb.cmp(pa)
+            .then_with(|| xb.cmp(xa))
             .then_with(|| wa.total_cmp(&wb))
     });
     rows.truncate(RECENT_LIMIT);
@@ -240,17 +241,17 @@ fn apply_preview_feed(
     let mult = multiplier_sci(score, counts);
     let base = rng.range_u64(VISIT_FEED.0, VISIT_FEED.1);
     let treat = FOODS[rng.range_u64(0, (FOODS.len() - 1) as u64) as usize].to_owned();
-    let before_lv = level_pet(state.xp);
+    let before_lv = level_pet(&state.xp);
     let today = (now.floor() as i64).div_euclid(86_400);
     let (decay_before, _) = state.decay_state.record_activity(today, 0);
 
     let (gained, pure_xp) = if is_owner {
         let g = if decay_before == DECAY_MAX || base == 0 {
-            PetNum::ZERO
+            PetNum::zero()
         } else {
-            PetNum::Exact(u128::from(base))
+            PetNum::from_u128(u128::from(base))
         };
-        (g, g)
+        (g.clone(), g)
     } else {
         let badge_refs: Vec<(&str, i64)> =
             state.badges.iter().map(|(k, v)| (k.as_str(), *v)).collect();
@@ -258,7 +259,7 @@ fn apply_preview_feed(
             data,
             base,
             mult,
-            before_lv,
+            &before_lv,
             decay_before,
             state.lines,
             &badge_refs,
@@ -267,7 +268,7 @@ fn apply_preview_feed(
         (g, p)
     };
 
-    state.xp = state.xp.add_num(gained);
+    state.xp = state.xp.add_num(&gained);
     state.feeds = state.feeds.saturating_add(1);
     state.last_fed = Some(now);
 
@@ -324,7 +325,7 @@ fn build_board_known(
     grade: Grade,
     score: f64,
     counts: RankCounts,
-    xp: PetNum,
+    xp: &PetNum,
     decay_pct: i64,
     lines: [u128; 2],
     badges: &[(&str, i64)],
@@ -366,24 +367,24 @@ fn build_board_known(
         );
         (feed_s, play_s, code_s, false)
     } else {
-        let (_, f_lo) = gain_exact_or_damped(data, VISIT_FEED.0, mult, lv, dec, lines, badges);
+        let (_, f_lo) = gain_exact_or_damped(data, VISIT_FEED.0, mult, &lv, dec, lines, badges);
         let (f_hi_raw, f_hi) =
-            gain_exact_or_damped(data, VISIT_FEED.1, mult, lv, dec, lines, badges);
-        let (_, p_lo) = gain_exact_or_damped(data, VISIT_PLAY.0, mult, lv, dec, lines, badges);
+            gain_exact_or_damped(data, VISIT_FEED.1, mult, &lv, dec, lines, badges);
+        let (_, p_lo) = gain_exact_or_damped(data, VISIT_PLAY.0, mult, &lv, dec, lines, badges);
         let (p_hi_raw, p_hi) =
-            gain_exact_or_damped(data, VISIT_PLAY.1, mult, lv, dec, lines, badges);
+            gain_exact_or_damped(data, VISIT_PLAY.1, mult, &lv, dec, lines, badges);
         let (c_hi_raw, c_hi) =
-            gain_exact_or_damped(data, 1000 * CODE_ROLL_HI, mult, lv, dec, lines, badges);
+            gain_exact_or_damped(data, 1000 * CODE_ROLL_HI, mult, &lv, dec, lines, badges);
 
         let feed_s = format!(
             "+{} to +{} XP",
-            format_petnum(f_lo, 1_000_000),
-            format_petnum(f_hi, 1_000_000)
+            format_petnum(&f_lo, 1_000_000),
+            format_petnum(&f_hi, 1_000_000)
         );
         let play_s = format!(
             "+{} to +{} XP",
-            format_petnum(p_lo, 1_000_000),
-            format_petnum(p_hi, 1_000_000)
+            format_petnum(&p_lo, 1_000_000),
+            format_petnum(&p_hi, 1_000_000)
         );
         let suffix = if c_hi.is_zero() {
             ""
@@ -392,7 +393,7 @@ fn build_board_known(
         };
         let code_s = format!(
             "Up to +{} XP / 1K lines{suffix}",
-            format_petnum(c_hi, 1_000_000)
+            format_petnum(&c_hi, 1_000_000)
         );
         let is_damped = f_hi_raw > f_hi || p_hi_raw > p_hi || c_hi_raw > c_hi;
         (feed_s, play_s, code_s, is_damped)
@@ -403,11 +404,11 @@ fn build_board_known(
         rank: Some(grade.as_str().to_owned()),
         tier: Some(data.tier_name(Some(grade), is_conq).to_owned()),
         multiplier: times_sci(mult),
-        total_multiplier: total_multiplier_text(data, score, counts, lv, dec, lines, badges),
+        total_multiplier: total_multiplier_text(data, score, counts, &lv, dec, lines, badges),
         damped,
         rank_part: times_sci(rank_multiplier_sci(score)),
         stats_part: times(stats_multiplier(counts)),
-        level_bonus: bonus_text(data, lv),
+        level_bonus: bonus_text(data, &lv),
         decay: decay_text(dec),
         lines_bonus: lines_bonus_text(lines[0], lines[1]),
         badges_bonus: badges_bonus_text(badges),
@@ -421,7 +422,7 @@ fn build_board_known(
 fn build_board_unknown(
     data: &EngineData,
     raw_counts: [Option<u128>; 6],
-    xp: PetNum,
+    xp: &PetNum,
     decay_pct: i64,
     lines: [u128; 2],
     badges: &[(&str, i64)],
@@ -445,18 +446,18 @@ fn build_board_unknown(
     );
 
     let (f_lo_raw, f_lo) =
-        gain_exact_or_damped(data, VISIT_FEED.0, known_mult, lv, dec, lines, badges);
+        gain_exact_or_damped(data, VISIT_FEED.0, known_mult, &lv, dec, lines, badges);
     let (f_hi_raw, f_hi) =
-        gain_exact_or_damped(data, VISIT_FEED.1, known_mult, lv, dec, lines, badges);
+        gain_exact_or_damped(data, VISIT_FEED.1, known_mult, &lv, dec, lines, badges);
     let (p_lo_raw, p_lo) =
-        gain_exact_or_damped(data, VISIT_PLAY.0, known_mult, lv, dec, lines, badges);
+        gain_exact_or_damped(data, VISIT_PLAY.0, known_mult, &lv, dec, lines, badges);
     let (p_hi_raw, p_hi) =
-        gain_exact_or_damped(data, VISIT_PLAY.1, known_mult, lv, dec, lines, badges);
+        gain_exact_or_damped(data, VISIT_PLAY.1, known_mult, &lv, dec, lines, badges);
     let (c_lo_raw, c_lo) = gain_exact_or_damped(
         data,
         1000 * CODE_ROLL_LO,
         known_mult,
-        lv,
+        &lv,
         dec,
         lines,
         badges,
@@ -478,9 +479,9 @@ fn build_board_unknown(
         lines_bonus: least.lines_bonus,
         badges_bonus: least.badges_bonus,
         counts: raw_counts.map(|c| c.map(comma_u128)),
-        feed: format!("at least +{} to +{} XP", floor_xp(f_lo), floor_xp(f_hi)),
-        play: format!("at least +{} to +{} XP", floor_xp(p_lo), floor_xp(p_hi)),
-        code: format!("at least +{} XP / 1K lines", floor_xp(c_lo)),
+        feed: format!("at least +{} to +{} XP", floor_xp(&f_lo), floor_xp(&f_hi)),
+        play: format!("at least +{} to +{} XP", floor_xp(&p_lo), floor_xp(&p_hi)),
+        code: format!("at least +{} XP / 1K lines", floor_xp(&c_lo)),
     }
 }
 
@@ -665,7 +666,7 @@ pub fn preview_json(
             g,
             sc,
             full,
-            state.xp,
+            &state.xp,
             decay_pct,
             state.lines,
             &badge_refs,
@@ -678,7 +679,7 @@ pub fn preview_json(
         b
     } else {
         notes.push("The XP only counts the known stats, so it's the least you'd give. The pet is shown as it is now, not fed.");
-        build_board_unknown(data, counts, state.xp, decay_pct, state.lines, &badge_refs)
+        build_board_unknown(data, counts, &state.xp, decay_pct, state.lines, &badge_refs)
     };
     if board.damped {
         notes.push("Smooth surge scaling is active at this pet level: the multiplier total above is pre-scaling, while per-visit XP estimates already apply the logarithmic damper (crits still apply in full).");

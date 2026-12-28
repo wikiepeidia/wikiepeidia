@@ -199,6 +199,9 @@ impl<'a> Parser<'a> {
             .src
             .get(self.pos..self.pos + 4)
             .ok_or_else(|| self.err("truncated unicode escape"))?;
+        if !slice.iter().all(u8::is_ascii_hexdigit) {
+            return Err(self.err("invalid hex in unicode escape"));
+        }
         let s =
             std::str::from_utf8(slice).map_err(|_| self.err("invalid utf8 in unicode escape"))?;
         let code =
@@ -241,21 +244,23 @@ impl<'a> Parser<'a> {
                     b'u' => {
                         let u1 = self.parse_hex4()?;
                         if (0xD800..=0xDBFF).contains(&u1) {
-                            if self.src.get(self.pos..self.pos + 2) == Some(b"\\u") {
-                                self.pos += 2;
-                                let u2 = self.parse_hex4()?;
-                                if (0xDC00..=0xDFFF).contains(&u2) {
-                                    let cp = 0x10000
-                                        + ((u32::from(u1 - 0xD800) << 10) | u32::from(u2 - 0xDC00));
-                                    if let Some(ch) = char::from_u32(cp) {
-                                        out.push(ch);
-                                    }
-                                }
+                            if self.src.get(self.pos..self.pos + 2) != Some(b"\\u") {
+                                return Err(self.err("unpaired high unicode surrogate"));
                             }
-                        } else if !(0xDC00..=0xDFFF).contains(&u1) {
-                            if let Some(ch) = char::from_u32(u32::from(u1)) {
-                                out.push(ch);
+                            self.pos += 2;
+                            let u2 = self.parse_hex4()?;
+                            if !(0xDC00..=0xDFFF).contains(&u2) {
+                                return Err(self.err("invalid low unicode surrogate"));
                             }
+                            let cp =
+                                0x10000 + ((u32::from(u1 - 0xD800) << 10) | u32::from(u2 - 0xDC00));
+                            let ch =
+                                char::from_u32(cp).ok_or_else(|| self.err("invalid unicode"))?;
+                            out.push(ch);
+                        } else if (0xDC00..=0xDFFF).contains(&u1) {
+                            return Err(self.err("unexpected trailing unicode surrogate"));
+                        } else if let Some(ch) = char::from_u32(u32::from(u1)) {
+                            out.push(ch);
                         }
                     }
                     _ => return Err(self.err("unknown escape sequence")),
@@ -450,6 +455,11 @@ mod tests {
             "{\"a\":1} trailing",
             "\"unterminated",
             "01",
+            "\"\\u+123\"",
+            "\"\\u-123\"",
+            "\"\\ud800\"",
+            "\"\\ud800\\u0041\"",
+            "\"\\udc00\"",
         ] {
             assert!(parse(bad).is_err(), "expected error for {bad:?}");
         }

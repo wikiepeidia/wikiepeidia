@@ -64,6 +64,9 @@ def ensure_wasm():
 def build(target):
     target = Path(target)
     wasm_bin = ensure_wasm()
+    legacy_py = target / "py"
+    if legacy_py.exists():
+        shutil.rmtree(legacy_py)
     for sub in ("wasm", "data", "leaderboard", "fonts"):
         (target / sub).mkdir(parents=True, exist_ok=True)
     for name in SITE_FILES:

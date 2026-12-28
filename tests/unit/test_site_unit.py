@@ -129,8 +129,12 @@ class TestPreviewAndBuild(unittest.TestCase):
 
     def test_build_site_bundle_isolation_and_offline_manifest(self):
         with tempfile.TemporaryDirectory() as folder:
+            stale_py = Path(folder) / "py" / "stale.py"
+            stale_py.parent.mkdir(parents=True, exist_ok=True)
+            stale_py.write_text("# obsolete pyodide artifact\n", encoding="utf8")
             build_site.build(folder)
             site_root = Path(folder)
+            self.assertFalse((site_root / "py").exists())
             wasm_file = site_root / "wasm" / "rank_engine.wasm"
             self.assertTrue(wasm_file.is_file())
             wasm_bytes = wasm_file.read_bytes()
@@ -198,6 +202,18 @@ class TestPreviewAndBuild(unittest.TestCase):
             "native_country": asked(login="dev",
                                     pet=json.dumps(dict(pet.NEW_PET, xp=10 * (35_000_000 ** 2), decay=10,
                                                         active_day=today_day - 15, last_fed=PET_NOW - 300))),
+            "exact_1e25_halfway": asked(counts=[2560, None, 20, 65, 12, 30],
+                                        pet=json.dumps(dict(pet.NEW_PET, xp=10**25 + 10**13, last_fed=PET_NOW - 100))),
+            "live_367_digit_exact": asked(counts=[2560, None, 20, 65, 12, 30],
+                                          pet=json.dumps(dict(pet.NEW_PET, xp=int("5" + "3" * 366), last_fed=PET_NOW - 100))),
+            "fractional_low_rank_high_pet": asked(login="newbie", counts=[1, 0, 0, 0, 0, 0],
+                                                  pet=json.dumps(dict(pet.NEW_PET, xp=10**80, decay=0,
+                                                                      active_day=today_day, last_fed=PET_NOW - 100))),
+            "sci_truncation_9_9e0": asked(counts=[2560, None, 20, 65, 12, 30],
+                                          pet='{"xp":9.9e0,"feeds":1,"plays":0,"last_fed":null,"recent":[]}'),
+            "legacy_dormant_zero_xp": asked(counts=[2560, None, 20, 65, 12, 30],
+                                            pet=json.dumps(dict(pet.NEW_PET, xp=5000, last_fed=PET_NOW - 100,
+                                                                recent=[["sleepy", "feed", PET_NOW - 100, "B", 0, "🍖"]]))),
         }
 
         with tempfile.TemporaryDirectory() as folder:
@@ -283,8 +299,20 @@ const dec = new TextDecoder();
                 if name == "native_country":
                     self.assertIn("Việt Nam", w_res["pet"])
                     self.assertIn('translate="no"', w_res["pet"])
-                if name == "unknown_missing_pr":
+                if name in (
+                    "unknown_missing_pr",
+                    "exact_1e25_halfway",
+                    "live_367_digit_exact",
+                    "sci_truncation_9_9e0",
+                    "legacy_dormant_zero_xp",
+                ):
                     self.assertEqual(w_res["pet"], py_res["pet"], f"{name}.pet SVG mismatch")
+                if name == "exact_1e25_halfway":
+                    self.assertIn(">50%</text>", w_res["pet"])
+                if name == "sci_truncation_9_9e0":
+                    self.assertIn("Unhatched Ticket", w_res["pet"])
+                if name == "legacy_dormant_zero_xp":
+                    self.assertNotIn('<g class="board-page board-top">', w_res["pet"])
 
     def test_emoji_fonts_last_and_brand_counter_js_regressions(self):
         fonts = re.search(r"font: 15px ([^;]+);", pet.STYLE)[1]
@@ -339,6 +367,24 @@ class TestTranslationsAndCommand(unittest.TestCase):
         self.assertEqual(cmd.count('"'), 4)
         self.assertNotRegex(cmd, r"[$`!%^\\\n]")
         self.assertEqual(cmd.split('"')[::2], ["gh api graphql -f query=", " --jq ", ""])
+
+    def test_fast_runner_only_prebuilds_wasm_for_site_build_tests(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("fast_runner_mod", REPO_ROOT / "tests" / "fast.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertFalse(mod._needs_wasm_prebuild([
+            "unit.test_site_unit.TestTranslationsAndCommand.test_details_command_is_read_only_and_cross_shell_safe",
+        ]))
+        self.assertTrue(mod._needs_wasm_prebuild([
+            "unit.test_site_unit.TestPreviewAndBuild.test_wasm_engine_matches_python_preview_parity",
+        ]))
+        self.assertTrue(mod._needs_wasm_prebuild([
+            "unit.test_site_unit.TestPreviewAndBuild.test_build_site_bundle_isolation_and_offline_manifest",
+        ]))
+        self.assertTrue(mod._needs_wasm_prebuild([
+            "tests.browser.test_site.TestSite.test_index_loads",
+        ]))
 
 
 if __name__ == "__main__":

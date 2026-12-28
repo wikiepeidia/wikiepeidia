@@ -359,11 +359,37 @@ pub fn format_readable_dec_str(mantissa_str: &str, exponent: i128) -> String {
     format_readable_digits(neg, sig, total_exp)
 }
 
+/// Format an unsigned `u128` using commas below `threshold` or Roblox/idle-game names at/above it.
+#[must_use]
+pub fn format_readable_u128(value: u128, threshold: u128) -> String {
+    if value == 0 {
+        return "0".to_owned();
+    }
+    if threshold > 0 && value < threshold {
+        return comma_u128(value);
+    }
+    let raw = value.to_string();
+    let digits: Vec<u8> = raw.bytes().map(|b| b - b'0').collect();
+    let exp = (digits.len() - 1) as i128;
+    format_readable_digits(false, &digits, exp)
+}
+
 /// Format a [`crate::bignum::PetNum`] with commas below `threshold` or Roblox/idle-game names.
 #[must_use]
-pub fn format_petnum(value: crate::bignum::PetNum, threshold: u128) -> String {
+pub fn format_petnum(value: &crate::bignum::PetNum, threshold: u128) -> String {
     match value {
-        crate::bignum::PetNum::Exact(v) => format_readable_i128(v as i128, threshold),
+        crate::bignum::PetNum::Int(b) => {
+            if b.is_zero() {
+                return "0".to_owned();
+            }
+            if let Some(v) = b.to_u128() {
+                return format_readable_u128(v, threshold);
+            }
+            let raw = b.to_dec_str();
+            let digits: Vec<u8> = raw.bytes().map(|ch| ch - b'0').collect();
+            let exp = (digits.len() - 1) as i128;
+            format_readable_digits(false, &digits, exp)
+        }
         crate::bignum::PetNum::Sci(s) => format_readable_sci(s.mantissa(), s.exp()),
     }
 }
@@ -371,21 +397,29 @@ pub fn format_petnum(value: crate::bignum::PetNum, threshold: u128) -> String {
 /// Format a non-negative XP lower bound with `pet.number` scale, never rounding upward
 /// (matches `site/preview.py::_floor_xp`).
 #[must_use]
-pub fn floor_xp(value: crate::bignum::PetNum) -> String {
+pub fn floor_xp(value: &crate::bignum::PetNum) -> String {
     match value {
-        crate::bignum::PetNum::Exact(v) => {
-            if v < 1_000_000 {
-                return format_readable_i128(v as i128, 1_000_000);
+        crate::bignum::PetNum::Int(b) => {
+            if b.is_zero() {
+                return "0".to_owned();
             }
-            let mut exp = 0u32;
-            let mut t = v;
-            while t >= 10 {
-                t /= 10;
-                exp += 1;
+            if let Some(v) = b.to_u128() {
+                if v < 1_000_000 {
+                    return comma_u128(v);
+                }
             }
-            let unit_exp = (exp / 3) * 3 - 1;
-            let unit = 10u128.pow(unit_exp);
-            format_readable_i128(((v / unit) * unit) as i128, 1_000_000)
+            let raw = b.to_dec_str();
+            let exp = (raw.len() - 1) as u64;
+            let group_exp = (exp / 3) * 3;
+            let int_digits = (exp - group_exp + 1) as usize;
+            let whole = &raw[..int_digits];
+            let frac = raw.as_bytes().get(int_digits).copied().unwrap_or(b'0') - b'0';
+            let name = full_name_from_exponent(group_exp);
+            if frac == 0 {
+                format!("{whole} {name}")
+            } else {
+                format!("{whole}.{frac} {name}")
+            }
         }
         crate::bignum::PetNum::Sci(s) => {
             if s.is_zero() {
@@ -580,6 +614,21 @@ mod tests {
         assert_eq!(format_readable_i128(99_950, 0), "100 Thousand");
         assert_eq!(format_readable_i128(9_950_000, 1_000_000), "10 Million");
         assert_eq!(format_readable_i128(99_950_000, 1_000_000), "100 Million");
+        assert_eq!(
+            format_petnum(&crate::bignum::PetNum::from_u128(u128::MAX), 1_000_000),
+            "340.3 Undecillion"
+        );
+        assert_eq!(
+            floor_xp(&crate::bignum::PetNum::from_u128(u128::MAX)),
+            "340.2 Undecillion"
+        );
+        assert_eq!(
+            format_petnum(
+                &crate::bignum::PetNum::from_u128(10_u128.pow(25) - 1),
+                1_000_000
+            ),
+            "10 Septillion"
+        );
         assert_eq!(format_readable_i128(999_999, 1_000_000), "999,999");
         assert_eq!(format_readable_i128(1_000_000, 1_000_000), "1 Million");
         assert_eq!(
