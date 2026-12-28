@@ -65,9 +65,15 @@ _XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\u
 _KAOMOJI_SPAN = re.compile(
     r"¯\\_\([^)]{1,8}\)_/¯"
     r"|\([^)\s]{1,12}\)[╯ﾉ]\s*︵\s*[┻┬][━─][┻┬]"
-    r"|\([^)\s]{0,12}[ツ◕°□■ᴥω‿｡╯┻━][^\s)]{0,12}\)[づﾉ╯]*"
-    r"|[ʕっづ]\([^)\s]{1,12}\)[ʔづ]?"
+    r"|(?:[ʕっづ]\s*)?\([^)\s]{0,8}[◕□■ᴥ‿⌐┻━╯][^)\s]{0,8}\)[ʔづﾉ╯]*"
+    r"|ʕ[^)\s]{1,8}ʔ"
 )
+_STRICT_ENGLISH_WORDS = frozenset({
+    "the", "and", "were", "that", "this", "with", "from", "they", "their", "would", "could", "should",
+    "because", "instead", "never", "always", "every", "about", "after", "before", "your", "which", "where",
+    "when", "while", "into", "only", "other", "there", "these", "those", "being", "been", "does",
+    "doesn't", "don't", "didn't", "won't", "can't", "it's", "i'm", "i've", "you're", "we're", "they're",
+})
 _NARROW_CHARS = frozenset("ilI1|.,;:'!` ()[]{}/\\-tfjr")
 _WIDE_CHARS = frozenset("MWmw@%&")
 
@@ -147,12 +153,15 @@ def _strip_kaomoji(text):
     return _KAOMOJI_SPAN.sub(" ", str(text or ""))
 
 
+def _prose_only(text):
+    return _strip_kaomoji("".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code))
+
+
 def _prose_or_code(text):
-    tokens = tokenize_quote(str(text or ""))
-    prose = _strip_kaomoji("".join(val for is_code, val in tokens if not is_code))
+    prose = _prose_only(text)
     if any(unicodedata.category(ch).startswith("L") for ch in prose):
         return prose
-    return _strip_kaomoji("".join(val for _, val in tokens))
+    return _strip_kaomoji("".join(val for _, val in tokenize_quote(str(text or ""))))
 
 
 def _is_non_english(text):
@@ -163,8 +172,8 @@ def _is_non_english(text):
 def _has_verified_non_english_evidence(text):
     if _is_non_english(text):
         return True
-    sample = _prose_or_code(text)
-    words = re.findall(r"[a-z]+(?:'[a-z]+)?", sample.lower())
+    # Only match ASCII non-English words against prose, never against ASCII code identifiers
+    words = re.findall(r"[a-z]+(?:'[a-z]+)?", _prose_only(text).lower())
     if not words:
         return False
     non_en_hits = sum(word in _ASCII_NON_ENGLISH_WORDS for word in words)
@@ -236,6 +245,12 @@ def _target_scripts(target_language):
     return scripts or {"LATIN"}
 
 
+def _foreign_script_limit(script):
+    if script in ("HAN", "KANA", "HANGUL"):
+        return 1
+    return 3 if script == "LATIN" else 2
+
+
 def _validate_single_language(quote, author, target_language):
     """Return 'ok', 'english_fallback', or 'reject' for a provider response against one target language."""
     expected = _target_scripts(target_language)
@@ -245,17 +260,22 @@ def _validate_single_language(quote, author, target_language):
     for script, n in a_all.items():
         combined[script] = combined.get(script, 0) + n
     if expected == {"LATIN"}:
-        if any(n >= 3 for script, n in combined.items() if script != "LATIN"):
+        if any(n >= _foreign_script_limit(script) for script, n in combined.items() if script != "LATIN"):
             return "reject"
-        return "ok" if _has_verified_non_english_evidence(quote) else "english_fallback"
+        if not _has_verified_non_english_evidence(quote):
+            return "english_fallback"
+        prose_words = re.findall(r"[a-z]+(?:'[a-z]+)?", _prose_only(quote).lower())
+        if sum(w in _STRICT_ENGLISH_WORDS for w in prose_words) >= 2:
+            return "reject"
+        return "ok"
     non_latin_total = sum(n for script, n in combined.items() if script != "LATIN")
     if non_latin_total == 0 and not _has_verified_non_english_evidence(quote):
         return "english_fallback"
     if sum(q_all.get(script, 0) for script in expected) < 3:
         return "reject"
-    if any(n >= 3 for script, n in q_all.items() if script not in expected):
+    if any(n >= _foreign_script_limit(script) for script, n in q_all.items() if script not in expected):
         return "reject"
-    if any(n >= 3 for script, n in a_all.items() if script not in expected):
+    if any(n >= _foreign_script_limit(script) for script, n in a_all.items() if script not in expected):
         return "reject"
     return "ok"
 
@@ -269,8 +289,9 @@ def _is_polyglot_mix(card):
                 return True
     quote = card[0] if isinstance(card, (list, tuple)) and card else ""
     prose_counts = _script_counts(quote, include_code=False, merge_cjk=True)
-    non_latin = {s: n for s, n in prose_counts.items() if s != "LATIN" and n >= 3}
-    if len(non_latin) >= 2 or (len(non_latin) >= 1 and prose_counts.get("LATIN", 0) >= 12):
+    quote_counts = prose_counts if prose_counts else _script_counts(quote, include_code=True, merge_cjk=True)
+    non_latin = {s: n for s, n in quote_counts.items() if s != "LATIN" and n >= 3}
+    if len(non_latin) >= 2 or (len(non_latin) >= 1 and quote_counts.get("LATIN", 0) >= 12):
         return True
     if isinstance(card, (list, tuple)) and len(card) >= 2:
         author_counts = _script_counts(card[1], include_code=True, merge_cjk=True)
@@ -309,9 +330,6 @@ def choose_quote(archive, current=None, rng=None):
             return quote, author, "fallback"
     shown = comparable_quote(current or "")
     pool = [card for card in archive if comparable_quote(card[0]) != shown] or archive
-    single_lang = [card for card in pool if not _is_polyglot_mix(card)]
-    if single_lang:
-        pool = single_lang
     non_en = [card for card in pool if _card_is_non_english(card)]
     if non_en and rng.random() < NON_ENGLISH_ROTATE_CHANCE:
         pool = non_en

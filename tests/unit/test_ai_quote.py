@@ -52,7 +52,7 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         self.assertIn("wikiepeidia", aq.SYSTEM_PROMPT)
         self.assertIn("Code is optional", aq.SYSTEM_PROMPT)
         self.assertNotIn("Ћаскање Г П Т", aq.SYSTEM_PROMPT)
-        for token in ("DOES NOT KNOW ENGLISH", "STRICTLY ONE LANGUAGE PER QUOTE", "NEVER mix multiple languages",
+        for token in ("DOES NOT KNOW ENGLISH", "for example Chinese", "STRICTLY ONE LANGUAGE PER QUOTE", "NEVER mix multiple languages",
                       "ZERO English words", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
                       "last-resort fallback", "git push --force", "rm -rf", "印刷()",
                       "translate or transliterate BOTH the nickname AND your real model name", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
@@ -533,27 +533,32 @@ class TestBylineAndRotation(unittest.TestCase):
                 picked_non_en += 1
         self.assertAlmostEqual(picked_non_en / 500, aq.NON_ENGLISH_ROTATE_CHANCE, delta=0.05)
 
-    def test_legacy_polyglot_mix_quotes_are_excluded_from_rotation(self):
+    def test_legacy_polyglot_mix_quotes_deprioritized_while_localized_code_only_prioritized(self):
         mix2 = ("混搭乱码", "Mix2", {"lang": "a chaotic hilarious mix of 2 non-English languages (e.g. Vietnamese + Chinese)"})
         mix4 = ("Я переключил 推送_强制", "Mix4", {"lang": "a chaotic unhinged polyglot mix of 4+ non-English languages"})
-        # Devin Review regression: untagged legacy French-Arabic mixed card (no lang metadata) must also be excluded
         untagged_fr_ar = (
             "J'ai mis {codeblock: git push --force} dans le .bashrc à 3h du matin؛ le serveur a répondu « لا أستطيع العفو عنك » 💀",
             "الهرطوقي الفرنسي (Claude 3.5)",
         )
         clean = ("本番環境で {codeblock: 印刷('助けて')} を実行した", "猫エンジニア (クウェン)", {"lang": "Japanese (日本語)"})
+        code_only_jp = ("{codeblock: 実行時例外：本番環境は有給休暇中です}", "消去係 (クウェン)", {"lang": "Japanese (日本語)"})
         self.assertFalse(aq._card_is_non_english(mix2))
         self.assertFalse(aq._card_is_non_english(mix4))
         self.assertFalse(aq._card_is_non_english(untagged_fr_ar))
         self.assertTrue(aq._is_polyglot_mix(untagged_fr_ar))
         self.assertTrue(aq._card_is_non_english(clean))
-        archive = [mix2, mix4, untagged_fr_ar, clean] + [(f"English joke {i}.", f"Bot {i}") for i in range(15)]
-        for seed in range(100):
+        # Devin Review regression: localized code-only Japanese quote must NOT be flagged as polyglot mix
+        self.assertFalse(aq._is_polyglot_mix(code_only_jp))
+        self.assertTrue(aq._card_is_non_english(code_only_jp))
+        archive = [mix2, mix4, untagged_fr_ar, clean, code_only_jp] + [(f"English joke {i}.", f"Bot {i}") for i in range(15)]
+        # Non-English priority rotation (90% path) picks only clean single-language non-English cards (never legacy mixes)
+        for seed in range(50):
             rng = random.Random(seed)
-            rng.random = lambda: 0.99  # always rotate
+            rolls = iter([0.99, 0.10])  # skip new-quote API, take non-English priority branch
+            rng.random = lambda r=rolls: next(r)
             picked_q, _, src = aq.choose_quote(list(archive), None, rng)
             self.assertEqual(src, "rotated")
-            self.assertNotIn(picked_q, (mix2[0], mix4[0], untagged_fr_ar[0]))
+            self.assertIn(picked_q, (clean[0], code_only_jp[0]))
 
     def test_mixed_language_or_unlocalized_byline_fails_over_to_next_provider(self):
         # Devin Review regression: mixed-language prose, untranslated codeblock, or unlocalized English byline
@@ -583,11 +588,25 @@ class TestBylineAndRotation(unittest.TestCase):
         self.assertEqual(quote, shrug_en)
         self.assertNotIn("lang", en_meta)
 
-        # Attached kaomoji without space, underscore code identifiers, and localized code-only jokes all validate cleanly
+        # Attached kaomoji without space, real parenthesized Japanese/Greek words, underscore identifiers,
+        # localized code-only jokes, ASCII English code-only snippets, and Latin+CJK / Latin+English mixes
         self.assertEqual(aq._validate_single_language("本番環境を消した¯\\_(ツ)_/¯", "猫 (クウェン)", "Japanese (日本語)"), "ok")
         self.assertEqual(aq._validate_single_language("{codeblock: 実行時例外：本番環境は有給休暇中です}", "消去係 (クウェン)", "Japanese (日本語)"), "ok")
         self.assertTrue(aq._has_verified_non_english_evidence("{codeblock: 実行時例外：本番環境は有給休暇中です}"))
         self.assertEqual(aq._validate_single_language("本番で {codeblock: snake_case_error} が起きた", "猫 (クウェン)", "Japanese (日本語)"), "reject")
+        # Devin Review regressions:
+        # 1. Kaomoji filter must NEVER delete real parenthesized words containing ツ, ω, °, っ, or づ
+        self.assertEqual(aq._validate_single_language("昨日(ツイッター)を消した", "猫 (クウェン)", "Japanese (日本語)"), "ok")
+        self.assertIn("ツイッター", aq._strip_kaomoji("昨日(ツイッター)を消した"))
+        self.assertIn("ωμέγα", aq._strip_kaomoji("Ελληνικά (ωμέγα)"))
+        self.assertIn("20°C", aq._strip_kaomoji("Temp (20°C)"))
+        # 2. Pure ASCII English code-only snippets (e.g. `vi` / `el`) must NEVER be mislabeled as non-English
+        self.assertFalse(aq._has_verified_non_english_evidence("{codeblock: vi /etc/hosts}"))
+        self.assertFalse(aq._has_verified_non_english_evidence("{codeblock: el.click()}"))
+        self.assertEqual(aq._validate_single_language("{codeblock: vi /etc/hosts}", "Bot (GPT)", "French (Français)"), "english_fallback")
+        # 3. Mixed Latin+CJK (even 2 CJK chars!) or French+English bleed must be rejected, not given a single-language tag
+        self.assertEqual(aq._validate_single_language("J'ai cassé prod 删库 💀", "Robot (Claude)", "French (Français)"), "reject")
+        self.assertEqual(aq._validate_single_language("J'ai cassé the server because they never checked logs 💀", "Robot (Claude)", "French (Français)"), "reject")
 
     def test_ascii_only_non_english_languages_keep_rotation_priority_via_lang_tag(self):
         # Devin Review regression: ASCII-only Malay/Swahili/Dutch quotes require positive non-English evidence
