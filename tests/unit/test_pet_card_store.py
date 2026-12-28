@@ -405,6 +405,11 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
         svg = card.render(st, now)
         ET.fromstring(svg)
         self.assertIn("★", svg)
+        # Devin Review regression (PRRT_kwDOQZnrXM7Je_Dd): nonzero compact SciNum bar must show nonzero earned XP
+        st_94 = store.hydrate_state({"xp": bignum.SciNum.from_log10(bignum.Decimal("1000")), "last_fed": now - 60, "owner": "wikiepeidia", "rank": "A", "score": 15.0})
+        svg_94 = card.render(st_94, now)
+        ET.fromstring(svg_94)
+        self.assertNotIn(">0 / ", svg_94)
         raw = json.dumps(store.serialize_state(st))
         self.assertLess(len(raw), 1024)
         # Neon archive parses compact scientific XP strings cleanly

@@ -579,7 +579,8 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         done = stages.stage_progress(lv)
         pct = min(99, max(0, round(100 * done)))
         span = lv * 20
-        cur_xp = bignum.compact(bignum.SciNum.from_value(span) * bignum.Decimal(f"{done:.6f}")) if done > 0 else 0
+        num_done = round(done * 10_000)
+        cur_xp = bignum.compact((span * num_done) // 10_000) if num_done > 0 else 0
         need_xp = bignum.compact(span - cur_xp)
     else:
         low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
