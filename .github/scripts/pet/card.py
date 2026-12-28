@@ -562,7 +562,7 @@ def lines_meter(lines):
     ]
 
 
-def _card_num(value, *, exact=False, level=False, max_chars=34):
+def _fit_num(value, *, exact=False, level=False, max_chars=34):
     """Format a number for the SVG card, falling back to compact readable scientific notation only if a compound -illion exceeds `max_chars`."""
     text = stages.level_number(value) if level else (stages.exact_number(value) if exact else stages.number(value))
     if len(text) <= max_chars:
@@ -632,7 +632,7 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
             lead_mark = MEDALS[i] if i < len(MEDALS) else f'<tspan class="rank-num">#{i + 1}</tspan>'
         else:
             lead_mark = entry[5] if len(entry) > 5 and entry[5] in {*rules.FOODS, *rules.SPORTS, *VISIT_ICONS.values()} else VISIT_ICONS.get(action, "🍖")
-        gave = "–" if given is None else f"+{_card_num(given, max_chars=26)} XP"
+        gave = "–" if given is None else f"+{_fit_num(given, max_chars=26)} XP"
         when_txt = visit_date(when)
         x, top = TILES_X + (BOARD_W + TILE_GAP) * (i % 2), VISITORS_Y + 10 + BOARD_ROW * (i // 2)
         date_x = x + BOARD_W - 4 - DATE_W
@@ -695,12 +695,12 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         ]
     else:
         board_section = [line(26, VISITORS_Y, recent_heading, "head", width=588, px=14), *recent_items]
-    exact = lambda value: _card_num(value, exact=True, max_chars=30)
-    lv_txt, next_lv_txt = _card_num(lv, level=True, max_chars=32), _card_num(lv + 1, level=True, max_chars=32)
+    exact = lambda value: _fit_num(value, exact=True, max_chars=30)
+    lv_txt, next_lv_txt = _fit_num(lv, level=True, max_chars=32), _fit_num(lv + 1, level=True, max_chars=32)
     xp_left = f"{exact(need_xp)} XP to level {next_lv_txt}" if next_lv_txt != lv_txt else f"{exact(need_xp)} XP left"
     lv_bonus_txt = rules.bonus_text(lv)
     if len(lv_bonus_txt) > 32:
-        lv_bonus_txt = f"×{_card_num(rules.level_bonus(lv) // rules.BONUS_ONE, max_chars=30)}"
+        lv_bonus_txt = f"×{_fit_num(rules.level_bonus(lv) // rules.BONUS_ONE, max_chars=30)}"
     # Stretched 2x2 Bento stat grid (4 wide 290px boxes across full 588px width so giant -illion numbers read effortlessly)
     wide_stats = (
         (TILES_X, TILES_Y, "Total XP farmed", exact(xp)),
