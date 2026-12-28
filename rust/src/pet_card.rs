@@ -1345,46 +1345,46 @@ pub fn render(
     let (_, stage_idx) = stage_cycle_exact(data, &lv);
     let evo = &data.stages[stage_idx];
 
-    let (done, pct, span, cur_xp, need_xp) = if let (PetNum::Int(x_b), PetNum::Int(l_b)) = (xp, &lv)
-    {
-        let low = l_b.mul(l_b).mul_u64(10);
-        let l1 = l_b.add_u64(1);
-        let high = l1.mul(&l1).mul_u64(10);
-        let raw_sp = high.sub_sat(&low);
-        let sp = if raw_sp.is_zero() {
-            crate::bignum::BigUint::from_u128(1)
+    let (done, pct, span, cur_xp, need_xp) =
+        if let (false, PetNum::Int(x_b), PetNum::Int(l_b)) = (state.xp_approx, xp, &lv) {
+            let low = l_b.mul(l_b).mul_u64(10);
+            let l1 = l_b.add_u64(1);
+            let high = l1.mul(&l1).mul_u64(10);
+            let raw_sp = high.sub_sat(&low);
+            let sp = if raw_sp.is_zero() {
+                crate::bignum::BigUint::from_u128(1)
+            } else {
+                raw_sp
+            };
+            let cur = x_b.sub_sat(&low);
+            let need = high.sub_sat(x_b);
+            let done_bp = cur.mul_u64(10_000).div_small_quot(&sp, 10_000);
+            let d = ((done_bp as f64) / 10_000.0).min(1.0);
+            let p = if cur.is_zero() {
+                0
+            } else {
+                cur.mul_u64(200).add(&sp).div_small_quot(&sp.mul_u64(2), 99) as i32
+            };
+            (
+                d,
+                p,
+                PetNum::from_big(sp),
+                PetNum::from_big(cur),
+                PetNum::from_big(need),
+            )
         } else {
-            raw_sp
+            let d = stage_progress(data, &lv);
+            let p = ((100.0 * d).round() as i32).clamp(0, 99);
+            let sp = lv.mul_u128(20);
+            let num_done = (d * 10_000.0).round() as u128;
+            let cur = if num_done > 0 {
+                sp.mul_u128(num_done).div_u128(10_000)
+            } else {
+                PetNum::zero()
+            };
+            let need = sp.sub_num(&cur);
+            (d, p, sp, cur, need)
         };
-        let cur = x_b.sub_sat(&low);
-        let need = high.sub_sat(x_b);
-        let done_bp = cur.mul_u64(10_000).div_small_quot(&sp, 10_000);
-        let d = ((done_bp as f64) / 10_000.0).min(1.0);
-        let p = if cur.is_zero() {
-            0
-        } else {
-            cur.mul_u64(200).add(&sp).div_small_quot(&sp.mul_u64(2), 99) as i32
-        };
-        (
-            d,
-            p,
-            PetNum::from_big(sp),
-            PetNum::from_big(cur),
-            PetNum::from_big(need),
-        )
-    } else {
-        let d = stage_progress(data, &lv);
-        let p = ((100.0 * d).round() as i32).clamp(0, 99);
-        let sp = lv.mul_u128(20);
-        let num_done = (d * 10_000.0).round() as u128;
-        let cur = if num_done > 0 {
-            sp.mul_u128(num_done).div_u128(10_000)
-        } else {
-            PetNum::zero()
-        };
-        let need = sp.sub_num(&cur);
-        (d, p, sp, cur, need)
-    };
 
     let tier = hunger(state.last_fed, now);
     let feeling = tier.map_or("Waiting for its first snack", |t| evo.moods[t].as_str());

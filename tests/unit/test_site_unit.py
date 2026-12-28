@@ -206,6 +206,17 @@ class TestPreviewAndBuild(unittest.TestCase):
                                         pet=json.dumps(dict(pet.NEW_PET, xp=10**25 + 10**13, last_fed=PET_NOW - 100))),
             "live_367_digit_exact": asked(counts=[2560, None, 20, 65, 12, 30],
                                           pet=json.dumps(dict(pet.NEW_PET, xp=int("5" + "3" * 366), last_fed=PET_NOW - 100))),
+            "ranked_damped_367_digit_feed": asked(
+                login="visitor",
+                counts=[1800, 140, 45, 220, 25, 18],
+                pet=json.dumps(dict(pet.NEW_PET, xp=int("5" + "3" * 366), owner="wikiepeidia", rank="A-",
+                                    score=35.967, last_fed=PET_NOW - 100, active_day=today_day)),
+            ),
+            "exact_37_5_cutoff": asked(
+                login="cutoff",
+                counts=[1000, 50, 0, 2, 550, 50],
+                pet=json.dumps(dict(pet.NEW_PET, xp=5000, last_fed=PET_NOW - 100)),
+            ),
             "fractional_low_rank_high_pet": asked(login="newbie", counts=[1, 0, 0, 0, 0, 0],
                                                   pet=json.dumps(dict(pet.NEW_PET, xp=10**80, decay=0,
                                                                       active_day=today_day, last_fed=PET_NOW - 100))),
@@ -276,7 +287,23 @@ const dec = new TextDecoder();
             "login", "conquered", "streak", "notes",
         )
         for name, payload in cases.items():
-            py_res = self._preview(**payload)
+            if name == "ranked_damped_367_digit_feed":
+                # Match the exact base roll and treat emoji drawn by WASM SplitMix64(12345, 67890)
+                def _sm64_next(state):
+                    state = (state + 0x9E3779B97F4A7C15) & ((1 << 64) - 1)
+                    z = ((state ^ (state >> 30)) * 0xBF58476D1CE4E5B9) & ((1 << 64) - 1)
+                    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & ((1 << 64) - 1)
+                    return state, (z ^ (z >> 31)) & ((1 << 64) - 1)
+
+                st = (((67890 << 32) | 12345) ^ 0x9E3779B97F4A7C15) & ((1 << 64) - 1)
+                st, r1 = _sm64_next(st)
+                st, r2 = _sm64_next(st)
+                wasm_base = 5 + (r1 % 11)
+                wasm_treat = pet.FOODS[r2 % len(pet.FOODS)]
+                with patch("random.randint", return_value=wasm_base), patch("random.choice", return_value=wasm_treat):
+                    py_res = self._preview(**payload)
+            else:
+                py_res = self._preview(**payload)
             w_res = wasm_results[name]
             with self.subTest(case=name):
                 self.assertNotIn("error", w_res)
@@ -303,6 +330,7 @@ const dec = new TextDecoder();
                     "unknown_missing_pr",
                     "exact_1e25_halfway",
                     "live_367_digit_exact",
+                    "ranked_damped_367_digit_feed",
                     "sci_truncation_9_9e0",
                     "legacy_dormant_zero_xp",
                 ):
@@ -313,6 +341,11 @@ const dec = new TextDecoder();
                     self.assertIn("Unhatched Ticket", w_res["pet"])
                 if name == "legacy_dormant_zero_xp":
                     self.assertNotIn('<g class="board-page board-top">', w_res["pet"])
+                if name == "ranked_damped_367_digit_feed":
+                    self.assertTrue(w_res["damped"])
+                if name == "exact_37_5_cutoff":
+                    self.assertEqual(w_res["rank"], "A-")
+                    self.assertEqual(w_res["score"], 37.5)
 
     def test_emoji_fonts_last_and_brand_counter_js_regressions(self):
         fonts = re.search(r"font: 15px ([^;]+);", pet.STYLE)[1]

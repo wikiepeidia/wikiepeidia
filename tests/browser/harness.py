@@ -83,6 +83,15 @@ class FakeGitHub:
         self.top = None
 
     def __call__(self, route):
+        try:
+            return self._handle(route)
+        except PlaywrightError as exc:
+            msg = str(exc).lower()
+            if any(token in msg for token in ("disposed", "closed", "target")):
+                return None
+            raise
+
+    def _handle(self, route):
         url = unquote(route.request.url)
         if any(part in url for part in self.offline):
             return route.abort()
@@ -217,12 +226,23 @@ class BrowserTestCase(unittest.TestCase):
         self.github = FakeGitHub(self.site)
         type(self)._active_github = self.github
 
+    @staticmethod
+    def _close_context(ctx):
+        try:
+            ctx.unroute_all(behavior="ignoreErrors")
+        except PlaywrightError:
+            pass
+        try:
+            ctx.close()
+        except PlaywrightError:
+            pass
+
     def shared_page(self):
         """Lazily create and reuse one WASM-ready page per class."""
         cls = type(self)
         if cls._shared_page is None:
             ctx = cls.browser.new_context(locale="en-US", service_workers="block", reduced_motion="reduce")
-            cls.addClassCleanup(ctx.close)
+            cls.addClassCleanup(cls._close_context, ctx)
             ctx.route(EXTERNAL_URL, lambda route: cls._active_github(route))
             page = ctx.new_page()
             page.errors = []
@@ -237,7 +257,7 @@ class BrowserTestCase(unittest.TestCase):
 
     def new_context(self, locale="en-US", offline_copy="block"):
         ctx = self.browser.new_context(locale=locale, service_workers=offline_copy, reduced_motion="reduce")
-        self.addCleanup(ctx.close)
+        self.addCleanup(self._close_context, ctx)
         ctx.route(EXTERNAL_URL, self.github)
         return ctx
 
