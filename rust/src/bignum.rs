@@ -313,7 +313,11 @@ impl fmt::Display for SciNum {
             return f.write_str("0");
         }
         let raw = format!("{:.12}", self.m);
-        let trimmed = raw.trim_end_matches('0').trim_end_matches('.');
+        let trimmed = if raw.starts_with("10.") {
+            "9.999999999999"
+        } else {
+            raw.trim_end_matches('0').trim_end_matches('.')
+        };
         write!(f, "{trimmed}e+{}", self.e)
     }
 }
@@ -345,9 +349,12 @@ impl FromStr for SciNum {
             } else {
                 format!("{}.{}", &lead[..1], &lead[1..])
             };
-            let mant = mant_str.parse::<f64>().map_err(|_| ParseSciNumError {
-                input: s.to_owned(),
-            })?;
+            let mant = mant_str
+                .parse::<f64>()
+                .map_err(|_| ParseSciNumError {
+                    input: s.to_owned(),
+                })?
+                .min(f64::from_bits(10.0_f64.to_bits() - 1));
             return Ok(Self::norm(mant, exp));
         }
         let Some((mant_s, exp_s)) = trimmed.split_once(['e', 'E']) else {
@@ -361,9 +368,13 @@ impl FromStr for SciNum {
                 input: s.to_owned(),
             });
         }
-        let mant = mant_s.parse::<f64>().map_err(|_| ParseSciNumError {
+        let mut mant = mant_s.parse::<f64>().map_err(|_| ParseSciNumError {
             input: s.to_owned(),
         })?;
+        // Avoid rounding 9.9999999999999999e+E up to 10.0 (which would carry past 10^(E+1))
+        if mant >= 10.0 && mant_s.starts_with("9.") {
+            mant = f64::from_bits(10.0_f64.to_bits() - 1);
+        }
         if !mant.is_finite() || !(1.0..10.0).contains(&mant) {
             return Err(ParseSciNumError {
                 input: s.to_owned(),
@@ -854,6 +865,7 @@ impl PetNum {
             format!("{}.{}", &lead[..1], &lead[1..])
                 .parse::<f64>()
                 .ok()?
+                .min(f64::from_bits(10.0_f64.to_bits() - 1))
         };
         Some(Self::Sci(SciNum::new(mant_f, total_exp)))
     }
@@ -962,6 +974,15 @@ impl PetNum {
         match self {
             Self::Int(b) => Self::Int(b.isqrt()),
             Self::Sci(s) => Self::from_scinum(s.isqrt()),
+        }
+    }
+
+    /// Serialize losslessly to exact decimal digits (`< 10^1000`) or compact scientific string.
+    #[must_use]
+    pub fn to_raw_str(&self) -> String {
+        match self {
+            Self::Int(b) => b.to_dec_str(),
+            Self::Sci(s) => s.to_string(),
         }
     }
 }
@@ -1078,6 +1099,12 @@ mod tests {
         let parsed: SciNum = "1.25e+5000".parse().expect("valid sci string");
         assert_eq!(parsed.exp(), 5000);
         assert_eq!(parsed.to_string(), "1.25e+5000");
+
+        // Near-10 mantissa must never emit unparseable "10e+E" or roll across 10^(E+1)
+        let edge: SciNum = "9.999999999999999e+12275".parse().expect("edge sci");
+        assert_eq!(edge.to_string(), "9.999999999999e+12275");
+        let reparsed: SciNum = edge.to_string().parse().expect("reparsed edge sci");
+        assert_eq!(reparsed.exp(), 12275);
 
         let big_digits = format!("9{}", "0".repeat(1200));
         let parsed_big: SciNum = big_digits.parse().expect("valid digit string");

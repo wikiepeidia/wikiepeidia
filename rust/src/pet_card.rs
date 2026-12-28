@@ -15,7 +15,8 @@ use crate::pet::{
 };
 use crate::rank::{escape_xml, fit_width, Grade};
 
-const PET_STYLE: &str = "\ntext { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }\n\
+/// Canonical CSS stylesheet embedded in `pet.svg`.
+pub const PET_STYLE: &str = "\ntext { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji'; fill: #1f2328 }\n\
 .surface { fill: #ffffff; stroke: #d1d9e0 }\n\
 .name { font-weight: 700; font-size: 18px }\n\
 .cycle-pill { stroke-width: 1.1 }\n\
@@ -121,7 +122,8 @@ const TILES_Y: i32 = 126;
 const TILE_H: i32 = 48;
 const TILE_GAP: i32 = 8;
 const DECAY_WIDTH: i32 = 588;
-const TILE_W: i32 = (DECAY_WIDTH - TILE_GAP) / 2;
+/// Bento tile width in `pet.svg`.
+pub const TILE_W: i32 = (DECAY_WIDTH - TILE_GAP) / 2;
 const DECAY_Y: i32 = TILES_Y + 2 * TILE_H + 2 * TILE_GAP;
 const LINES_Y: i32 = DECAY_Y + 45 + TILE_GAP;
 const LINES_H: i32 = 58;
@@ -133,7 +135,8 @@ const GAVE_W: f64 = 100.0;
 const DATE_W: i32 = 32;
 const RECENT_MAX: usize = 10;
 
-const RAINBOW: [&str; 8] = [
+/// Rainbow gradient palette shared by level 100B+ XP bar and high Pet Streak tiers.
+pub const RAINBOW: [&str; 8] = [
     "#ef4444", "#f59e0b", "#eab308", "#22c55e", "#06b6d4", "#6366f1", "#d946ef", "#ef4444",
 ];
 const FOODS: [&str; 18] = [
@@ -318,7 +321,9 @@ fn rank_ring(data: &EngineData, spec: &str) -> Vec<String> {
     out
 }
 
-fn portrait(data: &EngineData, stage_idx: usize) -> Vec<String> {
+/// Render the pet stage portrait SVG elements (icon, rank ring, or native emoji).
+#[must_use]
+pub fn portrait(data: &EngineData, stage_idx: usize) -> Vec<String> {
     let st = &data.stages[stage_idx];
     if let Some(icon) = &st.icon {
         if let Some(spec) = icon.strip_prefix("rank:") {
@@ -421,12 +426,16 @@ fn cycle_pill(lv: &PetNum) -> (Vec<String>, i32) {
     (out, pill_w)
 }
 
-fn hex_rgb(code: &str) -> [u8; 3] {
+/// Parse a `#rrggbb` hex string into `[r, g, b]`.
+#[must_use]
+pub fn hex_rgb(code: &str) -> [u8; 3] {
     let b = |i: usize| u8::from_str_radix(code.get(i..i + 2).unwrap_or("00"), 16).unwrap_or(0);
     [b(1), b(3), b(5)]
 }
 
-fn wcag_contrast(a: [u8; 3], b: [u8; 3]) -> f64 {
+/// Compute WCAG 2.1 contrast ratio between two sRGB colours.
+#[must_use]
+pub fn wcag_contrast(a: [u8; 3], b: [u8; 3]) -> f64 {
     let lum = |rgb: [u8; 3]| -> f64 {
         let lin = |v: u8| {
             let x = f64::from(v) / 255.0;
@@ -442,7 +451,13 @@ fn wcag_contrast(a: [u8; 3], b: [u8; 3]) -> f64 {
     (l1.max(l2) + 0.05) / (l1.min(l2) + 0.05)
 }
 
-fn bar_pct_ink(samples: &[[u8; 3]], glow: f64, track_hex: &str) -> (&'static str, &'static str) {
+/// Choose highest-contrast text ink and optional stroke halo for tucked-in XP percentage labels.
+#[must_use]
+pub fn bar_pct_ink(
+    samples: &[[u8; 3]],
+    glow: f64,
+    track_hex: &str,
+) -> (&'static str, &'static str) {
     let track = hex_rgb(track_hex);
     let mut w_min = f64::INFINITY;
     let mut b_min = f64::INFINITY;
@@ -890,7 +905,9 @@ fn decay_meter(decay_pct: i64, streak: u64) -> Vec<String> {
     parts
 }
 
-fn lines_ratio_class(added: u128, removed: u128) -> &'static str {
+/// Pick the CSS ratio class (`lines-r0`..`lines-r5`) for `[added, removed]` code lines.
+#[must_use]
+pub fn lines_ratio_class(added: u128, removed: u128) -> &'static str {
     let total = added.saturating_add(removed);
     if total == 0 {
         return "lines-r0";
@@ -1528,17 +1545,17 @@ pub fn render(
     let mut tiles = Vec::with_capacity(18);
     let xp_exact = fit_card_num(xp, 1_000_000_000_000, 30);
     for (x, y, key, val) in [
-        (TILES_X, TILES_Y, "Total XP farmed", xp_exact.as_str()),
+        (TILES_X, TILES_Y, "✨ Total XP farmed", xp_exact.as_str()),
         (
             TILES_X + TILE_W + TILE_GAP,
             TILES_Y,
-            "Level bonus",
+            "📈 Level bonus",
             lv_bonus_txt.as_str(),
         ),
         (
             TILES_X,
             TILES_Y + TILE_H + TILE_GAP,
-            "XP multiplier",
+            "⚡ XP multiplier",
             mult.as_str(),
         ),
     ] {

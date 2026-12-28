@@ -8,7 +8,7 @@ on:
   push:
     branches: [main]
     paths: [.github/workflows/metrics.yml, .github/scripts/metrics/**, .github/scripts/data/streak-copy.json,
-            .github/scripts/data/card-themes.json, .github/scripts/tools/repository_stats.py]
+            .github/scripts/data/card-themes.json, .github/scripts/tools/repository_stats.py, 'rust/**']
 
 concurrency:
   group: profile-metrics
@@ -32,6 +32,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
         run: python3 .github/scripts/tools/repository_stats.py
+
+      - name: Build single-source Rust rank engine
+        if: steps.gate.outputs.should_run == 'true'
+        run: cargo build --release --manifest-path rust/Cargo.toml --bin wikiepeidia_rust_tests
 
       - name: Render rank, streak, and WakaTime
         id: activity

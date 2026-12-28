@@ -81,7 +81,7 @@ Here are some ideas to get you started
     <a href="https://dev.java/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/java/java-original.svg" alt="Java" title="Java" width="32" height="32"></a>
     <a href="https://kotlinlang.org/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/kotlin/kotlin-original.svg" alt="Kotlin" title="Kotlin" width="32" height="32"></a>
     <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/csharp/csharp-original.svg" alt="C#" title="C#" width="32" height="32"></a>
-    <a href="https://www.rust-lang.org/"><img src="images/rust-rare-tile.svg" alt="Rust (rarely used)" title="Rust (rarely used)" width="32" height="32"></a>
+    <a href="https://www.rust-lang.org/"><img src="images/rust-tile.svg" alt="Rust" title="Rust" width="32" height="32"></a>
     <a href="https://www.lua.org/"><img src="images/lua-rare-tile.svg" alt="Lua (rarely used)" title="Lua (rarely used)" width="32" height="32"></a>
   </td></tr>
   <tr><th align="left">Frameworks &amp; libraries</th><td>

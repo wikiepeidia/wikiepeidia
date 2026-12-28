@@ -153,7 +153,9 @@ fn rank_tier_level(grade: Option<Grade>) -> u8 {
     }
 }
 
-fn rank_stat_ratios(counts: Option<[Option<u128>; 6]>, summit: bool) -> [Option<f64>; 6] {
+/// Normalized `[0.0, 1.0]` per-stat ratios used by the Esports Rank Crest radar crystal.
+#[must_use]
+pub fn rank_stat_ratios(counts: Option<[Option<u128>; 6]>, summit: bool) -> [Option<f64>; 6] {
     if summit {
         return [Some(1.0); 6];
     }
@@ -529,7 +531,9 @@ fn rank_crest_rings_and_wings(tier_level: u8, accent: &str, aura: &str, summit: 
     out
 }
 
-fn rank_stat_crystal(
+/// Render the 6-stat faceted crystal SVG fragment for the Esports Rank Crest.
+#[must_use]
+pub fn rank_stat_crystal(
     counts: Option<[Option<u128>; 6]>,
     levels: &[String; 4],
     aura: &str,
@@ -1099,7 +1103,8 @@ fn wanted_label(stat_idx: usize, amount: u128) -> String {
     )
 }
 
-fn rank_panel(
+/// Render the rank gauge and quest/roadmap panel into `body`, returning `(next_y, note)`.
+pub fn rank_panel(
     data: &EngineData,
     body: &mut Vec<String>,
     y: i32,
@@ -1385,7 +1390,9 @@ fn heat_style(light: &[String; 4], dark: &[String; 4]) -> String {
     )
 }
 
-fn streak_status(
+/// Build the contribution streak status pill copy.
+#[must_use]
+pub fn streak_status(
     data: &EngineData,
     current: u32,
     longest: u32,

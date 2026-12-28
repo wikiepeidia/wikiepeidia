@@ -35,9 +35,9 @@ When adding features or non-trivial fixes in this repository (and the user asks 
 
 See `AGENTS.md` for the full table; quick pointers for common edits:
 - **JSON configs (`.github/scripts/data/`):** `pet-stages.json`, `pet-countries.json`, `devicons.json`, `streak-copy.json`, `card-themes.json`, `quote-config.json` (+ `site/translations.json`)
-- **Metrics (`.github/scripts/metrics/`):** `core.py` (rank math & SVG primitives), `rank_card.py`, `infinite_number.py`, `github.py` (CI), `wakatime_card.py` (CI), `wakatime_archive.py` (CI)
-- **Pet (`.github/scripts/pet/`):** `stages.py`, `rules.py`, `store.py`, `card.py`, `github.py` (CI), `lines.py` (CI), `archive.py` (CI), `cli.py` (CI)
-- **Quote & Tools:** `.github/scripts/quote/ai_quote.py`, `.github/scripts/tools/{build_site,image_check,repository_stats,schedule_gate}.py`
-- **Rust WASM & Stress (`rust/`):** Zero-dep `rank_engine` (`src/{bignum,data,date,infinite_number,json,pet,pet_card,preview,rank,rank_card,sim,wasm_abi}.rs`) compiling to `_site/wasm/rank_engine.wasm` + native `wikiepeidia_rust_tests`
+- **Rust Single-Source Engine (`rust/`):** Zero-dep `rank_engine` (`src/{bignum,data,date,infinite_number,json,pet,pet_card,preview,rank,rank_card,rpc,sim,wasm_abi}.rs`) powering BOTH `_site/wasm/rank_engine.wasm` AND CI/Python via `.github/scripts/metrics/_rust.py` (`--serve`), plus 14 multithreaded stress suites
+- **Metrics (`.github/scripts/metrics/`):** `_rust.py` (RPC bridge), thin facades (`core.py`, `rank_card.py`, `infinite_number.py`), `github.py` (CI), `wakatime_card.py` (CI), `wakatime_archive.py` (CI)
+- **Pet (`.github/scripts/pet/`):** thin facades (`stages.py`, `rules.py`, `card.py`), `bignum.py`, `store.py`, `github.py` (CI), `lines.py` (CI), `archive.py` (CI), `cli.py` (CI)
+- **Quote & Tools:** `.github/scripts/quote/ai_quote.py`, `.github/scripts/tools/{build_site,db_check,image_check,repository_stats,schedule_gate}.py`
 - **Tests:** `tests/fast.py` (default = `tests/unit/`; `--rust`, `--stress`, `--browser`, `--all`), `tests/unit/` (incl. Node.js Python↔WASM parity), `tests/stress/`, `tests/browser/`
 

@@ -18,6 +18,8 @@ pub mod rank;
 pub mod rank_card;
 
 #[cfg(not(target_arch = "wasm32"))]
+pub mod rpc;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod sim;
 
 #[cfg(target_arch = "wasm32")]

@@ -9,11 +9,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    # pet.py imports its card renderer, CI code-lines scanner, Neon archive, rank math/themes, and number names
+    # pet.py imports its card renderer, CI code-lines scanner, Neon archive, rank math/themes, and single-source Rust engine
     paths: [.github/workflows/pet.yml, .github/scripts/pet/**, .github/scripts/metrics/**,
             .github/scripts/data/pet-stages.json, .github/scripts/data/pet-countries.json,
             .github/scripts/data/devicons.json, .github/scripts/data/streak-copy.json,
-            .github/scripts/data/card-themes.json]
+            .github/scripts/data/card-themes.json, 'rust/**']
 
 # Runs for ordinary issues get a group of their own, so they never bump a queued pet run
 concurrency:
@@ -75,6 +75,10 @@ jobs:
             gh issue list --repo "$GITHUB_REPOSITORY" --state closed --limit 100 --search "pet in:title created:>=$since" \
               --json number,title,author,createdAt,state,comments --jq 'map(.comments |= map({author}))'
           } | jq -s 'add | unique_by(.number)' > pet-issues.json
+
+      - name: Build single-source Rust rank engine
+        if: steps.gate.outputs.should_run == 'true'
+        run: cargo build --release --manifest-path rust/Cargo.toml --bin wikiepeidia_rust_tests
 
       - name: Update pet
         if: steps.gate.outputs.should_run == 'true'

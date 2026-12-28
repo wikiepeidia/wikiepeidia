@@ -1,4 +1,4 @@
-"""Browser-safe core rank math, contribution metrics, number formatting, and shared SVG primitives."""
+"""Core rank math (delegated to single-source Rust `rank_engine`) and shared SVG primitives."""
 
 import json
 import math
@@ -8,9 +8,11 @@ from decimal import Decimal, localcontext
 from html import escape
 from pathlib import Path
 
-from metrics import infinite_number
+from metrics import _rust, infinite_number
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+_MAX_U128_COUNT = 10**30
+_MAX_U64_DAY = (1 << 63) - 1
 
 
 def load_data(name):
@@ -98,6 +100,7 @@ def label(x, y, value, style="", anchor="start", max_width=None):
 
 
 def save(filename, title, body, height, gradient=("#153f78", "#55328b")):
+    Path("images").mkdir(exist_ok=True)
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="{height}" '
            f'viewBox="0 0 480 {height}" role="img"><title>{escape(str(title))}</title>',
            f'<style>{STYLE}</style>',
@@ -107,9 +110,42 @@ def save(filename, title, body, height, gradient=("#153f78", "#55328b")):
     Path("images", filename).write_bytes(("\n".join(svg) + "\n").encode())
 
 
+def _clean_rank_counts(counts):
+    out = []
+    for c in counts:
+        val = _finite_number(c, 0)
+        try:
+            n = int(val)
+        except (TypeError, ValueError, OverflowError):
+            n = 0
+        out.append(str(min(max(0, n), _MAX_U128_COUNT)))
+    return out
+
+
+def _clean_opt_counts(counts):
+    if counts is None:
+        return None
+    out = []
+    for c in counts:
+        if c is None or isinstance(c, bool):
+            out.append(None)
+            continue
+        val = _finite_number(c, None)
+        if val is None:
+            out.append(None)
+            continue
+        try:
+            n = int(val)
+        except (TypeError, ValueError, OverflowError):
+            out.append(None)
+            continue
+        out.append(str(min(max(0, n), _MAX_U128_COUNT)))
+    return out
+
+
 def shown_top(score, target):
     """Top-% to one decimal, rounded away from the next grade's target so 25.002 never reads as '25.0' at 25%."""
-    return round(score, 1) if target is None or round(score, 1) > target else math.ceil(score * 10) / 10
+    return _rust.call("shown_top", score=float(score), target=None if target is None else float(target))
 
 
 def _finite_number(value, default=0):
@@ -159,204 +195,87 @@ def localize_svg_numbers(svg):
                 part = part.replace("<svg ", '<svg data-num-locale="vi" ', 1)
             elif re.match(r"^<(?:text|title)\b", part) and not part.endswith("/>"):
                 in_text += 1
-            elif re.match(r"^</(?:text|title)\b", part):
-                in_text = max(0, in_text - 1)
-            out.append(part)
-        elif in_text and not part.lstrip().startswith("@"):
-            out.append(_SVG_NUM.sub(lambda m: m.group(1).translate(_SWAP_SEP), part))
-        else:
-            out.append(part)
+            elif re.match(r"^</(?:text|title)>", part) and in_text:
+                in_text -= 1
+        elif in_text:
+            part = _SVG_NUM.sub(lambda m: m.group(1).translate(_SWAP_SEP), part)
+        out.append(part)
     return "".join(out)
 
 
-def clipped(value, limit):
-    return value if len(value) <= limit else value[:limit - 1] + "…"
+def clipped(text, limit):
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
 
 
-def compact_number(value, threshold=100_000_000_000):
+def compact_number(value, *, threshold=100_000_000_000):
     return infinite_number.format_readable(value, threshold=threshold)
 
 
 def rank_score(commits, prs, issues, reviews, stars, followers):
-    """github-readme-stats/src/calculateRank.js percentile with include_all_commits; lower is better."""
-    commits, prs, issues, reviews, stars, followers = (
-        max(0, v) for v in (commits, prs, issues, reviews, stars, followers)
-    )
-    exp_cdf = lambda count, median: 1.0 if count >= 1024 * median else 1 - 2 ** (-count / median)
-    weighted = sum(weight * exp_cdf(count, median) for count, median, weight in
-                   [(commits, 1000, 2), (prs, 50, 3), (issues, 25, 1), (reviews, 2, 1)])
-    weighted += 4 * stars / (stars + 50) + followers / (followers + 10)
-    return 100 * (1 - weighted / 12)
+    """github-readme-stats' calculateRank.js with include_all_commits (single-source Rust engine)."""
+    return _rust.call("rank_score", counts=_clean_rank_counts((commits, prs, issues, reviews, stars, followers)))
 
 
-def readme_rank(*counts):
-    score = rank_score(*counts)
-    return next((grade for limit, grade in RANK_LEVELS if score <= limit), "C")
+def readme_rank(commits, prs, issues, reviews, stars, followers):
+    score = rank_score(commits, prs, issues, reviews, stars, followers)
+    return next(grade for cutoff, grade in RANK_LEVELS if score <= cutoff)
 
 
-def rank_needs(counts, index, target):
-    """Smallest increase of counts[index] alone that brings the score to target, or None if it never can."""
-    def score_with(extra):
-        return rank_score(*(count + extra if i == index else count for i, count in enumerate(counts)))
-    low, high = 0, max(1, abs(counts[index]) + 1)
-    while score_with(high) > target:
-        if score_with(2 * high) == score_with(high):
-            return None
-        high *= 2
-    while low < high:
-        middle = (low + high) // 2
-        low, high = (low, middle) if score_with(middle) <= target else (middle + 1, high)
-    return low
+def rank_needs(counts, stat, target):
+    res = _rust.call("rank_needs", counts=_clean_rank_counts(counts), stat=int(stat), target=float(target))
+    return None if res is None else int(res)
+
+
+def rank_worth(stat, count):
+    return _rust.call("rank_worth", stat=int(stat), count=str(min(max(0, int(_finite_number(count, 0))), _MAX_U128_COUNT)))
 
 
 def rank_mix(counts, target):
-    """Increases that reach the target together: the stats furthest from perfect all close in to the same distance."""
-    perfect = 10**30
-    alone = [[count if i == j else perfect for j in range(6)] for i, count in enumerate(counts)]
-    gaps = [rank_score(*one) for one in alone]
-    left = target * (1 - 1e-9)
-    for i, gap in enumerate(sorted(gaps)):
-        share = left / (6 - i)
-        if gap > share:
-            break
-        left -= gap
-    more = [rank_needs(one, i, share) or 0 for i, one in enumerate(alone)]
-    for i in sorted(filter(more.__getitem__, range(6)), key=lambda i: -more[i]):
-        more[i] = rank_needs([count + (i != j and more[j]) for j, count in enumerate(counts)], i, target)
-    for i, amount in enumerate(more):
-        if amount >= 1_000_000:
-            step = 10 ** ((len(str(amount)) - 1) // 3 * 3 - 1)
-            more[i] = -(-amount // step) * step
-    return [amount or None for amount in more]
-
-
-def rank_worth(index, count):
-    """log10 of the points that one more of a stat brings."""
-    if index < 4:
-        median, weight = ((1000, 2), (50, 3), (25, 1), (2, 1))[index]
-        return math.log10(weight * (1 - 2 ** (-1 / median))) - min(count, 10**300) / median * math.log10(2)
-    median, weight = ((50, 4), (10, 1))[index - 4]
-    return math.log10(weight * median) - math.log10(count + median) - math.log10(count + median + 1)
+    res = _rust.call("rank_mix", counts=_clean_rank_counts(counts), target=float(target))
+    return [None if v is None else int(v) for v in res]
 
 
 def side_quest(counts, target, alone):
-    """A second way to the target from stats that can't reach it alone (or only with millions), as {index: amount}."""
-    score = lambda more: rank_score(*(count + more.get(i, 0) for i, count in enumerate(counts)))
-    missing = score({}) - target
-    room = [score({}) - score({i: 10**30}) for i in range(6)]
-    easy = [i for i, amount in enumerate(alone) if amount is not None and amount <= MOST_OF_ANYTHING]
-    stuck = [i for i in range(6) if i not in easy and room[i] >= .05 * missing]
-    if not stuck or missing <= 0:
-        return {}
-    teams, seen_teams = [], set()
-    for order in (lambda i: (alone[i] < 10, -room[i]), lambda i: -alone[i]):
-        team, helpers = list(stuck), sorted((i for i in easy if alone[i] > 1), key=order)
-        while helpers and (team == stuck or missing > .75 * sum(room[i] for i in team)):
-            team.append(helpers.pop(0))
-        key = tuple(team)
-        if key not in seen_teams:
-            seen_teams.add(key)
-            teams.append((team, missing / sum(room[i] for i in team)))
-    best = {}
-    for push in (0, 1, 2):
-        if best:
-            break
-        for team, share in teams:
-            if share >= .99:
-                continue
-            base = {}
-            for i in team:
-                halvings = max(-math.log2(1 - share), push if i in stuck else 0)
-                exact = halvings * (1000, 50, 25, 2)[i] if i < 4 else (counts[i] + (50, 10)[i - 4]) * (2 ** halvings - 1)
-                base[i] = max(1, math.ceil(exact))
-            if push > 0:
-                candidates = []
-                for trim_seq in (
-                    sorted(team, key=lambda i: (i in stuck, -i)),
-                    sorted(team, key=lambda i: (i in stuck, -rank_worth(i, counts[i]))),
-                ):
-                    more = dict(base)
-                    for i in trim_seq:
-                        needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
-                        more[i] = more[i] if needed is None else needed
-                    candidates.append(more)
-            else:
-                more = dict(base)
-                for i in sorted(team, key=lambda i: (i in stuck, -i)):
-                    without = {k: v for k, v in more.items() if k != i}
-                    if len(without) > 1 and score(without) <= target:
-                        more.pop(i)
-                for i in sorted((k for k in more if k in easy or k >= 4), reverse=True):
-                    needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
-                    if needed is not None and needed < more[i]:
-                        more[i] = needed
-                if score(more) > target:
-                    for i in sorted(more):
-                        needed = rank_needs([count + (i != j and more.get(j, 0)) for j, count in enumerate(counts)], i, target)
-                        if needed is not None and needed > more[i]:
-                            more[i] = needed
-                            break
-                candidates = [more]
-            for more in candidates:
-                quest = {i: amount for i, amount in more.items() if amount}
-                if (len(quest) > 1 and max(quest.values()) <= MOST_OF_ANYTHING
-                        and all(quest.get(i, 0) <= .95 * alone[i] for i in easy)):
-                    best = max(best, quest, key=lambda option: len(option.keys() & set(stuck)))
-    return best
+    res = _rust.call(
+        "side_quest",
+        counts=_clean_rank_counts(counts),
+        target=float(target),
+        alone=[None if a is None else str(min(max(0, int(a)), _MAX_U128_COUNT)) for a in alone],
+    )
+    return {int(k): int(v) for k, v in res.items()}
 
 
 def _clean_day_count(value):
-    if isinstance(value, bool):
+    if isinstance(value, bool) or value is None:
         return 0
+    if isinstance(value, float):
+        return max(0, int(value)) if math.isfinite(value) else 0
     try:
-        return max(0, int(value or 0))
+        return max(0, int(value))
     except (TypeError, ValueError, OverflowError):
         return 0
 
 
 def contribution_metrics(history, joined, today):
-    """Compute contribution streak, personal-record status, 30-day heatmap stats, and rolling daily average."""
-    history = history or {}
+    """Compute streak, record-run, 30-day heatmap, and rolling 365-day average via Rust engine."""
     start = min(joined, today)
-    total = run = current = longest = prior_longest = 0
-    best_end = last = None
-    for offset in range((today - start).days + 1):
-        day = start + timedelta(days=offset)
-        count = _clean_day_count(history.get(day, 0))
-        total += count
-        if count:
-            run += 1
-            last = day
-            if run > longest:
-                longest, best_end = run, day
-        else:
-            if day < today and run > prior_longest:
-                prior_longest = run
-            run = 0
-        if day == today - timedelta(days=1) or (day == today and count):
-            current = run
-    record = bool(best_end) and current >= longest and best_end >= today - timedelta(days=1)
-    counts_30 = [_clean_day_count(history.get(today - timedelta(days=29 - i), 0)) for i in range(30)]
-    active_30 = sum(c > 0 for c in counts_30)
-    sum_30 = sum(counts_30)
-    peak_30 = max(counts_30) if counts_30 else 0
-    heat_levels_30 = [0 if c == 0 else 1 + min(3, (4 * c - 1) // max(peak_30, 1)) for c in counts_30]
-    dark_peak = max(peak_30, 4)
-    heat_darkness_30 = sum(0 if c == 0 else 1 + min(3, (4 * c - 1) // dark_peak) for c in counts_30)
-    heat_type = heat_palette(active_30)[1]
-    since = max(start, today - timedelta(days=364))
-    span = max((today - since).days + 1, 1)
-    span_sum = sum(_clean_day_count(history.get(since + timedelta(days=i), 0)) for i in range(span))
-    if span_sum < 10**300:
-        avg_365 = span_sum / span
-    else:
-        with localcontext() as ctx:
-            ctx.Emax = max(ctx.Emax, span_sum.bit_length() + 100)
-            avg_365 = float(min(Decimal("1e300"), Decimal(span_sum) / Decimal(span)))
+    length = max(1, (today - start).days + 1)
+    dense = [min(_clean_day_count(history.get(start + timedelta(days=i), 0)), _MAX_U64_DAY) for i in range(length)]
+    res = _rust.call("contribution_metrics", days=dense, start=start.isoformat())
     return {
-        "total": total, "current": current, "longest": longest, "prev_longest": prior_longest,
-        "record": record, "best_end": best_end, "last": last, "counts_30": counts_30,
-        "active_30": active_30, "sum_30": sum_30, "heat_levels_30": heat_levels_30,
-        "heat_darkness_30": heat_darkness_30, "heat_type": heat_type, "span": span,
-        "span_sum": span_sum, "avg_365": avg_365,
+        "total": res["total"],
+        "current": res["current"],
+        "longest": res["longest"],
+        "prev_longest": res["prev_longest"],
+        "best_end": None if res["best_end"] is None else timedelta(days=0) + __import__("datetime").date.fromisoformat(res["best_end"]),
+        "last": None if res["last"] is None else __import__("datetime").date.fromisoformat(res["last"]),
+        "record": res["record"],
+        "counts_30": res["counts_30"],
+        "active_30": res["active_30"],
+        "sum_30": res["sum_30"],
+        "heat_darkness_30": res["heat_darkness_30"],
+        "heat_type": res["heat_type"],
+        "avg_365": res["avg_365"],
+        "span": res["span"],
+        "span_sum": res["span_sum"],
     }
