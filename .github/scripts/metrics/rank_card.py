@@ -672,11 +672,11 @@ def heat_style(light, dark):
     levels = lambda colours: " ".join(f".e{i} {{ fill: {c} }}" for i, c in enumerate(colours))
     return (
         f"<style>{levels(light)} "
-        ".heat-cell { animation: heat-ripple 4.8s ease-in-out infinite } "
+        ".heat-glint { fill: #fff; opacity: 0; animation: heat-glint 4.8s ease-in-out infinite } "
         ".heat-today { animation: heat-breathe 2.6s ease-in-out infinite } "
-        "@keyframes heat-ripple { 0%, 100% { opacity: 1 } 50% { opacity: .66 } } "
+        "@keyframes heat-glint { 0%, 55%, 100% { opacity: 0 } 24% { opacity: .45 } } "
         "@keyframes heat-breathe { 50% { opacity: .38 } } "
-        "@media (prefers-reduced-motion: reduce) { .heat-cell, .heat-today { animation: none } } "
+        "@media (prefers-reduced-motion: reduce) { .heat-glint, .heat-today { animation: none } .heat-glint { opacity: 0 } } "
         f"@media (prefers-color-scheme: dark) {{ {levels(dark)} }}</style>"
     )
 
@@ -800,13 +800,15 @@ def render_rank_streak(history, joined, today, rank, counts=None):
                  core.label(244, heat_y, heat_word, "stat-label"),
                  core.label(462, heat_y, f"{active} of 30 days active", "stat-label", "end")])
     for i, count in enumerate(counts_30):
+        x = 18 + i * 14.8
         if count > 0:
             level = f"e{min(3, (4 * count - 1) // peak)}"
             delay = -(4.8 - i * 0.14)
-            body.append(f'<rect x="{18 + i * 14.8:.1f}" y="{heat_y + 8}" width="12" height="12" rx="3" '
-                        f'class="{level} heat-cell" style="animation-delay:{delay:.2f}s"/>')
+            body.append(f'<rect x="{x:.1f}" y="{heat_y + 8}" width="12" height="12" rx="3" class="{level}"/>')
+            body.append(f'<rect class="fx heat-glint" x="{x + 2:.1f}" y="{heat_y + 9.2}" width="8" height="1.8" '
+                        f'rx="0.9" style="animation-delay:{delay:.2f}s" aria-hidden="true"/>')
         else:
-            body.append(f'<rect x="{18 + i * 14.8:.1f}" y="{heat_y + 8}" width="12" height="12" rx="3" class="track"/>')
+            body.append(f'<rect x="{x:.1f}" y="{heat_y + 8}" width="12" height="12" rx="3" class="track"/>')
     body.append(f'<rect x="{18 + 29 * 14.8 - 1.5:.1f}" y="{heat_y + 6.5}" width="15" height="15" rx="4" fill="none" '
                 'class="strip-accent-line heat-today" stroke-width="1.5"/>')
     span, span_sum = metrics["span"], metrics["span_sum"]
