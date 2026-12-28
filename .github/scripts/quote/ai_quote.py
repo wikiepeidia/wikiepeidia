@@ -25,14 +25,9 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 _CFG = json.loads((_SCRIPTS / "data" / "quote-config.json").read_text(encoding="utf8"))
 SYSTEM_PROMPT = _CFG["system_prompt"]
 USER_PROMPT = _CFG["user_prompt"]
+CHAOS_THEMES = tuple(_CFG["chaos_themes"])
 TARGET_LANGUAGES = tuple(_CFG["target_languages"])
 FALLBACK_QUOTES = [tuple(q) for q in _CFG["fallback_quotes"]]
-_ENGLISH_EVIDENCE_WORDS = frozenset(_CFG["english_evidence_words"])
-_ASCII_WORDS_BY_LANGUAGE = {
-    lang.lower(): frozenset(words) - _ENGLISH_EVIDENCE_WORDS
-    for lang, words in _CFG["ascii_words_by_language"].items()
-}
-_ASCII_NON_ENGLISH_WORDS = frozenset().union(*_ASCII_WORDS_BY_LANGUAGE.values())
 _QUOTE_PAIRS = tuple(tuple(p) for p in _CFG["quote_pairs"])
 
 GROQ_AVAILABLE = os.environ.get("GROQ_AVAILABLE_MODELS", "").split()
@@ -45,9 +40,9 @@ GROQ_MODELS = (
 
 OUTPUT_REF = "refs/remotes/origin/ai-quote-output"
 ARCHIVE_PATH = Path("images/ai-quotes.json")
-NEW_QUOTE_CHANCE = 0.40
-NON_ENGLISH_ROTATE_CHANCE = 0.90
 MIN_ARCHIVE = 12
+API_BUDGET_TIERS = ((30, 0.50), (80, 0.30), (200, 0.20))
+API_BUDGET_FLOOR = 0.12
 SVG_NS = "{http://www.w3.org/2000/svg}"
 
 STYLE = """
@@ -66,19 +61,6 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 """
 
 _XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
-_KAOMOJI_SPAN = re.compile(
-    r"¯\\_\([^)]{1,8}\)_/¯"
-    r"|\(ツ\)"
-    r"|\([^)\s]{1,12}\)[╯ﾉ]\s*︵\s*[┻┬][━─][┻┬]"
-    r"|(?:[ʕっづ]\s*)?\([^)\s]{0,8}[◕□■ᴥ‿⌐┻━╯][^)\s]{0,8}\)[ʔづﾉ╯]*"
-    r"|ʕ[^)\s]{1,8}ʔ"
-)
-_STRICT_ENGLISH_WORDS = frozenset({
-    "the", "that", "this", "with", "they", "their", "would", "could", "should",
-    "because", "instead", "never", "always", "every", "about", "after", "before", "your", "which", "where",
-    "when", "while", "into", "other", "there", "these", "those",
-    "doesn't", "don't", "didn't", "won't", "can't", "it's", "i'm", "i've", "you're", "we're", "they're",
-})
 _NARROW_CHARS = frozenset("ilI1|.,;:'!` ()[]{}/\\-tfjr")
 _WIDE_CHARS = frozenset("MWmw@%&")
 
@@ -154,220 +136,37 @@ def load_archive():
     return archive
 
 
-def _strip_kaomoji(text):
-    return _KAOMOJI_SPAN.sub(" ", str(text or ""))
-
-
-def _prose_only(text):
-    return _strip_kaomoji("".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code))
-
-
-def _prose_or_code(text):
-    prose = _prose_only(text)
-    if any(unicodedata.category(ch).startswith("L") for ch in prose):
-        return prose
-    return _strip_kaomoji("".join(val for _, val in tokenize_quote(str(text or ""))))
-
-
-def _is_non_english(text):
-    sample = _prose_or_code(text)
-    return any(ord(ch) > 127 and unicodedata.category(ch).startswith("L") for ch in sample)
-
-
-def _code_natural_words(text):
-    """Extract plain natural-language ASCII words from code-only text, skipping paths, extensions, flags, and identifiers."""
-    words = []
-    for raw in re.split(r"\s+", str(text or "").strip()):
-        tok = raw.strip("\"'`()[]{}:;,!?").rstrip(".")
-        if tok and re.fullmatch(r"[A-Za-z]+(?:'[A-Za-z]+)?", tok):
-            words.append(tok.lower())
-    return words
-
-
-def _ascii_words_for_language(target_language):
-    if not isinstance(target_language, str) or not target_language.strip():
-        return _ASCII_NON_ENGLISH_WORDS
-    head = target_language.split("(", 1)[0].strip().lower()
-    for part in (head, *(p.strip() for p in head.split("/"))):
-        if part in _ASCII_WORDS_BY_LANGUAGE:
-            return _ASCII_WORDS_BY_LANGUAGE[part]
-    return _ASCII_NON_ENGLISH_WORDS
-
-
-def _has_verified_non_english_evidence(text, target_language=None):
-    if _is_non_english(text):
-        return True
-    vocab = _ascii_words_for_language(target_language)
-    prose_words = re.findall(r"[a-z]+(?:'[a-z]+)?", _prose_only(text).lower())
-    if prose_words:
-        non_en_hits = sum(word in vocab for word in prose_words)
-        en_hits = sum(word in _ENGLISH_EVIDENCE_WORDS for word in prose_words)
-        return (non_en_hits >= 2 and non_en_hits > en_hits) or (non_en_hits >= 1 and en_hits == 0)
-    # Code-only ASCII quotes inspect plain natural-language words only (never file paths, extensions, or flags)
-    # and require >=2 distinct words in the requested language so commands like `vi /etc/php.ini` stay English fallback.
-    code_words = _code_natural_words(_prose_or_code(text))
-    non_en_distinct = len({word for word in code_words if word in vocab})
-    en_hits = sum(word in _ENGLISH_EVIDENCE_WORDS for word in code_words)
-    return non_en_distinct >= 2 and non_en_distinct > en_hits
-
-
-def _letter_script(ch):
-    if not unicodedata.category(ch).startswith("L"):
-        return None
-    code = ord(ch)
-    if code <= 0x024F or 0x1E00 <= code <= 0x1EFF:
-        return "LATIN"
-    if 0x0370 <= code <= 0x03FF or 0x1F00 <= code <= 0x1FFF:
-        return "GREEK"
-    if 0x0400 <= code <= 0x052F:
-        return "CYRILLIC"
-    if 0x0590 <= code <= 0x05FF:
-        return "HEBREW"
-    if (0x0600 <= code <= 0x06FF or 0x0750 <= code <= 0x077F or 0x08A0 <= code <= 0x08FF
-            or 0xFB50 <= code <= 0xFDFF or 0xFE70 <= code <= 0xFEFF):
-        return "ARABIC"
-    if 0x0900 <= code <= 0x097F:
-        return "DEVANAGARI"
-    if 0x0980 <= code <= 0x09FF:
-        return "BENGALI"
-    if 0x0B80 <= code <= 0x0BFF:
-        return "TAMIL"
-    if 0x0E00 <= code <= 0x0E7F:
-        return "THAI"
-    if 0x0E80 <= code <= 0x0EFF:
-        return "LAO"
-    if 0x1000 <= code <= 0x109F:
-        return "MYANMAR"
-    if 0x1200 <= code <= 0x137F:
-        return "ETHIOPIC"
-    if 0x1780 <= code <= 0x17FF:
-        return "KHMER"
-    if 0x3040 <= code <= 0x30FF or 0x31F0 <= code <= 0x31FF:
-        return "KANA"
-    if 0xAC00 <= code <= 0xD7AF or 0x1100 <= code <= 0x11FF or 0x3130 <= code <= 0x318F:
-        return "HANGUL"
-    if 0x3400 <= code <= 0x9FFF or 0xF900 <= code <= 0xFAFF or 0x20000 <= code <= 0x2FA1F:
-        return "HAN"
-    return "OTHER"
-
-
-def _script_counts(text, *, include_code=False, merge_cjk=True):
-    parts = [val for is_code, val in tokenize_quote(str(text or "")) if include_code or not is_code]
-    cleaned = _strip_kaomoji(" ".join(parts))
-    counts = {}
-    for ch in cleaned:
-        script = _letter_script(ch)
-        if not script:
-            continue
-        key = "CJK" if (merge_cjk and script in ("HAN", "KANA")) else script
-        counts[key] = counts.get(key, 0) + 1
-    return counts
-
-
-def _target_scripts(target_language):
-    if not isinstance(target_language, str) or not target_language.strip():
-        return {"LATIN"}
-    match = re.search(r"\(([^)]+)\)", target_language)
-    native = match.group(1) if match else target_language
-    scripts = {s for ch in native if (s := _letter_script(ch))}
-    if "japanese" in target_language.lower():
-        scripts |= {"HAN", "KANA"}
-    return scripts or {"LATIN"}
-
-
-def _foreign_script_limit(script):
-    if script in ("HAN", "KANA", "HANGUL"):
-        return 1
-    return 3 if script == "LATIN" else 2
-
-
-def _validate_single_language(quote, author, target_language):
-    """Return 'ok', 'english_fallback', or 'reject' for a provider response against one target language."""
-    expected = _target_scripts(target_language)
-    q_all = _script_counts(quote, include_code=True, merge_cjk=False)
-    a_all = _script_counts(author, include_code=True, merge_cjk=False)
-    combined = dict(q_all)
-    for script, n in a_all.items():
-        combined[script] = combined.get(script, 0) + n
-    if expected == {"LATIN"}:
-        if any(n >= _foreign_script_limit(script) for script, n in combined.items() if script != "LATIN"):
-            return "reject"
-        prose_words = re.findall(r"[a-z]+(?:'[a-z]+)?", _prose_only(quote).lower())
-        check_words = prose_words if prose_words else _code_natural_words(_prose_or_code(quote))
-        if len({w for w in check_words if w in _STRICT_ENGLISH_WORDS}) >= 3 and (
-            _is_non_english(quote) or len({w for w in check_words if w in _ASCII_NON_ENGLISH_WORDS}) >= 2
-        ):
-            return "reject"
-        if not _has_verified_non_english_evidence(quote, target_language):
-            if len({w for w in check_words if w in _ASCII_NON_ENGLISH_WORDS}) >= 2 and _has_verified_non_english_evidence(quote):
-                return "reject"
-            return "english_fallback"
-        return "ok"
-    non_latin_total = sum(n for script, n in combined.items() if script != "LATIN")
-    if non_latin_total == 0 and not _has_verified_non_english_evidence(quote):
-        return "english_fallback"
-    if sum(q_all.get(script, 0) for script in expected) < 3:
-        return "reject"
-    if any(n >= _foreign_script_limit(script) for script, n in q_all.items() if script not in expected):
-        return "reject"
-    if any(n >= _foreign_script_limit(script) for script, n in a_all.items() if script not in expected):
-        return "reject"
-    return "ok"
-
-
-def _is_polyglot_mix(card):
-    if isinstance(card, (list, tuple)) and len(card) >= 3 and isinstance(card[2], dict):
-        lang = card[2].get("lang")
-        if isinstance(lang, str):
-            low = lang.strip().lower()
-            if "mix of " in low or "polyglot" in low:
-                return True
-    quote = card[0] if isinstance(card, (list, tuple)) and card else ""
-    prose_counts = _script_counts(quote, include_code=False, merge_cjk=True)
-    quote_counts = prose_counts if prose_counts else _script_counts(quote, include_code=True, merge_cjk=True)
-    non_latin = {s: n for s, n in quote_counts.items() if s != "LATIN" and n >= 3}
-    if len(non_latin) >= 2 or (len(non_latin) >= 1 and quote_counts.get("LATIN", 0) >= 12):
-        return True
-    if isinstance(card, (list, tuple)) and len(card) >= 2:
-        author_counts = _script_counts(card[1], include_code=True, merge_cjk=True)
-        if any(n >= 4 and s not in non_latin for s, n in author_counts.items() if s != "LATIN"):
-            return True
-    return False
-
-
-def _card_is_non_english(card):
-    if _is_polyglot_mix(card):
-        return False
-    if isinstance(card, (list, tuple)) and len(card) >= 3 and isinstance(card[2], dict):
-        lang = card[2].get("lang")
-        if isinstance(lang, str) and lang.strip():
-            return not lang.strip().lower().startswith("english")
-    return _is_non_english(card[0])
+def api_generate_chance(archive_size):
+    """Adaptive API call probability: fills small archives quickly, then saves API credits once large."""
+    n = max(0, int(archive_size))
+    if n < MIN_ARCHIVE:
+        return 1.0
+    for limit, chance in API_BUDGET_TIERS:
+        if n < limit:
+            return chance
+    return API_BUDGET_FLOOR
 
 
 def pick_target_language(rng=None):
     return (rng or random).choice(TARGET_LANGUAGES)
 
 
-def choose_quote(archive, current=None, rng=None):
+def pick_chaos_theme(rng=None):
+    return (rng or random).choice(CHAOS_THEMES)
+
+
+def choose_quote(archive, current=None, rng=None, *, force_new=None):
     rng = rng or random
-    if len(archive) < MIN_ARCHIVE or rng.random() < NEW_QUOTE_CHANCE:
-        meta = {}
-        quote, author, from_api = fetch_ai_quote(rng, history=[card[0] for card in archive], meta=meta)
+    force = (os.environ.get("FORCE_NEW_QUOTE") == "1") if force_new is None else bool(force_new)
+    if force or rng.random() < api_generate_chance(len(archive)):
+        quote, author, from_api = fetch_ai_quote(rng, history=[card[0] for card in archive])
         if from_api:
-            lang = meta.get("lang")
-            if isinstance(lang, str) and lang.strip() and _has_verified_non_english_evidence(quote):
-                archive.append((quote, author, {"lang": lang.strip()}))
-            else:
-                archive.append((quote, author))
+            archive.append((quote, author))
             return quote, author, "new"
         if not archive:
             return quote, author, "fallback"
     shown = comparable_quote(current or "")
     pool = [card for card in archive if comparable_quote(card[0]) != shown] or archive
-    non_en = [card for card in pool if _card_is_non_english(card)]
-    if non_en and rng.random() < NON_ENGLISH_ROTATE_CHANCE:
-        pool = non_en
     picked = rng.choice(pool)
     return picked[0], picked[1], "rotated"
 
@@ -679,13 +478,12 @@ def _wrap_segments(segments, max_chars=66, joins=None):
     return lines or [[(False, "")]]
 
 
-def call_provider(name, url, api_key, model, extra_payload=None, history=(), target_language=None):
+def call_provider(name, url, api_key, model, extra_payload=None, history=(), target_language=None, chaos_theme=None):
     chosen_lang = target_language or pick_target_language()
+    chosen_theme = chaos_theme or pick_chaos_theme()
     user_content = (
-        f"Target language: {chosen_lang}. Strictly ONE language only — write EVERYTHING exclusively in {chosen_lang} and its native script! "
-        f"NEVER mix other languages, and leave ZERO English words, slang, env vars, tech acronyms, or error names. "
-        f"Translate or transliterate EVERY tech term, {{codeblock: ...}} CLI command/flag/keyword/variable/error, your unhinged nickname, "
-        f"AND your own real model name into {chosen_lang} (zero English brands, never copy canned examples)!\n"
+        f"Target language: {chosen_lang}. Chaos theme: {chosen_theme}.\n"
+        f"Write everything in {chosen_lang} (including your surrealist nickname and transliterated real model name).\n"
         f"{USER_PROMPT}\n"
         f"{json.dumps(list(history), ensure_ascii=False)}"
     )
@@ -718,7 +516,7 @@ def call_provider(name, url, api_key, model, extra_payload=None, history=(), tar
     return parsed
 
 
-def fetch_ai_quote(rng=None, history=(), meta=None):
+def fetch_ai_quote(rng=None, history=()):
     rng = rng or random
     candidates = []
     groq_key = (os.environ.get("GROK_API_KEY") or os.environ.get("GROQ_API_KEY") or "").strip()
@@ -734,17 +532,13 @@ def fetch_ai_quote(rng=None, history=(), meta=None):
         rng.shuffle(candidates)
     candidates += [("groq-fallback", GROQ_URL, groq_key, *model) for model in groq_models[1:]]
     target_language = pick_target_language(rng)
+    chaos_theme = pick_chaos_theme(rng)
     for name, url, key, model, extra in candidates:
         try:
-            quote, author = call_provider(name, url, key, model, extra, list(history)[-24:], target_language)
+            quote, author = call_provider(name, url, key, model, extra, list(history)[-24:], target_language, chaos_theme)
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
-            verdict = _validate_single_language(quote, author, target_language)
-            if verdict == "reject":
-                raise ValueError(f"Mixed or unlocalized language for {target_language}")
-            if isinstance(meta, dict) and verdict == "ok":
-                meta["lang"] = target_language
             return quote, author, True
         except HTTPError as error:
             hint = " — key may be expired" if error.code in (401, 403) else ""

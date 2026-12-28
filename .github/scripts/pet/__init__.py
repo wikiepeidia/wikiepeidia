@@ -5,7 +5,7 @@ from pet.bignum import SciNum
 from pet.card import (
     BAR_FX, BOARD_ROW, BOARD_W, DATE_W, DECAY_WIDTH, DECAY_Y, GAVE_W, GROWS_Y,
     LINES_H, LINES_RATIOS, LINES_Y, PET_X, PET_Y, RAINBOW, RANK_CSS, STYLE,
-    TILE_GAP, TILE_W, TILES_X, TILES_Y, VISITORS_Y, cycle_pill, decay_meter,
+    TILE_GAP, TILE_H, TILE_W, TILES_X, TILES_Y, VISITORS_Y, cycle_pill, decay_meter,
     grade_class, icon, line, lines_meter, lines_ratio_class, meter, portrait,
     rank_ring, render, short, visit_date,
 )

@@ -97,8 +97,9 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .lines-r3 .diff-add { fill: #6d28d9 } .lines-r3 .diff-del { fill: #9a5700 }
 .lines-r2 .diff-add { fill: #b44300 } .lines-r2 .diff-del { fill: #be123c }
 .lines-r1 .diff-add { fill: #92400e } .lines-r1 .diff-del { fill: #b91c1c }
-.key { fill: #59636e; font-size: 11px }
-.value { font-weight: 600; font-size: 16px }
+.key { fill: #59636e; font-size: 11px; font-weight: 500 }
+.value { font-weight: 700; font-size: 16.5px; font-variant-numeric: tabular-nums }
+.tile-div { stroke: #d1d9e0; stroke-width: 1 }
 .spark { font-size: 12px }
 .move { animation: 3s linear infinite }
 .rain { animation-name: rain; animation-duration: 6s }
@@ -137,6 +138,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .board-dot, .track { fill: #30363d }
   .xp-track { fill: #30363d; stroke: none }
   .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
+  .tile-div { stroke: #30363d }
   .date-box { fill: #0d1117; fill-opacity: .68; stroke: #30363d; stroke-width: .75 }
   .crit-lucky { fill: #facc15 } .crit-mega { fill: #fb923c } .crit-mythic { fill: #f0abfc } .crit-ultra { fill: #67e8f9 }
   .tile-lucky { stroke: #ca8a04 } .tile-mega { stroke: #ea580c } .tile-mythic { stroke: #d946ef }
@@ -176,9 +178,10 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 """
 
 PET_X, PET_Y = 68, 67
-TILES_X, TILES_Y, TILE_W, TILE_GAP = 26, 126, 111, 8
-DECAY_Y = TILES_Y + 46 + TILE_GAP
-DECAY_WIDTH = 5 * TILE_W + 4 * TILE_GAP
+TILES_X, TILES_Y, TILE_H, TILE_GAP = 26, 126, 48, 8
+DECAY_WIDTH = 588
+TILE_W = (DECAY_WIDTH - TILE_GAP) // 2
+DECAY_Y = TILES_Y + 2 * TILE_H + 2 * TILE_GAP
 LINES_Y = DECAY_Y + 45 + TILE_GAP
 LINES_H = 58
 GROWS_Y = LINES_Y + LINES_H + 20
@@ -559,6 +562,22 @@ def lines_meter(lines):
     ]
 
 
+def _fit_num(value, *, exact=False, level=False, max_chars=34):
+    """Format a number for the SVG card, falling back to compact readable scientific notation only if a compound -illion exceeds `max_chars`."""
+    text = stages.level_number(value) if level else (stages.exact_number(value) if exact else stages.number(value))
+    if len(text) <= max_chars:
+        return text
+    sci = bignum.SciNum.from_value(value)
+    if not sci:
+        return "0"
+    m_round = sci.m.quantize(bignum.Decimal("0.1"), rounding="ROUND_HALF_UP")
+    exp = sci.e
+    if m_round >= 10:
+        m_round, exp = bignum.Decimal(1), exp + 1
+    m_txt = f"{m_round:f}".rstrip("0").rstrip(".")
+    return f"{m_txt}e{infinite_number.format_readable(exp, threshold=1_000_000)}"
+
+
 def _legacy_top(state):
     """Fallback ranking for pre-Pure-XP visits so the Top Visits carousel still animates until the first Pure-XP visit."""
     rows = [
@@ -613,7 +632,7 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
             lead_mark = MEDALS[i] if i < len(MEDALS) else f'<tspan class="rank-num">#{i + 1}</tspan>'
         else:
             lead_mark = entry[5] if len(entry) > 5 and entry[5] in {*rules.FOODS, *rules.SPORTS, *VISIT_ICONS.values()} else VISIT_ICONS.get(action, "🍖")
-        gave = "–" if given is None else f"+{stages.number(given)} XP"
+        gave = "–" if given is None else f"+{_fit_num(given, max_chars=26)} XP"
         when_txt = visit_date(when)
         x, top = TILES_X + (BOARD_W + TILE_GAP) * (i % 2), VISITORS_Y + 10 + BOARD_ROW * (i // 2)
         date_x = x + BOARD_W - 4 - DATE_W
@@ -676,17 +695,37 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         ]
     else:
         board_section = [line(26, VISITORS_Y, recent_heading, "head", width=588, px=14), *recent_items]
-    exact = stages.exact_number
-    lv_txt, next_lv_txt = stages.level_number(lv), stages.level_number(lv + 1)
+    exact = lambda value: _fit_num(value, exact=True, max_chars=30)
+    lv_txt, next_lv_txt = _fit_num(lv, level=True, max_chars=32), _fit_num(lv + 1, level=True, max_chars=32)
     xp_left = f"{exact(need_xp)} XP to level {next_lv_txt}" if next_lv_txt != lv_txt else f"{exact(need_xp)} XP left"
-    stats = (("Total XP farmed", exact(xp)), ("🍖 Fed", stages.number(state["feeds"])),
-             ("🎾 Played", stages.number(state["plays"])), ("XP multiplier", mult), ("Level bonus", rules.bonus_text(lv)))
+    lv_bonus_txt = rules.bonus_text(lv)
+    if len(lv_bonus_txt) > 32:
+        lv_bonus_txt = f"×{_fit_num(rules.level_bonus(lv) // rules.BONUS_ONE, max_chars=30)}"
+    # Stretched 2x2 Bento stat grid (4 wide 290px boxes across full 588px width so giant -illion numbers read effortlessly)
+    wide_stats = (
+        (TILES_X, TILES_Y, "Total XP farmed", exact(xp)),
+        (TILES_X + TILE_W + TILE_GAP, TILES_Y, "Level bonus", lv_bonus_txt),
+        (TILES_X, TILES_Y + TILE_H + TILE_GAP, "XP multiplier", mult),
+    )
     tiles = []
-    for i, (key, value) in enumerate(stats):
-        x = TILES_X + i * (TILE_W + TILE_GAP)
-        tiles += [f'<rect class="tile" x="{x + .5}" y="{TILES_Y + .5}" width="{TILE_W - 1}" height="45" rx="6"/>',
-                  line(x + 10, TILES_Y + 17, key, "key", width=TILE_W - 20, px=11),
-                  line(x + 10, TILES_Y + 37, value, "value", width=TILE_W - 20, px=17)]
+    for x, y, key, value in wide_stats:
+        tiles += [
+            f'<rect class="tile" x="{x + .5}" y="{y + .5}" width="{TILE_W - 1}" height="{TILE_H - 1}" rx="7"/>',
+            line(x + 12, y + 18, key, "key", width=TILE_W - 24, px=11),
+            line(x + 12, y + 39, value, "value", width=TILE_W - 24, px=16.5),
+        ]
+    # Box 4 (Bottom-Right): paired Fed & Played ledger with a crisp vertical hairline divider
+    bx, by = TILES_X + TILE_W + TILE_GAP, TILES_Y + TILE_H + TILE_GAP
+    mid = bx + TILE_W // 2
+    half_w = TILE_W // 2 - 22
+    tiles += [
+        f'<rect class="tile" x="{bx + .5}" y="{by + .5}" width="{TILE_W - 1}" height="{TILE_H - 1}" rx="7"/>',
+        line(bx + 12, by + 18, "🍖 Fed", "key", width=half_w, px=11),
+        line(bx + 12, by + 39, stages.number(state["feeds"]), "value", width=half_w, px=16.5),
+        f'<line class="tile-div" x1="{mid}" y1="{by + 8}" x2="{mid}" y2="{by + TILE_H - 8}"/>',
+        line(mid + 12, by + 18, "🎾 Played", "key", width=half_w, px=11),
+        line(mid + 12, by + 39, stages.number(state["plays"]), "value", width=half_w, px=16.5),
+    ]
     board_rows = max((len(shown) + 1) // 2, (len(top_shown) + 1) // 2 if has_top else 0)
     height = VISITORS_Y + BOARD_ROW * board_rows + 20 if shown else VISITORS_Y + 20
     decay_note = f" Activity multiplier {rules.decay_text(dec)}." if dec else ""
