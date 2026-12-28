@@ -11,7 +11,7 @@ from decimal import Decimal, MAX_EMAX, localcontext
 from difflib import get_close_matches
 
 from metrics import infinite_number, rank_card
-from pet import stages
+from pet import bignum, stages
 
 if hasattr(sys, "set_int_max_str_digits"):
     sys.set_int_max_str_digits(0)
@@ -24,15 +24,17 @@ BOT = "github-actions"
 ACTIONS = (*VISIT_ROLL, "code")
 CODE_ROLL = (1, 3)
 ACTION_RUN_ROLL = (1, 2)
-ACTION_PASSIVE_DIV = 20
+ACTION_PASSIVE_DIV = 25
 ACTION_CRIT_TIERS = ((0.05, "⚡ Lucky Crit!", 5),)
 EXTRA_ACTIVITY_ROLLS = {
     "commit_comments": (1, 3), "issue_comments": (1, 3), "gist_comments": (1, 3),
-    "discussion_comments": (1, 4), "gists": (3, 9), "discussions": (3, 10),
+    "discussion_comments": (1, 4), "pr_comments": (1, 4), "issue_thread_comments": (1, 4),
+    "gists": (3, 9), "discussions": (3, 10),
     "watchers": (4, 12), "tags": (4, 12), "forks": (5, 16),
     "milestones": (6, 18), "projects_v2": (6, 18), "merged_prs": (6, 18),
     "merged_others_prs": (8, 24), "contributed_repos": (8, 24),
     "deployments": (10, 30), "packages": (12, 36), "releases": (15, 45),
+    "created_repos": (25, 75),
 }
 EXTRA_ACTIVITY_ROLL = (3, 10)
 CRIT_TIERS = (
@@ -70,8 +72,11 @@ MAX_CONTRIB_BOOST_BONUS = 8
 MAX_BOOST_XP_EXP = 15_003
 BOOST_MAX_POWER = 10**500
 EVO_STEP = 100
-BONUS_ONE = 10**11
-SURGE_KNEE_NUM, SURGE_KNEE_DEN = 15, 1000
+BONUS_ONE = 10**8
+SURGE_KNEE_NUM, SURGE_KNEE_DEN = 60, 1000
+RESONANCE_K = Decimal("0.00095")
+RESONANCE_BOOST_ALPHA = Decimal("0.16")
+RESONANCE_START_DIGITS = Decimal(24)
 
 SOUNDS = {
     "feed": ["🍖 Nom nom", "🍕 Chomp", "🍪 Crunch", "🍜 Slurp", "🧁 Gulp"],
@@ -195,13 +200,7 @@ def _clean_count(value):
 
 
 def _clean_xp(value, *, allow_zero=False):
-    if isinstance(value, bool):
-        return None
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError, OverflowError):
-        return None
-    return parsed if (parsed >= 0 if allow_zero else parsed > 0) else None
+    return bignum.parse(value, allow_zero=allow_zero)
 
 
 def _clean_badges(value):
@@ -309,11 +308,15 @@ def badges_bonus_text(badges):
 
 def level_bonus(lv):
     num, den = _evo_ratio(min(stages.stage_index(lv), stages.EVO_MAX_STAGES))
+    if isinstance(lv, bignum.SciNum):
+        return ((lv * lv) * num) // den
     return (BONUS_ONE + (BONUS_ONE // 1000) * lv + lv * lv) * num // den
 
 
 def bonus_text(lv):
     bonus = level_bonus(lv)
+    if isinstance(bonus, bignum.SciNum):
+        return f"×{stages.number(bonus // BONUS_ONE)}"
     if bonus >= 10**12 * BONUS_ONE:
         return f"×{stages.number(bonus // BONUS_ONE)}"
     num, den = _evo_ratio(min(stages.stage_index(lv), stages.EVO_MAX_STAGES))
@@ -557,48 +560,63 @@ def raw_gain_parts(base, mult, lv, decay_pct=0, lines=None, badges=None, *, scal
     if decay_num == 0 or base <= 0:
         return 0, 0
     div = max(1, int(scale_div or 1))
-    raw_no_lv = (int(base * mult) * decay_num * lines_bonus_num(lines) * badges_bonus_num(badges)
-                 // (decay_den * LINES_ONE * BADGE_ONE * div))
-    raw = (int(base * mult) * level_bonus(lv) * decay_num * lines_bonus_num(lines) * badges_bonus_num(badges)
-           // (BONUS_ONE * decay_den * LINES_ONE * BADGE_ONE * div))
+    base_mult = bignum.compact(int(base * mult)) if mult < Decimal("1e900") else bignum.SciNum.from_value(Decimal(base) * mult)
+    ext_num = base_mult * decay_num * lines_bonus_num(lines) * badges_bonus_num(badges)
+    ext_den = decay_den * LINES_ONE * BADGE_ONE * div
+    raw_no_lv = bignum.compact(ext_num // ext_den)
+    lv_b = level_bonus(lv)
+    raw = bignum.compact((ext_num * lv_b) // (ext_den * BONUS_ONE))
     return raw, raw_no_lv
 
 
 def damp_gain(raw, raw_no_lv, lv, *, scale_div=1, decay_pct=0):
-    """Smoothly log-compress late-game surges above 1.5% of cur_xp with adaptive precision (rounds once)."""
+    """Smoothly log-compress late-game surges above 6% of cur_xp, plus Cycle Prestige Resonance on active play."""
     if raw <= 0:
         return 0
     div = max(1, int(scale_div or 1))
     dec = _clean_decay(decay_pct)
-    xp_knee = (10 * lv * lv) * SURGE_KNEE_NUM // (SURGE_KNEE_DEN * div)
+    cur_xp = (lv * lv) * 10
+    xp_knee = (cur_xp * SURGE_KNEE_NUM) // (SURGE_KNEE_DEN * div)
     if dec > 0:
-        xp_knee = xp_knee * (DECAY_MAX - dec) // DECAY_MAX
-    knee = max(raw_no_lv, xp_knee)
+        xp_knee = (xp_knee * (DECAY_MAX - dec)) // DECAY_MAX
+    knee = raw_no_lv if raw_no_lv >= xp_knee else xp_knee
     if knee > 0 and raw > knee:
-        knee_digits = (knee.bit_length() * 302) // 1000 + 1
-        prec = min(max(50, knee_digits + 25), 2000)
+        use_sci = isinstance(raw, bignum.SciNum) or isinstance(knee, bignum.SciNum) or isinstance(cur_xp, bignum.SciNum)
+        log10_raw = bignum.log10(raw)
+        log10_knee = bignum.log10(knee)
+        log10_xp = bignum.log10(cur_xp) if cur_xp > 0 else Decimal(0)
         with localcontext() as ctx:
-            ctx.prec = prec
-            ctx.Emax = min(MAX_EMAX, max(ctx.Emax, max(raw.bit_length(), knee.bit_length()) + 100))
-            ctx.Emin = -ctx.Emax
-            if raw.bit_length() <= 6000 and knee.bit_length() <= 6000:
+            ctx.prec = max(60, len(str(int(log10_xp))) + 32)
+            ln_ratio = max(Decimal(0), (log10_raw - log10_knee) * _LN10)
+            # Cycle Prestige Resonance: scales digit growth gently with current digit depth D >= 24 (Cycle 2+)
+            # on active, non-decaying, non-passive events so steady GitHub activity climbs cleanly to millions/trillions of digits.
+            d_res = Decimal(0)
+            if div == 1 and dec <= 0 and log10_xp > RESONANCE_START_DIGITS:
+                ramp = min(Decimal(1), (log10_xp - RESONANCE_START_DIGITS) / RESONANCE_START_DIGITS)
+                boost_fac = Decimal(1) + RESONANCE_BOOST_ALPHA * Decimal(1 + max(0, -dec)).ln() if dec < 0 else Decimal(1)
+                d_res = RESONANCE_K * log10_xp * (Decimal(1) + ln_ratio / Decimal(8)).ln() * boost_fac * ramp
+            log10_base = log10_knee + (Decimal(1) + ln_ratio).ln() / _LN10
+            log10_out = log10_base + d_res
+        if use_sci or log10_out >= bignum.COMPACT_EXP:
+            return bignum.SciNum.from_log10(log10_out)
+        if d_res == 0 and raw.bit_length() <= 6000 and knee.bit_length() <= 6000:
+            knee_digits = (knee.bit_length() * 302) // 1000 + 1
+            with localcontext() as ctx:
+                ctx.prec = min(max(50, knee_digits + 25), 2000)
+                ctx.Emax = min(MAX_EMAX, max(ctx.Emax, max(raw.bit_length(), knee.bit_length()) + 100))
+                ctx.Emin = -ctx.Emax
                 damped = Decimal(knee) * (Decimal(1) + (Decimal(raw) / Decimal(knee)).ln())
                 return max(knee, int(damped))
-            keep_bits = prec * 4
-            ln2 = Decimal(2).ln()
-            sh_r, sh_k = max(0, raw.bit_length() - keep_bits), max(0, knee.bit_length() - keep_bits)
-            ln_ratio = max(Decimal(0), (Decimal(raw >> sh_r).ln() + Decimal(sh_r) * ln2)
-                           - (Decimal(knee >> sh_k).ln() + Decimal(sh_k) * ln2))
-            scale = 10 ** min(prec - 10, 1500)
-            return knee + (knee * int(ln_ratio * Decimal(scale))) // scale
-    return raw
+        return bignum.compact(bignum.SciNum.from_log10(log10_out))
+    return bignum.compact(raw)
 
 
 def gain(base, mult, lv, decay_pct=0, lines=None, badges=None, *, scale_div=1):
     raw, raw_no_lv = raw_gain_parts(base, mult, lv, decay_pct, lines, badges, scale_div=scale_div)
     if raw == 0 and (decay_multiplier_pair(decay_pct)[0] == 0 or base <= 0):
         return 0
-    return max(1, damp_gain(raw, raw_no_lv, lv, scale_div=scale_div, decay_pct=decay_pct))
+    out = damp_gain(raw, raw_no_lv, lv, scale_div=scale_div, decay_pct=decay_pct)
+    return out if out > 1 else 1
 
 
 def pure_gain(base, mult, decay_pct=0):
@@ -612,8 +630,12 @@ def total_multiplier_text(score, counts, lv, decay_pct=0, lines=None, badges=Non
     if decay_num == 0:
         return "×0.0"
     mult = multiplier(score, counts)
-    total_num = int(mult * 1000) * level_bonus(lv) * decay_num * lines_bonus_num(lines) * badges_bonus_num(badges)
+    lv_b = level_bonus(lv)
+    ext_num = (bignum.compact(int(mult * 1000)) if mult < Decimal("1e900") else bignum.SciNum.from_value(mult * 1000))
+    total_num = ext_num * lv_b * decay_num * lines_bonus_num(lines) * badges_bonus_num(badges)
     total_den = 1000 * BONUS_ONE * decay_den * LINES_ONE * BADGE_ONE
+    if isinstance(total_num, bignum.SciNum):
+        return f"×{stages.number(total_num // total_den)}"
     tenths = (total_num * 10 + total_den // 2) // total_den
     if tenths < 10_000:
         return f"×{tenths // 10}.{tenths % 10}"
@@ -709,8 +731,8 @@ def grow(state, counts, score, new_reviews=None, now=None, *, boost_bonus=0, lv=
                   state.get("lines"), state.get("badges"))
     if gained > 0:
         _, crit_mult = roll_crit()
-        gained *= crit_mult
-    state["xp"] += gained
+        gained = bignum.compact(gained * crit_mult)
+    state["xp"] = bignum.compact(state["xp"] + gained)
     return gained
 
 
@@ -728,8 +750,8 @@ def grow_actions(state, run_count, score, now=None, *, lv=None):
     if gained <= 0:
         return 0, None, 1
     crit_label, crit_mult = roll_crit(ACTION_CRIT_TIERS)
-    gained *= crit_mult
-    state["xp"] += gained
+    gained = bignum.compact(gained * crit_mult)
+    state["xp"] = bignum.compact(state["xp"] + gained)
     return gained, crit_label, crit_mult
 
 
@@ -758,6 +780,6 @@ def grow_extras(state, count, score, now=None, *, lv=None):
     if gained <= 0:
         return 0
     _, crit_mult = roll_crit()
-    gained *= crit_mult
-    state["xp"] += gained
+    gained = bignum.compact(gained * crit_mult)
+    state["xp"] = bignum.compact(state["xp"] + gained)
     return gained

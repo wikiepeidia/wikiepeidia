@@ -133,18 +133,19 @@ class TestMultipliersCritsDecayAndBoost(unittest.TestCase):
             self.assertEqual(gains, sorted(gains))
             for sc, g in zip((95.0, 50.0, 34.61, 25.0, 12.5, 1.0), gains):
                 self.assertGreaterEqual(g, rules.pure_gain(10, rules.multiplier(sc, seen), -114))
-        # At live Cycle 4 (xp ~ 10^340), a single commit burst stays a modest % of cur_xp (never 10^6x cur_xp!)
+        # At live Cycle 4 (xp ~ 10^340), a single commit burst stays a lively yet bounded fraction of cur_xp (never 10^6x!)
         live_xp = 286 * 10**338
         live_lv = stages.level(live_xp)
         a_minus_mult = rules.multiplier(34.61, seen)
         burst = rules.gain(27, a_minus_mult, live_lv, -114, lines, badges)
-        self.assertLess(burst, live_xp // 10)  # < 10% of cur_xp per normal burst
-        # Automated Actions passive is a gentle idle trickle (< 0.2% of cur_xp per 2h sweep)
+        self.assertGreater(burst, live_xp // 20)   # lively enough to advance multiple stages per month
+        self.assertLess(burst, live_xp)            # bounded well below 100% of cur_xp per normal burst
+        # Automated Actions passive stays a quiet idle trickle (< 1.5% of cur_xp per 2h sweep)
         st = {"xp": live_xp, "seen": seen, "decay": -114, "streak": 6, "active_day": 20_814, "lines": lines, "badges": badges}
         with patch.object(rules, "roll_crit", return_value=(None, 1)):
             act_xp, _, _ = rules.grow_actions(st, 6, 34.61, now=20_814 * rules.DAY)
         self.assertGreater(act_xp, 0)
-        self.assertLess(act_xp, live_xp // 500)
+        self.assertLess(act_xp, live_xp // 60)
         # Actions passive crit tiers never allow Mythic (x1000) or Secret Ultra Lucky (x240,905)
         self.assertTrue(all(mult <= 5 for _, _, mult in rules.ACTION_CRIT_TIERS))
         with patch.object(rules.random, "random", return_value=0.0):
@@ -164,7 +165,7 @@ class TestMultipliersCritsDecayAndBoost(unittest.TestCase):
             cur_g = rules.gain(10, devin_mult, adj_lv, 0)
             self.assertGreaterEqual(cur_g, prev_g, f"dipped at lv={adj_lv}")
             prev_g = cur_g
-        for giant_lv in (10**12, 10**36, 10**170, 10**400):
+        for giant_lv in (10**12, 10**36, 10**170, 10**400, 10**3600):
             self.assertGreaterEqual(
                 rules.gain(10, a_minus_mult, giant_lv + 1, -114, lines, badges),
                 rules.gain(10, a_minus_mult, giant_lv, -114, lines, badges),
@@ -223,9 +224,15 @@ class TestMultipliersCritsDecayAndBoost(unittest.TestCase):
             self.assertGreater(g1, 0)
             self.assertEqual(rules.grow(st, [5, 0, 0, 0, 0, 0], 50.0, now=20_000 * rules.DAY), 0)  # never pays below seen
             a_xp, _, _ = rules.grow_actions(st, 3, 50.0, now=20_000 * rules.DAY)
-            e_xp = rules.grow_extras(st, {"releases": 2, "deployments": 1}, 50.0, now=20_000 * rules.DAY)
+            e_xp = rules.grow_extras(st, {"releases": 2, "deployments": 1, "created_repos": 1,
+                                          "pr_comments": 86, "issue_thread_comments": 4}, 50.0, now=20_000 * rules.DAY)
             self.assertGreater(a_xp, 0)
             self.assertGreater(e_xp, 0)
+            # Creating a new original repository carries the highest per-event extra roll
+            self.assertGreater(rules.EXTRA_ACTIVITY_ROLLS["created_repos"][0], rules.EXTRA_ACTIVITY_ROLLS["releases"][0])
+            self.assertGreater(rules.EXTRA_ACTIVITY_ROLLS["created_repos"][1], rules.EXTRA_ACTIVITY_ROLLS["releases"][1])
+            self.assertIn("pr_comments", rules.EXTRA_ACTIVITY_ROLLS)
+            self.assertIn("issue_thread_comments", rules.EXTRA_ACTIVITY_ROLLS)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,8 @@ _SCRIPTS = str(Path(__file__).resolve().parents[1])
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
-from metrics import wakatime_archive  # noqa: E402
+from metrics import wakatime_archive
+from pet import bignum  # noqa: E402
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS pet_visits (
@@ -79,10 +80,10 @@ def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False, require_pure=False)
             continue
         try:
             issue = int(row[0]) if row[0] is not None else None
-            xp = int(row[3])
         except (TypeError, ValueError):
             continue
-        if xp < min_xp:
+        xp = bignum.parse(row[3], allow_zero=(min_xp == 0))
+        if xp is None or xp < min_xp:
             continue
         action, treat = row[2] or "feed", row[4] or ""
         if exclude_snacks and action == "code" and treat and treat != "🍝":
@@ -110,14 +111,14 @@ def _rows_to_visits(rows, *, min_xp=0, exclude_snacks=False, require_pure=False)
 
 def load_recent_visits(limit=1000):
     results = _exec("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit, pure_xp
-        FROM pet_visits WHERE xp ~ '^(0|[1-9][0-9]*)$'
+        FROM pet_visits WHERE xp ~ '^(0|[1-9][0-9]*|[1-9](\\.[0-9]+)?e\\+[0-9]+)$'
         ORDER BY visited_at DESC, issue_number DESC LIMIT $1::integer""", [str(max(1, int(limit)))])
     return None if results is None else _rows_to_visits(results[-1], min_xp=0)
 
 
 def load_top_visits(limit=1000):
     results = _exec("""SELECT issue_number, login, action, xp, treat, rank, visited_at, crit, pure_xp
-        FROM pet_visits WHERE xp ~ '^[1-9][0-9]*$' AND pure_xp ~ '^[1-9][0-9]*$'
+        FROM pet_visits WHERE xp ~ '^([1-9][0-9]*|[1-9](\\.[0-9]+)?e\\+[0-9]+)$' AND pure_xp ~ '^[1-9][0-9]*$'
           AND NOT (action = 'code' AND treat <> '' AND treat <> '🍝')
         ORDER BY length(pure_xp) DESC, pure_xp DESC, length(xp) DESC, xp DESC,
                  visited_at ASC, issue_number ASC LIMIT $1::integer""", [str(max(1, int(limit)))])
@@ -132,11 +133,8 @@ def load_all_visits():
     for row in results[-1]:
         if len(row) < 4 or not row[0]:
             continue
-        try:
-            xp = int(row[1])
-        except (TypeError, ValueError):
-            continue
-        if xp > 0:
+        xp = bignum.parse(row[1], allow_zero=False)
+        if xp is not None and xp > 0:
             out.append((row[0], xp, _parse_ts(row[2]), row[3] or None))
     return out
 

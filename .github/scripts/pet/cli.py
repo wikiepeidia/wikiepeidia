@@ -18,7 +18,7 @@ from pet import archive as pet_archive  # noqa: E402
 from pet import card as pet_card  # noqa: E402
 from pet import github as pet_github  # noqa: E402
 from pet import lines as pet_lines  # noqa: E402
-from pet import rules, stages, store  # noqa: E402
+from pet import bignum, rules, stages, store  # noqa: E402
 
 OUTPUT_REF = "refs/remotes/origin/pet-output"
 STATE_PATH = Path("images/pet.json")
@@ -75,9 +75,11 @@ def _scan_lines_and_badges(state, owner, lines_reader, badges_reader):
                 state["badges"] = cleaned
             else:
                 state.pop("badges", None)
-    lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras, merged_stamps, merged_state = None, False, [], None, {}, [], None
+    lines_cache, lines_grew, active_repos, prev_extras_count, prev_extras_schema, scanned_extras, merged_stamps, merged_state = (
+        None, False, [], None, None, {}, [], None
+    )
     if lines_reader is None:
-        return lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras, merged_stamps, merged_state
+        return lines_cache, lines_grew, active_repos, prev_extras_count, prev_extras_schema, scanned_extras, merged_stamps, merged_state
     cache_raw = _git_show(LINES_CACHE_PATH)
     prev_cache = None
     if cache_raw:
@@ -86,6 +88,7 @@ def _scan_lines_and_badges(state, owner, lines_reader, badges_reader):
         except ValueError:
             prev_cache = None
     prev_extras_count = rules._cache_extras_count(prev_cache)
+    prev_extras_schema = prev_cache.get("extras_schema") if isinstance(prev_cache, dict) else None
     if lines_reader is pet_lines.fetch_code_lines:
         scan_kwargs = {"repo_out": active_repos, "extras_out": scanned_extras, "merged_others_out": merged_stamps}
         loaded_ms = pet_archive.load_state("merged_others") if pet_archive is not None else None
@@ -108,7 +111,7 @@ def _scan_lines_and_badges(state, owner, lines_reader, badges_reader):
         lines_cache, merged_state = prev_cache, None
     else:
         merged_state = None
-    return lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras, merged_stamps, merged_state
+    return lines_cache, lines_grew, active_repos, prev_extras_count, prev_extras_schema, scanned_extras, merged_stamps, merged_state
 
 
 def _make_bonus_lookup(contrib_reader, owner, today):
@@ -142,23 +145,28 @@ def _make_bonus_lookup(contrib_reader, owner, today):
 
 
 def _settle_extras_and_actions(state, mine, owner, now, lines_cache, prev_extras_count, scanned_extras,
-                               actions_reader, prev_checked, active_repos, *, sweep_lv=None):
+                               actions_reader, prev_checked, active_repos, *, sweep_lv=None, prev_extras_schema=None):
     base_lv = stages.level(state["xp"]) if sweep_lv is None else sweep_lv
     extras_total, pending_baselines = 0, None
     if isinstance(lines_cache, dict):
         cur_extras_count = rules._cache_extras_count(lines_cache)
+        cur_extras_schema = rules._clean_count(lines_cache.get("extras_schema"))
+        schema_changed = prev_extras_count is not None and cur_extras_schema > rules._clean_count(prev_extras_schema)
         if mine is not None and cur_extras_count is not None:
             neon_baselines = pet_archive.load_baselines() if (scanned_extras and pet_archive is not None) else None
             if neon_baselines is not None and scanned_extras:
                 if neon_baselines:
                     delta = {k: v for k, cur in scanned_extras.items()
-                             if (v := max(0, rules._clean_count(cur) - rules._clean_count(neon_baselines.get(k)))) > 0}
+                             if k in neon_baselines
+                             and (v := max(0, rules._clean_count(cur) - rules._clean_count(neon_baselines[k]))) > 0}
                 else:
-                    delta = max(0, sum(rules._clean_count(v) for v in scanned_extras.values()) - (prev_extras_count or 0))
+                    delta = 0 if schema_changed else max(0, sum(rules._clean_count(v) for v in scanned_extras.values()) - (prev_extras_count or 0))
                 pending_baselines = {k: max(rules._clean_count(neon_baselines.get(k)), rules._clean_count(cur))
                                      for k, cur in scanned_extras.items()}
             else:
-                delta = max(0, cur_extras_count - (prev_extras_count or 0))
+                # Privacy-safe fallback when Neon per-category baselines are absent: uses generic aggregate roll (3-10)
+                # and skips one rollout sweep on schema_changed so historical counts aren't paid as phantom deltas.
+                delta = 0 if schema_changed else max(0, cur_extras_count - (prev_extras_count or 0))
             if delta:
                 extras_total = rules.grow_extras(state, delta, mine[1], now=now, lv=base_lv)
         elif mine is None:
@@ -168,6 +176,10 @@ def _settle_extras_and_actions(state, mine, owner, now, lines_cache, prev_extras
                 lines_cache["extras_count"] = prev_extras_count
             else:
                 lines_cache.pop("extras_count", None)
+            if prev_extras_schema is not None:
+                lines_cache["extras_schema"] = prev_extras_schema
+            else:
+                lines_cache.pop("extras_schema", None)
     action_xp, action_crit = 0, None
     if mine and actions_reader is not None:
         now_stamp = time.strftime(rules.STAMP, time.gmtime(now))
@@ -215,7 +227,7 @@ def main(stats=pet_github.fetch_stats, clock=time.monotonic, since=None, now=Non
     contrib_reader = contrib if contrib is not None else (pet_lines.fetch_contrib_history if is_live else None)
     eat = code if code is not None else (pet_github.code_lines if is_live else None)
 
-    lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras, merged_stamps, merged_state = (
+    lines_cache, lines_grew, active_repos, prev_extras_count, prev_extras_schema, scanned_extras, merged_stamps, merged_state = (
         _scan_lines_and_badges(state, owner, lines_reader, badges_reader)
     )
     mine = stats(owner)
@@ -337,8 +349,8 @@ def main(stats=pet_github.fetch_stats, clock=time.monotonic, since=None, now=Non
                     new_recent.append(visit_rec)
                     if store._is_top_eligible(visit_rec) and not (action == "code" and codes.get(login) is None):
                         new_top.append(visit_rec)
-                    paid_visits.append({"issue": issue["number"], "login": entry[0], "action": entry[1], "xp": str(xp),
-                                        "pure_xp": "" if pure_val is None else str(pure_val), "treat": entry[5], "rank": entry[3],
+                    paid_visits.append({"issue": issue["number"], "login": entry[0], "action": entry[1], "xp": bignum.to_text(xp),
+                                        "pure_xp": "" if pure_val is None else bignum.to_text(pure_val), "treat": entry[5], "rank": entry[3],
                                         "visited_at": time.strftime(rules.STAMP, time.gmtime(int(entry[2]))), "crit": crit_val})
 
     if lines_grew:
@@ -348,7 +360,7 @@ def main(stats=pet_github.fetch_stats, clock=time.monotonic, since=None, now=Non
 
     lines_cache, extras_total, pending_baselines, action_xp, action_crit = _settle_extras_and_actions(
         state, mine, owner, now, lines_cache, prev_extras_count, scanned_extras, actions_reader, prev_checked, active_repos,
-        sweep_lv=day_lv.get(today),
+        sweep_lv=day_lv.get(today), prev_extras_schema=prev_extras_schema,
     )
     still_open = {issue["number"] for issue in issues} if len(issues) < ISSUE_LIMIT else set(answered)
     state["answered"] = [n for n in answered[:-200] if n in still_open] + answered[-200:]
@@ -373,7 +385,7 @@ def main(stats=pet_github.fetch_stats, clock=time.monotonic, since=None, now=Non
     top_visits = store.sort_top_visits(pooled, limit=store.LEADERBOARD_LIMIT)
 
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
+    STATE_PATH.write_text(json.dumps(store.serialize_state(state)) + "\n", encoding="utf8")
     LEADERBOARD_ALL_PATH.write_text(json.dumps(store.dump_leaderboard(leaderboard, now, limit=None, top_visits=top_visits, recent_visits=recent_visits, include_issue=True), separators=(",", ":")) + "\n", encoding="utf8")
     LEADERBOARD_PATH.write_text(json.dumps(store.dump_leaderboard(leaderboard, now, limit=store.LEADERBOARD_LIMIT, top_visits=top_visits, recent_visits=recent_visits), separators=(",", ":")) + "\n", encoding="utf8")
     if lines_cache is not None:

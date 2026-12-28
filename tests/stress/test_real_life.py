@@ -42,6 +42,12 @@ def scan(asked=None):
             return SCAN["listing"] if query == pet.VIEWER_REPOS_QUERY else SCAN["orgs"]
         if query == pet.VIEWER_PROJECTS_QUERY:
             return {"viewer": {"projectsV2": {"totalCount": 0}}}
+        if query == pet.VIEWER_CREATED_REPOS_QUERY:
+            return {"viewer": {"createdRepos": {"totalCount": 0}}}
+        if query == pet.VIEWER_PR_COMMENTS_QUERY:
+            return {"viewer": {"pullRequests": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}
+        if query == pet.VIEWER_ISSUE_COMMENTS_QUERY:
+            return {"viewer": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}
         if query == pet.REPO_MERGED_PRS_QUERY:
             return {"repository": {"pullRequests": {"pageInfo": {"hasNextPage": False}, "nodes": []}}}
         kind = "refs" if query == pet.REPO_REFS_QUERY else "history"

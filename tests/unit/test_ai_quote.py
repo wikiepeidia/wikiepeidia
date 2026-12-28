@@ -601,12 +601,24 @@ class TestBylineAndRotation(unittest.TestCase):
         self.assertIn("ツイッター", aq._strip_kaomoji("昨日(ツイッター)を消した"))
         self.assertIn("ωμέγα", aq._strip_kaomoji("Ελληνικά (ωμέγα)"))
         self.assertIn("20°C", aq._strip_kaomoji("Temp (20°C)"))
-        # 2. Pure ASCII code-only snippets with lone `vi`/`el` stay English fallback, while multi-word localized ASCII errors keep non-English tag
-        self.assertFalse(aq._has_verified_non_english_evidence("{codeblock: vi /etc/hosts}"))
-        self.assertFalse(aq._has_verified_non_english_evidence("{codeblock: el.click()}"))
-        self.assertEqual(aq._validate_single_language("{codeblock: vi /etc/hosts}", "Bot (GPT)", "French (Français)"), "english_fallback")
-        self.assertTrue(aq._has_verified_non_english_evidence("{codeblock: berkas tidak dapat dibuka: berkas sudah menikah}"))
-        self.assertEqual(aq._validate_single_language("{codeblock: berkas tidak dapat dibuka: berkas sudah menikah}", "Hantu (Kwen)", "Indonesian (Bahasa Indonesia)"), "ok")
+        # 2. Pure ASCII code-only shell commands (`vi /etc/php.ini`, `vi /etc/hosts`, `sed ...`, `el.click()`) stay English fallback,
+        #    while multi-word localized ASCII errors keep their tag ONLY for the matching language (never a wrong target language!)
+        for raw_cmd in ("{codeblock: vi /etc/hosts}", "{codeblock: vi /etc/php.ini}", "{codeblock: el.click()}",
+                        "{codeblock: sed 's/healthy/haunted/g' deployment.yaml}"):
+            self.assertFalse(aq._has_verified_non_english_evidence(raw_cmd), raw_cmd)
+            for lang in ("French (Français)", "Indonesian (Bahasa Indonesia)", "Swedish (Svenska)", "Spanish (Español)"):
+                self.assertEqual(aq._validate_single_language(raw_cmd, "Bot (GPT)", lang), "english_fallback", (raw_cmd, lang))
+        id_err = "{codeblock: berkas tidak dapat dibuka: berkas sudah menikah}"
+        self.assertTrue(aq._has_verified_non_english_evidence(id_err, "Indonesian (Bahasa Indonesia)"))
+        self.assertFalse(aq._has_verified_non_english_evidence(id_err, "French (Français)"))
+        self.assertEqual(aq._validate_single_language(id_err, "Hantu (Kwen)", "Indonesian (Bahasa Indonesia)"), "ok")
+        self.assertEqual(aq._validate_single_language("{codeblock: Pelayan tidak bisa.}", "Hantu (Kwen)", "Indonesian (Bahasa Indonesia)"), "ok")
+        self.assertEqual(aq._validate_single_language("Mi computadora exige vacaciones.", "Bot (Kwen)", "Spanish (Español)"), "ok")
+        self.assertEqual(aq._validate_single_language("Bare metal crashed.", "Bot (GPT)", "Danish (Dansk)"), "english_fallback")
+        self.assertEqual(aq._validate_single_language("Bare metal crashed.", "Bot (GPT)", "Japanese (日本語)"), "english_fallback")
+        self.assertEqual(aq._validate_single_language(id_err, "Hantu (Kwen)", "French (Français)"), "reject")
+        self.assertEqual(aq._validate_single_language("Pelayan terus tidur selepas saya beri arahan bangun.", "Bot (Kwen)", "French (Français)"), "reject")
+        self.assertEqual(aq._validate_single_language("{codeblock: berkas tidak dapat dibuka because they never checked their logs}", "Hantu (Kwen)", "Indonesian (Bahasa Indonesia)"), "reject")
         # 3. Native cognates (Danish `and`, Dutch `been`) pass cleanly while real mixed Latin+CJK / French+English prose rejects
         self.assertEqual(aq._validate_single_language("Jeg slettede en and fra databasen; så slettede en and mig.", "Andebot (Kwen)", "Danish (Dansk)"), "ok")
         self.assertEqual(aq._validate_single_language("Ik brak mijn been tijdens een deploy; het andere been viel ook uit.", "Bot (Kwen)", "Dutch (Nederlands)"), "ok")

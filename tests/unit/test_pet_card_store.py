@@ -177,9 +177,12 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
         now = 1_798_000_000
         st = store.hydrate_state({"xp": 0, "owner": "wikiepeidia", "lines": [2_000_000, 0], "badges": {"pull-shark": 2}})
         with patch.object(rules, "roll", return_value=10), patch.object(rules, "roll_crit", return_value=(None, 1)):
-            # Visitor feed levels up -> > [!TIP] callout + Pure XP recorded at index 7
+            # Visitor feed pings @user + levels up -> > [!TIP] LEVEL UP callout + Pure XP recorded at index 7
             reply = store.apply(st, "alice", "feed", now, ("A", 20.0, [500, 20, 10, 5, 50, 10], "full"))
+            self.assertIn(", @alice!", reply)
             self.assertIn("> [!TIP]", reply)
+            self.assertIn("**⬆️ LEVEL UP!**", reply)
+            self.assertIn("You leveled the pet by **+", reply)
             self.assertIn("Pure XP", reply)
             self.assertEqual(len(st["recent"][0]), 8)
             self.assertGreater(st["recent"][0][4], st["recent"][0][7])
@@ -189,9 +192,10 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
             cd = store.apply(st, "alice", "feed", now + 60, ("A", 20.0, [500, 20, 10, 5, 50, 10], "full"))
             self.assertIn("on cooldown", cd)
 
-            # Owner's own visit pays raw roll only
+            # Owner's own visit pays raw roll only and pings @owner
             xp_before = st["xp"]
             own = store.apply(st, "wikiepeidia", "feed", now + 120, ("S", 1.0, [9999, 99, 99, 99, 999, 99], "full"))
+            self.assertIn(", @wikiepeidia!", own)
             self.assertIn("raw roll only", own)
             self.assertEqual(st["xp"] - xp_before, 10)
 
@@ -325,6 +329,95 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
             # First 3 gain() calls are grow, grow_extras, grow_actions — all MUST share start_lv (followed by board() calls)
             self.assertGreaterEqual(len(seen_lvs), 3)
             self.assertEqual(seen_lvs[:3], [start_lv, start_lv, start_lv])
+
+    def test_new_extra_metrics_seed_baselines_without_phantom_backfill(self):
+        now = 1_798_000_000
+        saved_st = store.hydrate_state({
+            "xp": 1000, "owner": "wikiepeidia", "rank": "A", "score": 25.0,
+            "seen": [100, 10, 5, 5, 10, 2], "decay": 0, "streak": 0, "active_day": rules.utc_day(now),
+            "checked": "2026-12-22T22:00:00Z", "actions_checked": "2026-12-22T22:00:00Z",
+        })
+        prev_cache = {"version": 2, "done": True, "owner": "wikiepeidia", "added": 0, "removed": 0, "stars": 0,
+                      "extras_count": 5, "tips": {}, "oids": []}
+
+        # 1. With Neon baselines present: brand-new keys (created_repos/pr_comments/issue_thread_comments) seed cleanly
+        #    without paying phantom historical totals, while existing keys (releases 5 -> 6) still pay their real delta!
+        paid_deltas = []
+        orig_grow_extras = rules.grow_extras
+
+        def spy_grow_extras(st, delta, score, **kw):
+            paid_deltas.append(delta)
+            return orig_grow_extras(st, delta, score, **kw)
+
+        def fake_scan(owner, prev, **kw):
+            kw["extras_out"].update({"releases": 6, "created_repos": 46, "pr_comments": 920, "issue_thread_comments": 54})
+            return ([0, 0], dict(prev_cache, extras_schema=7, extras_count=1026))
+
+        def fake_git(cmd, **kw):
+            spec = cmd[-1] if cmd else ""
+            if spec.endswith("images/pet.json"):
+                return subprocess.CompletedProcess(cmd, 0, json.dumps(saved_st).encode(), b"")
+            if spec.endswith("images/pet-lines-cache.json"):
+                return subprocess.CompletedProcess(cmd, 0, json.dumps(prev_cache).encode(), b"")
+            return subprocess.CompletedProcess(cmd, 1, b"", b"")
+
+        with temp_workdir() as tmp:
+            with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}), \
+                 patch.object(cli.subprocess, "run", side_effect=fake_git), \
+                 patch.object(cli.pet_lines, "fetch_code_lines", fake_scan), \
+                 patch.object(cli.pet_archive, "load_baselines", return_value={"releases": 5}), \
+                 patch.object(cli.pet_archive, "load_state", return_value=None), \
+                 patch.object(cli.pet_archive, "load_recent_visits", return_value=None), \
+                 patch.object(cli.pet_archive, "load_top_visits", return_value=None), \
+                 patch.object(rules, "grow_extras", side_effect=spy_grow_extras), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                cli.main(stats=lambda u, full=True: ("A", 25.0, [100, 10, 5, 5, 10, 2], "full"),
+                         since=lambda u, a, b: 0, lines=cli.pet_lines.fetch_code_lines, now=now)
+            self.assertEqual(paid_deltas, [{"releases": 1}])
+            seeded = json.loads((tmp / "pet-baselines.json").read_text(encoding="utf8"))
+            self.assertEqual(seeded, {"releases": 6, "created_repos": 46, "pr_comments": 920, "issue_thread_comments": 54})
+
+        # 2. Without Neon: cache schema upgrade (None -> 20) seeds aggregate extras_count with zero phantom payout
+        paid_deltas.clear()
+        with temp_workdir() as tmp:
+            with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}), \
+                 patch.object(cli.subprocess, "run", side_effect=fake_git), \
+                 patch.object(cli, "pet_archive", None), \
+                 patch.object(rules, "grow_extras", side_effect=spy_grow_extras), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                cli.main(stats=lambda u, full=True: ("A", 25.0, [100, 10, 5, 5, 10, 2], "full"),
+                         since=lambda u, a, b: 0,
+                         lines=lambda u, prev: ([0, 0], dict(prev_cache, extras_schema=20, extras_count=1026)), now=now)
+            self.assertEqual(paid_deltas, [])
+
+    def test_bignum_trillion_digit_roundtrip_and_svg_render(self):
+        from pet import bignum
+        now = 1_798_000_000
+        # Exact int below 10^1000; SciNum compact string at/above 10^1000 (including 30 Trillion digits -> Picillion!)
+        self.assertIsInstance(bignum.compact(10**400), int)
+        huge = bignum.SciNum.from_log10(bignum.Decimal("3000000000003.5"))
+        self.assertTrue(isinstance(huge, bignum.SciNum))
+        self.assertLess(len(bignum.to_json(huge)), 64)
+        self.assertEqual(bignum.parse(bignum.to_json(huge)), huge)
+        self.assertIn("Picillion", stages.number(huge))
+        st = store.hydrate_state({"xp": bignum.to_json(huge), "last_fed": now - 60, "owner": "sindresorhus", "rank": "S", "score": 0.004})
+        self.assertEqual(st["xp"], huge)
+        svg = card.render(st, now)
+        ET.fromstring(svg)
+        self.assertIn("★", svg)
+        # Devin Review regression (PRRT_kwDOQZnrXM7Je_Dd): nonzero compact SciNum bar must show nonzero earned XP
+        st_94 = store.hydrate_state({"xp": bignum.SciNum.from_log10(bignum.Decimal("1000")), "last_fed": now - 60, "owner": "wikiepeidia", "rank": "A", "score": 15.0})
+        svg_94 = card.render(st_94, now)
+        ET.fromstring(svg_94)
+        self.assertNotIn(">0 / ", svg_94)
+        raw = json.dumps(store.serialize_state(st))
+        self.assertLess(len(raw), 1024)
+        # Neon archive parses compact scientific XP strings cleanly
+        rows = [[7, "alice", "feed", bignum.to_text(huge), "🍕", "S", "2026-12-28T00:00:00Z", "5", "500"]]
+        with patch.object(archive.wakatime_archive, "query", return_value=[*([[]] * len(archive.SCHEMA)), rows]):
+            loaded = archive.load_recent_visits(10)
+            self.assertEqual(loaded[0]["xp"], huge)
+            self.assertEqual(loaded[0]["pure_xp"], 500)
 
 
 if __name__ == "__main__":
