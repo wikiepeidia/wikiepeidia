@@ -28,7 +28,11 @@ USER_PROMPT = _CFG["user_prompt"]
 TARGET_LANGUAGES = tuple(_CFG["target_languages"])
 FALLBACK_QUOTES = [tuple(q) for q in _CFG["fallback_quotes"]]
 _ENGLISH_EVIDENCE_WORDS = frozenset(_CFG["english_evidence_words"])
-_ASCII_NON_ENGLISH_WORDS = frozenset(_CFG["ascii_non_english_words"]) - _ENGLISH_EVIDENCE_WORDS
+_ASCII_WORDS_BY_LANGUAGE = {
+    lang.lower(): frozenset(words) - _ENGLISH_EVIDENCE_WORDS
+    for lang, words in _CFG["ascii_words_by_language"].items()
+}
+_ASCII_NON_ENGLISH_WORDS = frozenset().union(*_ASCII_WORDS_BY_LANGUAGE.values())
 _QUOTE_PAIRS = tuple(tuple(p) for p in _CFG["quote_pairs"])
 
 GROQ_AVAILABLE = os.environ.get("GROQ_AVAILABLE_MODELS", "").split()
@@ -170,17 +174,39 @@ def _is_non_english(text):
     return any(ord(ch) > 127 and unicodedata.category(ch).startswith("L") for ch in sample)
 
 
-def _has_verified_non_english_evidence(text):
+def _code_natural_words(text):
+    """Extract plain natural-language ASCII words from code-only text, skipping paths, extensions, flags, and identifiers."""
+    words = []
+    for raw in re.split(r"\s+", str(text or "").strip()):
+        tok = raw.strip("\"'`()[]{}:;,!?")
+        if tok and re.fullmatch(r"[A-Za-z]+(?:'[A-Za-z]+)?", tok):
+            words.append(tok.lower())
+    return words
+
+
+def _ascii_words_for_language(target_language):
+    if not isinstance(target_language, str) or not target_language.strip():
+        return _ASCII_NON_ENGLISH_WORDS
+    head = target_language.split("(", 1)[0].strip().lower()
+    for part in (head, *(p.strip() for p in head.split("/"))):
+        if part in _ASCII_WORDS_BY_LANGUAGE:
+            return _ASCII_WORDS_BY_LANGUAGE[part]
+    return _ASCII_NON_ENGLISH_WORDS
+
+
+def _has_verified_non_english_evidence(text, target_language=None):
     if _is_non_english(text):
         return True
+    vocab = _ascii_words_for_language(target_language)
     prose_words = re.findall(r"[a-z]+(?:'[a-z]+)?", _prose_only(text).lower())
     if prose_words:
-        non_en_hits = sum(word in _ASCII_NON_ENGLISH_WORDS for word in prose_words)
+        non_en_hits = sum(word in vocab for word in prose_words)
         en_hits = sum(word in _ENGLISH_EVIDENCE_WORDS for word in prose_words)
         return (non_en_hits >= 2 and non_en_hits > en_hits) or (non_en_hits >= 1 and en_hits == 0)
-    # Code-only ASCII quotes require strong multi-word evidence (>=2 distinct non-English words) so lone `vi`/`el` stay English
-    code_words = re.findall(r"[a-z]+(?:'[a-z]+)?", _prose_or_code(text).lower())
-    non_en_distinct = len({word for word in code_words if word in _ASCII_NON_ENGLISH_WORDS})
+    # Code-only ASCII quotes inspect plain natural-language words only (never file paths, extensions, or flags)
+    # and require >=2 distinct words in the requested language so commands like `vi /etc/php.ini` stay English fallback.
+    code_words = _code_natural_words(_prose_or_code(text))
+    non_en_distinct = len({word for word in code_words if word in vocab})
     en_hits = sum(word in _ENGLISH_EVIDENCE_WORDS for word in code_words)
     return non_en_distinct >= 2 and non_en_distinct > en_hits
 
@@ -266,11 +292,16 @@ def _validate_single_language(quote, author, target_language):
     if expected == {"LATIN"}:
         if any(n >= _foreign_script_limit(script) for script, n in combined.items() if script != "LATIN"):
             return "reject"
-        if not _has_verified_non_english_evidence(quote):
-            return "english_fallback"
         prose_words = re.findall(r"[a-z]+(?:'[a-z]+)?", _prose_only(quote).lower())
-        if len({w for w in prose_words if w in _STRICT_ENGLISH_WORDS}) >= 3:
+        check_words = prose_words if prose_words else _code_natural_words(_prose_or_code(quote))
+        if len({w for w in check_words if w in _STRICT_ENGLISH_WORDS}) >= 3 and (
+            _is_non_english(quote) or len({w for w in check_words if w in _ASCII_NON_ENGLISH_WORDS}) >= 2
+        ):
             return "reject"
+        if not _has_verified_non_english_evidence(quote, target_language):
+            if _has_verified_non_english_evidence(quote):
+                return "reject"
+            return "english_fallback"
         return "ok"
     non_latin_total = sum(n for script, n in combined.items() if script != "LATIN")
     if non_latin_total == 0 and not _has_verified_non_english_evidence(quote):

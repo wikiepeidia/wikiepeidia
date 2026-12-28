@@ -206,7 +206,8 @@ class TestMessyIssueTitles(unittest.TestCase):
                 self.assertLessEqual(len(word), 30)
         authors = {issue["number"]: issue["author"]["login"] for issue in issues}
         for number, reply in replies:
-            self.assertNotIn("@", reply.replace(f"⏳ @{authors[number]}, you're on cooldown!", ""))  # only the visitor's ping
+            clean = reply.replace(f"⏳ @{authors[number]}, you're on cooldown!", "", 1).replace(f", @{authors[number]}!", "", 1)
+            self.assertNotIn("@", clean, reply)  # only the visitor's ping
             self.assertEqual(reply.count("`") % 2, 0, reply)
             self.assertLess(len(reply), 1200)
 

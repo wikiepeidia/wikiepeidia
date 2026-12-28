@@ -390,4 +390,4 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
     count = state["plays" if action == "play" else "feeds"]
     sounds = rules.SOUNDS[action]
     crit_shout = f" {crit_label}" if crit_mult > 1 and crit_label else ""
-    return f"{sounds[(count - 1) % len(sounds)]}!{crit_shout} +{stages.number(gained)} XP.\n\n{table}\n\n{after}"
+    return f"{sounds[(count - 1) % len(sounds)]}, @{user}!{crit_shout} +{stages.number(gained)} XP.\n\n{table}\n\n{after}"

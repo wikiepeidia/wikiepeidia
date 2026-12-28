@@ -177,9 +177,12 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
         now = 1_798_000_000
         st = store.hydrate_state({"xp": 0, "owner": "wikiepeidia", "lines": [2_000_000, 0], "badges": {"pull-shark": 2}})
         with patch.object(rules, "roll", return_value=10), patch.object(rules, "roll_crit", return_value=(None, 1)):
-            # Visitor feed levels up -> > [!TIP] callout + Pure XP recorded at index 7
+            # Visitor feed pings @user + levels up -> > [!TIP] LEVEL UP callout + Pure XP recorded at index 7
             reply = store.apply(st, "alice", "feed", now, ("A", 20.0, [500, 20, 10, 5, 50, 10], "full"))
+            self.assertIn(", @alice!", reply)
             self.assertIn("> [!TIP]", reply)
+            self.assertIn("**⬆️ LEVEL UP!**", reply)
+            self.assertIn("You leveled the pet by **+", reply)
             self.assertIn("Pure XP", reply)
             self.assertEqual(len(st["recent"][0]), 8)
             self.assertGreater(st["recent"][0][4], st["recent"][0][7])
@@ -189,9 +192,10 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
             cd = store.apply(st, "alice", "feed", now + 60, ("A", 20.0, [500, 20, 10, 5, 50, 10], "full"))
             self.assertIn("on cooldown", cd)
 
-            # Owner's own visit pays raw roll only
+            # Owner's own visit pays raw roll only and pings @owner
             xp_before = st["xp"]
             own = store.apply(st, "wikiepeidia", "feed", now + 120, ("S", 1.0, [9999, 99, 99, 99, 999, 99], "full"))
+            self.assertIn(", @wikiepeidia!", own)
             self.assertIn("raw roll only", own)
             self.assertEqual(st["xp"] - xp_before, 10)
 
