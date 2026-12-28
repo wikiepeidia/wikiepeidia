@@ -37,7 +37,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .head { font-weight: 700; font-size: 14px }
 .muted { fill: #59636e; font-size: 13px }
 .xp-meta { fill: #59636e; font-size: 12px; font-variant-numeric: tabular-nums }
-.xp-pct { fill: #1f2328; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums }
+.xp-pct { fill: #04479e; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums }
 .owner { fill: #0969da; font-weight: 600 }
 .who { font-size: 12px }
 .rank-num { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums }
@@ -56,6 +56,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
 .pet-grade { font-size: 28px }
 .pet-star { font-size: 18px; fill: #f59e0b }
 .track { fill: #d1d9e0 }
+.xp-track { fill: #eef2f6; stroke: #cbd5e1; stroke-width: .9 }
 .decay-strip, .lines-strip, .tile { fill: #f6f8fa; stroke: #d1d9e0 }
 .crit-lucky { fill: #9a6700 }
 .crit-mega { fill: #c2410c }
@@ -134,6 +135,7 @@ text { font: 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sa
   .xp-pct { fill: #f0f6fc }
   .owner, .board-dot-on { fill: #4493f8 }
   .board-dot, .track { fill: #30363d }
+  .xp-track { fill: #30363d; stroke: none }
   .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }
   .date-box { fill: #0d1117; fill-opacity: .68; stroke: #30363d; stroke-width: .75 }
   .crit-lucky { fill: #facc15 } .crit-mega { fill: #fb923c } .crit-mythic { fill: #f0abfc } .crit-ultra { fill: #67e8f9 }
@@ -324,9 +326,10 @@ def meter(lv, done, glow, pct=None):
     grad_x2 = 428 if is_rainbow else 128 + track_w
     pct_val = max(0, min(99, round(100 * done) if pct is None else int(pct)))
     label_w = 22 if pct_val < 10 else 28
-    # Sit cleanly after the fill tip on the constant-contrast gray track (0-91%); tuck inside right edge only when nearly full (92-99%)
-    outside = (track_w - width) >= (label_w + 14)
-    tx = (128 + width + 8) if outside else (128 + width - 8)
+    # Sit cleanly after the fill tip on the crisp porcelain track (0-90%); tuck inside right edge only when nearly full (91-99%)
+    gap = 11 if width > 0 else 8
+    outside = (track_w - width) >= (label_w + gap + 6)
+    tx = (128 + width + gap) if outside else (128 + width - 8)
     anchor = "start" if outside else "end"
     lbl_left = tx if outside else (tx - label_w)
     lbl_right = (tx + label_w) if outside else tx
@@ -340,7 +343,7 @@ def meter(lv, done, glow, pct=None):
                   max(0.0, min(1.0, (width - label_w / 2 - 8) / track_w)),
                   max(0.0, min(1.0, (width - 8) / track_w)))
             samples = [tuple(round(a * (1.0 - t) + b * t) for a, b in zip(s_rgb, e_rgb)) for t in ts]
-        l_ink, l_halo = _bar_pct_ink(samples, glow, "#d1d9e0")
+        l_ink, l_halo = _bar_pct_ink(samples, glow, "#eef2f6")
         d_ink, d_halo = _bar_pct_ink(samples, glow, "#30363d")
         l_rule = f"fill: {l_ink}{f'; {l_halo}' if l_halo else ''}"
         d_rule = f"fill: {d_ink}{f'; {d_halo}' if d_halo else '; stroke: none'}"
@@ -365,7 +368,7 @@ def meter(lv, done, glow, pct=None):
         '<filter id="glow" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="3"/></filter>',
         "</defs>",
         *pct_style,
-        f'<rect class="track" x="128" y="71" width="{track_w}" height="18" rx="9"/>',
+        f'<rect class="xp-track" x="128.5" y="71.5" width="{track_w - 1}" height="17" rx="8.5"/>',
         f'<g class="meter" opacity="{glow}">',
     ]
     if "glow" in fx:
@@ -548,7 +551,7 @@ def lines_meter(lines):
     bar_parts.insert(0, f'<defs>{"".join(defs)}</defs>')
     return [
         f'<rect class="lines-strip" x="{TILES_X + .5}" y="{LINES_Y + .5}" width="{DECAY_WIDTH - 1}" height="{LINES_H - 1}" rx="6"/>',
-        line(left, LINES_Y + 19, "Code lines", "head", width=160, px=14),
+        line(left, LINES_Y + 19, "💻 Code lines", "head", width=180, px=14),
         f'<text class="lines-status lines-accent {ratio_cls}" x="{left + track}" y="{LINES_Y + 19}" text-anchor="end"{status_attr}>{escape(status)}</text>',
         diff_el,
         f'<text class="muted lines-total" x="{left + track}" y="{LINES_Y + 35}" text-anchor="end"{tot_attr}>{escape(total_txt)}</text>',
