@@ -169,7 +169,7 @@ def summit_peaks():
         f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="98" ry="54" fill="url(#glow-b)"/>'
         f'<ellipse cx="{cx - 46:.0f}" cy="{cy + 24:.0f}" rx="74" ry="34" fill="url(#glow-a)" opacity=".75"/>'
         # Royal outer golden halo ring + dual crossed cosmic prism orbits
-        f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="42" fill="none" stroke="#ffe45e" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="3 4"/>'
+        f'<circle class="rb-halo" cx="{cx:.0f}" cy="{cy:.0f}" r="42" pathLength="252" fill="none" stroke="#ffe45e" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="3 4"/>'
         f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="58" ry="17" fill="none" stroke="url(#prism)" stroke-width="1.8" '
         f'transform="rotate(-19 {cx:.0f} {cy:.0f})" class="lit" opacity=".9"/>'
         f'<ellipse cx="{cx:.0f}" cy="{cy:.0f}" rx="58" ry="17" fill="none" stroke="url(#prism)" stroke-width="1.8" '
@@ -198,10 +198,12 @@ def rank_crest_backdrop(tier_level, accent, vivid, aura, summit=False):
     for y, op in ((19, ".12"), (43, ".16"), (67, ".12")):
         parts.append(f'<line x1="18" y1="{y}" x2="{cx - 44:.0f}" y2="{y}" stroke="{accent}" stroke-opacity="{op}" stroke-width="1"/>')
     # Radiating speed chevrons leading the eye smoothly from left title to the right crest
+    animated = tier_level >= 1 or summit
     for i, x in enumerate((154, 186, 218, 250, 282, 314)):
-        op = 0.08 + i * 0.035
+        op = (0.12 + i * 0.045) if animated else (0.08 + i * 0.035)
         h = 14 + (i % 2) * 8
-        parts.append(f'<path d="M{x - 7} {cy - h:.0f} L{x} {cy:.0f} L{x - 7} {cy + h:.0f}" '
+        cls_attr = f' class="rb-chev" style="animation-delay:-{3.6 - i * 0.25:.2f}s"' if animated else ""
+        parts.append(f'<path{cls_attr} d="M{x - 7} {cy - h:.0f} L{x} {cy:.0f} L{x - 7} {cy + h:.0f}" '
                      f'fill="none" stroke="{accent}" stroke-opacity="{op:.2f}" stroke-width="1.3" stroke-linecap="round"/>')
     # Subtle converging radial energy lines into the crest
     for deg in (-155, -130, 130, 155, -25, 25):
@@ -228,9 +230,9 @@ def rank_crest_rings_and_wings(tier_level, accent, vivid, aura, summit=False):
     cx, cy = CREST_CX, CREST_CY
     parts = ['<g class="fx" aria-hidden="true">']
     if tier_level >= 1 or summit:
-        parts.append(f'<ellipse cx="{cx:.0f}" cy="{cy + 14:.0f}" rx="120" ry="52" fill="url(#rb-aura)"/>')
+        parts.append(f'<ellipse class="rb-breathe" cx="{cx:.0f}" cy="{cy + 14:.0f}" rx="120" ry="52" fill="url(#rb-aura)"/>')
     if tier_level >= 3 or summit:
-        parts.append(f'<ellipse cx="{cx - 48:.0f}" cy="{cy - 22:.0f}" rx="108" ry="44" fill="url(#rb-aura2)"/>')
+        parts.append(f'<ellipse class="rb-breathe" style="animation-delay:-1.7s" cx="{cx - 48:.0f}" cy="{cy - 22:.0f}" rx="108" ry="44" fill="url(#rb-aura2)"/>')
 
     # Outer precision bezel ring (r=44, artistically cropped top/bottom by banner rounded clip)
     tick_count = 36 if summit else 24 if tier_level >= 2 else 12
@@ -250,8 +252,8 @@ def rank_crest_rings_and_wings(tier_level, accent, vivid, aura, summit=False):
     # Tier 3+ (Diamond / Master): segmented glowing orbital arcs
     if tier_level >= 3 or summit:
         arc_stroke = "url(#prism)" if summit else "url(#rb-edge)"
-        parts.append(f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="38.5" fill="none" stroke="{arc_stroke}" '
-                     'stroke-width="1.6" stroke-dasharray="28 16 12 16" stroke-linecap="round" opacity=".78"/>')
+        parts.append(f'<circle class="rb-orbit" cx="{cx:.0f}" cy="{cy:.0f}" r="38.5" pathLength="144" fill="none" stroke="{arc_stroke}" '
+                     'stroke-width="1.6" stroke-dasharray="28 16 12 16" stroke-linecap="round" stroke-opacity=".82"/>')
 
     # Tier 4 (Grandmaster): tilted elliptical orbit; Tier 5 (Mythic): dual crossed neon plasma orbits
     if tier_level == 4 and not summit:
@@ -341,8 +343,8 @@ def rank_stat_crystal(counts, levels, accent, vivid, aura, tier_level, summit=Fa
     if tier_level >= 2 or summit:
         inner = _hex_points(cx, cy, [r * 0.48 for r in radii])
         in_s = " ".join(f"{x:.1f},{y:.1f}" for x, y in inner)
-        parts.append(f'<polygon points="{in_s}" fill="#fff" opacity="{".22" if summit else ".14"}" '
-                     f'stroke="#fff" stroke-opacity=".30" stroke-width=".7"/>')
+        parts.append(f'<polygon class="rb-breathe" style="animation-delay:-1.2s" points="{in_s}" fill="#fff" '
+                     f'fill-opacity="{".24" if summit else ".16"}" stroke="#fff" stroke-opacity=".32" stroke-width=".7"/>')
 
     # Crisp outer crystal bevel edge (glowing neon on A- through S★)
     edge_ref = "url(#prism)" if summit else "url(#rb-edge)"
@@ -399,12 +401,21 @@ def rank_banner(caption, value, rank, counts=None, summit=False):
     style = (
         "<style>"
         f".rb-orb {{ stop-color: {badge}; stop-opacity: .09 }} "
-        + (".rb-twinkle { animation: rb-twinkle 2.4s ease-in-out infinite alternate } "
+        + (".rb-chev { animation: rb-chev 3.6s ease-in-out infinite } "
+           "@keyframes rb-chev { 0%, 55%, 100% { opacity: .42 } 22% { opacity: 1 } } "
+           ".rb-breathe { animation: rb-breathe 3.4s ease-in-out infinite } "
+           "@keyframes rb-breathe { 50% { opacity: .55 } } " if tier_level >= 1 or summit else "")
+        + (".rb-orbit { animation: rb-orbit 14s linear infinite } "
+           "@keyframes rb-orbit { to { stroke-dashoffset: -72 } } "
+           ".rb-twinkle { animation: rb-twinkle 2.4s ease-in-out infinite alternate } "
            "@keyframes rb-twinkle { from { opacity: .28 } to { opacity: 1 } } " if tier_level >= 3 or summit else "")
+        + (".rb-halo { animation: rb-halo 12s linear infinite } "
+           "@keyframes rb-halo { to { stroke-dashoffset: 28 } } " if summit else "")
         + (".rb-sheen { animation: rb-sheen 5.2s ease-in-out infinite } "
            "@keyframes rb-sheen { 0% { transform: translateX(-110px) skewX(-18deg) } "
            "55%, 100% { transform: translateX(620px) skewX(-18deg) } } " if tier_level >= 4 or summit else "")
-        + "@media (prefers-reduced-motion: reduce) { .rb-twinkle, .rb-sheen { animation: none } .rb-sheen { opacity: 0 } } "
+        + "@media (prefers-reduced-motion: reduce) { "
+          ".rb-chev, .rb-breathe, .rb-orbit, .rb-halo, .rb-twinkle, .rb-sheen { animation: none } .rb-sheen { opacity: 0 } } "
         f"@media (prefers-color-scheme: dark) {{ .rb-orb {{ stop-color: {accent}; stop-opacity: .14 }} }}"
         "</style>"
     )
@@ -659,7 +670,15 @@ def grade_dial(cx, cy, rank, within, conquered=False):
 
 def heat_style(light, dark):
     levels = lambda colours: " ".join(f".e{i} {{ fill: {c} }}" for i, c in enumerate(colours))
-    return f"<style>{levels(light)} @media (prefers-color-scheme: dark) {{ {levels(dark)} }}</style>"
+    return (
+        f"<style>{levels(light)} "
+        ".heat-glint { fill: #fff; opacity: 0; animation: heat-glint 4.8s ease-in-out infinite } "
+        ".heat-today { animation: heat-breathe 2.6s ease-in-out infinite } "
+        "@keyframes heat-glint { 0%, 55%, 100% { opacity: 0 } 24% { opacity: .45 } } "
+        "@keyframes heat-breathe { 50% { opacity: .38 } } "
+        "@media (prefers-reduced-motion: reduce) { .heat-glint, .heat-today { animation: none } .heat-glint { opacity: 0 } } "
+        f"@media (prefers-color-scheme: dark) {{ {levels(dark)} }}</style>"
+    )
 
 
 def streak_status(current, longest, record, quiet):
@@ -781,10 +800,17 @@ def render_rank_streak(history, joined, today, rank, counts=None):
                  core.label(244, heat_y, heat_word, "stat-label"),
                  core.label(462, heat_y, f"{active} of 30 days active", "stat-label", "end")])
     for i, count in enumerate(counts_30):
-        level = f"e{min(3, (4 * count - 1) // peak)}" if count > 0 else "track"
-        body.append(f'<rect x="{18 + i * 14.8:.1f}" y="{heat_y + 8}" width="12" height="12" rx="3" class="{level}"/>')
+        x = 18 + i * 14.8
+        if count > 0:
+            level = f"e{min(3, (4 * count - 1) // peak)}"
+            delay = -(4.8 - i * 0.14)
+            body.append(f'<rect x="{x:.1f}" y="{heat_y + 8}" width="12" height="12" rx="3" class="{level}"/>')
+            body.append(f'<rect class="fx heat-glint" x="{x + 2:.1f}" y="{heat_y + 9.2}" width="8" height="1.8" '
+                        f'rx="0.9" style="animation-delay:{delay:.2f}s" aria-hidden="true"/>')
+        else:
+            body.append(f'<rect x="{x:.1f}" y="{heat_y + 8}" width="12" height="12" rx="3" class="track"/>')
     body.append(f'<rect x="{18 + 29 * 14.8 - 1.5:.1f}" y="{heat_y + 6.5}" width="15" height="15" rx="4" fill="none" '
-                'class="strip-accent-line" stroke-width="1.5"/>')
+                'class="strip-accent-line heat-today" stroke-width="1.5"/>')
     span, span_sum = metrics["span"], metrics["span_sum"]
     if span_sum < 10**300:
         average = span_sum / span
