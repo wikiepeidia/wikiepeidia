@@ -28,6 +28,7 @@ USER_PROMPT = _CFG["user_prompt"]
 CHAOS_THEMES = tuple(_CFG["chaos_themes"])
 TARGET_LANGUAGES = tuple(_CFG["target_languages"])
 FALLBACK_QUOTES = [tuple(q) for q in _CFG["fallback_quotes"]]
+SEED_QUOTES = [tuple(q) for q in _CFG.get("seed_quotes", ())]  # hand-written Pokémon/meme cards mixed into the rotation
 _QUOTE_PAIRS = tuple(tuple(p) for p in _CFG["quote_pairs"])
 
 GROQ_AVAILABLE = os.environ.get("GROQ_AVAILABLE_MODELS", "").split()
@@ -155,7 +156,7 @@ def pick_chaos_theme(rng=None):
     return (rng or random).choice(CHAOS_THEMES)
 
 
-def choose_quote(archive, current=None, rng=None, *, force_new=None):
+def choose_quote(archive, current=None, rng=None, *, force_new=None, seeds=()):
     rng = rng or random
     force = (os.environ.get("FORCE_NEW_QUOTE") == "1") if force_new is None else bool(force_new)
     if force or rng.random() < api_generate_chance(len(archive)):
@@ -166,7 +167,9 @@ def choose_quote(archive, current=None, rng=None, *, force_new=None):
         if not archive:
             return quote, author, "fallback"
     shown = comparable_quote(current or "")
-    pool = [card for card in archive if comparable_quote(card[0]) != shown] or archive
+    known = {comparable_quote(card[0]) for card in archive}
+    extra = [card for card in seeds if comparable_quote(card[0]) not in known]
+    pool = [card for card in [*archive, *extra] if comparable_quote(card[0]) != shown] or archive
     picked = rng.choice(pool)
     return picked[0], picked[1], "rotated"
 
@@ -644,7 +647,7 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
 def main():
     archive = load_archive()
     current = card_from_svg(_git_show("images/ai-quote.svg"))
-    quote, author, source = choose_quote(archive, current and current[0])
+    quote, author, source = choose_quote(archive, current and current[0], seeds=SEED_QUOTES)
     print(f"::notice::AI quote: {source} ({len(archive)} archived).")
     render_quote_svg(quote, author)
     ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)

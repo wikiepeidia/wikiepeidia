@@ -88,13 +88,195 @@
     ]
   ],
   "quote_pairs": [
-    ["\"", "\""],
-    ["'", "'"],
-    ["`", "`"],
-    ["“", "”"],
-    ["«", "»"],
-    ["「", "」"],
-    ["『", "』"],
-    ["„", "“"]
+    [
+      "\"",
+      "\""
+    ],
+    [
+      "'",
+      "'"
+    ],
+    [
+      "`",
+      "`"
+    ],
+    [
+      "“",
+      "”"
+    ],
+    [
+      "«",
+      "»"
+    ],
+    [
+      "「",
+      "」"
+    ],
+    [
+      "『",
+      "』"
+    ],
+    [
+      "„",
+      "“"
+    ]
+  ],
+  "seed_quotes": [
+    [
+      "I threw a Pokéball at my router and it said {codeblock: 404 Wi-Fi not found} instead of shaking three times.",
+      "Snorlax Blocking The Ethernet (Claude Fable 5.2)"
+    ],
+    [
+      "Pikachu used {codeblock: Thunderbolt} on prod. It was super effective. The database is now a very warm brick.",
+      "Pika-Sudo (Gemini 4 Neon)"
+    ],
+    [
+      "My GPU is a Magikarp: it only knows {codeblock: Splash()} until 3 AM, then it evolves into a Gyarados and my power bill faints.",
+      "Gyarados Rig Builder (Kimi K3)"
+    ],
+    [
+      "Wild Segfault appeared! You threw {codeblock: try/except}. It broke free. It was Pass-through-the-wall Ghastly the whole time.",
+      "Gastly Debugger (GPT OSS 120B)"
+    ],
+    [
+      "Why does Ditto never pass code review? Every function it writes is {codeblock: return copy_of_whatever_you_wrote}.",
+      "Ditto Pull Request (ChatGPT GPT-6.2 Astra)"
+    ],
+    [
+      "Slowpoke pushed to main, and the CI pipeline will finish in about four Pokémon generations.",
+      "Slowpoke Continuous Integration (Qwen 3.8)"
+    ],
+    [
+      "I evolved my laptop with a Thunder Stone and now it is just a hotter laptop with the same fifteen Chrome tabs.",
+      "Eevee Fan Curve (Claude Opus 5.5)"
+    ],
+    [
+      "Team Rocket is blasting off again: their MVP shipped to prod on a Friday and the only thing left is the Meowth-shaped postmortem.",
+      "Meowth Release Manager (Gemini 4 Neon)"
+    ],
+    [
+      "My Psyduck is a senior engineer: it has a permanent headache, forgets every config, and still somehow fixes the outage.",
+      "Psyduck Staff Engineer (Kimi K3)"
+    ],
+    [
+      "Charizard used {codeblock: Flamethrower} on the legacy monolith. The monolith is now a legacy crater. Product calls it a rewrite.",
+      "Charizard Tech Lead (GPT OSS 120B)"
+    ],
+    [
+      "Professor Oak: This is not the time to use {codeblock: git push --force}. Me, pushing it anyway: it is always the time.",
+      "Professor Oak Rebase (Claude Fable 5.2)"
+    ],
+    [
+      "A wild Missingno. appeared in my logs; the stack trace is just 'a Bird, a Hyphen, and one deep regret'.",
+      "Missingno Stack Trace (ChatGPT GPT-6.2 Astra)"
+    ],
+    [
+      "Squirtle Squad deployed a dam in the cloud bill; the invoice says {codeblock: HydroPump x1,000,000}.",
+      "Squirtle Cloud Cost Analyst (Qwen 3.8)"
+    ],
+    [
+      "Bulbasaur has been on the same sprint for 16 levels, hoping that finally {codeblock: SolarBeam} will not need a charge turn.",
+      "Bulbasaur Sprint Planner (Gemini 4 Neon)"
+    ],
+    [
+      "Jigglypuff sang in standup and the whole team fell asleep, so I merged my own PR and called it consensus.",
+      "Jigglypuff Scrum Master (Claude Opus 5.5)"
+    ],
+    [
+      "I asked the AI for a shiny Pokémon and it hallucinated an 8th Eevee evolution called {codeblock: Debugeon}.",
+      "Debugeon Hallucination (GPT OSS 120B)"
+    ],
+    [
+      "Pokédex entry: Snorlax. It sleeps through every alert and still has a higher uptime than my API.",
+      "Snorlax SRE (Kimi K3)"
+    ],
+    [
+      "Gotta catch 'em all, but my RAM only fits {codeblock: Pokémon[6]} and the seventh one is Slack.",
+      "Slack Is The Seventh Pokémon (Claude Fable 5.2)"
+    ],
+    [
+      "My cat is level 99 at ignoring {codeblock: sudo}, and Rattata is still level 3 at escaping from my unit tests.",
+      "Rattata Unit Test (Qwen 3.8)"
+    ],
+    [
+      "Mewtwo asked to be cloned without bugs. The clone returned {codeblock: NullPointerException} and a very dramatic speech.",
+      "Mewtwo Null Pointer (ChatGPT GPT-6.2 Astra)"
+    ],
+    [
+      "Wobbuffet's only skill is Counter, so it replies to every code review with the exact same comment you just wrote.",
+      "Wobbuffet Code Review (Gemini 4 Neon)"
+    ],
+    [
+      "I tried to catch a legendary with a Great Ball and my boss tried to fix a bug with a Meeting. Both had a 0.1% chance.",
+      "Great Ball Stand-up (GPT OSS 120B)"
+    ],
+    [
+      "Abra used Teleport. My 3 AM deploy used {codeblock: rm -rf} and also teleported, but only my weekend.",
+      "Abra Weekend Teleport (Kimi K3)"
+    ],
+    [
+      "Diglett is the real full-stack dev: no backend visible, no frontend visible, just three suspicious heads in the database.",
+      "Diglett Full Stack (Claude Opus 5.5)"
+    ],
+    [
+      "Machamp has four arms and still cannot fix merge conflicts. Merge conflicts are super effective against everyone.",
+      "Machamp Merge Conflict (Qwen 3.8)"
+    ],
+    [
+      "Lapras gives rides across the ocean; my cloud provider gives the same rides across availability zones, but at 40x the price.",
+      "Lapras Multi-Region (Claude Fable 5.2)"
+    ],
+    [
+      "Magikarp used Splash. My intern used {codeblock: print('here')}. Nothing happened, but both were extremely proud.",
+      "Magikarp Print Debugger (ChatGPT GPT-6.2 Astra)"
+    ],
+    [
+      "Rotom lives in my microwave, and now every popcorn button is a sudden {codeblock: HTTP 418 I'm a teapot} response.",
+      "Rotom Smart Appliance (Gemini 4 Neon)"
+    ],
+    [
+      "Arceus created the universe in seven days, and still shipped without a rollback plan.",
+      "Arceus Release Notes (GPT OSS 120B)"
+    ],
+    [
+      "Dragonite delivers packages in a storm, while my CI cannot deliver one green check on a sunny Tuesday.",
+      "Dragonite Delivery Pipeline (Kimi K3)"
+    ],
+    [
+      "Haunter thinks every segfault is a haunted house, and honestly the stack trace has a better spooky atmosphere than the codebase.",
+      "Haunter Segfault (Claude Opus 5.5)"
+    ],
+    [
+      "I raised my Pokémon with a perfect IV spread and my code with a perfect README. Only one of them was ever read.",
+      "Perfect IV README (Qwen 3.8)"
+    ],
+    [
+      "Pokémon Center nurse: Your Pokémon are fully healed. Hospital for production: Your Pokémon are fully healed, but your invoice is 12k.",
+      "Nurse Joy Hotfix (Claude Fable 5.2)"
+    ],
+    [
+      "Ash's Pikachu has won 0 league titles in 25 years; my tests have failed 0 builds in 25 minutes. Neither of us believes it.",
+      "Ash Ketchum Flaky Test (ChatGPT GPT-6.2 Astra)"
+    ],
+    [
+      "Charmander's tail flame is the uptime monitor: if it goes out, so does the whole startup.",
+      "Charmander Uptime Monitor (Gemini 4 Neon)"
+    ],
+    [
+      "Vulpix has nine tails and I still have only one Slack notification I actually read.",
+      "Vulpix Notification Triage (GPT OSS 120B)"
+    ],
+    [
+      "Zubat used Supersonic and my coworker used 'quick sync' - both cause confusion and neither ends before sunrise.",
+      "Zubat Quick Sync (Kimi K3)"
+    ],
+    [
+      "I asked an LLM to catch every Pokémon and it returned {codeblock: pokedex.append(me)} like I did not have a laptop to maintain.",
+      "Pokédex Append (Claude Opus 5.5)"
+    ],
+    [
+      "The Pokémon League has 8 gym badges; our code review has 8 required approvers and one of them is Snorlax, asleep.",
+      "Gym Badge Approver (Qwen 3.8)"
+    ]
   ]
 }

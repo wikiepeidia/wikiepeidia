@@ -522,6 +522,31 @@ class TestBylineAndRotation(unittest.TestCase):
             loaded = aq.load_archive()
         self.assertEqual(loaded, [("Quote A", "Bot A", {"lang": "Japanese (日本語)"}), ("Quote B", "Bot B")])
 
+    def test_pokemon_seed_quotes_render_and_join_the_rotation_pool(self):
+        self.assertGreaterEqual(len(aq.SEED_QUOTES), 30)
+        self.assertEqual(len({aq.comparable_quote(q) for q, _ in aq.SEED_QUOTES}), len(aq.SEED_QUOTES))
+        with tempfile.TemporaryDirectory() as tmp:
+            for n, (quote, author) in enumerate(aq.SEED_QUOTES):
+                self.assertLessEqual(len(quote), 260)
+                self.assertLessEqual(len(author), 100)
+                self.assertRegex(author, r"\(.+\)$")
+                path = aq.render_quote_svg(quote, author, Path(tmp) / f"{n}.svg")
+                self.assertEqual(aq.card_from_svg(path.read_bytes()), (quote, author))
+        archive = [("Archived only joke.", "Bot (GPT OSS 120B)")]
+        seen = set()
+        for seed in range(300):
+            rng = random.Random(seed)
+            rng.random = lambda: 0.99  # always rotate
+            quote, _, src = aq.choose_quote(list(archive), archive[0][0], rng, seeds=aq.SEED_QUOTES)
+            self.assertEqual(src, "rotated")
+            self.assertNotEqual(quote, archive[0][0])
+            seen.add(quote)
+        self.assertGreater(len(seen), 25)  # seeds mix into rotation without being archived
+        self.assertEqual(len(archive), 1)
+        # Empty archive + API down still falls back (publish=false), seeds never mask an outage
+        with patch.object(aq, "fetch_ai_quote", return_value=(*aq.FALLBACK_QUOTES[0], False)):
+            self.assertEqual(aq.choose_quote([], None, random.Random(0), seeds=aq.SEED_QUOTES)[2], "fallback")
+
     def test_new_quotes_are_archived_and_failures_fall_back_to_rotation(self):
         small = [("Only joke.", "Solo (GPT OSS 120B)")]
         archive = list(small)
