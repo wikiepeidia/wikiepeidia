@@ -594,7 +594,7 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
     xp = 0 if xp is None else xp
     lv = stages.level(xp)
     emoji, name = stages.stage(lv)
-    if isinstance(xp, bignum.SciNum) or isinstance(lv, bignum.SciNum):
+    if state.get("xp_approx") or isinstance(xp, bignum.SciNum) or isinstance(lv, bignum.SciNum):
         done = stages.stage_progress(lv)
         pct = min(99, max(0, round(100 * done)))
         span = lv * 20

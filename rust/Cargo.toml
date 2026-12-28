@@ -1,15 +1,31 @@
 [package]
-name = "wikiepeidia_rust_tests"
-version = "0.2.0"
+name = "rank_engine"
+version = "0.3.0"
 edition = "2021"
-description = "Zero-dependency Rust unit, differential-parity, and multithreaded stress test suite for wikiepeidia metrics & pet economy"
+description = "Zero-dependency Rust WASM card/preview engine and multithreaded stress test suite for wikiepeidia"
+
+[lib]
+name = "rank_engine"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "wikiepeidia_rust_tests"
+path = "src/main.rs"
 
 [profile.release]
 opt-level = 3
 lto = "thin"
 
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
 [lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 missing_docs = "warn"
 
 [lints.clippy]
@@ -26,3 +42,4 @@ too_many_lines = "allow"
 many_single_char_names = "allow"
 missing_panics_doc = "allow"
 missing_errors_doc = "allow"
+struct_excessive_bools = "allow"

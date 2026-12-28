@@ -38,5 +38,6 @@ See `AGENTS.md` for the full table; quick pointers for common edits:
 - **Metrics (`.github/scripts/metrics/`):** `core.py` (rank math & SVG primitives), `rank_card.py`, `infinite_number.py`, `github.py` (CI), `wakatime_card.py` (CI), `wakatime_archive.py` (CI)
 - **Pet (`.github/scripts/pet/`):** `stages.py`, `rules.py`, `store.py`, `card.py`, `github.py` (CI), `lines.py` (CI), `archive.py` (CI), `cli.py` (CI)
 - **Quote & Tools:** `.github/scripts/quote/ai_quote.py`, `.github/scripts/tools/{build_site,image_check,repository_stats,schedule_gate}.py`
-- **Tests:** `tests/fast.py` (default = `tests/unit/`; `--rust`, `--stress`, `--browser`, `--all`), `tests/unit/`, `tests/stress/`, `tests/browser/`, `tests/rust/` (zero-dep Rust unit + multithreaded stress crate)
+- **Rust WASM & Stress (`rust/`):** Zero-dep `rank_engine` (`src/{bignum,data,date,infinite_number,json,pet,pet_card,preview,rank,rank_card,sim,wasm_abi}.rs`) compiling to `_site/wasm/rank_engine.wasm` + native `wikiepeidia_rust_tests`
+- **Tests:** `tests/fast.py` (default = `tests/unit/`; `--rust`, `--stress`, `--browser`, `--all`), `tests/unit/` (incl. Node.js Python↔WASM parity), `tests/stress/`, `tests/browser/`
 

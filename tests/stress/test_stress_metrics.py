@@ -82,7 +82,7 @@ class TestRankStress(unittest.TestCase):
         grades = [grade for _, grade in pa.RANK_LEVELS]  # best first
         rng = random.Random(7)
         magnitudes = [0, 1, 9, 50, 999, 10**4, 10**6, 10**15, 10**30, 10**3000]
-        # Deep 100,000-trial monotonicity sweep runs in tests/rust/; keep a fast Python check here.
+        # Deep 100,000-trial monotonicity sweep runs in rust/; keep a fast Python check here.
         for _ in range(40):
             counts = [rng.choice(magnitudes) + rng.randrange(0, 3) for _ in range(6)]
             score, grade = pa.rank_score(*counts), pa.readme_rank(*counts)
@@ -110,7 +110,7 @@ class TestRankStress(unittest.TestCase):
 
     def test_rank_needs_is_the_exact_minimum_for_random_profiles(self):
         rng = random.Random(11)
-        # Deep 10,000-trial exact-minimum sweep runs in tests/rust/; keep a fast Python check here.
+        # Deep 10,000-trial exact-minimum sweep runs in rust/; keep a fast Python check here.
         for _ in range(25):
             counts = tuple(rng.choice([0, 3, 40, 700, 5000]) for _ in range(6))
             target = rng.choice([1, 12.5, 25, 37.5, 50, 62.5, 75, 87.5])

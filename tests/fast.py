@@ -27,7 +27,7 @@ TESTS = Path(__file__).resolve().parent
 REPO_ROOT = TESTS.parent
 PY_TIERS = ("unit", "stress", "browser")
 TIERS = (*PY_TIERS, "rust")
-RUST_MANIFEST = TESTS / "rust" / "Cargo.toml"
+RUST_MANIFEST = REPO_ROOT / "rust" / "Cargo.toml"
 _RUST_PASSED_RE = re.compile(r"test result: ok\. (\d+) passed;")
 
 
@@ -113,6 +113,17 @@ def parse_args(argv):
     return tiers or ["unit"], words, only
 
 
+_WASM_TEST_MARKERS = (
+    ".browser.",
+    "test_build_site_bundle_isolation_and_offline_manifest",
+    "test_wasm_engine_matches_python_preview_parity",
+)
+
+
+def _needs_wasm_prebuild(test_names):
+    return any(marker in name for name in test_names for marker in _WASM_TEST_MARKERS)
+
+
 def _build_browser_site(stack):
     """Build `_site` once for all Playwright workers so each Chromium worker skips redundant disk copies."""
     for p in (str(REPO_ROOT), str(TESTS)):
@@ -166,8 +177,16 @@ def main(argv):
             other = [name for name in filtered if ".browser." not in name]
             if browser_tests:
                 _build_browser_site(stack)
+            elif _needs_wasm_prebuild(other):
+                # Compile WASM once before parallel Python workers invoke build_site.build().
+                for p in (str(REPO_ROOT), str(TESTS)):
+                    if p not in sys.path:
+                        sys.path.insert(0, p)
+                import tests.helpers  # noqa: F401
+                from tools import build_site
+                build_site.ensure_wasm()
 
-            # Fan out each browser test across parallel workers (heaviest first) so Pyodide boots overlap.
+            # Fan out each browser test across parallel workers (heaviest first).
             browser_tests.sort(key=lambda n: ("lookup_" not in n and "owner_board" not in n and "dynamic_rank" not in n, n))
             cores = min(os.cpu_count() or 1, max(1, len(browser_tests) + len(other)))
             batches = [[name] for name in browser_tests]

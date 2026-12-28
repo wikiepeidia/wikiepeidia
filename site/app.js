@@ -1,25 +1,10 @@
-// Reads public GitHub data without a login, then hands it to the README's own Python (py/) to draw the cards.
+// Reads public GitHub data without a login, then hands it to the compiled Rust WASM engine (wasm/) to draw the cards.
 import { restoreBrand, syncBrand } from "./brand.js";
 import { countLookup } from "./counter.js";
 import { finishTranslate, mountLanguageSwitcher, onLanguageChange, tr, translate, translateCard } from "./i18n.js";
 import { ignite } from "./ignition.js";
+import { startEngine } from "./wasm-engine.js";
 
-const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
-// SHA-256 of its files in the npm package, so nothing else can ever run here, even if the CDN gets hacked
-const DRAWER = {
-  "pyodide.mjs": "G7jMFPlAWqp81OAMEu3QqFOd6cwCZhjW7lqWY/Nn3HA=",
-  "pyodide.asm.mjs": "IlFLi+aYDiigLIsdY4fOjf5mb8Tt+NVHz/Xc4p/02XI=",
-  "pyodide.asm.wasm": "4U1JzsqbSg4nTqkY86iY3i04gLblVzps/hoiZ+zHAyk=",
-  "python_stdlib.zip": "K9M5ShRb+75bvJ2darkTaru5hsb+9sFCs6KWIieqXCg=",
-  "pyodide-lock.json": "XcL8EZEIvBSMdFfchudnW1yH4cr9QgucNMHq73s2wBA=",
-};
-const UNPACKED = 12262519;  // bytes of the last three, for the progress bar
-const MODULES = [
-  "metrics/__init__.py", "metrics/infinite_number.py", "metrics/core.py", "metrics/rank_card.py",
-  "pet/__init__.py", "pet/bignum.py", "pet/stages.py", "pet/rules.py", "pet/store.py", "pet/card.py",
-  "data/streak-copy.json", "data/card-themes.json", "data/pet-stages.json", "data/pet-countries.json",
-  "preview.py",
-];
 const API = "https://api.github.com";
 const DAYS_API = "https://github-contributions-api.jogruber.de/v4/";  // GitHub itself only gives daily counts to logged-in apps
 const PUBLISHED = "https://raw.githubusercontent.com/wikiepeidia/wikiepeidia";  // what the README itself shows
@@ -268,69 +253,6 @@ async function lookup(name, say) {
   return data;
 }
 
-const plainFetch = window.fetch.bind(window);
-
-// Downloads one of Pyodide's own files, because its own way can neither show progress nor check what it got.
-// `arrived` is called with the size of every piece.
-async function download(address, arrived) {
-  const response = await plainFetch(address);
-  if (!response.ok) throw new Error(`${address}: ${response.status}`);
-  const chunks = [], reader = response.body.getReader();
-  for (let next = await reader.read(); !next.done; next = await reader.read()) {
-    chunks.push(next.value);
-    arrived(next.value.length);
-  }
-  const file = await new Blob(chunks).arrayBuffer();
-  const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", file))));
-  if (hash !== DRAWER[address.slice(PYODIDE.length)]) throw new Error(`${address} isn't the file this page was tested with`);
-  return new Response(file, { headers: { "content-type": response.headers.get("content-type") } });
-}
-
-// The same check for the files that get imported: the browser does it, and later imports reuse what it let through
-const preload = (name) => new Promise((resolve, reject) => {
-  const link = Object.assign(document.createElement("link"), { rel: "modulepreload", href: PYODIDE + name, integrity: `sha256-${DRAWER[name]}`,
-    crossOrigin: "anonymous", onload: resolve, onerror: () => reject(new Error(`${name} didn't load, or isn't the file this page was tested with`)) });
-  document.head.append(link);
-});
-
-let python;
-function startPython() {
-  if (python) return python;
-  // However slow the connection, it may take its time as long as something keeps arriving
-  let timer, giveUp;
-  const stuck = new Promise((_, reject) => { giveUp = reject; });
-  const alive = () => {
-    clearTimeout(timer);
-    timer = setTimeout(giveUp, 60_000, new Error("Nothing of the card drawer arrived for a minute"));
-  };
-  alive();
-  python = Promise.race([stuck, (async () => {
-    const [, , ...sources] = await Promise.all([
-      ...["pyodide.mjs", "pyodide.asm.mjs"].map((name) => preload(name).then(alive)),
-      ...MODULES.map(async (name) => {
-        const response = await fetch(`py/${name}`);
-        if (!response.ok) throw new Error(`${name}: ${response.status}`);
-        return response.text();
-      }),
-    ]);
-    const { loadPyodide } = await import(`${PYODIDE}pyodide.mjs`);
-    let got = 0;
-    const arrived = (size) => { alive(); $("load").value = (got += size) / UNPACKED; };
-    window.fetch = (url, options) => !String(url).startsWith(PYODIDE) ? plainFetch(url, options)
-      : download(String(url), arrived).catch((error) => { giveUp(error); throw error; });  // Pyodide itself may stay silent about it
-    const pyodide = await loadPyodide({ indexURL: PYODIDE, stdout: () => {} });
-    MODULES.forEach((name, i) => {
-      const slash = name.lastIndexOf("/");
-      if (slash > 0) pyodide.FS.mkdirTree(name.slice(0, slash));
-      pyodide.FS.writeFile(name, sources[i]);
-    });
-    return pyodide.pyimport("preview");
-  })()]);
-  python.catch((error) => { console.error(error); python = undefined; })  // let the next try start over
-    .finally(() => { clearTimeout(timer); window.fetch = plainFetch; $("load").hidden = true; });
-  return python;
-}
-
 function showImage(id, svg, alt) {
   // An <img> can't run scripts, and follows the light or dark theme the way it does in the README
   const image = $(id), translated = translateCard(svg);
@@ -416,16 +338,15 @@ async function run(name) {
   $("result").setAttribute("aria-busy", "true");
   say(`Reading @${name}'s public GitHub activity…`);
   try {
-    const drawing = startPython().catch(() => {
+    const drawing = startEngine().catch(() => {
       throw navigator.onLine ? new Problem("The card drawer didn't load. Check your connection and reload the page.") : offline();
     });
     drawing.catch(() => {});  // reported below; a failed lookup may get there first
-    // The pet's state stays text: its XP can outgrow JavaScript's numbers, but not Python's
+    // The pet's state stays text: its XP can outgrow JavaScript's numbers, but not Rust's PetNum/SciNum
     const [data, state] = await Promise.all([lookup(name, say), optional(PET_STATE, "text")]);
-    say("Drawing the cards. The first time downloads about 6 MB…");
-    const slow = setTimeout(() => { $("load").hidden = !busy; }, 2000);  // most people never see the bar
-    drawing.catch(() => {}).finally(() => clearTimeout(slow));
+    say("Drawing the cards…");
     const result = JSON.parse((await drawing).preview(JSON.stringify({ ...data, pet: state })));
+    if (result.error) throw new Error(result.error);
     if (turn !== latest) return;
     if (data.login.toLowerCase() !== name.toLowerCase()) result.notes.unshift(`@${name} doesn't exist any more. GitHub sends its old links to @${result.login}.`);
     show(result);

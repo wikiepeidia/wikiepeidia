@@ -359,6 +359,159 @@ pub fn format_readable_dec_str(mantissa_str: &str, exponent: i128) -> String {
     format_readable_digits(neg, sig, total_exp)
 }
 
+/// Format an unsigned `u128` using commas below `threshold` or Roblox/idle-game names at/above it.
+#[must_use]
+pub fn format_readable_u128(value: u128, threshold: u128) -> String {
+    if value == 0 {
+        return "0".to_owned();
+    }
+    if threshold > 0 && value < threshold {
+        return comma_u128(value);
+    }
+    let raw = value.to_string();
+    let digits: Vec<u8> = raw.bytes().map(|b| b - b'0').collect();
+    let exp = (digits.len() - 1) as i128;
+    format_readable_digits(false, &digits, exp)
+}
+
+/// Format a [`crate::bignum::PetNum`] with commas below `threshold` or Roblox/idle-game names.
+#[must_use]
+pub fn format_petnum(value: &crate::bignum::PetNum, threshold: u128) -> String {
+    match value {
+        crate::bignum::PetNum::Int(b) => {
+            if b.is_zero() {
+                return "0".to_owned();
+            }
+            if let Some(v) = b.to_u128() {
+                return format_readable_u128(v, threshold);
+            }
+            let raw = b.to_dec_str();
+            let digits: Vec<u8> = raw.bytes().map(|ch| ch - b'0').collect();
+            let exp = (digits.len() - 1) as i128;
+            format_readable_digits(false, &digits, exp)
+        }
+        crate::bignum::PetNum::Sci(s) => format_readable_sci(s.mantissa(), s.exp()),
+    }
+}
+
+/// Format a non-negative XP lower bound with `pet.number` scale, never rounding upward
+/// (matches `site/preview.py::_floor_xp`).
+#[must_use]
+pub fn floor_xp(value: &crate::bignum::PetNum) -> String {
+    match value {
+        crate::bignum::PetNum::Int(b) => {
+            if b.is_zero() {
+                return "0".to_owned();
+            }
+            if let Some(v) = b.to_u128() {
+                if v < 1_000_000 {
+                    return comma_u128(v);
+                }
+            }
+            let raw = b.to_dec_str();
+            let exp = (raw.len() - 1) as u64;
+            let group_exp = (exp / 3) * 3;
+            let int_digits = (exp - group_exp + 1) as usize;
+            let whole = &raw[..int_digits];
+            let frac = raw.as_bytes().get(int_digits).copied().unwrap_or(b'0') - b'0';
+            let name = full_name_from_exponent(group_exp);
+            if frac == 0 {
+                format!("{whole} {name}")
+            } else {
+                format!("{whole}.{frac} {name}")
+            }
+        }
+        crate::bignum::PetNum::Sci(s) => {
+            if s.is_zero() {
+                return "0".to_owned();
+            }
+            let group_exp = (s.exp() / 3) * 3;
+            let shift = (s.exp() - group_exp) as i32;
+            let scaled = s.mantissa() * 10f64.powi(shift);
+            let floored = (scaled * 10.0).floor() / 10.0;
+            format_readable_sci(floored, group_exp)
+        }
+    }
+}
+
+/// Find every `[A-Z][a-z]+llion` scale name in `text` and return up to 26 ladder steps
+/// climbing through Million, Billion, ... up to that name (matches `site/preview.py::ladders`).
+#[must_use]
+pub fn ladders(text: &str) -> Vec<(String, Vec<String>)> {
+    let mut missing: Vec<String> = Vec::new();
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_uppercase() {
+            let start = i;
+            i += 1;
+            while i < bytes.len() && bytes[i].is_ascii_lowercase() {
+                i += 1;
+            }
+            let word = &text[start..i];
+            if word.len() > 5 && word.ends_with("llion") && !missing.iter().any(|w| w == word) {
+                missing.push(word.to_owned());
+            }
+        } else {
+            i += 1;
+        }
+    }
+    if missing.is_empty() {
+        return Vec::new();
+    }
+    let mut below: Vec<String> = Vec::new();
+    let mut found: Vec<(String, Vec<String>)> = Vec::new();
+    let mut exps: Vec<u64> = (6..30_000).step_by(3).collect();
+    exps.push(300_003);
+    for tier in 2u32..6 {
+        exps.push(3 * 1000u64.pow(tier) + 3);
+    }
+    for exp in exps {
+        if missing.is_empty() {
+            break;
+        }
+        let name = full_name_from_exponent(exp);
+        if let Some(pos) = missing.iter().position(|w| w == &name) {
+            missing.remove(pos);
+            let max_len = name.len() + 2;
+            let shorter: Vec<&String> = below.iter().filter(|step| step.len() <= max_len).collect();
+            let stride = shorter.len() / 25 + 1;
+            let mut steps: Vec<String> = shorter
+                .iter()
+                .step_by(stride)
+                .map(|s| (*s).clone())
+                .collect();
+            steps.push(name.clone());
+            found.push((name.clone(), steps));
+        }
+        below.push(name);
+    }
+    found
+}
+
+/// Real names of absurd numbers (Quintillion up to 60 letters) for Conqueror's dancing card.
+#[must_use]
+pub fn giants(rng: &mut crate::pet::Rng) -> Vec<String> {
+    use std::collections::BTreeSet;
+    let caps: [u64; 4] = [100, 1_000, 10_000, 10_000_000];
+    let mut names = BTreeSet::new();
+    for _ in 0..400 {
+        let cap = caps[rng.range_u64(0, 3) as usize];
+        let size = rng.range_u64(6, cap - 1);
+        let name = full_name_from_exponent(3 * size);
+        if name.len() <= 60 {
+            names.insert(name);
+        }
+    }
+    for i in 1u32..6 {
+        let name = full_name_from_exponent(3 * (10u64.pow(3 * i) + 1));
+        if name.len() <= 60 {
+            names.insert(name);
+        }
+    }
+    names.into_iter().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -461,6 +614,21 @@ mod tests {
         assert_eq!(format_readable_i128(99_950, 0), "100 Thousand");
         assert_eq!(format_readable_i128(9_950_000, 1_000_000), "10 Million");
         assert_eq!(format_readable_i128(99_950_000, 1_000_000), "100 Million");
+        assert_eq!(
+            format_petnum(&crate::bignum::PetNum::from_u128(u128::MAX), 1_000_000),
+            "340.3 Undecillion"
+        );
+        assert_eq!(
+            floor_xp(&crate::bignum::PetNum::from_u128(u128::MAX)),
+            "340.2 Undecillion"
+        );
+        assert_eq!(
+            format_petnum(
+                &crate::bignum::PetNum::from_u128(10_u128.pow(25) - 1),
+                1_000_000
+            ),
+            "10 Septillion"
+        );
         assert_eq!(format_readable_i128(999_999, 1_000_000), "999,999");
         assert_eq!(format_readable_i128(1_000_000, 1_000_000), "1 Million");
         assert_eq!(

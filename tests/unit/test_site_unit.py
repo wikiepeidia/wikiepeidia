@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -127,49 +128,224 @@ class TestPreviewAndBuild(unittest.TestCase):
         self.assertFalse(res_owner["damped"])
 
     def test_build_site_bundle_isolation_and_offline_manifest(self):
-        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as workdir:
+        with tempfile.TemporaryDirectory() as folder:
+            stale_py = Path(folder) / "py" / "stale.py"
+            stale_py.parent.mkdir(parents=True, exist_ok=True)
+            stale_py.write_text("# obsolete pyodide artifact\n", encoding="utf8")
             build_site.build(folder)
-            py_root = Path(folder, "py")
-            shipped = {p.relative_to(py_root).as_posix() for p in py_root.rglob("*") if p.is_file()}
-            script = Path(folder, "app.js").read_text(encoding="utf8")
-            modules = set(json.loads(re.search(r"const MODULES = (\[.*?\]);", script, re.S)[1].replace(",\n]", "\n]")))
-            self.assertEqual(modules, shipped)
-            # Zero CI-only modules or raw devicons.json (inlined into pet-stages.json) shipped to visitors' browsers
-            for forbidden in ("metrics/github.py", "metrics/wakatime_card.py", "metrics/wakatime_archive.py",
-                              "pet/github.py", "pet/lines.py", "pet/archive.py", "pet/cli.py", "data/devicons.json"):
-                self.assertNotIn(forbidden, shipped)
+            site_root = Path(folder)
+            self.assertFalse((site_root / "py").exists())
+            wasm_file = site_root / "wasm" / "rank_engine.wasm"
+            self.assertTrue(wasm_file.is_file())
+            wasm_bytes = wasm_file.read_bytes()
+            self.assertEqual(wasm_bytes[:4], b"\x00asm")
+            self.assertLess(len(wasm_bytes), 1_000_000)
 
-            packed_obj = json.loads((py_root / "data" / "pet-stages.json").read_text(encoding="utf8"))
+            # Zero Python files or raw devicons.json shipped to visitors' browsers
+            all_built = {p.relative_to(site_root).as_posix() for p in site_root.rglob("*") if p.is_file()}
+            self.assertEqual([p for p in all_built if p.endswith(".py")], [])
+            self.assertNotIn("data/devicons.json", all_built)
+
+            data_root = site_root / "data"
+            shipped_data = {f"data/{p.name}" for p in data_root.iterdir() if p.is_file()}
+            engine_js = (site_root / "wasm-engine.js").read_text(encoding="utf8")
+            declared_data = set(json.loads(re.search(r"export const DATA_FILES = (\[.*?\]);", engine_js, re.S)[1].replace(",\n]", "\n]")))
+            self.assertEqual(declared_data, shipped_data)
+
+            packed_obj = json.loads((data_root / "pet-stages.json").read_text(encoding="utf8"))
             self.assertIn("license", packed_obj)
             packed_core = packed_obj["stages"]
-            packed_countries = json.loads((py_root / "data" / "pet-countries.json").read_text(encoding="utf8"))["stages"]
+            packed_countries = json.loads((data_root / "pet-countries.json").read_text(encoding="utf8"))["stages"]
             self.assertEqual(len(packed_core) + len(packed_countries), len(pet.STAGES))
             for stage in packed_core:
                 self.assertTrue(stage.get("icon", "data:").startswith(("data:", "rank:")), stage["name"])
             for c in packed_countries:
                 self.assertNotIn("icon", c)
 
-            # Offline service worker manifest covers every built static asset
+            # Offline service worker manifest covers every built static asset (including WASM & data JSONs)
             kept = set(json.loads(re.search(r"const FILES = (\[.*?\]);", Path(folder, "sw.js").read_text(encoding="utf8"), re.S)[1].replace(",\n]", "\n]")))
-            files = {p.name for p in Path(folder).iterdir() if p.is_file()} | {"leaderboard/"} | {
-                f"fonts/{f.name}" for f in (Path(folder) / "fonts").glob("*.woff2")}
+            files = {p.name for p in site_root.iterdir() if p.is_file()} | {"leaderboard/"} | {
+                f"fonts/{f.name}" for f in (site_root / "fonts").glob("*.woff2")} | {"wasm/rank_engine.wasm"} | shipped_data
             self.assertEqual(kept - {"./"}, files - {"index.html", "sw.js"})
 
             for route in ("index.html", "details.html", "leaderboard/index.html"):
-                self.assertRegex((SITE_DIR / route).read_text(encoding="utf8"), r'Content-Security-Policy"[^>]*font-src \'self\'')
+                csp = (SITE_DIR / route).read_text(encoding="utf8")
+                self.assertRegex(csp, r'Content-Security-Policy"[^>]*font-src \'self\'')
+                self.assertNotIn("cdn.jsdelivr.net", csp)
 
-            # Isolated subprocess simulating Pyodide (ONLY _site/py on sys.path)
-            code = (
-                f"import json, sys, xml.etree.ElementTree as ET; "
-                f"sys.path[:] = [{str(py_root)!r}] + [p for p in sys.path if '.github' not in p and p != '']; "
-                "import preview, metrics as pa, pet; "
-                "assert pa.wakatime_archive is None and pa.github is None and pet.lines is None and pet.cli is None; "
-                f"out = json.loads(preview.preview({json.dumps(asked())!r})); "
-                "ET.fromstring(out['card']); ET.fromstring(out['pet']); assert out['rank'] and out['multiplier']"
+    @unittest.skipUnless(shutil.which("node"), "Node.js required to execute compiled WASM module")
+    @patch("preview.time.time", return_value=PET_NOW)
+    def test_wasm_engine_matches_python_preview_parity(self, _clock):
+        today_day = pet.utc_day(PET_NOW)
+        cases = {
+            "normal": asked(pet=json.dumps(dict(pet.NEW_PET, xp=5000, owner="wikiepeidia", rank="B+", score=45.0,
+                                                last_fed=PET_NOW - 7200, decay=0, active_day=today_day))),
+            "conqueror": asked(login="conqueror", created_at="2014-01-01T00:00:00Z",
+                               counts=[250_000, 3_000, 5_000, 5_000, 1_200_000, 90_000],
+                               pet=json.dumps(dict(pet.NEW_PET, xp=10 * (26_112_016 ** 2), decay=-7, streak=2,
+                                                   active_day=today_day, last_fed=PET_NOW - 100))),
+            "unknown_missing_pr": asked(counts=[2560, None, 20, 65, 12, 30],
+                                        pet=json.dumps(dict(pet.NEW_PET, xp=5000, last_fed=PET_NOW - 100))),
+            "commits_refused": asked(counts=[None, *COUNTS[1:]], commits_refused=True, pet=json.dumps(pet.NEW_PET)),
+            "commits_partial": asked(counts=[484_000_000, *COUNTS[1:]], commits_partial=True, pet=json.dumps(pet.NEW_PET)),
+            "missing_calendar": asked(days=None, pet=json.dumps(pet.NEW_PET)),
+            "owner_visit": asked(login="wikiepeidia",
+                                 pet=json.dumps(dict(pet.NEW_PET, xp=100_000_000, owner="wikiepeidia", rank="B+",
+                                                     score=45.0, lines=[6_000_000, 2_000_000], decay=-5, active_day=today_day))),
+            "dormant_png": asked(login="dormantdev",
+                                 pet=json.dumps(dict(pet.NEW_PET, xp=10 * (26_112_016 ** 2), decay=10, streak=0,
+                                                     active_day=today_day - 15, last_fed=PET_NOW - 86400 * 5))),
+            "giant_damped_streak": asked(login="visitor", counts=[10_000, 500, 50, 50, 200, 200],
+                                         pet=json.dumps(dict(pet.NEW_PET, xp=10**80, decay=-114, streak=6,
+                                                             active_day=today_day, lines=[4_673_302, 2_161_847],
+                                                             badges={"pull-shark": 2}, last_fed=PET_NOW - 300))),
+            "native_country": asked(login="dev",
+                                    pet=json.dumps(dict(pet.NEW_PET, xp=10 * (35_000_000 ** 2), decay=10,
+                                                        active_day=today_day - 15, last_fed=PET_NOW - 300))),
+            "exact_1e25_halfway": asked(counts=[2560, None, 20, 65, 12, 30],
+                                        pet=json.dumps(dict(pet.NEW_PET, xp=10**25 + 10**13, last_fed=PET_NOW - 100))),
+            "live_367_digit_exact": asked(counts=[2560, None, 20, 65, 12, 30],
+                                          pet=json.dumps(dict(pet.NEW_PET, xp=int("5" + "3" * 366), last_fed=PET_NOW - 100))),
+            "ranked_damped_367_digit_feed": asked(
+                login="visitor",
+                counts=[1800, 140, 45, 220, 25, 18],
+                pet=json.dumps(dict(pet.NEW_PET, xp=int("5" + "3" * 366), owner="wikiepeidia", rank="A-",
+                                    score=35.967, last_fed=PET_NOW - 100, active_day=today_day)),
+            ),
+            "exact_37_5_cutoff": asked(
+                login="cutoff",
+                counts=[1000, 50, 0, 2, 550, 50],
+                pet=json.dumps(dict(pet.NEW_PET, xp=5000, last_fed=PET_NOW - 100)),
+            ),
+            "fractional_low_rank_high_pet": asked(login="newbie", counts=[1, 0, 0, 0, 0, 0],
+                                                  pet=json.dumps(dict(pet.NEW_PET, xp=10**80, decay=0,
+                                                                      active_day=today_day, last_fed=PET_NOW - 100))),
+            "sci_truncation_9_9e0": asked(counts=[2560, None, 20, 65, 12, 30],
+                                          pet='{"xp":9.9e0,"feeds":1,"plays":0,"last_fed":null,"recent":[]}'),
+            "legacy_dormant_zero_xp": asked(counts=[2560, None, 20, 65, 12, 30],
+                                            pet=json.dumps(dict(pet.NEW_PET, xp=5000, last_fed=PET_NOW - 100,
+                                                                recent=[["sleepy", "feed", PET_NOW - 100, "B", 0, "🍖"]]))),
+        }
+
+        with tempfile.TemporaryDirectory() as folder:
+            build_site.build(folder)
+            node_script = r"""
+const fs = require("fs");
+const path = require("path");
+const [siteDir, reqPath, nowSecsStr] = process.argv.slice(1);
+const wasmBytes = fs.readFileSync(path.join(siteDir, "wasm", "rank_engine.wasm"));
+const bundle = JSON.stringify({
+  card_themes: JSON.parse(fs.readFileSync(path.join(siteDir, "data", "card-themes.json"), "utf8")),
+  streak_copy: JSON.parse(fs.readFileSync(path.join(siteDir, "data", "streak-copy.json"), "utf8")),
+  pet_stages: JSON.parse(fs.readFileSync(path.join(siteDir, "data", "pet-stages.json"), "utf8")),
+  pet_countries: JSON.parse(fs.readFileSync(path.join(siteDir, "data", "pet-countries.json"), "utf8")),
+});
+const requests = JSON.parse(fs.readFileSync(reqPath, "utf8"));
+const nowSecs = Number(nowSecsStr);
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+(async () => {
+  const { instance } = await WebAssembly.instantiate(wasmBytes, {});
+  const ex = instance.exports;
+  function writeUtf8(s) {
+    const b = enc.encode(s);
+    const p = ex.wasm_alloc(b.length);
+    new Uint8Array(ex.memory.buffer, p, b.length).set(b);
+    return [p, b.length];
+  }
+  const [bp, bl] = writeUtf8(bundle);
+  const rc = ex.wasm_init(bp, bl);
+  ex.wasm_dealloc(bp, bl);
+  if (rc !== 0) throw new Error("wasm_init failed: " + rc);
+
+  const out = {};
+  for (const [name, payload] of Object.entries(requests)) {
+    const [p, l] = writeUtf8(JSON.stringify(payload));
+    const op = ex.wasm_preview(p, l, nowSecs, 12345, 67890);
+    const ol = ex.wasm_result_len();
+    ex.wasm_dealloc(p, l);
+    const txt = dec.decode(new Uint8Array(ex.memory.buffer, op, ol));
+    ex.wasm_dealloc(op, ol);
+    out[name] = JSON.parse(txt);
+  }
+  process.stdout.write(JSON.stringify(out));
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+            req_file = Path(folder, "_requests.json")
+            req_file.write_text(json.dumps(cases), encoding="utf8")
+            proc = subprocess.run(
+                ["node", "-e", node_script, folder, str(req_file), str(PET_NOW)],
+                capture_output=True, text=True, encoding="utf8",
             )
-            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-            proc = subprocess.run([sys.executable, "-I", "-c", code], cwd=workdir, env=env, capture_output=True, text=True)
             self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+            wasm_results = json.loads(proc.stdout)
+
+        exact_fields = (
+            "rank", "tier", "multiplier", "total_multiplier", "damped", "rank_part", "stats_part",
+            "level_bonus", "decay", "lines_bonus", "badges_bonus", "counts", "feed", "play", "code",
+            "login", "conquered", "streak", "notes",
+        )
+        for name, payload in cases.items():
+            if name == "ranked_damped_367_digit_feed":
+                # Match the exact base roll and treat emoji drawn by WASM SplitMix64(12345, 67890)
+                def _sm64_next(state):
+                    state = (state + 0x9E3779B97F4A7C15) & ((1 << 64) - 1)
+                    z = ((state ^ (state >> 30)) * 0xBF58476D1CE4E5B9) & ((1 << 64) - 1)
+                    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & ((1 << 64) - 1)
+                    return state, (z ^ (z >> 31)) & ((1 << 64) - 1)
+
+                st = (((67890 << 32) | 12345) ^ 0x9E3779B97F4A7C15) & ((1 << 64) - 1)
+                st, r1 = _sm64_next(st)
+                st, r2 = _sm64_next(st)
+                wasm_base = 5 + (r1 % 11)
+                wasm_treat = pet.FOODS[r2 % len(pet.FOODS)]
+                with patch("random.randint", return_value=wasm_base), patch("random.choice", return_value=wasm_treat):
+                    py_res = self._preview(**payload)
+            else:
+                py_res = self._preview(**payload)
+            w_res = wasm_results[name]
+            with self.subTest(case=name):
+                self.assertNotIn("error", w_res)
+                for key in exact_fields:
+                    self.assertEqual(w_res.get(key), py_res.get(key), f"{name}.{key}")
+                if "score" in py_res:
+                    self.assertAlmostEqual(w_res["score"], py_res["score"], places=9)
+                else:
+                    self.assertNotIn("score", w_res)
+                # Both SVGs parse as valid XML and rank card matches Python closely
+                ET.fromstring(w_res["card"])
+                ET.fromstring(w_res["pet"])
+                self.assertEqual(w_res["card"], py_res["card"], f"{name}.card SVG mismatch")
+                if name == "conqueror":
+                    self.assertGreater(len(w_res["giants"]), 50)
+                else:
+                    self.assertEqual(w_res["giants"], [])
+                if name == "dormant_png":
+                    self.assertIn("data:image/png;base64,", w_res["pet"])
+                if name == "native_country":
+                    self.assertIn("Việt Nam", w_res["pet"])
+                    self.assertIn('translate="no"', w_res["pet"])
+                if name in (
+                    "unknown_missing_pr",
+                    "exact_1e25_halfway",
+                    "live_367_digit_exact",
+                    "ranked_damped_367_digit_feed",
+                    "sci_truncation_9_9e0",
+                    "legacy_dormant_zero_xp",
+                ):
+                    self.assertEqual(w_res["pet"], py_res["pet"], f"{name}.pet SVG mismatch")
+                if name == "exact_1e25_halfway":
+                    self.assertIn(">50%</text>", w_res["pet"])
+                if name == "sci_truncation_9_9e0":
+                    self.assertIn("Unhatched Ticket", w_res["pet"])
+                if name == "legacy_dormant_zero_xp":
+                    self.assertNotIn('<g class="board-page board-top">', w_res["pet"])
+                if name == "ranked_damped_367_digit_feed":
+                    self.assertTrue(w_res["damped"])
+                if name == "exact_37_5_cutoff":
+                    self.assertEqual(w_res["rank"], "A-")
+                    self.assertEqual(w_res["score"], 37.5)
 
     def test_emoji_fonts_last_and_brand_counter_js_regressions(self):
         fonts = re.search(r"font: 15px ([^;]+);", pet.STYLE)[1]
@@ -201,6 +377,9 @@ class TestTranslationsAndCommand(unittest.TestCase):
         preview_src = (SITE_DIR / "preview.py").read_text(encoding="utf8")
         for note in re.findall(r'notes\.append\("(.+)"\)', preview_src):
             self.assertIn(note, table)
+        rust_preview_src = (REPO_ROOT / "rust" / "src" / "preview.rs").read_text(encoding="utf8")
+        for note in re.findall(r'notes\.push\("(.+)"\)', rust_preview_src):
+            self.assertIn(note, table)
         app_src = (SITE_DIR / "app.js").read_text(encoding="utf8")
         for msg in re.findall(r'new Problem\("(.+?)"\)', app_src) + re.findall(r'const OUT = "(.+)";', app_src):
             self.assertIn(msg, table)
@@ -221,6 +400,24 @@ class TestTranslationsAndCommand(unittest.TestCase):
         self.assertEqual(cmd.count('"'), 4)
         self.assertNotRegex(cmd, r"[$`!%^\\\n]")
         self.assertEqual(cmd.split('"')[::2], ["gh api graphql -f query=", " --jq ", ""])
+
+    def test_fast_runner_only_prebuilds_wasm_for_site_build_tests(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("fast_runner_mod", REPO_ROOT / "tests" / "fast.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertFalse(mod._needs_wasm_prebuild([
+            "unit.test_site_unit.TestTranslationsAndCommand.test_details_command_is_read_only_and_cross_shell_safe",
+        ]))
+        self.assertTrue(mod._needs_wasm_prebuild([
+            "unit.test_site_unit.TestPreviewAndBuild.test_wasm_engine_matches_python_preview_parity",
+        ]))
+        self.assertTrue(mod._needs_wasm_prebuild([
+            "unit.test_site_unit.TestPreviewAndBuild.test_build_site_bundle_isolation_and_offline_manifest",
+        ]))
+        self.assertTrue(mod._needs_wasm_prebuild([
+            "tests.browser.test_site.TestSite.test_index_loads",
+        ]))
 
 
 if __name__ == "__main__":

@@ -101,7 +101,7 @@ class TestPetMatchesRankCard(unittest.TestCase):
                 self.assertEqual(score, pa.rank_score(*card_counts))  # the top% the card's dial is drawn from
 
     def test_stress_one_more_of_any_stat_never_lowers_grade_score_or_multiplier(self):
-        # Deep 100,000-trial monotonicity sweep runs in tests/rust/tests/stress_suite.rs; keep a fast Python check.
+        # Deep 100,000-trial monotonicity sweep runs in rust/tests/stress_suite.rs; keep a fast Python check.
         rng = random.Random(99)
         for trial in range(80):
             counts = [rng.choice(EXTREMES) if rng.random() < .6 else rng.randint(0, 10**rng.randint(0, 9))
@@ -172,9 +172,10 @@ class TestRustParityAndPythonNumberTypes(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("cargo"), "Rust cargo required for differential parity check")
     def test_rust_engine_matches_python_production_modules(self):
-        manifest = REPO_ROOT / "tests" / "rust" / "Cargo.toml"
+        manifest = REPO_ROOT / "rust" / "Cargo.toml"
         proc = subprocess.run(
-            ["cargo", "run", "--release", "--quiet", "--manifest-path", str(manifest), "--", "--parity"],
+            ["cargo", "run", "--release", "--quiet", "--manifest-path", str(manifest),
+             "--bin", "wikiepeidia_rust_tests", "--", "--parity"],
             cwd=str(REPO_ROOT), capture_output=True, text=True, encoding="utf8", check=True,
         )
         rust = json.loads(proc.stdout)
@@ -226,7 +227,7 @@ class TestRustParityAndPythonNumberTypes(unittest.TestCase):
         self.assertAlmostEqual(float(pet.bignum.log10(py_damped)), p["damped_gain_log10"], delta=0.02)
 
     def test_python_int_decimal_float_and_sci_agreement(self):
-        # Exhaustive 3,012-boundary + 100K Tier 2+ sweeps run in tests/rust/; keep fast Python type-dispatch checks.
+        # Exhaustive 3,012-boundary + 100K Tier 2+ sweeps run in rust/; keep fast Python type-dispatch checks.
         rng = random.Random(8)
         for _ in range(150):
             value = rng.randint(1, 10**rng.randint(1, 120))

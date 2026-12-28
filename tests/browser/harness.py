@@ -54,7 +54,7 @@ def prepare_site(target_dir):
 
 
 class FakeGitHub:
-    """Answers every external request the site makes; zero real network except CDN Pyodide (disk-cached)."""
+    """Answers every external request the site makes; zero real network needed (card engine is local Rust WASM)."""
 
     def __init__(self, site=None):
         self.site = site
@@ -97,20 +97,6 @@ class FakeGitHub:
             return route.abort()
         if self.stalled and self.stalled in url:
             return None
-        if self.tampered and self.tampered in url:
-            return route.fulfill(headers={"access-control-allow-origin": "*"}, content_type="text/javascript",
-                                 body="window.hacked = true; export const loadPyodide = () => { window.hacked = true; };")
-        if url.startswith("https://cdn.jsdelivr.net/pyodide/"):
-            copy = Path(tempfile.gettempdir(), "pyodide-for-tests", *url.partition("/pyodide/")[2].split("/"))
-            if not copy.exists():
-                answer = route.fetch()
-                if not answer.ok:
-                    return route.fulfill(response=answer)
-                copy.parent.mkdir(parents=True, exist_ok=True)
-                part = copy.with_name(f"{copy.name}.{os.getpid()}")
-                part.write_bytes(answer.body())
-                part.replace(copy)
-            return route.fulfill(path=copy, headers={"access-control-allow-origin": "*"})
         if url.startswith(("http://127.0.0.1", "blob:", "data:")):
             return route.continue_()
         if url.startswith("https://wikiepeidia.github.io/wikiepeidia/"):
@@ -198,7 +184,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 
 class BrowserTestCase(unittest.TestCase):
-    """Launches ONE Chromium + local static server per class, with lazy pre-warmed Pyodide page."""
+    """Launches ONE Chromium + local static server per class, with a lazy reusable WASM-warmed page."""
 
     @classmethod
     def setUpClass(cls):
@@ -252,7 +238,7 @@ class BrowserTestCase(unittest.TestCase):
             pass
 
     def shared_page(self):
-        """Lazily create and reuse one Pyodide-ready page per class (zero unused tab cost on non-Pyodide classes)."""
+        """Lazily create and reuse one WASM-ready page per class."""
         cls = type(self)
         if cls._shared_page is None:
             ctx = cls.browser.new_context(locale="en-US", service_workers="block", reduced_motion="reduce")

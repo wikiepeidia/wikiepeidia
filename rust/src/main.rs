@@ -1,25 +1,27 @@
 //! CLI runner for the `wikiepeidia` multithreaded Rust stress benchmark and live Python parity dump.
 //!
 //! Usage:
-//!   cargo run --release --manifest-path tests/rust/Cargo.toml            # 6x100y sim + 1M Monte Carlo
-//!   cargo run --release --manifest-path tests/rust/Cargo.toml -- --parity # emit JSON parity vectors
+//! ```text
+//! cargo run --release --manifest-path rust/Cargo.toml --bin wikiepeidia_rust_tests            # 6x100y sim + 1M Monte Carlo
+//! cargo run --release --manifest-path rust/Cargo.toml --bin wikiepeidia_rust_tests -- --parity # emit JSON parity vectors
+//! ```
 
 use std::env;
 use std::time::Instant;
 
-use wikiepeidia_rust_tests::bignum::SciNum;
-use wikiepeidia_rust_tests::infinite_number::{
+use rank_engine::bignum::SciNum;
+use rank_engine::infinite_number::{
     format_readable_dec_str, format_readable_i128, full_name_from_exponent, MAX_NAMED_EXPONENT,
 };
-use wikiepeidia_rust_tests::pet::{
+use rank_engine::pet::{
     badges_bonus_num, compute_gain, contrib_boost_bonus, cycle_badge, cycle_of,
     decay_multiplier_pair, level_u128, lines_bonus_num, multiplier, pure_gain, DecayState,
     EventKind,
 };
-use wikiepeidia_rust_tests::rank::{
+use rank_engine::rank::{
     contribution_metrics, rank_needs, rank_score, readme_rank, shown_top, RankCounts, RankStat,
 };
-use wikiepeidia_rust_tests::sim::{fmt_digits, run_all_profiles, run_monte_carlo};
+use rank_engine::sim::{fmt_digits, run_all_profiles, run_monte_carlo};
 
 fn escape_json_str(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);

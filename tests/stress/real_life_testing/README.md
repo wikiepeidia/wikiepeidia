@@ -13,14 +13,14 @@ Only public data is kept: the owner's repository list is cut to the public ANSER
 
 To record again (logged in to `gh` as the owner): `python tests/stress/real_life_testing/record.py`. The numbers in the test that come from GitHub (95 master commits, 33 merges, 23 burst commits) may need updating after that.
 
-## Rust Unit, Parity & 100-Year Stress Suite (`tests/rust/`)
+## Rust WASM Engine, Parity & 100-Year Stress Suite (`rust/`)
 
-Heavy pure-math unit, monotonicity, and 100-year Monte Carlo stress suites live in the zero-dependency Rust crate [`tests/rust/`](../../rust/Cargo.toml) (pure `std` + `std::thread::scope`, integrated directly into `tests/fast.py` and CI):
+The zero-dependency Rust crate [`rust/`](../../../rust/Cargo.toml) compiles both the browser WASM card engine (`wasm32-unknown-unknown` -> `_site/wasm/rank_engine.wasm`) and the multithreaded unit/stress suite (pure `std` + `std::thread::scope`, integrated directly into `tests/fast.py` and CI):
 
 ```bash
-python tests/fast.py --only rust                                  # Rust unit + multithreaded stress tests
-cargo run --release --manifest-path tests/rust/Cargo.toml         # 6 x 100-year sims + 1M Monte Carlo table
-cargo run --release --manifest-path tests/rust/Cargo.toml -- --parity
+python tests/fast.py --only rust                                                        # Rust unit + multithreaded stress tests
+cargo run --release --manifest-path rust/Cargo.toml --bin wikiepeidia_rust_tests        # 6 x 100-year sims + 1M Monte Carlo table
+cargo run --release --manifest-path rust/Cargo.toml --bin wikiepeidia_rust_tests -- --parity
 ```
 
-See [`tests/rust/PORTING.md`](../../rust/PORTING.md) for the Python↔Rust API and test mapping.
+See [`rust/PORTING.md`](../../../rust/PORTING.md) for the Python↔Rust/WASM API and test mapping.
