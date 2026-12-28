@@ -154,7 +154,18 @@ def _has_verified_non_english_evidence(text):
     return (non_en_hits >= 2 and non_en_hits > en_hits) or (non_en_hits >= 1 and en_hits == 0)
 
 
+def _is_polyglot_mix(card):
+    if isinstance(card, (list, tuple)) and len(card) >= 3 and isinstance(card[2], dict):
+        lang = card[2].get("lang")
+        if isinstance(lang, str):
+            low = lang.strip().lower()
+            return "mix of " in low or "polyglot" in low
+    return False
+
+
 def _card_is_non_english(card):
+    if _is_polyglot_mix(card):
+        return False
     if isinstance(card, (list, tuple)) and len(card) >= 3 and isinstance(card[2], dict):
         lang = card[2].get("lang")
         if isinstance(lang, str) and lang.strip():
@@ -182,6 +193,9 @@ def choose_quote(archive, current=None, rng=None):
             return quote, author, "fallback"
     shown = comparable_quote(current or "")
     pool = [card for card in archive if comparable_quote(card[0]) != shown] or archive
+    single_lang = [card for card in pool if not _is_polyglot_mix(card)]
+    if single_lang:
+        pool = single_lang
     non_en = [card for card in pool if _card_is_non_english(card)]
     if non_en and rng.random() < NON_ENGLISH_ROTATE_CHANCE:
         pool = non_en
@@ -499,10 +513,10 @@ def _wrap_segments(segments, max_chars=66, joins=None):
 def call_provider(name, url, api_key, model, extra_payload=None, history=(), target_language=None):
     chosen_lang = target_language or pick_target_language()
     user_content = (
-        f"Target language: {chosen_lang}. Remember: you do NOT know English (ZERO English words, slang, tech acronyms, or error names!) — "
-        f"freely mix as many non-English languages & scripts as you want right inside one unhinged sentence, translate EVERY tech term, "
-        f"{{codeblock: ...}} CLI command/flag/keyword/error, AND invent a maximally unhinged multilingual nickname + non-English localization/mashup "
-        f"of your own real model name (zero English brands, never copy canned examples)!\n"
+        f"Target language: {chosen_lang}. Strictly ONE language only — write EVERYTHING exclusively in {chosen_lang} and its native script! "
+        f"NEVER mix other languages, and leave ZERO English words, slang, env vars, tech acronyms, or error names. "
+        f"Translate or transliterate EVERY tech term, {{codeblock: ...}} CLI command/flag/keyword/variable/error, your unhinged nickname, "
+        f"AND your own real model name into {chosen_lang} (zero English brands, never copy canned examples)!\n"
         f"{USER_PROMPT}\n"
         f"{json.dumps(list(history), ensure_ascii=False)}"
     )

@@ -150,7 +150,7 @@
     },
     {
       "title": "AI Quote Card",
-      "purpose": ".github/scripts/quote/ai_quote.py, data/quote-config.json, and ai-quote.yml: hourly unhinged polyglot programming quote prioritizing non-English languages (English as fallback, translating code keywords, CLI commands, and AI model names) via Groq (GROQ_API_KEY or GROK_API_KEY) with OpenRouter failover (OPENROUTER_API_KEY), think-tag stripping, parse_quote_payload, archive deduplication against ai-quotes.json (MIN_ARCHIVE), positive non-English language detection for rotation priority, and publishing to ai-quote-output."
+      "purpose": ".github/scripts/quote/ai_quote.py, data/quote-config.json, and ai-quote.yml: hourly unhinged programming quote strictly in ONE non-English target language per card (English as fallback, translating/transliterating all prose, {codeblock: ...} code/commands/errors, nickname, and model name into that single language's native script without mixing languages) via Groq (GROQ_API_KEY or GROK_API_KEY) with OpenRouter failover (OPENROUTER_API_KEY), think-tag stripping, parse_quote_payload, archive deduplication against ai-quotes.json (MIN_ARCHIVE), positive non-English language detection for rotation priority (excluding legacy multi-language mix entries), and publishing to ai-quote-output."
     },
     {
       "title": "AI Quote Text Layout: Graphemes, Wrapping and RTL",

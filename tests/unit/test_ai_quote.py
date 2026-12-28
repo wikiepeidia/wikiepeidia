@@ -52,13 +52,14 @@ class TestParsingAndObscureOutputs(unittest.TestCase):
         self.assertIn("wikiepeidia", aq.SYSTEM_PROMPT)
         self.assertIn("Code is optional", aq.SYSTEM_PROMPT)
         self.assertNotIn("Ћаскање Г П Т", aq.SYSTEM_PROMPT)
-        for token in ("DOES NOT KNOW ENGLISH", "ZERO English words", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
-                      "MIX AS MANY NON-ENGLISH LANGUAGES", "last-resort fallback", "git push --force", "rm -rf", "印刷()",
-                      "localize/transliterate/mash", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
+        for token in ("DOES NOT KNOW ENGLISH", "STRICTLY ONE LANGUAGE PER QUOTE", "NEVER mix multiple languages",
+                      "ZERO English words", "Chinese", "Vietnamese", "Japanese", "French", "Arabic", "Russian",
+                      "last-resort fallback", "git push --force", "rm -rf", "印刷()",
+                      "translate or transliterate BOTH the nickname AND your real model name", "Emoji or kaomoji", "¯\\_(ツ)_/¯",
                       'Import "pytorch" could not be resolved'):
             self.assertIn(token, aq.SYSTEM_PROMPT)
-        self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 55)
-        self.assertGreaterEqual(sum("polyglot mix" in lang for lang in aq.TARGET_LANGUAGES), 10)
+        self.assertGreaterEqual(len(aq.TARGET_LANGUAGES), 50)
+        self.assertTrue(all("polyglot" not in lang.lower() and "mix of" not in lang.lower() for lang in aq.TARGET_LANGUAGES))
         self.assertTrue(all("English (" not in lang for lang in aq.TARGET_LANGUAGES))
         # Expanded non-Latin scripts (Khmer, Myanmar, Amharic, Persian, Urdu) stay upright
         for sample in ("ភាសាខ្មែរ", "မြန်မာ", "አማርኛ", "فارسی", "اردو"):
@@ -292,9 +293,10 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         self.assertIn(captured["body"]["model"], dict(aq.GROQ_MODELS))
         user_msg = captured["body"]["messages"][1]["content"]
         self.assertIn("Target language:", user_msg)
-        self.assertIn("mix as many non-English languages", user_msg)
+        self.assertIn("Strictly ONE language only", user_msg)
+        self.assertIn("NEVER mix other languages", user_msg)
         self.assertNotIn("Ћаскање Г П Т", user_msg)
-        self.assertIn("do NOT know English", user_msg)
+        self.assertIn("ZERO English words", user_msg)
         for key, value in dict(aq.GROQ_MODELS)[captured["body"]["model"]].items():
             self.assertEqual(captured["body"][key], value)
         self.assertEqual(captured["timeout"], 25)
@@ -530,6 +532,21 @@ class TestBylineAndRotation(unittest.TestCase):
             if aq._is_non_english(quote):
                 picked_non_en += 1
         self.assertAlmostEqual(picked_non_en / 500, aq.NON_ENGLISH_ROTATE_CHANCE, delta=0.05)
+
+    def test_legacy_polyglot_mix_quotes_are_excluded_from_rotation(self):
+        mix2 = ("混搭乱码", "Mix2", {"lang": "a chaotic hilarious mix of 2 non-English languages (e.g. Vietnamese + Chinese)"})
+        mix4 = ("Я переключил 推送_强制", "Mix4", {"lang": "a chaotic unhinged polyglot mix of 4+ non-English languages"})
+        clean = ("本番環境で {codeblock: 印刷('助けて')} を実行した", "猫エンジニア (クウェン)", {"lang": "Japanese (日本語)"})
+        self.assertFalse(aq._card_is_non_english(mix2))
+        self.assertFalse(aq._card_is_non_english(mix4))
+        self.assertTrue(aq._card_is_non_english(clean))
+        archive = [mix2, mix4, clean] + [(f"English joke {i}.", f"Bot {i}") for i in range(15)]
+        for seed in range(100):
+            rng = random.Random(seed)
+            rng.random = lambda: 0.99  # always rotate
+            picked_q, _, src = aq.choose_quote(list(archive), None, rng)
+            self.assertEqual(src, "rotated")
+            self.assertNotIn(picked_q, (mix2[0], mix4[0]))
 
     def test_ascii_only_non_english_languages_keep_rotation_priority_via_lang_tag(self):
         # Devin Review regression: ASCII-only Malay/Swahili/Dutch quotes require positive non-English evidence
