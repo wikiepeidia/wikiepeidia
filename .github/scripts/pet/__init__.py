@@ -55,11 +55,13 @@ try:
     )
     from pet.lines import (
         ACTIONS_BUDGET, ACTIONS_CAP_PAGES, ACTIONS_MAX_PAGES, ACTIONS_MAX_SLICES,
-        ACTIONS_REPO_LIMIT, BRANCH_HISTORY_QUERY, CACHE_VERSION, CONTRIB_BUDGET,
-        CONTRIB_CALENDAR_QUERY, CONTRIB_YEARS_QUERY, EXTRA_KEYS, LINES_BUDGET,
-        LINES_STOP_AFTER, PUSH_PERMISSIONS, REPO_MERGED_PRS_QUERY, REPO_REFS_QUERY,
-        VIEWER_ORGS_QUERY, VIEWER_PROJECTS_QUERY, VIEWER_REPOS_QUERY, _cache_hash,
-        fetch_action_runs, fetch_badges, fetch_code_lines, fetch_contrib_history,
+        ACTIONS_REPO_LIMIT, BRANCH_HISTORY_QUERY, CACHE_VERSION, COMMENTS_MAX_PAGES,
+        CONTRIB_BUDGET, CONTRIB_CALENDAR_QUERY, CONTRIB_YEARS_QUERY, EXTRA_KEYS,
+        LINES_BUDGET, LINES_STOP_AFTER, PUSH_PERMISSIONS, REPO_MERGED_PRS_QUERY,
+        REPO_REFS_QUERY, VIEWER_CREATED_REPOS_QUERY, VIEWER_ISSUE_COMMENTS_QUERY,
+        VIEWER_ORGS_QUERY, VIEWER_PR_COMMENTS_QUERY, VIEWER_PROJECTS_QUERY,
+        VIEWER_REPOS_QUERY, _cache_hash, fetch_action_runs, fetch_badges,
+        fetch_code_lines, fetch_contrib_history,
     )
 except ImportError:  # browser preview (Pyodide) ships only browser-safe modules
     archive = cli = github = lines = None

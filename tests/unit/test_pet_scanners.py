@@ -90,6 +90,14 @@ class TestPetLinesAndScanners(unittest.TestCase):
                                    "repositories": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [repo_node]}}}
             if query == pet_lines.VIEWER_PROJECTS_QUERY:
                 return {"viewer": {"projectsV2": {"totalCount": 0}}}
+            if query == pet_lines.VIEWER_CREATED_REPOS_QUERY:
+                return {"viewer": {"createdRepos": {"totalCount": 4}}}
+            if query == pet_lines.VIEWER_PR_COMMENTS_QUERY:
+                return {"viewer": {"pullRequests": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                                    "nodes": [{"totalCommentsCount": 86}]}}}
+            if query == pet_lines.VIEWER_ISSUE_COMMENTS_QUERY:
+                return {"viewer": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                              "nodes": [{"comments": {"totalCount": 4}}]}}}
             if query == pet_lines.VIEWER_ORGS_QUERY:
                 return {"viewer": {"organizations": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}
             if query == pet_lines.BRANCH_HISTORY_QUERY:
@@ -113,16 +121,61 @@ class TestPetLinesAndScanners(unittest.TestCase):
 
         merged_out, extras_out = [], {}
         totals, cache = pet_lines.fetch_code_lines(
-            "alice", None, graphql=fake_gql, clock=clock, budget=2.2,
+            "alice", None, graphql=fake_gql, clock=clock, budget=2.9,
             extras_out=extras_out, merged_others_out=merged_out, merged_state=merged_state,
         )
         self.assertEqual(totals, [100, 40])  # merge commit counted as 0 lines
         self.assertEqual(len(merged_state["oids"]), 2)  # both PR_new and backfilled PR_old captured!
         self.assertTrue(merged_state["repos"][repo_key]["done"])
+        self.assertEqual((extras_out["created_repos"], extras_out["pr_comments"], extras_out["issue_thread_comments"]), (4, 86, 4))
+        self.assertEqual(cache["extras_schema"], 7)
         # Public cache never leaks private repo/branch/OID names or merged_state
         cache_dump = str(cache)
         for secret in ("secret-repo", "secret-branch", "oid-tip-1", "PR_new"):
             self.assertNotIn(secret, cache_dump)
+
+    def test_thread_comments_pagination_and_partial_cutoff_omission(self):
+        pr_pages = {
+            None: {"pageInfo": {"hasNextPage": True, "endCursor": "p2"}, "nodes": [{"totalCommentsCount": 86}, {"totalCommentsCount": 4}]},
+            "p2": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [{"totalCommentsCount": 12}]},
+        }
+        issue_pages = {
+            None: {"pageInfo": {"hasNextPage": True, "endCursor": "i2"}, "nodes": [{"comments": {"totalCount": 4}}]},
+            "i2": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [{"comments": {"totalCount": 3}}]},
+        }
+
+        def make_gql(cap_prs=False):
+            def gql(query, *variables):
+                cur = next((v.split("=", 1)[1] for v in variables if v.startswith("cursor=")), None)
+                if query == pet_lines.VIEWER_REPOS_QUERY:
+                    return {"viewer": {"login": "alice", "id": "U1",
+                                       "repositories": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}
+                if query == pet_lines.VIEWER_PROJECTS_QUERY:
+                    return {"viewer": {"projectsV2": {"totalCount": 0}}}
+                if query == pet_lines.VIEWER_CREATED_REPOS_QUERY:
+                    return {"viewer": {"createdRepos": {"totalCount": 7}}}
+                if query == pet_lines.VIEWER_PR_COMMENTS_QUERY:
+                    if cap_prs:
+                        return {"viewer": {"pullRequests": {"pageInfo": {"hasNextPage": True, "endCursor": f"loop-{cur or 0}"},
+                                                            "nodes": [{"totalCommentsCount": 5}]}}}
+                    return {"viewer": {"pullRequests": pr_pages[cur]}}
+                if query == pet_lines.VIEWER_ISSUE_COMMENTS_QUERY:
+                    return {"viewer": {"issues": issue_pages[cur]}}
+                if query == pet_lines.VIEWER_ORGS_QUERY:
+                    return {"viewer": {"organizations": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}
+                raise AssertionError(query)
+            return gql
+
+        extras_ok = {}
+        pet_lines.fetch_code_lines("alice", None, graphql=make_gql(cap_prs=False), extras_out=extras_ok)
+        self.assertEqual((extras_ok["created_repos"], extras_ok["pr_comments"], extras_ok["issue_thread_comments"]), (7, 102, 7))
+
+        # Incomplete pagination (hits COMMENTS_MAX_PAGES without finishing) omits pr_comments rather than writing a partial/zero count
+        extras_cut = {}
+        with patch.object(pet_lines, "COMMENTS_MAX_PAGES", 2):
+            pet_lines.fetch_code_lines("alice", None, graphql=make_gql(cap_prs=True), extras_out=extras_cut)
+        self.assertNotIn("pr_comments", extras_cut)
+        self.assertEqual((extras_cut["created_repos"], extras_cut["issue_thread_comments"]), (7, 7))
 
     def test_fetch_action_runs_badges_and_contrib_history(self):
         # Actions passives with per-repo retry checkpoint

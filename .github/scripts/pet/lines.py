@@ -23,13 +23,16 @@ ACTIONS_MAX_PAGES = ACTIONS_CAP_PAGES
 ACTIONS_MAX_SLICES = 8
 ACTIONS_LOOKBACK_PAD = 24 * 3600
 CONTRIB_BUDGET = 30
+COMMENTS_MAX_PAGES = 50
 PUSH_PERMISSIONS = frozenset({"ADMIN", "MAINTAIN", "WRITE"})
 CACHE_VERSION = 2
 EXTRA_KEYS = (
     "releases", "deployments", "tags", "packages", "milestones", "forks", "watchers",
-    "merged_prs", "merged_others_prs", "commit_comments", "discussions", "discussion_comments",
-    "issue_comments", "gists", "gist_comments", "projects_v2", "contributed_repos",
+    "created_repos", "merged_prs", "merged_others_prs", "commit_comments", "discussions",
+    "discussion_comments", "issue_comments", "pr_comments", "issue_thread_comments",
+    "gists", "gist_comments", "projects_v2", "contributed_repos",
 )
+EXTRAS_SCHEMA_KEYS = ("created_repos", "pr_comments", "issue_thread_comments")
 _ACHIEVEMENT_ANCHOR = re.compile(r"achievement=([a-z0-9-]+)[^>]*>([\s\S]{0,800}?)</a>", re.IGNORECASE)
 _ACHIEVEMENT_TIER = re.compile(r"achievement-tier-label[^>]*>\s*[x×](\d+)\s*<", re.IGNORECASE)
 _ACHIEVEMENT_MEDAL = re.compile(r"-(bronze|silver|gold)-[0-9a-f]+\.png\b", re.IGNORECASE)
@@ -60,6 +63,22 @@ VIEWER_REPOS_QUERY = f"""query($cursor:String) {{ viewer {{
 }} }}"""
 
 VIEWER_PROJECTS_QUERY = "query { viewer { projectsV2 { totalCount } } }"
+
+VIEWER_CREATED_REPOS_QUERY = "query { viewer { createdRepos: repositories(ownerAffiliations:[OWNER], isFork:false) { totalCount } } }"
+
+VIEWER_PR_COMMENTS_QUERY = """query($cursor:String) { viewer {
+  pullRequests(first:100, after:$cursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes { totalCommentsCount }
+  }
+} }"""
+
+VIEWER_ISSUE_COMMENTS_QUERY = """query($cursor:String) { viewer {
+  issues(first:100, after:$cursor) {
+    pageInfo { hasNextPage endCursor }
+    nodes { comments { totalCount } }
+  }
+} }"""
 
 REPO_MERGED_PRS_QUERY = """query($owner:String!, $name:String!, $cursor:String) {
   repository(owner:$owner, name:$name) {
@@ -114,9 +133,32 @@ def _cache_hash(text):
     return hashlib.sha256(text.encode("utf8")).hexdigest()[:20]
 
 
+def _sum_viewer_pages(run_gql, query, conn_key, extract, clock, started, budget):
+    """Page a viewer GraphQL connection and sum `extract(node)` only when all pages finish cleanly."""
+    total, after, cursors = 0, None, set()
+    for _ in range(COMMENTS_MAX_PAGES):
+        if clock() - started >= budget:
+            return None
+        data = run_gql(query, *([f"cursor={after}"] if after else []))
+        conn = ((data or {}).get("viewer") or {}).get(conn_key)
+        if not isinstance(conn, dict):
+            return None
+        for node in conn.get("nodes") or ():
+            if isinstance(node, dict):
+                total += rules._clean_count(extract(node))
+        page_info = conn.get("pageInfo") or {}
+        if not page_info.get("hasNextPage"):
+            return total
+        after = page_info.get("endCursor")
+        if not after or after in cursors:
+            return None
+        cursors.add(after)
+    return None
+
+
 def _fetch_viewer_inventory(login, run_gql, clock, started, budget):
     """List viewer's push-accessible repos (user + orgs) and viewer-level activity counts."""
-    repos_by_name, viewer_extras, vid, done = {}, {}, None, True
+    repos_by_name, viewer_extras, vid, done, got_viewer_extras = {}, {}, None, True, False
     after, cursors = None, set()
     while True:
         data = run_gql(VIEWER_REPOS_QUERY, *([f"cursor={after}"] if after else []))
@@ -126,7 +168,8 @@ def _fetch_viewer_inventory(login, run_gql, clock, started, budget):
             print(f"::warning::Skipping all-repo code-lines scan: token viewer '{v_login}' != '{login}'.")
             return None
         vid = viewer["id"]
-        if not viewer_extras:
+        if not got_viewer_extras:
+            got_viewer_extras = True
             for key, field in (
                 ("merged_prs", "mergedPrs"), ("commit_comments", "commitComments"),
                 ("discussions", "repositoryDiscussions"), ("discussion_comments", "repositoryDiscussionComments"),
@@ -142,6 +185,22 @@ def _fetch_viewer_inventory(login, run_gql, clock, started, budget):
                     viewer_extras["projects_v2"] = rules._clean_count(proj_node.get("totalCount"))
             except Exception as error:
                 print(f"::warning::Skipping Projects V2 count ({type(error).__name__}); add read:project scope to include it.")
+            try:
+                created_node = ((run_gql(VIEWER_CREATED_REPOS_QUERY) or {}).get("viewer") or {}).get("createdRepos")
+                if isinstance(created_node, dict) and created_node.get("totalCount") is not None:
+                    viewer_extras["created_repos"] = rules._clean_count(created_node.get("totalCount"))
+            except Exception as error:
+                print(f"::warning::Skipping created_repos count ({type(error).__name__}).")
+            for key, query, conn_key, extract in (
+                ("pr_comments", VIEWER_PR_COMMENTS_QUERY, "pullRequests", lambda n: n.get("totalCommentsCount")),
+                ("issue_thread_comments", VIEWER_ISSUE_COMMENTS_QUERY, "issues", lambda n: (n.get("comments") or {}).get("totalCount")),
+            ):
+                try:
+                    counted = _sum_viewer_pages(run_gql, query, conn_key, extract, clock, started, budget)
+                    if counted is not None:
+                        viewer_extras[key] = counted
+                except Exception as error:
+                    print(f"::warning::Skipping {key} count ({type(error).__name__}).")
         conn = viewer.get("repositories") or {}
         for repo in conn.get("nodes") or ():
             if repo and repo.get("viewerPermission") in PUSH_PERMISSIONS:
@@ -395,14 +454,18 @@ def fetch_code_lines(login, cache=None, *, graphql=None, clock=time.monotonic, b
     total_stars = sum(rules._clean_count(r.get("stargazerCount")) for r in repos)
     per_type = {k: sum(rules._clean_count((r.get(k) or {}).get("totalCount")) for r in repos)
                 for k in ("releases", "deployments", "tags", "packages", "milestones", "forks", "watchers")} | viewer_extras
+    present_extras = {k: rules._clean_count(per_type[k]) for k in EXTRA_KEYS if k in per_type}
     if isinstance(extras_out, dict):
         extras_out.clear()
-        extras_out.update({k: rules._clean_count(per_type.get(k)) for k in EXTRA_KEYS})
+        extras_out.update(present_extras)
     prev_extras_count = (rules._clean_count(cache.get("extras_count")) if fresh and "extras_count" in cache
                          else sum(rules._clean_count(cache["extras"].get(k)) for k in EXTRA_KEYS) if fresh and isinstance(cache.get("extras"), dict) else 0)
+    prev_schema = rules._clean_count(cache.get("extras_schema")) if fresh else 0
+    cur_schema = sum(1 << i for i, k in enumerate(EXTRAS_SCHEMA_KEYS) if k in present_extras)
     updated = {
         "version": CACHE_VERSION, "done": done, "owner": login.lower(), "added": added, "removed": removed,
-        "stars": total_stars, "extras_count": max(prev_extras_count, sum(rules._clean_count(per_type.get(k)) for k in EXTRA_KEYS)),
+        "stars": total_stars, "extras_schema": prev_schema | cur_schema,
+        "extras_count": max(prev_extras_count, sum(present_extras.values())),
         "tips": known_tips, "oids": sorted(seen_hashes),
     }
     return [added, removed], updated

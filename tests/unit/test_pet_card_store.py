@@ -326,6 +326,66 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
             self.assertGreaterEqual(len(seen_lvs), 3)
             self.assertEqual(seen_lvs[:3], [start_lv, start_lv, start_lv])
 
+    def test_new_extra_metrics_seed_baselines_without_phantom_backfill(self):
+        now = 1_798_000_000
+        saved_st = store.hydrate_state({
+            "xp": 1000, "owner": "wikiepeidia", "rank": "A", "score": 25.0,
+            "seen": [100, 10, 5, 5, 10, 2], "decay": 0, "streak": 0, "active_day": rules.utc_day(now),
+            "checked": "2026-12-22T22:00:00Z", "actions_checked": "2026-12-22T22:00:00Z",
+        })
+        prev_cache = {"version": 2, "done": True, "owner": "wikiepeidia", "added": 0, "removed": 0, "stars": 0,
+                      "extras_count": 5, "tips": {}, "oids": []}
+
+        # 1. With Neon baselines present: brand-new keys (created_repos/pr_comments/issue_thread_comments) seed cleanly
+        #    without paying phantom historical totals, while existing keys (releases 5 -> 6) still pay their real delta!
+        paid_deltas = []
+        orig_grow_extras = rules.grow_extras
+
+        def spy_grow_extras(st, delta, score, **kw):
+            paid_deltas.append(delta)
+            return orig_grow_extras(st, delta, score, **kw)
+
+        def fake_scan(owner, prev, **kw):
+            kw["extras_out"].update({"releases": 6, "created_repos": 46, "pr_comments": 920, "issue_thread_comments": 54})
+            return ([0, 0], dict(prev_cache, extras_schema=7, extras_count=1026))
+
+        def fake_git(cmd, **kw):
+            spec = cmd[-1] if cmd else ""
+            if spec.endswith("images/pet.json"):
+                return subprocess.CompletedProcess(cmd, 0, json.dumps(saved_st).encode(), b"")
+            if spec.endswith("images/pet-lines-cache.json"):
+                return subprocess.CompletedProcess(cmd, 0, json.dumps(prev_cache).encode(), b"")
+            return subprocess.CompletedProcess(cmd, 1, b"", b"")
+
+        with temp_workdir() as tmp:
+            with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}), \
+                 patch.object(cli.subprocess, "run", side_effect=fake_git), \
+                 patch.object(cli.pet_lines, "fetch_code_lines", fake_scan), \
+                 patch.object(cli.pet_archive, "load_baselines", return_value={"releases": 5}), \
+                 patch.object(cli.pet_archive, "load_state", return_value=None), \
+                 patch.object(cli.pet_archive, "load_recent_visits", return_value=None), \
+                 patch.object(cli.pet_archive, "load_top_visits", return_value=None), \
+                 patch.object(rules, "grow_extras", side_effect=spy_grow_extras), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                cli.main(stats=lambda u, full=True: ("A", 25.0, [100, 10, 5, 5, 10, 2], "full"),
+                         since=lambda u, a, b: 0, lines=cli.pet_lines.fetch_code_lines, now=now)
+            self.assertEqual(paid_deltas, [{"releases": 1}])
+            seeded = json.loads((tmp / "pet-baselines.json").read_text(encoding="utf8"))
+            self.assertEqual(seeded, {"releases": 6, "created_repos": 46, "pr_comments": 920, "issue_thread_comments": 54})
+
+        # 2. Without Neon: cache schema upgrade (None -> 20) seeds aggregate extras_count with zero phantom payout
+        paid_deltas.clear()
+        with temp_workdir() as tmp:
+            with patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "wikiepeidia"}), \
+                 patch.object(cli.subprocess, "run", side_effect=fake_git), \
+                 patch.object(cli, "pet_archive", None), \
+                 patch.object(rules, "grow_extras", side_effect=spy_grow_extras), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                cli.main(stats=lambda u, full=True: ("A", 25.0, [100, 10, 5, 5, 10, 2], "full"),
+                         since=lambda u, a, b: 0,
+                         lines=lambda u, prev: ([0, 0], dict(prev_cache, extras_schema=20, extras_count=1026)), now=now)
+            self.assertEqual(paid_deltas, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -75,9 +75,11 @@ def _scan_lines_and_badges(state, owner, lines_reader, badges_reader):
                 state["badges"] = cleaned
             else:
                 state.pop("badges", None)
-    lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras, merged_stamps, merged_state = None, False, [], None, {}, [], None
+    lines_cache, lines_grew, active_repos, prev_extras_count, prev_extras_schema, scanned_extras, merged_stamps, merged_state = (
+        None, False, [], None, None, {}, [], None
+    )
     if lines_reader is None:
-        return lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras, merged_stamps, merged_state
+        return lines_cache, lines_grew, active_repos, prev_extras_count, prev_extras_schema, scanned_extras, merged_stamps, merged_state
     cache_raw = _git_show(LINES_CACHE_PATH)
     prev_cache = None
     if cache_raw:
@@ -86,6 +88,7 @@ def _scan_lines_and_badges(state, owner, lines_reader, badges_reader):
         except ValueError:
             prev_cache = None
     prev_extras_count = rules._cache_extras_count(prev_cache)
+    prev_extras_schema = prev_cache.get("extras_schema") if isinstance(prev_cache, dict) else None
     if lines_reader is pet_lines.fetch_code_lines:
         scan_kwargs = {"repo_out": active_repos, "extras_out": scanned_extras, "merged_others_out": merged_stamps}
         loaded_ms = pet_archive.load_state("merged_others") if pet_archive is not None else None
@@ -108,7 +111,7 @@ def _scan_lines_and_badges(state, owner, lines_reader, badges_reader):
         lines_cache, merged_state = prev_cache, None
     else:
         merged_state = None
-    return lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras, merged_stamps, merged_state
+    return lines_cache, lines_grew, active_repos, prev_extras_count, prev_extras_schema, scanned_extras, merged_stamps, merged_state
 
 
 def _make_bonus_lookup(contrib_reader, owner, today):
@@ -142,23 +145,26 @@ def _make_bonus_lookup(contrib_reader, owner, today):
 
 
 def _settle_extras_and_actions(state, mine, owner, now, lines_cache, prev_extras_count, scanned_extras,
-                               actions_reader, prev_checked, active_repos, *, sweep_lv=None):
+                               actions_reader, prev_checked, active_repos, *, sweep_lv=None, prev_extras_schema=None):
     base_lv = stages.level(state["xp"]) if sweep_lv is None else sweep_lv
     extras_total, pending_baselines = 0, None
     if isinstance(lines_cache, dict):
         cur_extras_count = rules._cache_extras_count(lines_cache)
+        cur_extras_schema = rules._clean_count(lines_cache.get("extras_schema"))
+        schema_changed = prev_extras_count is not None and cur_extras_schema > rules._clean_count(prev_extras_schema)
         if mine is not None and cur_extras_count is not None:
             neon_baselines = pet_archive.load_baselines() if (scanned_extras and pet_archive is not None) else None
             if neon_baselines is not None and scanned_extras:
                 if neon_baselines:
                     delta = {k: v for k, cur in scanned_extras.items()
-                             if (v := max(0, rules._clean_count(cur) - rules._clean_count(neon_baselines.get(k)))) > 0}
+                             if k in neon_baselines
+                             and (v := max(0, rules._clean_count(cur) - rules._clean_count(neon_baselines[k]))) > 0}
                 else:
-                    delta = max(0, sum(rules._clean_count(v) for v in scanned_extras.values()) - (prev_extras_count or 0))
+                    delta = 0 if schema_changed else max(0, sum(rules._clean_count(v) for v in scanned_extras.values()) - (prev_extras_count or 0))
                 pending_baselines = {k: max(rules._clean_count(neon_baselines.get(k)), rules._clean_count(cur))
                                      for k, cur in scanned_extras.items()}
             else:
-                delta = max(0, cur_extras_count - (prev_extras_count or 0))
+                delta = 0 if schema_changed else max(0, cur_extras_count - (prev_extras_count or 0))
             if delta:
                 extras_total = rules.grow_extras(state, delta, mine[1], now=now, lv=base_lv)
         elif mine is None:
@@ -168,6 +174,10 @@ def _settle_extras_and_actions(state, mine, owner, now, lines_cache, prev_extras
                 lines_cache["extras_count"] = prev_extras_count
             else:
                 lines_cache.pop("extras_count", None)
+            if prev_extras_schema is not None:
+                lines_cache["extras_schema"] = prev_extras_schema
+            else:
+                lines_cache.pop("extras_schema", None)
     action_xp, action_crit = 0, None
     if mine and actions_reader is not None:
         now_stamp = time.strftime(rules.STAMP, time.gmtime(now))
@@ -215,7 +225,7 @@ def main(stats=pet_github.fetch_stats, clock=time.monotonic, since=None, now=Non
     contrib_reader = contrib if contrib is not None else (pet_lines.fetch_contrib_history if is_live else None)
     eat = code if code is not None else (pet_github.code_lines if is_live else None)
 
-    lines_cache, lines_grew, active_repos, prev_extras_count, scanned_extras, merged_stamps, merged_state = (
+    lines_cache, lines_grew, active_repos, prev_extras_count, prev_extras_schema, scanned_extras, merged_stamps, merged_state = (
         _scan_lines_and_badges(state, owner, lines_reader, badges_reader)
     )
     mine = stats(owner)
@@ -348,7 +358,7 @@ def main(stats=pet_github.fetch_stats, clock=time.monotonic, since=None, now=Non
 
     lines_cache, extras_total, pending_baselines, action_xp, action_crit = _settle_extras_and_actions(
         state, mine, owner, now, lines_cache, prev_extras_count, scanned_extras, actions_reader, prev_checked, active_repos,
-        sweep_lv=day_lv.get(today),
+        sweep_lv=day_lv.get(today), prev_extras_schema=prev_extras_schema,
     )
     still_open = {issue["number"] for issue in issues} if len(issues) < ISSUE_LIMIT else set(answered)
     state["answered"] = [n for n in answered[:-200] if n in still_open] + answered[-200:]

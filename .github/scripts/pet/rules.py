@@ -24,15 +24,17 @@ BOT = "github-actions"
 ACTIONS = (*VISIT_ROLL, "code")
 CODE_ROLL = (1, 3)
 ACTION_RUN_ROLL = (1, 2)
-ACTION_PASSIVE_DIV = 20
+ACTION_PASSIVE_DIV = 25
 ACTION_CRIT_TIERS = ((0.05, "⚡ Lucky Crit!", 5),)
 EXTRA_ACTIVITY_ROLLS = {
     "commit_comments": (1, 3), "issue_comments": (1, 3), "gist_comments": (1, 3),
-    "discussion_comments": (1, 4), "gists": (3, 9), "discussions": (3, 10),
+    "discussion_comments": (1, 4), "pr_comments": (1, 4), "issue_thread_comments": (1, 4),
+    "gists": (3, 9), "discussions": (3, 10),
     "watchers": (4, 12), "tags": (4, 12), "forks": (5, 16),
     "milestones": (6, 18), "projects_v2": (6, 18), "merged_prs": (6, 18),
     "merged_others_prs": (8, 24), "contributed_repos": (8, 24),
     "deployments": (10, 30), "packages": (12, 36), "releases": (15, 45),
+    "created_repos": (25, 75),
 }
 EXTRA_ACTIVITY_ROLL = (3, 10)
 CRIT_TIERS = (
@@ -70,8 +72,8 @@ MAX_CONTRIB_BOOST_BONUS = 8
 MAX_BOOST_XP_EXP = 15_003
 BOOST_MAX_POWER = 10**500
 EVO_STEP = 100
-BONUS_ONE = 10**11
-SURGE_KNEE_NUM, SURGE_KNEE_DEN = 15, 1000
+BONUS_ONE = 10**10
+SURGE_KNEE_NUM, SURGE_KNEE_DEN = 60, 1000
 
 SOUNDS = {
     "feed": ["🍖 Nom nom", "🍕 Chomp", "🍪 Crunch", "🍜 Slurp", "🧁 Gulp"],
@@ -565,7 +567,7 @@ def raw_gain_parts(base, mult, lv, decay_pct=0, lines=None, badges=None, *, scal
 
 
 def damp_gain(raw, raw_no_lv, lv, *, scale_div=1, decay_pct=0):
-    """Smoothly log-compress late-game surges above 1.5% of cur_xp with adaptive precision (rounds once)."""
+    """Smoothly log-compress late-game surges above 6% of cur_xp with adaptive precision (rounds once)."""
     if raw <= 0:
         return 0
     div = max(1, int(scale_div or 1))

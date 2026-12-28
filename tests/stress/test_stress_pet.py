@@ -563,6 +563,14 @@ class TestPetCodeLinesStress(unittest.TestCase):
                 if "affiliations:[OWNER" in query:
                     return {"viewer": {"login": "wikiepeidia", "id": "VID",
                                        "repositories": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": _nodes}}}
+                if "projectsV2" in query:
+                    return {"viewer": {"projectsV2": {"totalCount": 0}}}
+                if "createdRepos" in query:
+                    return {"viewer": {"createdRepos": {"totalCount": 0}}}
+                if "totalCommentsCount" in query:
+                    return {"viewer": {"pullRequests": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}
+                if "issues(first:100" in query:
+                    return {"viewer": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}
                 if "organizations(first:20" in query:
                     return {"viewer": {"organizations": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}
                 commits = _tips[(f"{args['owner']}/{args['name']}", args["oid"])]
@@ -760,6 +768,14 @@ class TestAnserAndIdlerStress(unittest.TestCase):
             args = dict(v.split("=", 1) for v in variables)
             if "projectsV2" in query:
                 return {"viewer": {"projectsV2": {"totalCount": 2}}}
+            if "createdRepos" in query:
+                return {"viewer": {"createdRepos": {"totalCount": 14}}}
+            if "totalCommentsCount" in query:
+                return {"viewer": {"pullRequests": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                                    "nodes": [{"totalCommentsCount": 86}]}}}
+            if "issues(first:100" in query:
+                return {"viewer": {"issues": {"pageInfo": {"hasNextPage": False, "endCursor": None},
+                                              "nodes": [{"comments": {"totalCount": 4}}]}}}
             if "organizations(" in query:
                 return {
                     "viewer": {
@@ -840,18 +856,23 @@ class TestAnserAndIdlerStress(unittest.TestCase):
         lines_pair, lines_cache = pet.fetch_code_lines("wikiepeidia", None, graphql=fake_gql, repo_out=discovered_repos, extras_out=extras_out)
         self.assertEqual(lines_pair, [1020 * 25, 1020 * 10])
         self.assertEqual(len(lines_cache["oids"]), 1020)
-        # Single aggregate extras_count across all 16 categories; never breaks out private releases/deployments/tags/packages!
+        # Single aggregate extras_count across all 20 categories; never breaks out private releases/deployments/tags/packages!
         self.assertEqual(lines_cache["extras_count"], sum(extras_out.values()))
         self.assertEqual(extras_out["releases"], 23)
         self.assertEqual(extras_out["deployments"], 460)
         self.assertEqual(extras_out["tags"], 19)
+        self.assertEqual(extras_out["created_repos"], 14)
         self.assertEqual(extras_out["merged_prs"], 84)
+        self.assertEqual(extras_out["pr_comments"], 86)
+        self.assertEqual(extras_out["issue_thread_comments"], 4)
         self.assertEqual(extras_out["packages"], 4)
         cache_dump = json.dumps(lines_cache)
         self.assertNotIn("secret-anser-dispatch", cache_dump)
         self.assertNotIn("releases", cache_dump)
         self.assertNotIn("deployments", cache_dump)
         self.assertNotIn("merged_prs", cache_dump)
+        self.assertNotIn("created_repos", cache_dump)
+        self.assertNotIn("pr_comments", cache_dump)
 
         # 3) 120 simultaneous visitor issues (feed/play/code/owner/typo/junk/cooldown/closed) + extras + actions + badges in ONE pet.main()
         issues = []
