@@ -16,7 +16,7 @@ const DRAWER = {
 const UNPACKED = 12262519;  // bytes of the last three, for the progress bar
 const MODULES = [
   "metrics/__init__.py", "metrics/infinite_number.py", "metrics/core.py", "metrics/rank_card.py",
-  "pet/__init__.py", "pet/stages.py", "pet/rules.py", "pet/store.py", "pet/card.py",
+  "pet/__init__.py", "pet/bignum.py", "pet/stages.py", "pet/rules.py", "pet/store.py", "pet/card.py",
   "data/streak-copy.json", "data/card-themes.json", "data/pet-stages.json", "data/pet-countries.json",
   "preview.py",
 ];

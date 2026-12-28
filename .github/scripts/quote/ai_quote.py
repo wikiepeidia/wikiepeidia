@@ -178,7 +178,7 @@ def _code_natural_words(text):
     """Extract plain natural-language ASCII words from code-only text, skipping paths, extensions, flags, and identifiers."""
     words = []
     for raw in re.split(r"\s+", str(text or "").strip()):
-        tok = raw.strip("\"'`()[]{}:;,!?")
+        tok = raw.strip("\"'`()[]{}:;,!?").rstrip(".")
         if tok and re.fullmatch(r"[A-Za-z]+(?:'[A-Za-z]+)?", tok):
             words.append(tok.lower())
     return words
@@ -299,7 +299,7 @@ def _validate_single_language(quote, author, target_language):
         ):
             return "reject"
         if not _has_verified_non_english_evidence(quote, target_language):
-            if _has_verified_non_english_evidence(quote):
+            if len({w for w in check_words if w in _ASCII_NON_ENGLISH_WORDS}) >= 2 and _has_verified_non_english_evidence(quote):
                 return "reject"
             return "english_fallback"
         return "ok"

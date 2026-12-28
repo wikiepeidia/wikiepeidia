@@ -52,10 +52,18 @@ let activeLogin = "";
 let renderedRanksKey = null;
 
 function parseBig(text) {
+  const raw = String(text ?? "0").trim();
+  if (!raw || raw === "0") return { e: -1n, m: 0, exact: 0n };
+  const sci = /^([1-9](?:\.[0-9]+)?)[eE]\+?([0-9]+)$/.exec(raw);
+  if (sci) {
+    try { return { e: BigInt(sci[2]), m: Number(sci[1]), exact: null }; } catch { return { e: -1n, m: 0, exact: 0n }; }
+  }
   try {
-    return BigInt(String(text ?? "0").trim() || "0");
+    const exact = BigInt(raw);
+    if (exact <= 0n) return { e: -1n, m: 0, exact: 0n };
+    return { e: BigInt(raw.length - 1), m: Number(`${raw[0]}.${raw.slice(1, 16)}`), exact };
   } catch {
-    return 0n;
+    return { e: -1n, m: 0, exact: 0n };
   }
 }
 
@@ -86,8 +94,14 @@ function actionLabel(action) {
   return tr(ACTION_LABELS[action] ?? "Fed");
 }
 
+function isPositiveBig(v) {
+  return v !== null && v.e >= 0n;
+}
+
 function compareBigDesc(a, b) {
-  return a === b ? 0 : a > b ? -1 : 1;
+  if (a.e !== b.e) return a.e > b.e ? -1 : 1;
+  if (a.exact !== null && b.exact !== null) return a.exact === b.exact ? 0 : a.exact > b.exact ? -1 : 1;
+  return a.m === b.m ? 0 : a.m > b.m ? -1 : 1;
 }
 
 function comparePureDesc(a, b) {
@@ -299,7 +313,7 @@ function renderSpotlight() {
     meta.className = "lb-pod-meta small";
     const boostedNote = row.pure_xp === null
       ? ` · ${tr("Legacy Pet XP")}`
-      : (row.xp !== row.pure_xp ? ` · ${tr(`Pet got +${row.xp_text} XP`)}` : "");
+      : (compareBigDesc(row.xp, row.pure_xp) !== 0 ? ` · ${tr(`Pet got +${row.xp_text} XP`)}` : "");
     meta.textContent = `${actionLabel(row.action)} · ${formatDate(row.when)}${boostedNote}`;
 
     card.append(top, who, xp, meta);
@@ -444,7 +458,7 @@ function renderTable() {
         sub.className = "lb-xp-sub";
         sub.textContent = tr("Legacy Pet XP");
         xpTd.append(sub);
-      } else if (row.xp !== row.pure_xp) {
+      } else if (compareBigDesc(row.xp, row.pure_xp) !== 0) {
         const sub = document.createElement("span");
         sub.className = "lb-xp-sub";
         sub.textContent = sortBy === "xp" ? tr(`Pure +${row.pure_xp_text} XP`) : tr(`Pet got +${row.xp_text} XP`);
@@ -588,7 +602,7 @@ async function boot() {
     const rawEntries = Array.isArray(payload?.entries) ? payload.entries : [];
 
     const isPureTopEligible = (row) => (
-      row.xp > 0n && row.pure_xp !== null && row.pure_xp > 0n && !(row.action === "code" && row.treat && row.treat !== "🍝")
+      isPositiveBig(row.xp) && row.pure_xp !== null && isPositiveBig(row.pure_xp) && !(row.action === "code" && row.treat && row.treat !== "🍝")
     );
     const normalizedRawTop = (rawTop ?? [])
       .filter((item) => item && typeof item.login === "string" && item.login.trim())

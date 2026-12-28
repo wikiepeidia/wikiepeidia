@@ -64,6 +64,7 @@ VIEWER_REPOS_QUERY = f"""query($cursor:String) {{ viewer {{
 
 VIEWER_PROJECTS_QUERY = "query { viewer { projectsV2 { totalCount } } }"
 
+# Tracks growth in personally owned original (non-fork) repositories (GitHub GraphQL has no creator-filtered totalCount).
 VIEWER_CREATED_REPOS_QUERY = "query { viewer { createdRepos: repositories(ownerAffiliations:[OWNER], isFork:false) { totalCount } } }"
 
 VIEWER_PR_COMMENTS_QUERY = """query($cursor:String) { viewer {

@@ -21,6 +21,7 @@ PY_FILES = (
     "metrics/core.py",
     "metrics/rank_card.py",
     "pet/__init__.py",
+    "pet/bignum.py",
     "pet/stages.py",
     "pet/rules.py",
     "pet/store.py",

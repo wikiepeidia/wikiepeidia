@@ -198,7 +198,7 @@
     ],
     "spanish": [
       "archivo", "como", "con", "cuando", "donde", "el", "esta", "esto", "estoy", "las", "los",
-      "muy", "nada", "nunca", "para", "pero", "por", "porque", "puede", "que", "servidor", "siempre",
+      "mi", "muy", "nada", "nunca", "para", "pero", "por", "porque", "puede", "que", "servidor", "siempre",
       "todo", "una", "uno"
     ],
     "german": [
@@ -224,15 +224,15 @@
       "regel", "tijdens", "toen", "uit", "van", "verwijderde", "voor", "wel", "werkt", "wij", "zijn"
     ],
     "swedish": [
-      "aldrig", "alltid", "bara", "det", "efter", "eller", "ett", "fel", "filen", "har", "innan",
+      "aldrig", "alltid", "det", "efter", "eller", "ett", "fel", "filen", "har", "innan",
       "inte", "jag", "med", "och", "som", "utan", "vi"
     ],
     "norwegian": [
-      "aldri", "alltid", "bare", "det", "efter", "eller", "ett", "feil", "filen", "har", "ikke",
+      "aldri", "alltid", "det", "efter", "eller", "ett", "feil", "filen", "har", "ikke",
       "jeg", "med", "og", "som", "uten", "vi"
     ],
     "danish": [
-      "aldrig", "altid", "bare", "blev", "det", "efter", "eller", "fejl", "filen", "fra", "har",
+      "aldrig", "altid", "blev", "det", "efter", "eller", "fejl", "filen", "fra", "har",
       "ikke", "jeg", "med", "mig", "og", "som", "til", "uden", "vi"
     ],
     "finnish": [

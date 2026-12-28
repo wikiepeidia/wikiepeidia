@@ -1,6 +1,7 @@
 """README pet package: browser-safe rules/stages/store/card plus CI-only GitHub/lines/archive/cli."""
 
-from pet import card, rules, stages, store
+from pet import bignum, card, rules, stages, store
+from pet.bignum import SciNum
 from pet.card import (
     BAR_FX, BOARD_ROW, BOARD_W, DATE_W, DECAY_WIDTH, DECAY_Y, GAVE_W, GROWS_Y,
     LINES_H, LINES_RATIOS, LINES_Y, PET_X, PET_Y, RAINBOW, RANK_CSS, STYLE,
@@ -16,7 +17,7 @@ from pet.rules import (
     DECAY_MAX, EMOJI_ACTIONS, EVO_STEP, EXTRA_ACTIVITY_ROLL,
     EXTRA_ACTIVITY_ROLLS, FEED_VI, FOODS, LINES_ONE, MAX_BOOST_XP_EXP,
     MAX_CONTRIB_BOOST_BONUS, NEGATED, NEGATIONS, NEW_PET, RECENT, REVIEWS,
-    ROLLS, SOUNDS, SPORTS, STAMP, STREAK_STEP, STREAK_TIERS, SURGE_KNEE_DEN,
+    ROLLS, RESONANCE_BOOST_ALPHA, RESONANCE_K, RESONANCE_START_DIGITS, SOUNDS, SPORTS, STAMP, STREAK_STEP, STREAK_TIERS, SURGE_KNEE_DEN,
     SURGE_KNEE_NUM, VISIT_ROLL, VISIT_XP, WORD, _cache_extras_count,
     _clean_badges, _clean_count, _clean_crit, _clean_day, _clean_decay,
     _clean_lines, _clean_streak, _clean_xp, badges_bonus_num,
@@ -30,14 +31,14 @@ from pet.rules import (
 )
 from pet.stages import (
     CYCLE_SPAN, CYCLE_STAGES, EVO_MAX_STAGES, HUNGER, ICONS, LOOKS,
-    NATIVE_STAGES, STAGES, _STAGES, cycle_badge, cycle_of, hunger, level,
-    level_number, mood, number, stage, stage_cycle, stage_index,
+    NATIVE_STAGES, STAGES, _STAGES, cycle_badge, cycle_of, exact_number, hunger, level,
+    level_number, mood, number, stage, stage_cycle, stage_index, stage_progress,
 )
 from pet.store import (
     ARCHIVE_QUEUE_UNCONFIGURED_LIMIT, LEADERBOARD_LIMIT, _clean_visit,
     _entry_pure_xp, _is_fallback_snack, _is_top_eligible, _seed_top, apply,
     dump_leaderboard, hydrate_state, load_leaderboard, load_visit_lists,
-    merge_visits, record_leaderboard, record_top, sort_recent_visits,
+    merge_visits, record_leaderboard, record_top, serialize_state, sort_recent_visits,
     sort_top_visits,
 )
 

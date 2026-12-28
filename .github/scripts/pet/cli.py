@@ -18,7 +18,7 @@ from pet import archive as pet_archive  # noqa: E402
 from pet import card as pet_card  # noqa: E402
 from pet import github as pet_github  # noqa: E402
 from pet import lines as pet_lines  # noqa: E402
-from pet import rules, stages, store  # noqa: E402
+from pet import bignum, rules, stages, store  # noqa: E402
 
 OUTPUT_REF = "refs/remotes/origin/pet-output"
 STATE_PATH = Path("images/pet.json")
@@ -164,6 +164,8 @@ def _settle_extras_and_actions(state, mine, owner, now, lines_cache, prev_extras
                 pending_baselines = {k: max(rules._clean_count(neon_baselines.get(k)), rules._clean_count(cur))
                                      for k, cur in scanned_extras.items()}
             else:
+                # Privacy-safe fallback when Neon per-category baselines are absent: uses generic aggregate roll (3-10)
+                # and skips one rollout sweep on schema_changed so historical counts aren't paid as phantom deltas.
                 delta = 0 if schema_changed else max(0, cur_extras_count - (prev_extras_count or 0))
             if delta:
                 extras_total = rules.grow_extras(state, delta, mine[1], now=now, lv=base_lv)
@@ -347,8 +349,8 @@ def main(stats=pet_github.fetch_stats, clock=time.monotonic, since=None, now=Non
                     new_recent.append(visit_rec)
                     if store._is_top_eligible(visit_rec) and not (action == "code" and codes.get(login) is None):
                         new_top.append(visit_rec)
-                    paid_visits.append({"issue": issue["number"], "login": entry[0], "action": entry[1], "xp": str(xp),
-                                        "pure_xp": "" if pure_val is None else str(pure_val), "treat": entry[5], "rank": entry[3],
+                    paid_visits.append({"issue": issue["number"], "login": entry[0], "action": entry[1], "xp": bignum.to_text(xp),
+                                        "pure_xp": "" if pure_val is None else bignum.to_text(pure_val), "treat": entry[5], "rank": entry[3],
                                         "visited_at": time.strftime(rules.STAMP, time.gmtime(int(entry[2]))), "crit": crit_val})
 
     if lines_grew:
@@ -383,7 +385,7 @@ def main(stats=pet_github.fetch_stats, clock=time.monotonic, since=None, now=Non
     top_visits = store.sort_top_visits(pooled, limit=store.LEADERBOARD_LIMIT)
 
     STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    STATE_PATH.write_text(json.dumps(state) + "\n", encoding="utf8")
+    STATE_PATH.write_text(json.dumps(store.serialize_state(state)) + "\n", encoding="utf8")
     LEADERBOARD_ALL_PATH.write_text(json.dumps(store.dump_leaderboard(leaderboard, now, limit=None, top_visits=top_visits, recent_visits=recent_visits, include_issue=True), separators=(",", ":")) + "\n", encoding="utf8")
     LEADERBOARD_PATH.write_text(json.dumps(store.dump_leaderboard(leaderboard, now, limit=store.LEADERBOARD_LIMIT, top_visits=top_visits, recent_visits=recent_visits), separators=(",", ":")) + "\n", encoding="utf8")
     if lines_cache is not None:

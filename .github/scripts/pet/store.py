@@ -6,19 +6,57 @@ import random
 import time
 
 from metrics import rank_card
-from pet import rules, stages
+from pet import bignum, rules, stages
 
 LEADERBOARD_LIMIT = 1000
 ARCHIVE_QUEUE_UNCONFIGURED_LIMIT = 200
+
+
+def _hydrate_visits(rows):
+    if not isinstance(rows, list):
+        return []
+    out = []
+    for row in rows:
+        if isinstance(row, (list, tuple)) and len(row) >= 5:
+            item = list(row)
+            parsed = bignum.parse(item[4], allow_zero=True)
+            if parsed is not None:
+                item[4] = parsed
+            out.append(item)
+        else:
+            out.append(row)
+    return out
 
 
 def hydrate_state(loaded):
     state = json.loads(json.dumps(rules.NEW_PET))
     if isinstance(loaded, dict):
         state.update(loaded)
+        xp_val = bignum.parse(state.get("xp"), allow_zero=True)
+        state["xp"] = 0 if xp_val is None else xp_val
+        state["recent"] = _hydrate_visits(state.get("recent"))
+        state["top"] = _hydrate_visits(state.get("top"))
         if "streak" not in loaded and rules._clean_decay(state.get("decay")) < 0 and rules._clean_day(state.get("active_day")) is not None:
             state["streak"] = 1
     return state
+
+
+def serialize_state(state):
+    """Return a JSON-safe copy of `state` keeping giant XP values (>=10^1000) in compact scientific strings."""
+    out = dict(state)
+    out["xp"] = bignum.to_json(state.get("xp", 0))
+    for key in ("recent", "top"):
+        if isinstance(state.get(key), list):
+            rows = []
+            for row in state[key]:
+                if isinstance(row, (list, tuple)) and len(row) >= 5 and bignum.is_num(row[4]):
+                    item = list(row)
+                    item[4] = bignum.to_json(item[4])
+                    rows.append(item)
+                else:
+                    rows.append(row)
+            out[key] = rows
+    return out
 
 
 def _is_fallback_snack(action, treat):
@@ -48,7 +86,7 @@ def _seed_top(state):
         and _entry_pure_xp(r) is not None and _entry_pure_xp(r) > 0
         and not _is_fallback_snack(r[1], r[5] if len(r) > 5 else "")
     ]
-    valid.sort(key=lambda r: (-_entry_pure_xp(r), -rules._clean_xp(r[4]), _valid_when(r[2])))
+    valid.sort(key=lambda r: (bignum.desc_key(_entry_pure_xp(r)), bignum.desc_key(rules._clean_xp(r[4])), _valid_when(r[2])))
     return valid[:rules.RECENT]
 
 
@@ -60,7 +98,7 @@ def record_top(state, entry):
         return
     rows = _seed_top(state)
     rows.append(list(entry))
-    rows.sort(key=lambda r: (-_entry_pure_xp(r), -rules._clean_xp(r[4]), _valid_when(r[2])))
+    rows.sort(key=lambda r: (bignum.desc_key(_entry_pure_xp(r)), bignum.desc_key(rules._clean_xp(r[4])), _valid_when(r[2])))
     state["top"] = rows[:rules.RECENT]
 
 
@@ -117,9 +155,9 @@ def record_leaderboard(board_map, login, gained, when, rank=None):
         board_map[key] = {"login": clean_login, "total_xp": xp, "visits": 1, "best_xp": xp, "last_visit": ts, "rank": valid_rank}
     else:
         cur["login"] = clean_login
-        cur["total_xp"] += xp
+        cur["total_xp"] = bignum.compact(cur["total_xp"] + xp)
         cur["visits"] += 1
-        cur["best_xp"] = max(cur["best_xp"], xp)
+        cur["best_xp"] = xp if xp > cur["best_xp"] else cur["best_xp"]
         cur["last_visit"] = max(cur["last_visit"], ts)
         if valid_rank is not None:
             cur["rank"] = valid_rank
@@ -188,8 +226,8 @@ def merge_visits(*sources):
 def sort_recent_visits(visits, limit=LEADERBOARD_LIMIT):
     ordered = sorted(
         merge_visits(visits),
-        key=lambda v: (-v["when"], -(v["pure_xp"] if v["pure_xp"] is not None else -1),
-                       -v["xp"], -(v["issue"] or 0), v["login"].lower()),
+        key=lambda v: (-v["when"], bignum.desc_key(v["pure_xp"]) if v["pure_xp"] is not None else (2, 0, 0),
+                       bignum.desc_key(v["xp"]), -(v["issue"] or 0), v["login"].lower()),
     )
     return ordered if limit is None else ordered[:limit]
 
@@ -197,7 +235,7 @@ def sort_recent_visits(visits, limit=LEADERBOARD_LIMIT):
 def sort_top_visits(visits, limit=LEADERBOARD_LIMIT):
     ordered = sorted(
         (v for v in merge_visits(visits) if _is_top_eligible(v)),
-        key=lambda v: (-v["pure_xp"], -v["xp"], v["when"], v["issue"] or 0, v["login"].lower()),
+        key=lambda v: (bignum.desc_key(v["pure_xp"]), bignum.desc_key(v["xp"]), v["when"], v["issue"] or 0, v["login"].lower()),
     )
     return ordered if limit is None else ordered[:limit]
 
@@ -221,10 +259,10 @@ def load_visit_lists(raw=None, fallback_recent=(), fallback_top=()):
 def _serialize_visit(v, include_issue=False):
     row = {
         "login": v["login"], "action": v["action"], "when": v["when"], "rank": v["rank"],
-        "xp": str(v["xp"]), "xp_text": stages.number(v["xp"]), "treat": v["treat"],
+        "xp": bignum.to_text(v["xp"]), "xp_text": stages.number(v["xp"]), "treat": v["treat"],
     }
     if v.get("pure_xp") is not None:
-        row["pure_xp"] = str(v["pure_xp"])
+        row["pure_xp"] = bignum.to_text(v["pure_xp"])
         row["pure_xp_text"] = stages.number(v["pure_xp"])
     if v.get("crit", 1) > 1:
         row["crit"] = v["crit"]
@@ -234,13 +272,13 @@ def _serialize_visit(v, include_issue=False):
 
 
 def dump_leaderboard(board_map, now, limit=LEADERBOARD_LIMIT, top_visits=None, recent_visits=None, include_issue=False):
-    ranked = sorted(board_map.values(), key=lambda r: (-r["total_xp"], -r["best_xp"], r["last_visit"], r["login"].lower()))
+    ranked = sorted(board_map.values(), key=lambda r: (bignum.desc_key(r["total_xp"]), bignum.desc_key(r["best_xp"]), r["last_visit"], r["login"].lower()))
     if limit is not None:
         ranked = ranked[:limit]
     entries = [
         {
-            "login": r["login"], "total_xp": str(r["total_xp"]), "total_xp_text": stages.number(r["total_xp"]),
-            "visits": r["visits"], "best_xp": str(r["best_xp"]), "best_xp_text": stages.number(r["best_xp"]),
+            "login": r["login"], "total_xp": bignum.to_text(r["total_xp"]), "total_xp_text": stages.number(r["total_xp"]),
+            "visits": r["visits"], "best_xp": bignum.to_text(r["best_xp"]), "best_xp_text": stages.number(r["best_xp"]),
             "last_visit": r["last_visit"], "rank": r["rank"],
         }
         for r in ranked
@@ -302,9 +340,9 @@ def apply(state, user, action, now, stats=None, code=None, owner=None, *, crit=T
         pure_xp = rules.pure_gain(base, mult, decay_before)
         if gained > 0 and crit:
             crit_label, crit_mult = rules.roll_crit()
-            gained *= crit_mult
+            gained = bignum.compact(gained * crit_mult)
             pure_xp *= crit_mult
-    state["xp"] += gained
+    state["xp"] = bignum.compact(state["xp"] + gained)
     if not snack:
         state["cooldowns"][user.lower()] = clocks | {action: max(int(now), last or 0)}
     state["plays" if action == "play" else "feeds"] += 1

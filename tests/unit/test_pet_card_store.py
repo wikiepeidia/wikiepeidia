@@ -390,6 +390,30 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
                          lines=lambda u, prev: ([0, 0], dict(prev_cache, extras_schema=20, extras_count=1026)), now=now)
             self.assertEqual(paid_deltas, [])
 
+    def test_bignum_trillion_digit_roundtrip_and_svg_render(self):
+        from pet import bignum
+        now = 1_798_000_000
+        # Exact int below 10^1000; SciNum compact string at/above 10^1000 (including 30 Trillion digits -> Picillion!)
+        self.assertIsInstance(bignum.compact(10**400), int)
+        huge = bignum.SciNum.from_log10(bignum.Decimal("3000000000003.5"))
+        self.assertTrue(isinstance(huge, bignum.SciNum))
+        self.assertLess(len(bignum.to_json(huge)), 64)
+        self.assertEqual(bignum.parse(bignum.to_json(huge)), huge)
+        self.assertIn("Picillion", stages.number(huge))
+        st = store.hydrate_state({"xp": bignum.to_json(huge), "last_fed": now - 60, "owner": "sindresorhus", "rank": "S", "score": 0.004})
+        self.assertEqual(st["xp"], huge)
+        svg = card.render(st, now)
+        ET.fromstring(svg)
+        self.assertIn("★", svg)
+        raw = json.dumps(store.serialize_state(st))
+        self.assertLess(len(raw), 1024)
+        # Neon archive parses compact scientific XP strings cleanly
+        rows = [[7, "alice", "feed", bignum.to_text(huge), "🍕", "S", "2026-12-28T00:00:00Z", "5", "500"]]
+        with patch.object(archive.wakatime_archive, "query", return_value=[*([[]] * len(archive.SCHEMA)), rows]):
+            loaded = archive.load_recent_visits(10)
+            self.assertEqual(loaded[0]["xp"], huge)
+            self.assertEqual(loaded[0]["pure_xp"], 500)
+
 
 if __name__ == "__main__":
     unittest.main()

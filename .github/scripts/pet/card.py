@@ -8,7 +8,7 @@ from html import escape
 from pathlib import Path
 
 from metrics import core, infinite_number, rank_card
-from pet import rules, stages, store
+from pet import bignum, rules, stages, store
 
 _DEVICONS = None
 
@@ -566,18 +566,27 @@ def _legacy_top(state):
         if isinstance(r, (list, tuple)) and len(r) >= 5 and rules._clean_xp(r[4]) is not None
         and not store._is_fallback_snack(r[1], r[5] if len(r) > 5 else "")
     ]
-    rows.sort(key=lambda r: (-rules._clean_xp(r[4]), store._valid_when(r[2])))
+    rows.sort(key=lambda r: (bignum.desc_key(rules._clean_xp(r[4])), store._valid_when(r[2])))
     return rows[:rules.RECENT]
 
 
 def render(state, now, *, payout_decay=None, payout_streak=None):
-    lv = stages.level(state["xp"])
+    xp = bignum.parse(state.get("xp"), allow_zero=True)
+    xp = 0 if xp is None else xp
+    lv = stages.level(xp)
     emoji, name = stages.stage(lv)
-    low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
-    span = max(1, high - low)
-    cur_xp, need_xp = max(0, state["xp"] - low), max(0, high - state["xp"])
-    done = min(1.0, (cur_xp * 10_000 // span) / 10_000)
-    pct = 0 if cur_xp <= 0 else min(99, (cur_xp * 200 + span) // (2 * span))
+    if isinstance(xp, bignum.SciNum) or isinstance(lv, bignum.SciNum):
+        done = stages.stage_progress(lv)
+        pct = min(99, max(0, round(100 * done)))
+        span = lv * 20
+        cur_xp = bignum.compact(bignum.SciNum.from_value(span) * bignum.Decimal(f"{done:.6f}")) if done > 0 else 0
+        need_xp = bignum.compact(span - cur_xp)
+    else:
+        low, high = 10 * lv * lv, 10 * (lv + 1) ** 2
+        span = max(1, high - low)
+        cur_xp, need_xp = max(0, xp - low), max(0, high - xp)
+        done = min(1.0, (cur_xp * 10_000 // span) / 10_000)
+        pct = 0 if cur_xp <= 0 else min(99, (cur_xp * 200 + span) // (2 * span))
     feeling, tier = stages.mood(state, now), stages.hunger(state, now)
     dec = rules.current_decay(state, now) if payout_decay is None else payout_decay
     st = (rules.current_streak(state, now) if payout_streak is None else rules._clean_streak(payout_streak)) if dec < 0 else 0
@@ -595,7 +604,7 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         when = entry[2] if len(entry) > 2 else None
         grade = (entry[3] if len(entry) > 3 else None) or (state.get("rank") if user == owner else None)
         tint = f' class="{grade_class(grade)}"' if grade_class(grade) else ""
-        raw_xp = entry[4] if len(entry) > 4 and type(entry[4]) is int and entry[4] >= 0 else None
+        raw_xp = entry[4] if len(entry) > 4 and bignum.is_num(entry[4]) and entry[4] >= 0 else None
         pure_xp = store._entry_pure_xp(entry)
         given = (pure_xp if pure_xp is not None else raw_xp) if ranked else raw_xp
         crit_cls = rules.crit_style(entry[6]) if len(entry) > 6 else ""
@@ -666,10 +675,10 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         ]
     else:
         board_section = [line(26, VISITORS_Y, recent_heading, "head", width=588, px=14), *recent_items]
-    exact = lambda value: infinite_number.format_readable(value, threshold=10**12)
+    exact = stages.exact_number
     lv_txt, next_lv_txt = stages.level_number(lv), stages.level_number(lv + 1)
     xp_left = f"{exact(need_xp)} XP to level {next_lv_txt}" if next_lv_txt != lv_txt else f"{exact(need_xp)} XP left"
-    stats = (("Total XP farmed", exact(state["xp"])), ("🍖 Fed", stages.number(state["feeds"])),
+    stats = (("Total XP farmed", exact(xp)), ("🍖 Fed", stages.number(state["feeds"])),
              ("🎾 Played", stages.number(state["plays"])), ("XP multiplier", mult), ("Level bonus", rules.bonus_text(lv)))
     tiles = []
     for i, (key, value) in enumerate(stats):
@@ -706,7 +715,7 @@ def render(state, now, *, payout_decay=None, payout_streak=None):
         *cycle_parts,
         line(128, 58, feeling, px=15, no_translate=(name in stages.NATIVE_STAGES and tier is not None)),
         *meter(lv, done, glow, pct),
-        line(128, 107, f"{exact(cur_xp)} / {exact(high - low)} XP", "muted xp-meta", width=270, px=12),
+        line(128, 107, f"{exact(cur_xp)} / {exact(span)} XP", "muted xp-meta", width=270, px=12),
         line(614, 107, xp_left, "muted xp-meta", width=202, px=12, anchor="end"),
         *tiles,
         *decay_meter(dec, st),

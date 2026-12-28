@@ -39,7 +39,15 @@ def giants():
 
 
 def _floor_xp(value):
-    """Format a non-negative integer XP lower bound with pet.number's scale, never rounding upward."""
+    """Format a non-negative XP lower bound with pet.number's scale, never rounding upward."""
+    if isinstance(value, pet.SciNum):
+        if not value:
+            return "0"
+        group_exp = (value.e // 3) * 3
+        shift = value.e - group_exp
+        scaled = value.m.scaleb(shift)
+        floored = scaled.quantize(pet.bignum.Decimal("0.1"), rounding="ROUND_FLOOR")
+        return infinite_number.format_readable_sci(floored, group_exp)
     value = max(0, int(value))
     if value < 1_000_000:
         return pet.number(value)

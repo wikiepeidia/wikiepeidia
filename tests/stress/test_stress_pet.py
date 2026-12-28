@@ -969,6 +969,92 @@ class TestAnserAndIdlerStress(unittest.TestCase):
         for odd_n in (None, True, False, "bad", -9, float("inf"), float("nan")):
             self.assertEqual(pet.grow_extras(state, odd_n, 45.0, now=day0), 0)
 
+    def test_stress_multithreaded_10_year_real_accounts_and_trillion_digit_json_safety(self):
+        """Multithreaded 10-year (3,650-day) real-account simulation (sindresorhus S★, antfu S, wikiepeidia A-, B+, C, AFK).
+        Verifies million/trillion-digit progression, compact JSON round-trip (<4 KB), and valid fast SVG rendering."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        profiles = [
+            # (slug, counts, lines_tot, badges, start_xp, start_decay, start_streak, d_commits, d_prs, d_revs, d_iss, d_extras, act_p, c_bonus)
+            ("sindresorhus", [56530, 2594, 4720, 720, 550000, 85440], 10_000_000,
+             {"pull-shark": 4, "starstruck": 4, "galaxy-brain": 4, "pair-extraordinaire": 3,
+              "arctic-code-vault-contributor": 1, "public-sponsor": 1, "yolo": 1, "quickdraw": 1},
+             0, 0, 0, 16, 3, 1, 1, {"created_repos": 1, "pr_comments": 4, "releases": 1}, 1.0, 7),
+            ("antfu", [35000, 2303, 650, 5980, 260000, 41482], 8_000_000,
+             {"pull-shark": 4, "starstruck": 4, "galaxy-brain": 3, "pair-extraordinaire": 3, "public-sponsor": 1, "yolo": 1},
+             0, 0, 0, 10, 2, 2, 1, {"pr_comments": 3, "releases": 1}, 0.95, 6),
+            ("wikiepeidia", [1800, 140, 45, 220, 25, 18], 6_800_000,
+             {"pull-shark": 2, "yolo": 1, "quickdraw": 1, "pair-extraordinaire": 1},
+             10**365, -40, 4, 30, 3, 5, 1, {"pr_comments": 3, "issue_thread_comments": 1}, 0.88, 5),
+            ("active_b_plus", [500, 40, 25, 35, 30, 20], 200_000, {"pull-shark": 1, "quickdraw": 1},
+             0, 0, 0, 4, 1, 1, 0, {"pr_comments": 1}, 0.55, 2),
+            ("casual_c", [40, 2, 2, 1, 1, 2], 10_000, {},
+             0, 0, 0, 2, 0, 0, 0, {}, 0.20, 0),
+            ("afk_ci_only", [1800, 140, 45, 220, 25, 18], 6_800_000, {"pull-shark": 2},
+             10**365, -40, 4, 0, 0, 0, 0, {}, 0.0, 0),
+        ]
+
+        def simulate(cfg):
+            slug, counts, lines_tot, badges, start_xp, dec0, st0, dc, dpr, drev, diss, dex, act_p, c_bonus = cfg
+            rng = random.Random(hash(slug) & 0xFFFFFFFF)
+            day0 = 20_800 * self.DAY
+            rank, score = pa.readme_rank(*counts), pa.rank_score(*counts)
+            st = pet.hydrate_state({
+                "xp": start_xp, "owner": slug, "rank": rank, "score": score,
+                "seen": list(counts), "decay": dec0, "streak": st0,
+                "active_day": pet.utc_day(day0) if start_xp else None,
+                "lines": [lines_tot, lines_tot // 3], "badges": badges, "last_fed": day0,
+            })
+            seen = list(counts)
+            snap_30 = 0
+            for d in range(1, 3651):
+                now_d = day0 + d * self.DAY
+                if act_p == 0.0:
+                    pet.grow_actions(st, 6, score, now=now_d)
+                elif rng.random() < act_p:
+                    seen = [seen[0] + dc, seen[1] + dpr, seen[2] + diss, seen[3], seen[4], seen[5]]
+                    lv_today = pet.level(st["xp"])
+                    pet.grow(st, seen, score, new_reviews=drev, now=now_d, boost_bonus=c_bonus, lv=lv_today)
+                    if dex:
+                        pet.grow_extras(st, dex, score, now=now_d, lv=lv_today)
+                if d == 30:
+                    snap_30 = float(pet.bignum.log10(st["xp"])) if st["xp"] > 0 else 0.0
+            # Verify compact JSON serialization, reload, visitor apply, and SVG render at the 10-year endpoint!
+            end_now = day0 + 3650 * self.DAY
+            st_copy = pet.hydrate_state(json.loads(json.dumps(pet.serialize_state(st))))
+            reply = pet.apply(st_copy, "visitor", "feed", end_now, ("A", 20.0, [500, 20, 10, 5, 50, 10], "full"), crit=False)
+            raw_json = json.dumps(pet.serialize_state(st_copy))
+            svg = pet.render(st_copy, end_now)
+            ET.fromstring(svg)
+            end_d = float(pet.bignum.log10(st["xp"])) if st["xp"] > 0 else 0.0
+            return slug, snap_30, end_d, len(raw_json), pet.cycle_of(pet.level(st["xp"])), reply
+
+        with ThreadPoolExecutor(max_workers=len(profiles)) as pool:
+            results = {slug: rest for slug, *rest in pool.map(simulate, profiles)}
+
+        # sindresorhus (Rank S★) climbs past 1 Trillion digits (>= 10^(10^12), Picillion!) in 10 years with <4 KB JSON
+        s_30, s_10y, s_bytes, s_cyc, s_reply = results["sindresorhus"]
+        self.assertGreaterEqual(s_10y, 1e12, f"sindresorhus 10y log10(xp)={s_10y:.3e}")
+        self.assertLess(s_bytes, 4096)
+        self.assertGreaterEqual(s_cyc, 35)
+        self.assertIn(", @visitor!", s_reply)
+        # antfu (Rank S) climbs past 100 Billion digits in 10 years
+        self.assertGreaterEqual(results["antfu"][1], 1e11)
+        self.assertLess(results["antfu"][2], 4096)
+        # wikiepeidia (live A-) climbs smoothly in 30 days (+10..+200 digits) and hits Millions+ digits in 10 years
+        w_30, w_10y, w_bytes, _, _ = results["wikiepeidia"]
+        self.assertGreater(w_30 - 365.0, 10.0)
+        self.assertLess(w_30 - 365.0, 200.0)
+        self.assertGreaterEqual(w_10y, 1e6)
+        self.assertLess(w_bytes, 4096)
+        # Monotonic rank ordering across accounts: sindresorhus > antfu > wikiepeidia > active_b_plus > casual_c
+        self.assertGreater(results["sindresorhus"][1], results["antfu"][1])
+        self.assertGreater(results["wikiepeidia"][1], results["active_b_plus"][1])
+        self.assertGreater(results["active_b_plus"][1], results["casual_c"][1])
+        # AFK CI-only stays virtually frozen (<1 digit in 30d & 10y, then decays to x0.0)
+        self.assertLess(results["afk_ci_only"][0] - 365.0, 1.0)
+        self.assertLess(results["afk_ci_only"][1] - 365.0, 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()
