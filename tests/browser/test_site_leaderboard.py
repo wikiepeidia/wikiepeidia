@@ -23,14 +23,15 @@ class TestLeaderboardPage(BrowserTestCase):
         visits.append({"login": "visitor-119", "action": "play", "when": t0 + 9_000, "rank": "B+", "xp": 555, "pure_xp": 555, "treat": "🎾"})
         self.github.leaderboard = pet.dump_leaderboard(board_map, t0 + 9999, top_visits=visits, recent_visits=visits)
 
-        # Home does not fetch leaderboard; links cleanly to /leaderboard/
-        home = self.open(context=self.new_context("en-US"))
-        expect(home.locator("#more-lb")).to_have_attribute("href", "leaderboard/")
+        # Reuse one en-US browser context across navigations (avoids spinning up 4 separate contexts)
+        en_ctx = self.new_context("en-US")
+        page = self.open(context=en_ctx)
+        expect(page.locator("#more-lb")).to_have_attribute("href", "leaderboard/")
         self.assertFalse(any("pet-leaderboard.json" in c for c in self.github.calls))
 
         # Latest 1,000 tab with distinct Latest 3 spotlight and 0 GitHub API calls
         self.github.calls.clear()
-        page = self.open("leaderboard/", context=self.new_context("en-US"))
+        page.goto(self.url + "leaderboard/", wait_until="domcontentloaded")
         expect(page.locator("#lb-stat-count")).to_have_text("121")
         expect(page.locator("#lb-stat-top")).to_have_text("+999 Quinmillillion XP")
         expect(page.locator("#lb-stat-updated")).to_have_text("25/10/2026")
@@ -69,9 +70,9 @@ class TestLeaderboardPage(BrowserTestCase):
         expect(page.locator("#lb-page")).to_have_text("Page 2 of 3")
         page.locator("#lb-search").fill("octocat")
         expect(page.locator("#lb-body tr").first).to_contain_text("#15")
-        deep = self.open("leaderboard/?user=octocat", context=self.new_context("en-US"))
-        expect(deep.locator("#lb-page")).to_have_text("Page 3 of 3")
-        expect(deep.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
+        page.goto(self.url + "leaderboard/?user=octocat", wait_until="domcontentloaded")
+        expect(page.locator("#lb-page")).to_have_text("Page 3 of 3")
+        expect(page.locator("#lb-body tr.lb-you")).to_contain_text("@octocat")
 
         # Crit badges & Ultra Lucky ×240,905 + code classified as Fed + Vietnamese formatting
         crit_visits = [
@@ -82,16 +83,16 @@ class TestLeaderboardPage(BrowserTestCase):
             {"login": "plain-visitor", "action": "feed", "when": t0 + 100, "rank": "C", "xp": 500, "pure_xp": 500, "treat": "🍖", "crit": 1},
         ]
         self.github.leaderboard = pet.dump_leaderboard(pet.load_leaderboard(), t0 + 600, top_visits=crit_visits, recent_visits=crit_visits)
-        crit_page = self.open("leaderboard/?view=top", context=self.new_context("en-US"))
-        expect(crit_page.locator("#lb-podium .lb-pod-1 .lb-crit-tag.lb-crit-ultra")).to_have_text("🌌 ×240,905")
-        expect(crit_page.locator("#lb-podium .lb-pod-2 .lb-crit-tag.lb-crit-mythic")).to_have_text("🌈 ×1,000")
-        expect(crit_page.locator("#lb-podium .lb-pod-3 .lb-crit-tag.lb-crit-lucky")).to_have_text("⚡ ×5")
-        expect(crit_page.locator("#lb-body tr").nth(0)).to_contain_text("Fed")
-        expect(crit_page.locator("#lb-body tr").nth(3).locator(".lb-crit-tag.lb-crit-mega")).to_have_text("💥 ×50")
-        expect(crit_page.locator("#lb-body tr").nth(4).locator(".lb-crit-tag")).to_have_count(0)
+        page.goto(self.url + "leaderboard/?view=top", wait_until="domcontentloaded")
+        expect(page.locator("#lb-podium .lb-pod-1 .lb-crit-tag.lb-crit-ultra")).to_have_text("🌌 ×240,905")
+        expect(page.locator("#lb-podium .lb-pod-2 .lb-crit-tag.lb-crit-mythic")).to_have_text("🌈 ×1,000")
+        expect(page.locator("#lb-podium .lb-pod-3 .lb-crit-tag.lb-crit-lucky")).to_have_text("⚡ ×5")
+        expect(page.locator("#lb-body tr").nth(0)).to_contain_text("Fed")
+        expect(page.locator("#lb-body tr").nth(3).locator(".lb-crit-tag.lb-crit-mega")).to_have_text("💥 ×50")
+        expect(page.locator("#lb-body tr").nth(4).locator(".lb-crit-tag")).to_have_count(0)
         vi_crit = self.open("leaderboard/?view=top", context=self.new_context("vi-VN"))
         expect(vi_crit.locator("#lb-podium .lb-pod-1 .lb-crit-tag.lb-crit-ultra")).to_have_text("🌌 ×240.905")
-        self.assertEqual(home.errors + page.errors + deep.errors + crit_page.errors + vi_crit.errors, [])
+        self.assertEqual(page.errors + vi_crit.errors, [])
 
     def test_pure_xp_legacy_filtering_fallbacks_and_older_firefox_aria(self):
         # Devin regression: legacy unmeasured visits excluded from Pure XP rankings & #lb-stat-top, labeled in Latest 1,000
@@ -118,10 +119,10 @@ class TestLeaderboardPage(BrowserTestCase):
         fair.locator("#lb-tab-recent").click()
         expect(fair.locator("#lb-body tr").nth(2)).to_contain_text("Legacy Pet XP")
 
-        # Unavailable leaderboard shows error cleanly
+        # Unavailable leaderboard shows error cleanly (reuse same en-US page)
         self.github.leaderboard = None
-        err = self.open("leaderboard/", context=self.new_context("en-US"))
-        expect(err.locator("#lb-empty-text")).to_contain_text("Couldn't load the leaderboard")
+        fair.goto(self.url + "leaderboard/", wait_until="domcontentloaded")
+        expect(fair.locator("#lb-empty-text")).to_contain_text("Couldn't load the leaderboard")
 
         # Older browser without Element.prototype.ariaLabel still boots cleanly
         t0 = pet.stamp_time("2026-10-25T12:00:00Z")
@@ -133,7 +134,7 @@ class TestLeaderboardPage(BrowserTestCase):
         legacy_lb = self.open("leaderboard/", context=legacy_ctx)
         expect(legacy_lb.locator("#lb-body tr")).to_have_count(1)
         expect(legacy_lb.locator("nav.site-nav")).to_have_attribute("aria-label", "Điều hướng chính")
-        self.assertEqual(fair.errors + err.errors + legacy_lb.errors, [])
+        self.assertEqual(fair.errors + legacy_lb.errors, [])
 
     def test_mobile_ui_stress_across_widths_locales_and_routes(self):
         self.github.published = "all"
@@ -155,19 +156,27 @@ class TestLeaderboardPage(BrowserTestCase):
             for (const a of links) if (a.scrollWidth > a.clientWidth + 2) issues.push(`nav-clip:${a.textContent.trim()}`);
             return issues;
         }"""
+        locale_pages = {}
         for width, scheme, locale in ((320, "light", "vi-VN"), (320, "dark", "fr-FR"), (390, "light", "en-US"), (390, "dark", "en-US")):
             with self.subTest(width=width, scheme=scheme, locale=locale):
-                page = self.open(context=self.new_context(locale))
-                page.emulate_media(color_scheme=scheme)
-                page.set_viewport_size({"width": width, "height": 844})
+                if locale in locale_pages:
+                    page = locale_pages[locale]
+                    page.emulate_media(color_scheme=scheme)
+                    page.set_viewport_size({"width": width, "height": 844})
+                    page.goto(self.url, wait_until="domcontentloaded")
+                else:
+                    page = self.open(context=self.new_context(locale))
+                    page.emulate_media(color_scheme=scheme)
+                    page.set_viewport_size({"width": width, "height": 844})
+                    locale_pages[locale] = page
                 expect(page.locator("#result")).to_be_visible()
                 nav_bg = page.locator(".site-nav").evaluate("el => getComputedStyle(el).backgroundColor")
                 self.assertEqual(nav_bg, "rgb(255, 253, 248)" if scheme == "light" else "rgb(10, 12, 16)")
                 self.assertEqual(page.evaluate(audit, width), [])
-                page.goto(self.url + "leaderboard/?user=octocat")
+                page.goto(self.url + "leaderboard/?user=octocat", wait_until="domcontentloaded")
                 expect(page.locator("#lb-body tr.lb-you")).to_be_visible()
                 self.assertEqual(page.evaluate(audit, width), [])
-                page.goto(self.url + "details.html")
+                page.goto(self.url + "details.html", wait_until="domcontentloaded")
                 self.paste(MORE, page)
                 expect(page.locator("#more-result")).not_to_have_class("empty")
                 self.assertEqual(page.evaluate(audit, width), [])

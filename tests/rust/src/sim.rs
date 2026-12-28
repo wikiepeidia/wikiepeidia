@@ -235,6 +235,7 @@ pub fn simulate(p: &Profile, days: u32, seed: u64) -> SimReport {
             totals.commits = totals.commits.saturating_add(u128::from(p.daily_counts[0]));
             totals.prs = totals.prs.saturating_add(u128::from(p.daily_counts[1]));
             totals.issues = totals.issues.saturating_add(u128::from(p.daily_counts[2]));
+            totals.reviews = totals.reviews.saturating_add(u128::from(p.daily_counts[3]));
             let mut base = 0.0;
             for (i, &delta) in p.daily_counts.iter().enumerate() {
                 if delta > 0 {
@@ -371,5 +372,40 @@ pub fn fmt_digits(d: f64) -> String {
         format!("1e{:.2}T", d / 1e12)
     } else {
         format!("1e{:.2}Q", d / 1e15)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn daily_reviews_accumulate_into_running_totals() {
+        let low = Profile {
+            name: "reviews-low",
+            counts: RankCounts::default(),
+            lines_tot: 0,
+            badges: &[],
+            start_log10_xp: 0.0,
+            start_decay: 0,
+            start_streak: 0,
+            daily_counts: [0, 0, 0, 1],
+            daily_extras_units: 0.0,
+            active_prob: 1.0,
+            contrib_bonus: 0,
+        };
+        let high = Profile {
+            name: "reviews-high",
+            daily_counts: [0, 0, 0, 500],
+            ..low
+        };
+        let r_low = simulate(&low, 365, 7);
+        let r_high = simulate(&high, 365, 7);
+        assert!(
+            r_high.y1 > r_low.y1 + 2.5,
+            "expected high daily reviews to boost multiplier + XP: low={:.2}, high={:.2}",
+            r_low.y1,
+            r_high.y1
+        );
     }
 }

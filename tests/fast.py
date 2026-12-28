@@ -1,4 +1,4 @@
-"""Parallel test runner: Python unit tests by default (~2-4s); add --stress, --browser, --rust, or --all (CI).
+"""Parallel test runner: Python unit tests by default (~1-2s); add --stress, --browser, --rust, or --all (CI).
 
 Examples:
   python tests/fast.py                  # fast Python unit tests only (tests/unit/)
@@ -10,6 +10,7 @@ Examples:
   python tests/fast.py gauge pet        # substring filter (unit first; falls back to all Python tiers)
 """
 
+import contextlib
 import os
 import re
 import shutil
@@ -18,8 +19,7 @@ import sys
 import tempfile
 import time
 import unittest
-from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from io import StringIO
 from pathlib import Path
 
@@ -57,7 +57,8 @@ def run_rust(words=()):
     cmd = [cargo, "test", "--release", "--manifest-path", str(RUST_MANIFEST)]
     if words:
         cmd.append("--")
-        cmd.extend(words)
+        # Cargo's test filter is case-sensitive, while all Rust test identifiers are snake_case.
+        cmd.extend(word.lower() for word in words)
     proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace")
     spent = time.monotonic() - t0
     passed = sum(int(m) for m in _RUST_PASSED_RE.findall(proc.stdout))
@@ -112,6 +113,24 @@ def parse_args(argv):
     return tiers or ["unit"], words, only
 
 
+def _build_browser_site(stack):
+    """Build `_site` once for all Playwright workers so each Chromium worker skips redundant disk copies."""
+    for p in (str(REPO_ROOT), str(TESTS)):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    from tests.browser.harness import prepare_site
+
+    site_dir = stack.enter_context(tempfile.TemporaryDirectory())
+    prepare_site(site_dir)
+    old = os.environ.get("WIKIEPEIDIA_TEST_SITE")
+    os.environ["WIKIEPEIDIA_TEST_SITE"] = site_dir
+    stack.callback(
+        lambda: os.environ.pop("WIKIEPEIDIA_TEST_SITE", None)
+        if old is None
+        else os.environ.__setitem__("WIKIEPEIDIA_TEST_SITE", old)
+    )
+
+
 def main(argv):
     began = time.monotonic()
     tiers, words, explicit = parse_args(argv)
@@ -119,11 +138,7 @@ def main(argv):
     want_rust = "rust" in tiers
     py_tiers = [t for t in tiers if t in PY_TIERS]
 
-    rust_ran, rust_spent, rust_err = 0, 0.0, ""
-    if want_rust:
-        rust_ran, rust_spent, rust_err = run_rust(words)
-
-    py_ran, py_skipped, slowest, failed, worker_count = 0, 0, [], [], 0
+    filtered = []
     if py_tiers:
         names, errors = discover_tiers(py_tiers)
         if errors:
@@ -136,18 +151,26 @@ def main(argv):
             filtered = [n for n in all_names if any(w.lower() in n.lower() for w in words)]
             py_tiers = list(PY_TIERS)
             tiers = list(PY_TIERS)
-        if not filtered and not rust_ran and not rust_err:
-            sys.exit("No test matched.")
+
+    py_ran, py_skipped, slowest, failed, worker_count = 0, 0, [], [], 0
+    rust_ran, rust_spent, rust_err = 0, 0.0, ""
+
+    with contextlib.ExitStack() as stack:
+        rust_future = None
+        if want_rust:
+            rust_pool = stack.enter_context(ThreadPoolExecutor(max_workers=1))
+            rust_future = rust_pool.submit(run_rust, words)
 
         if filtered:
-            browser_by_cls, other = defaultdict(list), []
-            for name in filtered:
-                if ".browser." in name:
-                    browser_by_cls[name.rsplit(".", 1)[0]].append(name)
-                else:
-                    other.append(name)
-            cores = min(os.cpu_count() or 1, max(1, len(browser_by_cls) + len(other)))
-            batches = list(browser_by_cls.values())
+            browser_tests = [name for name in filtered if ".browser." in name]
+            other = [name for name in filtered if ".browser." not in name]
+            if browser_tests:
+                _build_browser_site(stack)
+
+            # Fan out each browser test across parallel workers (heaviest first) so Pyodide boots overlap.
+            browser_tests.sort(key=lambda n: ("lookup_" not in n and "owner_board" not in n and "dynamic_rank" not in n, n))
+            cores = min(os.cpu_count() or 1, max(1, len(browser_tests) + len(other)))
+            batches = [[name] for name in browser_tests]
             if other:
                 quick_workers = max(1, min(cores, len(other)))
                 batches += [other[i::quick_workers] for i in range(quick_workers)]
@@ -163,6 +186,9 @@ def main(argv):
             py_skipped = sum(skipped for _, skipped, *_ in done)
             slowest = sorted((spent, name) for _, _, times, _ in done for name, spent in times)[:-6:-1]
             failed = [said for *_, said in done if said]
+
+        if rust_future is not None:
+            rust_ran, rust_spent, rust_err = rust_future.result()
 
     if rust_err:
         failed.insert(0, rust_err)

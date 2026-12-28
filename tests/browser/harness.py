@@ -1,8 +1,9 @@
-"""Shared Playwright harness: FakeGitHub, local static server, and reusable Chromium/Pyodide lifecycle."""
+"""Shared Playwright harness: FakeGitHub, local static server, and fast reusable Chromium lifecycle."""
 
 import functools
 import http.server
 import os
+import re
 import tempfile
 import threading
 import time
@@ -27,6 +28,29 @@ COUNTS = [2560, 40, 20, 65, 12, 30]
 TODAY = date(2026, 12, 15)
 MORE = ('{"active":[177,368],"best":[325,"2026-08-27"],"capped":false,"commits":[2131,231],"hidden":0,"issues":[24,0],"login":"octocat",'
         '"merged":[45,51],"pulls":[49,4],"repos":[55,1],"reviews":[60,2]}')
+
+# Intercept only external HTTP(S) requests; localhost 127.0.0.1, blob:, and data: bypass CDP/Python IPC completely.
+EXTERNAL_URL = re.compile(r"^https?://(?!127\.0\.0\.1(?::\d+)?/)")
+CHROMIUM_ARGS = [
+    "--disable-gpu",
+    "--disable-dev-shm-usage",
+    "--disable-extensions",
+    "--disable-background-networking",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--no-first-run",
+]
+
+
+def prepare_site(target_dir):
+    """Build `_site` into `target_dir` and shorten retry pauses in the test copy of `app.js`."""
+    build_site.build(target_dir)
+    script = Path(target_dir, "app.js")
+    for real, quick in (("await rest(2000)", "await rest(200)"), ("pauses = [500, 2500]", "pauses = [100, 500]")):
+        source = script.read_text(encoding="utf8")
+        assert real in source, real
+        script.write_text(source.replace(real, quick), encoding="utf8")
+    return str(target_dir)
 
 
 class FakeGitHub:
@@ -165,7 +189,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 
 class BrowserTestCase(unittest.TestCase):
-    """Launches ONE Chromium + local built site per class, with optional shared pre-warmed Pyodide page."""
+    """Launches ONE Chromium + local static server per class, with lazy pre-warmed Pyodide page."""
 
     @classmethod
     def setUpClass(cls):
@@ -177,7 +201,7 @@ class BrowserTestCase(unittest.TestCase):
         cls.addClassCleanup(pw.stop)
         for channel in (None, "chrome", "msedge"):
             try:
-                cls.browser = pw.chromium.launch(channel=channel)
+                cls.browser = pw.chromium.launch(channel=channel, args=CHROMIUM_ARGS)
                 break
             except PlaywrightError:
                 continue
@@ -186,45 +210,49 @@ class BrowserTestCase(unittest.TestCase):
                 raise RuntimeError("no browser for Playwright")
             raise unittest.SkipTest("no browser for Playwright")
         cls.addClassCleanup(cls.browser.close)
-        folder = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(folder.cleanup)
-        build_site.build(folder.name)
-        script = Path(folder.name, "app.js")
-        for real, quick in (("await rest(2000)", "await rest(200)"), ("pauses = [500, 2500]", "pauses = [100, 500]")):
-            source = script.read_text(encoding="utf8")
-            assert real in source, real
-            script.write_text(source.replace(real, quick), encoding="utf8")
-        cls.site = folder.name
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=folder.name))
+        prebuilt = os.environ.get("WIKIEPEIDIA_TEST_SITE")
+        if prebuilt and Path(prebuilt, "index.html").is_file():
+            cls.site = prebuilt
+        else:
+            folder = tempfile.TemporaryDirectory()
+            cls.addClassCleanup(folder.cleanup)
+            cls.site = prepare_site(folder.name)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=cls.site))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         cls.server = server
         cls.addClassCleanup(server.server_close)
         cls.addClassCleanup(server.shutdown)
         cls.url = f"http://127.0.0.1:{server.server_port}/"
         cls._active_github = FakeGitHub(cls.site)
-        cls._shared_ctx = cls.browser.new_context(locale="en-US", service_workers="block")
-        cls.addClassCleanup(cls._shared_ctx.close)
-        cls._shared_ctx.route("**/*", lambda route: cls._active_github(route))
-        cls._shared_page = cls._shared_ctx.new_page()
-        cls._shared_page.errors = []
-        cls._shared_page.on("pageerror", lambda err: cls._shared_page.errors.append(str(err)))
-        cls._shared_page.goto(cls.url)
+        cls._shared_ctx = None
+        cls._shared_page = None
 
     def setUp(self):
         self.github = FakeGitHub(self.site)
         type(self)._active_github = self.github
 
     def shared_page(self):
-        """Reuse the already-booted Pyodide page after clearing storage/errors (zero Pyodide reboot cost!)."""
-        p = type(self)._shared_page
+        """Lazily create and reuse one Pyodide-ready page per class (zero unused tab cost on non-Pyodide classes)."""
+        cls = type(self)
+        if cls._shared_page is None:
+            ctx = cls.browser.new_context(locale="en-US", service_workers="block", reduced_motion="reduce")
+            cls.addClassCleanup(ctx.close)
+            ctx.route(EXTERNAL_URL, lambda route: cls._active_github(route))
+            page = ctx.new_page()
+            page.errors = []
+            page.on("pageerror", lambda err: page.errors.append(str(err)))
+            page.goto(cls.url, wait_until="domcontentloaded")
+            cls._shared_ctx = ctx
+            cls._shared_page = page
+        p = cls._shared_page
         p.errors.clear()
         p.evaluate("() => { localStorage.clear(); sessionStorage.clear(); }")
         return p
 
     def new_context(self, locale="en-US", offline_copy="block"):
-        ctx = self.browser.new_context(locale=locale, service_workers=offline_copy)
+        ctx = self.browser.new_context(locale=locale, service_workers=offline_copy, reduced_motion="reduce")
         self.addCleanup(ctx.close)
-        ctx.route("**/*", self.github)
+        ctx.route(EXTERNAL_URL, self.github)
         return ctx
 
     def open(self, query="", context=None):
@@ -232,7 +260,7 @@ class BrowserTestCase(unittest.TestCase):
         page = ctx.new_page()
         page.errors = []
         page.on("pageerror", lambda err: page.errors.append(str(err)))
-        page.goto(self.url + query)
+        page.goto(self.url + query, wait_until="domcontentloaded")
         return page
 
     def look_up(self, name, page):

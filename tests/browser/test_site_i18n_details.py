@@ -26,10 +26,10 @@ class TestI18nAndDetails(BrowserTestCase):
         # Service worker serves details.html offline after initial install
         page.evaluate("() => navigator.serviceWorker.ready")
         ctx.set_offline(True)
-        offline_page = self.open("details.html", context=ctx)
-        expect(offline_page.locator("h1")).to_have_text("Your detailed stats")
+        page.reload(wait_until="domcontentloaded")
+        expect(page.locator("h1")).to_have_text("Your detailed stats")
         ctx.set_offline(False)
-        self.assertEqual(page.errors + offline_page.errors, [])
+        self.assertEqual(page.errors, [])
 
     def test_language_switcher_in_place_no_fouc_and_native_countries(self):
         t0 = pet.stamp_time("2026-10-25T12:00:00Z")
@@ -76,7 +76,7 @@ class TestI18nAndDetails(BrowserTestCase):
         self.assertEqual(results, [[True, True]] * len(samples))
 
         # Leaderboard preserves pagination + search across live language switches
-        page.goto(self.url + "leaderboard/")
+        page.goto(self.url + "leaderboard/", wait_until="domcontentloaded")
         expect(page.locator("h1")).to_have_text("Classement de l'animal")
         page.locator("#lb-next").click()
         page.locator("#lb-search").fill("visitor-06")
@@ -88,7 +88,7 @@ class TestI18nAndDetails(BrowserTestCase):
         expect(page.locator("#lb-search")).to_have_value("visitor-06")
 
         # Details preserves in-memory pasted stats across live language switch & Auto reset
-        page.goto(self.url + "details.html")
+        page.goto(self.url + "details.html", wait_until="domcontentloaded")
         self.paste(MORE, page)
         expect(page.locator("#more-commits-public")).to_have_text("1,900")
         page.evaluate("window.__detNoReload = true")
@@ -126,12 +126,12 @@ class TestI18nAndDetails(BrowserTestCase):
             "top_visits": [{"login": "conqueror", "action": "feed", "xp": "9000", "xp_text": "9,000",
                             "pure_xp": "300", "pure_xp_text": "300", "rank": "B", "when": 1798200000, "treat": "🍖", "crit": 1}],
         }
-        page.goto(self.url + "leaderboard/?user=conqueror")
+        page.goto(self.url + "leaderboard/?user=conqueror", wait_until="domcontentloaded")
         expect(page.locator("#lb-body tr")).to_have_count(1)
         expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "S★")
 
         # Details preserves S★ via sessionStorage; unknown rank resets needle to muted grey
-        page.goto(self.url + "details.html")
+        page.goto(self.url + "details.html", wait_until="domcontentloaded")
         expect(page.locator(".site-brand svg.brand-mark")).to_have_attribute("data-rank", "S★")
         unknown_label = page.evaluate('async () => (await import("./brand.js")).syncBrand({ rank: null })')
         self.assertEqual(unknown_label, "?")

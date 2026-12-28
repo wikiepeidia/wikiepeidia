@@ -342,6 +342,20 @@ class TestTools(unittest.TestCase):
         proc = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 
+    def test_fast_runner_rust_filter_is_case_insensitive(self):
+        # Devin Review PR #87 regression: mixed-case filters like `--all RANK` must lowercase Cargo test args.
+        from tests import fast
+        seen_cmds = []
+
+        def fake_run(cmd, **kw):
+            seen_cmds.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, "test result: ok. 4 passed; 0 failed;\n", "")
+
+        with patch.object(fast.shutil, "which", return_value="cargo"), patch.object(fast.subprocess, "run", side_effect=fake_run):
+            passed, _, err = fast.run_rust(["RANK", "Pet"])
+        self.assertEqual((passed, err), (4, ""))
+        self.assertEqual(seen_cmds[0][-3:], ["--", "rank", "pet"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -191,7 +191,7 @@
     },
     {
       "title": "Browser Page Tests and Workflow Integrity Tests",
-      "purpose": "tests/browser/ (harness.py sharing ONE pre-warmed Chromium + Pyodide context per class, test_site_home.py, test_site_leaderboard.py, test_site_i18n_details.py covering lookups, owner board XSS safety, cross-tab quota merge, live counter streams, Pyodide SRI integrity, leaderboard tabs/filters/BigInt sorting/pagination, live in-place language switching, dynamic rank favicon/logo sync, details parser, and mobile/desktop layouts) plus tests/unit/test_workflows_tools.py (YAML validity, cron schedules, pinned actions, no secrets, README images, and WCAG contrast).",
+      "purpose": "tests/browser/ (harness.py skipping localhost CDP route IPC, using reduced_motion and a shared pre-built _site directory with lazy per-class Pyodide reuse while fast.py fans browser tests across parallel workers; test_site_home.py, test_site_leaderboard.py, test_site_i18n_details.py covering lookups, owner board XSS safety, cross-tab quota merge, live counter streams, Pyodide SRI integrity, leaderboard tabs/filters/BigInt sorting/pagination, live in-place language switching, dynamic rank favicon/logo sync, details parser, and mobile/desktop layouts) plus tests/unit/test_workflows_tools.py (YAML validity, cron schedules, pinned actions, no secrets, README images, and WCAG contrast).",
       "parent": "Testing"
     }
   ]
