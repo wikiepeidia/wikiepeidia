@@ -196,10 +196,11 @@ fn hydrate_pet_state(raw_pet: Option<&str>) -> PetState {
         state.seen = RankCounts::from_array(seen);
     }
 
-    state.xp_approx = val
-        .get("_xp_approx")
-        .and_then(JsonVal::as_bool)
-        .unwrap_or(false);
+    state.xp_approx = !state.xp.is_zero()
+        && val
+            .get("xp_approx")
+            .and_then(JsonVal::as_bool)
+            .unwrap_or(false);
 
     state
 }

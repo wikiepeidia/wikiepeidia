@@ -416,6 +416,17 @@ class TestPetStoreArchiveAndCli(unittest.TestCase):
         self.assertNotIn(">0 / ", svg_94)
         raw = json.dumps(store.serialize_state(st))
         self.assertLess(len(raw), 1024)
+        # Devin Review regression (PRRT_kwDOQZnrXM7JnhVP): xp_approx persists across serialize/hydrate so rerenders keep identical progress
+        st_damped = store.hydrate_state({"xp": int("5" + "3" * 366), "owner": "wikiepeidia", "rank": "A-", "score": 35.967, "last_fed": now - 100, "active_day": rules.utc_day(now)})
+        store.apply(st_damped, "visitor", "feed", now, ("A+", 12.2, [1800, 140, 45, 220, 25, 18], "full"), crit=False)
+        self.assertTrue(st_damped.get("xp_approx"))
+        svg_before_save = card.render(st_damped, now)
+        saved_damped = store.serialize_state(st_damped)
+        self.assertTrue(saved_damped.get("xp_approx"))
+        reloaded_damped = store.hydrate_state(json.loads(json.dumps(saved_damped)))
+        self.assertEqual(card.render(reloaded_damped, now), svg_before_save)
+        # Exact/early states omit xp_approx cleanly
+        self.assertNotIn("xp_approx", store.serialize_state(store.hydrate_state({"xp": 5000})))
         # Neon archive parses compact scientific XP strings cleanly
         rows = [[7, "alice", "feed", bignum.to_text(huge), "🍕", "S", "2026-12-28T00:00:00Z", "5", "500"]]
         with patch.object(archive.wakatime_archive, "query", return_value=[*([[]] * len(archive.SCHEMA)), rows]):
