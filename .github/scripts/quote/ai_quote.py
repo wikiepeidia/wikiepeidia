@@ -154,12 +154,111 @@ def _has_verified_non_english_evidence(text):
     return (non_en_hits >= 2 and non_en_hits > en_hits) or (non_en_hits >= 1 and en_hits == 0)
 
 
+def _letter_script(ch):
+    if not unicodedata.category(ch).startswith("L"):
+        return None
+    code = ord(ch)
+    if code <= 0x024F or 0x1E00 <= code <= 0x1EFF:
+        return "LATIN"
+    if 0x0370 <= code <= 0x03FF or 0x1F00 <= code <= 0x1FFF:
+        return "GREEK"
+    if 0x0400 <= code <= 0x052F:
+        return "CYRILLIC"
+    if 0x0590 <= code <= 0x05FF:
+        return "HEBREW"
+    if (0x0600 <= code <= 0x06FF or 0x0750 <= code <= 0x077F or 0x08A0 <= code <= 0x08FF
+            or 0xFB50 <= code <= 0xFDFF or 0xFE70 <= code <= 0xFEFF):
+        return "ARABIC"
+    if 0x0900 <= code <= 0x097F:
+        return "DEVANAGARI"
+    if 0x0980 <= code <= 0x09FF:
+        return "BENGALI"
+    if 0x0B80 <= code <= 0x0BFF:
+        return "TAMIL"
+    if 0x0E00 <= code <= 0x0E7F:
+        return "THAI"
+    if 0x0E80 <= code <= 0x0EFF:
+        return "LAO"
+    if 0x1000 <= code <= 0x109F:
+        return "MYANMAR"
+    if 0x1200 <= code <= 0x137F:
+        return "ETHIOPIC"
+    if 0x1780 <= code <= 0x17FF:
+        return "KHMER"
+    if 0x3040 <= code <= 0x30FF or 0x31F0 <= code <= 0x31FF:
+        return "KANA"
+    if 0xAC00 <= code <= 0xD7AF or 0x1100 <= code <= 0x11FF or 0x3130 <= code <= 0x318F:
+        return "HANGUL"
+    if 0x3400 <= code <= 0x9FFF or 0xF900 <= code <= 0xFAFF or 0x20000 <= code <= 0x2FA1F:
+        return "HAN"
+    return "OTHER"
+
+
+def _script_counts(text, *, include_code=False, merge_cjk=True):
+    parts = [val for is_code, val in tokenize_quote(str(text or "")) if include_code or not is_code]
+    cleaned = " ".join(tok for part in parts for tok in part.split() if not _is_kaomoji_token(tok))
+    counts = {}
+    for ch in cleaned:
+        script = _letter_script(ch)
+        if not script:
+            continue
+        key = "CJK" if (merge_cjk and script in ("HAN", "KANA")) else script
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def _target_scripts(target_language):
+    if not isinstance(target_language, str) or not target_language.strip():
+        return {"LATIN"}
+    match = re.search(r"\(([^)]+)\)", target_language)
+    native = match.group(1) if match else target_language
+    scripts = {s for ch in native if (s := _letter_script(ch))}
+    if "japanese" in target_language.lower():
+        scripts |= {"HAN", "KANA"}
+    return scripts or {"LATIN"}
+
+
+def _validate_single_language(quote, author, target_language):
+    """Return 'ok', 'english_fallback', or 'reject' for a provider response against one target language."""
+    expected = _target_scripts(target_language)
+    q_all = _script_counts(quote, include_code=True, merge_cjk=False)
+    q_prose = _script_counts(quote, include_code=False, merge_cjk=False)
+    a_all = _script_counts(author, include_code=True, merge_cjk=False)
+    combined = dict(q_all)
+    for script, n in a_all.items():
+        combined[script] = combined.get(script, 0) + n
+    if expected == {"LATIN"}:
+        if any(n >= 3 for script, n in combined.items() if script != "LATIN"):
+            return "reject"
+        return "ok" if _has_verified_non_english_evidence(quote) else "english_fallback"
+    non_latin_total = sum(n for script, n in combined.items() if script != "LATIN")
+    if non_latin_total == 0 and not _has_verified_non_english_evidence(quote):
+        return "english_fallback"
+    if sum(q_prose.get(script, 0) for script in expected) < 3:
+        return "reject"
+    if any(n >= 3 for script, n in q_all.items() if script not in expected):
+        return "reject"
+    if any(n >= 3 for script, n in a_all.items() if script not in expected):
+        return "reject"
+    return "ok"
+
+
 def _is_polyglot_mix(card):
     if isinstance(card, (list, tuple)) and len(card) >= 3 and isinstance(card[2], dict):
         lang = card[2].get("lang")
         if isinstance(lang, str):
             low = lang.strip().lower()
-            return "mix of " in low or "polyglot" in low
+            if "mix of " in low or "polyglot" in low:
+                return True
+    quote = card[0] if isinstance(card, (list, tuple)) and card else ""
+    prose_counts = _script_counts(quote, include_code=False, merge_cjk=True)
+    non_latin = {s: n for s, n in prose_counts.items() if s != "LATIN" and n >= 3}
+    if len(non_latin) >= 2 or (len(non_latin) >= 1 and prose_counts.get("LATIN", 0) >= 12):
+        return True
+    if isinstance(card, (list, tuple)) and len(card) >= 2:
+        author_counts = _script_counts(card[1], include_code=True, merge_cjk=True)
+        if any(n >= 4 and s not in non_latin for s, n in author_counts.items() if s != "LATIN"):
+            return True
     return False
 
 
@@ -571,7 +670,10 @@ def fetch_ai_quote(rng=None, history=(), meta=None):
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
-            if isinstance(meta, dict):
+            verdict = _validate_single_language(quote, author, target_language)
+            if verdict == "reject":
+                raise ValueError(f"Mixed or unlocalized language for {target_language}")
+            if isinstance(meta, dict) and verdict == "ok":
                 meta["lang"] = target_language
             return quote, author, True
         except HTTPError as error:

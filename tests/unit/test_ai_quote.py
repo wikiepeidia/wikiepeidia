@@ -536,17 +536,51 @@ class TestBylineAndRotation(unittest.TestCase):
     def test_legacy_polyglot_mix_quotes_are_excluded_from_rotation(self):
         mix2 = ("混搭乱码", "Mix2", {"lang": "a chaotic hilarious mix of 2 non-English languages (e.g. Vietnamese + Chinese)"})
         mix4 = ("Я переключил 推送_强制", "Mix4", {"lang": "a chaotic unhinged polyglot mix of 4+ non-English languages"})
+        # Devin Review regression: untagged legacy French-Arabic mixed card (no lang metadata) must also be excluded
+        untagged_fr_ar = (
+            "J'ai mis {codeblock: git push --force} dans le .bashrc à 3h du matin؛ le serveur a répondu « لا أستطيع العفو عنك » 💀",
+            "الهرطوقي الفرنسي (Claude 3.5)",
+        )
         clean = ("本番環境で {codeblock: 印刷('助けて')} を実行した", "猫エンジニア (クウェン)", {"lang": "Japanese (日本語)"})
         self.assertFalse(aq._card_is_non_english(mix2))
         self.assertFalse(aq._card_is_non_english(mix4))
+        self.assertFalse(aq._card_is_non_english(untagged_fr_ar))
+        self.assertTrue(aq._is_polyglot_mix(untagged_fr_ar))
         self.assertTrue(aq._card_is_non_english(clean))
-        archive = [mix2, mix4, clean] + [(f"English joke {i}.", f"Bot {i}") for i in range(15)]
+        archive = [mix2, mix4, untagged_fr_ar, clean] + [(f"English joke {i}.", f"Bot {i}") for i in range(15)]
         for seed in range(100):
             rng = random.Random(seed)
             rng.random = lambda: 0.99  # always rotate
             picked_q, _, src = aq.choose_quote(list(archive), None, rng)
             self.assertEqual(src, "rotated")
-            self.assertNotIn(picked_q, (mix2[0], mix4[0]))
+            self.assertNotIn(picked_q, (mix2[0], mix4[0], untagged_fr_ar[0]))
+
+    def test_mixed_language_or_unlocalized_byline_fails_over_to_next_provider(self):
+        # Devin Review regression: mixed-language prose, untranslated codeblock, or unlocalized English byline
+        # for a non-Latin target triggers provider failover instead of being accepted & tagged as the target language.
+        mixed_jp_fr = ("本番を消した。 Le serveur a pris sa retraite.", "猫エンジニア (クウェン)")
+        unlocalized_author = ("本番環境を全部消して拍手喝采された 💀", "Chaos Bot (GPT OSS 120B)")
+        clean_jp = ("本番環境で {codeblock: ギット・プッシュ --強制} を実行した 💀", "猫エンジニア (クウェン)")
+        meta = {}
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
+             patch.object(aq, "pick_target_language", return_value="Japanese (日本語)"), \
+             patch.object(aq, "call_provider", side_effect=[mixed_jp_fr, unlocalized_author, clean_jp]) as provider, \
+             contextlib.redirect_stdout(io.StringIO()):
+            quote, author, from_api = aq.fetch_ai_quote(meta=meta)
+        self.assertTrue(from_api)
+        self.assertEqual((quote, author), clean_jp)
+        self.assertEqual(meta.get("lang"), "Japanese (日本語)")
+        self.assertEqual(provider.call_count, 3)
+
+        # Pure English fallback remains allowed when a model cannot write the target language, without setting a fake lang tag
+        en_meta = {}
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
+             patch.object(aq, "pick_target_language", return_value="Japanese (日本語)"), \
+             patch.object(aq, "call_provider", return_value=("Deleted prod on a Monday.", "Fallback Bot (GPT OSS)")):
+            quote, _, from_api = aq.fetch_ai_quote(meta=en_meta)
+        self.assertTrue(from_api)
+        self.assertEqual(quote, "Deleted prod on a Monday.")
+        self.assertNotIn("lang", en_meta)
 
     def test_ascii_only_non_english_languages_keep_rotation_priority_via_lang_tag(self):
         # Devin Review regression: ASCII-only Malay/Swahili/Dutch quotes require positive non-English evidence
