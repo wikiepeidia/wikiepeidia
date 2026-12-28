@@ -184,7 +184,7 @@ class TestMessyIssueTitles(unittest.TestCase):
         alphabet = ("feedplay" * 4 + "abcxyz FEEDPLAY0123456789_-!?@#`*[]()<>&\"'~|/\\ \t\u200b\u202e\u0301"
                     "🍖🍕🍪🍜🧁🎾🪀🧶🛝🫧🍆💀🤪⚽ｆｅｄΦид喂ëéơăㅤ：")
         issues = []
-        for n in range(1, 801):
+        for n in range(1, 151):
             body = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 40)))
             head = rng.choice(["pet:", "PET :", " pet:", "\tpet :", "pet:  ", "pet：", "pets:", "my pet:", "pet "])
             issues.append({"number": n, "title": head + body, "author": {"login": f"user{n % 37}"}})
@@ -214,21 +214,21 @@ class TestMessyIssueTitles(unittest.TestCase):
 
 class TestProperties(unittest.TestCase):
     def test_stress_level_and_bonus_never_go_down(self):
+        # Heavy multi-thousand sweeps run in tests/rust/; keep a fast Python sanity check on exact big ints.
         rng = random.Random(41)
-        for k in [0, 1, 2, 3, 10**6, 10**50, 10**400] + [rng.randrange(10**rng.randint(1, 60)) for _ in range(300)]:
-            # Level k starts at exactly 10*k^2 XP, not one XP before or after
+        for k in [0, 1, 2, 3, 10**6, 10**50, 10**400] + [rng.randrange(10**rng.randint(1, 60)) for _ in range(30)]:
             self.assertEqual(pet.level(10 * k * k), k)
             if k:
                 self.assertEqual(pet.level(10 * k * k - 1), k - 1)
             self.assertLess(pet.level_bonus(k), pet.level_bonus(k + 1))
-        xps = sorted(rng.randrange(10**rng.randint(1, 80)) for _ in range(2000))
+        xps = sorted(rng.randrange(10**rng.randint(1, 80)) for _ in range(100))
         levels = [pet.level(xp) for xp in xps]
         self.assertEqual(levels, sorted(levels))
 
     def test_stress_better_rank_never_pays_less(self):
         rng = random.Random(42)
         scores = [-5, 0, 1e-300, 1e-12, 0.5, 1, 12.5, 50, 99.99, 100, 100.01, 1e9]
-        scores += [rng.uniform(0, 100) for _ in range(500)] + [10 ** rng.uniform(-300, 2) for _ in range(500)]
+        scores += [rng.uniform(0, 100) for _ in range(30)] + [10 ** rng.uniform(-300, 2) for _ in range(30)]
         mults = [pet.rank_multiplier(s) for s in sorted(scores)]
         self.assertEqual(mults, sorted(mults, reverse=True))
         self.assertTrue(all(m >= 1 for m in mults))
@@ -236,11 +236,11 @@ class TestProperties(unittest.TestCase):
     def test_stress_more_stats_never_pay_less_even_past_the_log_shortcut(self):
         # Around 2^3000 units stats_multiplier swaps exact log10 for a bit-length estimate; it must not dip there
         rng = random.Random(43)
-        commits = sorted({2**2999 + d for d in range(-50, 50)} | {2**3000 + d for d in range(-50, 50)} |
-                         {rng.randrange(2**3010) for _ in range(300)} | {rng.randrange(10**6) for _ in range(300)})
+        commits = sorted({2**2999 + d for d in range(-10, 10)} | {2**3000 + d for d in range(-10, 10)} |
+                         {rng.randrange(2**3010) for _ in range(25)} | {rng.randrange(10**6) for _ in range(25)})
         mults = [pet.stats_multiplier((c, 0, 0, 0, 0, 0)) for c in commits]
         self.assertEqual(mults, sorted(mults))
-        for _ in range(500):
+        for _ in range(40):
             counts = [rng.choice([0, 1, 10**3, 10**9, 2**2990, 2**3005]) for _ in range(6)]
             bumped = list(counts)
             bumped[rng.randrange(6)] += rng.choice([1, 10**6, 2**2999])
@@ -248,10 +248,11 @@ class TestProperties(unittest.TestCase):
                                     pet.multiplier(pa.rank_score(*counts), counts), counts)
 
     def test_stress_visits_with_real_dice_and_bonus_always_pay_at_least_the_roll(self):
+        # 1,000,000-trial Monte Carlo dice/crit sweep runs in tests/rust/; keep fast Python reply/store check.
         rng = random.Random(44)
         random.seed(44)
         state = new_pet()
-        for i in range(3000):
+        for i in range(100):
             action = rng.choice(["feed", "play", "feed"])
             counts = [rng.choice([0, 1, 50, 10**rng.randint(0, 40)]) for _ in range(6)]
             stats = rng.choice([None, (pa.readme_rank(*counts), pa.rank_score(*counts), counts, rng.choice(["full", "estimate"]))])
@@ -272,7 +273,7 @@ class TestProperties(unittest.TestCase):
         random.seed(45)
         state = new_pet()
         counts = [0] * 6
-        for run in range(300):
+        for run in range(60):
             counts = [max(0, c + rng.randint(-5, 30)) for c in counts]
             score = pa.rank_score(*counts)
             pet.grow(state, counts, score, rng.choice([None, rng.randint(0, 5)]))
@@ -328,7 +329,7 @@ class TestCard(unittest.TestCase):
     def test_stress_hostile_logins_and_odd_states_always_render_valid_svg(self):
         rng = random.Random(46)
         grades = list(pa.RANK_THEMES) + [None, "Z", "", "S+", "<b>"]
-        for trial in range(400):
+        for trial in range(60):
             state = new_pet()
             for i in range(rng.randint(0, 15)):
                 entry = [nasty_login(rng), rng.choice(["feed", "play"]), i]
@@ -378,7 +379,8 @@ class TestPetDecayStress(unittest.TestCase):
         counts = [100, 10, 5, 10, 5, 1]
         now = 20_000 * self.DAY
         pet.grow(state, counts, 50.0, now=now)
-        for step in range(1500):
+        # 50,000-step multi-year decay/streak sweep runs in tests/rust/; keep fast Python store+render check.
+        for step in range(120):
             # Mix same-day bursts, next-day streaks, multi-day AFK, 100+ day hibernation, and backward clock skews
             jump = rng.choice([0, 0, 60, 3600, self.DAY, self.DAY, 2 * self.DAY, 11 * self.DAY, 120 * self.DAY, -7200])
             now = max(0, now + jump)
@@ -969,91 +971,25 @@ class TestAnserAndIdlerStress(unittest.TestCase):
         for odd_n in (None, True, False, "bad", -9, float("inf"), float("nan")):
             self.assertEqual(pet.grow_extras(state, odd_n, 45.0, now=day0), 0)
 
-    def test_stress_multithreaded_10_year_real_accounts_and_trillion_digit_json_safety(self):
-        """Multithreaded 10-year (3,650-day) real-account simulation (sindresorhus S★, antfu S, wikiepeidia A-, B+, C, AFK).
-        Verifies million/trillion-digit progression, compact JSON round-trip (<4 KB), and valid fast SVG rendering."""
-        from concurrent.futures import ThreadPoolExecutor
-
-        profiles = [
-            # (slug, counts, lines_tot, badges, start_xp, start_decay, start_streak, d_commits, d_prs, d_revs, d_iss, d_extras, act_p, c_bonus)
-            ("sindresorhus", [56530, 2594, 4720, 720, 550000, 85440], 10_000_000,
-             {"pull-shark": 4, "starstruck": 4, "galaxy-brain": 4, "pair-extraordinaire": 3,
-              "arctic-code-vault-contributor": 1, "public-sponsor": 1, "yolo": 1, "quickdraw": 1},
-             0, 0, 0, 16, 3, 1, 1, {"created_repos": 1, "pr_comments": 4, "releases": 1}, 1.0, 7),
-            ("antfu", [35000, 2303, 650, 5980, 260000, 41482], 8_000_000,
-             {"pull-shark": 4, "starstruck": 4, "galaxy-brain": 3, "pair-extraordinaire": 3, "public-sponsor": 1, "yolo": 1},
-             0, 0, 0, 10, 2, 2, 1, {"pr_comments": 3, "releases": 1}, 0.95, 6),
-            ("wikiepeidia", [1800, 140, 45, 220, 25, 18], 6_800_000,
-             {"pull-shark": 2, "yolo": 1, "quickdraw": 1, "pair-extraordinaire": 1},
-             10**365, -40, 4, 30, 3, 5, 1, {"pr_comments": 3, "issue_thread_comments": 1}, 0.88, 5),
-            ("active_b_plus", [500, 40, 25, 35, 30, 20], 200_000, {"pull-shark": 1, "quickdraw": 1},
-             0, 0, 0, 4, 1, 1, 0, {"pr_comments": 1}, 0.55, 2),
-            ("casual_c", [40, 2, 2, 1, 1, 2], 10_000, {},
-             0, 0, 0, 2, 0, 0, 0, {}, 0.20, 0),
-            ("afk_ci_only", [1800, 140, 45, 220, 25, 18], 6_800_000, {"pull-shark": 2},
-             10**365, -40, 4, 0, 0, 0, 0, {}, 0.0, 0),
-        ]
-
-        def simulate(cfg):
-            slug, counts, lines_tot, badges, start_xp, dec0, st0, dc, dpr, drev, diss, dex, act_p, c_bonus = cfg
-            rng = random.Random(hash(slug) & 0xFFFFFFFF)
-            day0 = 20_800 * self.DAY
-            rank, score = pa.readme_rank(*counts), pa.rank_score(*counts)
-            st = pet.hydrate_state({
-                "xp": start_xp, "owner": slug, "rank": rank, "score": score,
-                "seen": list(counts), "decay": dec0, "streak": st0,
-                "active_day": pet.utc_day(day0) if start_xp else None,
-                "lines": [lines_tot, lines_tot // 3], "badges": badges, "last_fed": day0,
-            })
-            seen = list(counts)
-            snap_30 = 0
-            for d in range(1, 3651):
-                now_d = day0 + d * self.DAY
-                if act_p == 0.0:
-                    pet.grow_actions(st, 6, score, now=now_d)
-                elif rng.random() < act_p:
-                    seen = [seen[0] + dc, seen[1] + dpr, seen[2] + diss, seen[3], seen[4], seen[5]]
-                    lv_today = pet.level(st["xp"])
-                    pet.grow(st, seen, score, new_reviews=drev, now=now_d, boost_bonus=c_bonus, lv=lv_today)
-                    if dex:
-                        pet.grow_extras(st, dex, score, now=now_d, lv=lv_today)
-                if d == 30:
-                    snap_30 = float(pet.bignum.log10(st["xp"])) if st["xp"] > 0 else 0.0
-            # Verify compact JSON serialization, reload, visitor apply, and SVG render at the 10-year endpoint!
-            end_now = day0 + 3650 * self.DAY
-            st_copy = pet.hydrate_state(json.loads(json.dumps(pet.serialize_state(st))))
-            reply = pet.apply(st_copy, "visitor", "feed", end_now, ("A", 20.0, [500, 20, 10, 5, 50, 10], "full"), crit=False)
-            raw_json = json.dumps(pet.serialize_state(st_copy))
-            svg = pet.render(st_copy, end_now)
-            ET.fromstring(svg)
-            end_d = float(pet.bignum.log10(st["xp"])) if st["xp"] > 0 else 0.0
-            return slug, snap_30, end_d, len(raw_json), pet.cycle_of(pet.level(st["xp"])), reply
-
-        with ThreadPoolExecutor(max_workers=len(profiles)) as pool:
-            results = {slug: rest for slug, *rest in pool.map(simulate, profiles)}
-
-        # sindresorhus (Rank S★) climbs past 1 Trillion digits (>= 10^(10^12), Picillion!) in 10 years with <4 KB JSON
-        s_30, s_10y, s_bytes, s_cyc, s_reply = results["sindresorhus"]
-        self.assertGreaterEqual(s_10y, 1e12, f"sindresorhus 10y log10(xp)={s_10y:.3e}")
-        self.assertLess(s_bytes, 4096)
-        self.assertGreaterEqual(s_cyc, 35)
-        self.assertIn(", @visitor!", s_reply)
-        # antfu (Rank S) climbs past 100 Billion digits in 10 years
-        self.assertGreaterEqual(results["antfu"][1], 1e11)
-        self.assertLess(results["antfu"][2], 4096)
-        # wikiepeidia (live A-) climbs smoothly in 30 days (+10..+200 digits) and hits Millions+ digits in 10 years
-        w_30, w_10y, w_bytes, _, _ = results["wikiepeidia"]
-        self.assertGreater(w_30 - 365.0, 10.0)
-        self.assertLess(w_30 - 365.0, 200.0)
-        self.assertGreaterEqual(w_10y, 1e6)
-        self.assertLess(w_bytes, 4096)
-        # Monotonic rank ordering across accounts: sindresorhus > antfu > wikiepeidia > active_b_plus > casual_c
-        self.assertGreater(results["sindresorhus"][1], results["antfu"][1])
-        self.assertGreater(results["wikiepeidia"][1], results["active_b_plus"][1])
-        self.assertGreater(results["active_b_plus"][1], results["casual_c"][1])
-        # AFK CI-only stays virtually frozen (<1 digit in 30d & 10y, then decays to x0.0)
-        self.assertLess(results["afk_ci_only"][0] - 365.0, 1.0)
-        self.assertLess(results["afk_ci_only"][1] - 365.0, 1.0)
+    def test_giant_trillion_digit_scinum_json_and_svg_safety(self):
+        """Full 10y + 100y real-account progression sims run in tests/rust/ (~15ms); verify Python SciNum
+        compact JSON (<4 KB), visitor apply(), and SVG rendering directly at trillion-digit XP."""
+        now = 24_450 * self.DAY
+        giant_xp = pet.bignum.SciNum.from_log10(Decimal("1.1e12"))
+        st = pet.hydrate_state({
+            "xp": giant_xp, "owner": "sindresorhus", "rank": "S", "score": 0.004,
+            "seen": [56530, 2594, 4720, 720, 550000, 85440], "decay": -500, "streak": 365,
+            "active_day": pet.utc_day(now), "lines": [10_000_000, 3_000_000],
+            "badges": {"pull-shark": 4, "starstruck": 4}, "last_fed": now,
+        })
+        reloaded = pet.hydrate_state(json.loads(json.dumps(pet.serialize_state(st))))
+        reply = pet.apply(reloaded, "visitor", "feed", now, ("A", 20.0, [500, 20, 10, 5, 50, 10], "full"), crit=False)
+        raw_json = json.dumps(pet.serialize_state(reloaded))
+        svg = pet.render(reloaded, now)
+        ET.fromstring(svg)
+        self.assertLess(len(raw_json), 4096)
+        self.assertGreaterEqual(pet.cycle_of(pet.level(reloaded["xp"])), 35)
+        self.assertIn(", @visitor!", reply)
 
 
 if __name__ == "__main__":

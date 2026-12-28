@@ -1,14 +1,19 @@
-"""Parallel test runner: unit tests by default (~2-4s); add --stress, --browser, or --all (used in CI).
+"""Parallel test runner: Python unit tests by default (~2-4s); add --stress, --browser, --rust, or --all (CI).
 
 Examples:
-  python tests/fast.py                  # fast unit tests only (tests/unit/)
-  python tests/fast.py --all            # full suite: unit + stress + browser
-  python tests/fast.py --stress         # unit + stress
+  python tests/fast.py                  # fast Python unit tests only (tests/unit/)
+  python tests/fast.py --all            # full suite: unit + stress + browser + rust
+  python tests/fast.py --stress         # unit + stress + rust
+  python tests/fast.py --rust           # unit + rust
+  python tests/fast.py --only rust      # only Rust unit + multithreaded stress tests
   python tests/fast.py --only browser   # only Playwright browser tests
-  python tests/fast.py gauge pet        # substring filter (unit first; falls back to all tiers if needed)
+  python tests/fast.py gauge pet        # substring filter (unit first; falls back to all Python tiers)
 """
 
 import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -20,7 +25,10 @@ from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
 REPO_ROOT = TESTS.parent
-TIERS = ("unit", "stress", "browser")
+PY_TIERS = ("unit", "stress", "browser")
+TIERS = (*PY_TIERS, "rust")
+RUST_MANIFEST = TESTS / "rust" / "Cargo.toml"
+_RUST_PASSED_RE = re.compile(r"test result: ok\. (\d+) passed;")
 
 
 def flat(suite):
@@ -40,9 +48,30 @@ def run(names):
     return result.testsRun, len(result.skipped), result.collectedDurations, "" if result.wasSuccessful() else said.getvalue()
 
 
+def run_rust(words=()):
+    """Run the zero-dependency Rust unit + multithreaded stress crate via `cargo test --release`."""
+    cargo = shutil.which("cargo")
+    if not cargo:
+        return 0, 0.0, "cargo not found on PATH; install Rust or omit --rust/--stress/--all."
+    t0 = time.monotonic()
+    cmd = [cargo, "test", "--release", "--manifest-path", str(RUST_MANIFEST)]
+    if words:
+        cmd.append("--")
+        cmd.extend(words)
+    proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace")
+    spent = time.monotonic() - t0
+    passed = sum(int(m) for m in _RUST_PASSED_RE.findall(proc.stdout))
+    if proc.returncode != 0:
+        detail = "\n".join(part for part in (proc.stdout.strip(), proc.stderr.strip()) if part)
+        return passed, spent, f"Rust test suite failed (exit {proc.returncode}):\n{detail}"
+    return passed, spent, ""
+
+
 def discover_tiers(tiers):
     loader, names, errors = unittest.TestLoader(), [], []
     for tier in tiers:
+        if tier not in PY_TIERS:
+            continue
         folder = TESTS / tier
         if not folder.is_dir():
             continue
@@ -61,8 +90,12 @@ def parse_args(argv):
         if arg == "--all":
             tiers = list(TIERS)
         elif arg == "--stress":
-            if "stress" not in tiers:
-                tiers.append("stress")
+            for t in ("stress", "rust"):
+                if t not in tiers:
+                    tiers.append(t)
+        elif arg == "--rust":
+            if "rust" not in tiers:
+                tiers.append("rust")
         elif arg == "--browser":
             if "browser" not in tiers:
                 tiers.append("browser")
@@ -82,48 +115,70 @@ def parse_args(argv):
 def main(argv):
     began = time.monotonic()
     tiers, words, explicit = parse_args(argv)
-    explicit = explicit or any(a in ("--all", "--stress", "--browser") for a in argv)
-    names, errors = discover_tiers(tiers)
-    if errors:
-        sys.exit("\n".join(errors))
-    filtered = [n for n in names if not words or any(w.lower() in n.lower() for w in words)]
-    # If a user filters by keyword without flags (e.g. `fast.py leaderboard`) and unit has no match, check all tiers.
-    if words and not filtered and not explicit:
-        all_names, all_errors = discover_tiers(TIERS)
-        if all_errors:
-            sys.exit("\n".join(all_errors))
-        filtered = [n for n in all_names if any(w.lower() in n.lower() for w in words)]
-        tiers = list(TIERS)
-    if not filtered:
+    explicit = explicit or any(a in ("--all", "--stress", "--browser", "--rust") for a in argv)
+    want_rust = "rust" in tiers
+    py_tiers = [t for t in tiers if t in PY_TIERS]
+
+    rust_ran, rust_spent, rust_err = 0, 0.0, ""
+    if want_rust:
+        rust_ran, rust_spent, rust_err = run_rust(words)
+
+    py_ran, py_skipped, slowest, failed, worker_count = 0, 0, [], [], 0
+    if py_tiers:
+        names, errors = discover_tiers(py_tiers)
+        if errors:
+            sys.exit("\n".join(errors))
+        filtered = [n for n in names if not words or any(w.lower() in n.lower() for w in words)]
+        if words and not filtered and not explicit:
+            all_names, all_errors = discover_tiers(PY_TIERS)
+            if all_errors:
+                sys.exit("\n".join(all_errors))
+            filtered = [n for n in all_names if any(w.lower() in n.lower() for w in words)]
+            py_tiers = list(PY_TIERS)
+            tiers = list(PY_TIERS)
+        if not filtered and not rust_ran and not rust_err:
+            sys.exit("No test matched.")
+
+        if filtered:
+            browser_by_cls, other = defaultdict(list), []
+            for name in filtered:
+                if ".browser." in name:
+                    browser_by_cls[name.rsplit(".", 1)[0]].append(name)
+                else:
+                    other.append(name)
+            cores = min(os.cpu_count() or 1, max(1, len(browser_by_cls) + len(other)))
+            batches = list(browser_by_cls.values())
+            if other:
+                quick_workers = max(1, min(cores, len(other)))
+                batches += [other[i::quick_workers] for i in range(quick_workers)]
+            batches = [b for b in batches if b]
+            worker_count = min(cores, len(batches))
+
+            if len(batches) == 1:
+                done = [run(batches[0])]
+            else:
+                with ProcessPoolExecutor(worker_count) as pool:
+                    done = list(pool.map(run, batches))
+            py_ran = sum(ran for ran, *_ in done)
+            py_skipped = sum(skipped for _, skipped, *_ in done)
+            slowest = sorted((spent, name) for _, _, times, _ in done for name, spent in times)[:-6:-1]
+            failed = [said for *_, said in done if said]
+
+    if rust_err:
+        failed.insert(0, rust_err)
+    if not py_ran and not rust_ran and not failed:
         sys.exit("No test matched.")
-
-    # Group browser tests by test class so each class boots Chromium + Pyodide once per worker.
-    browser_by_cls, other = defaultdict(list), []
-    for name in filtered:
-        if ".browser." in name:
-            browser_by_cls[name.rsplit(".", 1)[0]].append(name)
-        else:
-            other.append(name)
-    cores = min(os.cpu_count() or 1, max(1, len(browser_by_cls) + len(other)))
-    batches = list(browser_by_cls.values())
-    if other:
-        quick_workers = max(1, min(cores, len(other)))
-        batches += [other[i::quick_workers] for i in range(quick_workers)]
-    batches = [b for b in batches if b]
-
-    if len(batches) == 1:
-        done = [run(batches[0])]
-    else:
-        with ProcessPoolExecutor(min(cores, len(batches))) as pool:
-            done = list(pool.map(run, batches))
-    slowest = sorted((spent, name) for _, _, times, _ in done for name, spent in times)[:-6:-1]
-    failed = [said for *_, said in done if said]
     if failed:
         print("\n".join(failed), file=sys.stderr)
+
     label = "+".join(tiers)
-    print(f"Ran {sum(ran for ran, *_ in done)} tests [{label}] on {min(cores, len(batches))} cores in "
-          f"{time.monotonic() - began:.1f} s, {sum(skipped for _, skipped, *_ in done)} skipped: "
-          f"{'FAILED' if failed else 'OK'}")
+    counts = f"{py_ran} Python + {rust_ran} Rust" if (py_tiers and want_rust) else (
+        f"{rust_ran} Rust" if want_rust else f"{py_ran}"
+    )
+    cores_note = f" on {worker_count} cores" if worker_count else ""
+    rust_note = f" (rust {rust_spent:.1f} s)" if want_rust else ""
+    print(f"Ran {counts} tests [{label}]{cores_note} in {time.monotonic() - began:.1f} s{rust_note}, "
+          f"{py_skipped} skipped: {'FAILED' if failed else 'OK'}")
     if slowest:
         print("Slowest:", ", ".join(f"{name.split(' ')[0]} {spent:.1f} s" for spent, name in slowest))
     sys.exit(bool(failed))

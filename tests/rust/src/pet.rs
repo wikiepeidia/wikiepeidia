@@ -1,0 +1,660 @@
+//! Virtual pet economy, Expanding Infinite Scaled Cycles, decay/streak/boost, badges,
+//! code-lines bonus, crits, and smooth surge damping with Cycle Prestige Resonance.
+//!
+//! Mirrors `.github/scripts/pet/{stages,rules}.py`.
+
+use crate::bignum::SciNum;
+use crate::infinite_number::{comma_u128, format_readable_i128};
+use crate::rank::{ContributionMetrics, HeatType, RankCounts};
+
+/// Level-bonus fixed-point denominator (`10^8`).
+pub const BONUS_ONE: u128 = 100_000_000;
+/// Smooth surge-damping knee numerator (`60 / 1000 = 6%` of current XP).
+pub const SURGE_KNEE_RATIO: f64 = 0.06;
+/// Passive GitHub Actions workflow-run XP divisor.
+pub const ACTION_PASSIVE_DIV: f64 = 25.0;
+/// Cycle Prestige Resonance logarithmic growth rate.
+pub const RESONANCE_K: f64 = 0.00095;
+/// Cycle Prestige Resonance boost amplification alpha.
+pub const RESONANCE_BOOST_ALPHA: f64 = 0.16;
+/// Digit depth (`log10(cur_xp)`) where Cycle Prestige Resonance begins ramping.
+pub const RESONANCE_START_DIGITS: f64 = 24.0;
+/// Quadratic boost polynomial denominator (`((20 + power) / 20)^2`).
+pub const BOOST_POLY_DEN: u128 = 20;
+/// Single-day active boost step (when starting a fresh boost).
+pub const BOOST_STEP: i64 = 2;
+/// Consecutive-day Pet Streak boost step.
+pub const STREAK_STEP: i64 = 3;
+/// Maximum idle-day decay (`10` = dormant `x0.0`).
+pub const DECAY_MAX: i64 = 10;
+/// Maximum contribution-momentum bonus added to daily boost step.
+pub const MAX_CONTRIB_BOOST_BONUS: i64 = 8;
+/// Code-lines bonus denominator (`10^6`).
+pub const LINES_ONE: u128 = 1_000_000;
+/// GitHub badge bonus denominator (`100`).
+pub const BADGE_ONE: u64 = 100;
+/// Unknown GitHub badge default weight per tier.
+pub const BADGE_UNKNOWN_STEP: u64 = 100;
+/// Evolution mastery ratio denominator (`100`).
+pub const EVO_STEP: u64 = 100;
+/// Total number of evolution stages per cycle (`len(STAGES) - 1 = 304`).
+pub const EVO_MAX_STAGES: u64 = 304;
+/// Exact `(lo, hi)` XP roll bounds per activity (`commits, prs, issues, reviews, stars, followers`).
+pub const ACTIVITY_ROLL: [(u64, u64); 6] = [(1, 2), (2, 8), (2, 5), (2, 5), (5, 15), (10, 30)];
+/// Integer floor midpoint `((lo + hi) // 2)` matching `pet/rules.py::ACTIVITY_XP`.
+pub const ACTIVITY_XP: [u64; 6] = [1, 5, 3, 3, 10, 20];
+/// Maximum exact individual rolls before expected-value tail kicks in (`pet/rules.py::ROLLS`).
+pub const ROLLS_CAP: u64 = 1000;
+
+const LN10: f64 = std::f64::consts::LN_10;
+
+/// Deterministic `SplitMix64` PRNG (zero external crates).
+#[derive(Clone, Debug)]
+pub struct Rng(u64);
+
+impl Rng {
+    /// Seed a new deterministic generator.
+    #[must_use]
+    pub const fn new(seed: u64) -> Self {
+        Self(seed ^ 0x9e37_79b9_7f4a_7c15)
+    }
+
+    /// Next uniformly distributed `u64`.
+    #[inline]
+    pub fn next_u64(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    /// Next uniform float in `[0.0, 1.0)`.
+    #[inline]
+    pub fn f64(&mut self) -> f64 {
+        ((self.next_u64() >> 11) as f64) * (1.0 / ((1u64 << 53) as f64))
+    }
+
+    /// Next uniform integer in inclusive range `lo..=hi`.
+    #[inline]
+    pub fn range_u64(&mut self, lo: u64, hi: u64) -> u64 {
+        debug_assert!(lo <= hi, "invalid roll range {lo}..={hi}");
+        let span = hi - lo + 1;
+        lo + (self.next_u64() % span)
+    }
+}
+
+/// Exact integer square root for `u128` (`floor(sqrt(n))`).
+#[must_use]
+pub fn isqrt_u128(n: u128) -> u128 {
+    if n < 2 {
+        return n;
+    }
+    let mut x = 1u128 << ((128 - n.leading_zeros()).div_ceil(2));
+    loop {
+        let next = u128::midpoint(x, n / x);
+        if next >= x {
+            return x;
+        }
+        x = next;
+    }
+}
+
+/// Exact pet level for a `u128` XP value (`floor(sqrt(xp / 10))`).
+#[must_use]
+pub fn level_u128(xp: u128) -> u128 {
+    isqrt_u128(xp / 10)
+}
+
+/// Pet level for a [`SciNum`] XP value.
+#[must_use]
+pub fn level(xp: SciNum) -> SciNum {
+    if xp.is_zero() {
+        return SciNum::ZERO;
+    }
+    if let Some(exact) = xp.to_u128_approx() {
+        if xp.exp() < 15 {
+            return SciNum::from_u128(level_u128(exact));
+        }
+    }
+    xp.checked_div_floor(SciNum::from_u128(10))
+        .unwrap_or(SciNum::ZERO)
+        .isqrt()
+}
+
+/// Expanding Infinite Scaled Cycle number (`1` for `< 10^12`, `2` for `[10^12, 10^36)`, etc.).
+#[must_use]
+pub fn cycle_of(lv: SciNum) -> u64 {
+    if lv.is_zero() || lv.exp() < 12 {
+        return 1;
+    }
+    let q = (lv.exp() as u128) / 12 + 1;
+    u64::from(128 - q.leading_zeros())
+}
+
+/// Expanding Infinite Scaled Cycle `(cycle, local_idx)` mirroring `pet/stages.py::stage_cycle`.
+#[must_use]
+pub fn stage_cycle(lv: SciNum, per_cycle: usize) -> (u64, usize) {
+    let per_cycle = per_cycle.max(1);
+    if lv.is_zero() {
+        return (1, 0);
+    }
+    if lv.exp() < 12 {
+        // Approximate within Cycle 1 for log-space callers when thresholds aren't supplied
+        let approx_idx = ((lv.log10() / 12.0) * (per_cycle as f64)) as usize;
+        return (1, approx_idx.min(per_cycle));
+    }
+    let cycle = cycle_of(lv);
+    let shift = u32::try_from(cycle.saturating_sub(1)).unwrap_or(62).min(62);
+    let start = 12.0 * (((1u64 << shift) - 1) as f64);
+    let width = (12u64 << shift) as f64;
+    let frac = ((lv.log10() - start) / width).max(0.0);
+    let local_idx = 1 + ((frac * (per_cycle as f64)) as usize).min(per_cycle - 1);
+    (cycle, local_idx)
+}
+
+/// Cycle badge text (`""` on Cycle 1, `"★2"`, `"★1,000"`, etc. on Cycle 2+).
+#[must_use]
+pub fn cycle_badge(lv: SciNum) -> String {
+    let c = cycle_of(lv);
+    if c <= 1 {
+        String::new()
+    } else if c < 1_000_000 {
+        format!("★{}", comma_u128(u128::from(c)))
+    } else {
+        format!("★{}", format_readable_i128(i128::from(c), 1_000_000))
+    }
+}
+
+/// Rank multiplier `(100 / clamp(score, 1e-300, 100))^8`.
+#[must_use]
+pub fn rank_multiplier(score: f64) -> f64 {
+    let top = if score.is_finite() {
+        score.clamp(1e-300, 100.0)
+    } else {
+        100.0
+    };
+    (100.0 / top).powi(8)
+}
+
+/// Activity stats multiplier `log10(10 + sum(count_i * ACTIVITY_XP_i))`.
+#[must_use]
+pub fn stats_multiplier(counts: RankCounts) -> f64 {
+    let arr = counts.as_array();
+    let units: f64 = arr
+        .iter()
+        .zip(ACTIVITY_XP.iter())
+        .map(|(&c, &xp)| (c as f64) * (xp as f64))
+        .sum();
+    (10.0 + units).log10()
+}
+
+/// Combined rank × stats multiplier.
+#[must_use]
+pub fn multiplier(score: f64, counts: RankCounts) -> f64 {
+    rank_multiplier(score) * stats_multiplier(counts)
+}
+
+/// GitHub achievement badge numerator (`BADGE_ONE + weighted_sum`) matching `pet/rules.py::badges_bonus_num`.
+#[must_use]
+pub fn badges_bonus_num(badges: &[(&str, i64)]) -> u64 {
+    let mut bonus: u64 = 0;
+    for &(raw_slug, raw_tier) in badges {
+        let slug = raw_slug.trim().to_ascii_lowercase();
+        if slug.is_empty() || raw_tier < 1 {
+            continue;
+        }
+        let tier = (raw_tier.min(100)) as usize;
+        let weights: Option<&[u64]> = match slug.as_str() {
+            "quickdraw" | "yolo" => Some(&[25]),
+            "heart-on-your-sleeve" | "open-sourcerer" => Some(&[300]),
+            "pair-extraordinaire" => Some(&[100, 300, 700, 1500]),
+            "galaxy-brain" => Some(&[200, 600, 1500, 4000]),
+            "pull-shark" => Some(&[100, 400, 1600, 6400]),
+            "starstruck" => Some(&[300, 1500, 5000, 20000]),
+            "public-sponsor" => Some(&[250]),
+            "arctic-code-vault-contributor" => Some(&[2500]),
+            "mars-2020-contributor" => Some(&[10000]),
+            _ => None,
+        };
+        if let Some(w) = weights {
+            if tier <= w.len() {
+                bonus = bonus.saturating_add(w[tier - 1]);
+            } else {
+                let last = w[w.len() - 1];
+                let extra = ((tier - w.len()) as u64).saturating_mul(last);
+                bonus = bonus.saturating_add(last.saturating_add(extra));
+            }
+        } else {
+            bonus = bonus.saturating_add(BADGE_UNKNOWN_STEP.saturating_mul(tier as u64));
+        }
+    }
+    BADGE_ONE.saturating_add(bonus)
+}
+
+/// Super-linear code-lines bonus numerator (`LINES_ONE + isqrt((added + removed)^3) / 1000`).
+#[must_use]
+pub fn lines_bonus_num(added: u128, removed: u128) -> u128 {
+    let total = added.saturating_add(removed);
+    if total == 0 {
+        return LINES_ONE;
+    }
+    if let Some(sq) = total.checked_mul(total).and_then(|v| v.checked_mul(total)) {
+        return LINES_ONE.saturating_add(isqrt_u128(sq) / 1000);
+    }
+    // Overflow-safe fallback for astronomical line totals (> 10^12)
+    let est = ((total as f64).powf(1.5) / 1000.0).floor();
+    if est.is_finite() && est < (u128::MAX as f64) {
+        LINES_ONE.saturating_add(est as u128)
+    } else {
+        u128::MAX
+    }
+}
+
+/// Exact integer level bonus numerator for moderate levels (`BONUS_ONE = 10^8`).
+#[must_use]
+pub fn level_bonus_u128(lv: u128, stage_idx: u64) -> u128 {
+    let capped = stage_idx.min(EVO_MAX_STAGES);
+    let num = u128::from(EVO_STEP + capped);
+    let den = u128::from(EVO_STEP);
+    let base = BONUS_ONE
+        .saturating_add((BONUS_ONE / 1000).saturating_mul(lv))
+        .saturating_add(lv.saturating_mul(lv));
+    base.saturating_mul(num) / den
+}
+
+/// Decay/boost rational pair `(numerator, denominator)` matching `pet/rules.py::decay_multiplier_pair`.
+#[must_use]
+pub fn decay_multiplier_pair(decay_pct: i64) -> (u128, u128) {
+    let dec = decay_pct.min(DECAY_MAX);
+    if dec >= 0 {
+        ((DECAY_MAX - dec) as u128, DECAY_MAX as u128)
+    } else {
+        let power = (-dec) as u128;
+        let n = BOOST_POLY_DEN.saturating_add(power);
+        (n.saturating_mul(n), BOOST_POLY_DEN * BOOST_POLY_DEN)
+    }
+}
+
+/// Contribution-momentum bonus (`0..=8`) matching `pet/rules.py::contrib_boost_bonus`.
+#[must_use]
+pub fn contrib_boost_bonus(metrics: &ContributionMetrics) -> i64 {
+    let current = metrics.current;
+    let longest = metrics.longest.max(current);
+    let prev_longest = metrics.prev_longest;
+    let record = metrics.record && current >= longest && current >= 2;
+    let active_30 = metrics.active_30.min(30);
+
+    let streak_part: i64 = if current == 0 {
+        0
+    } else if current < 7 {
+        1
+    } else if current < 21 {
+        2
+    } else if current < 60 {
+        3
+    } else {
+        4
+    };
+
+    let record_part: i64 = if current < 2 {
+        0
+    } else if (record && prev_longest > 0 && current > prev_longest) || (record && current >= 14) {
+        3
+    } else if record || current >= longest {
+        2
+    } else {
+        i64::from(longest > 0 && current.saturating_mul(2) >= longest)
+    };
+
+    let avg_log2: i64 = if !metrics.avg_365.is_finite() || metrics.avg_365 < 1.0 {
+        0
+    } else if metrics.avg_365 >= 1e30 {
+        6
+    } else {
+        let whole = metrics.avg_365 as u128;
+        i64::from(128 - (1u128 + whole).leading_zeros() - 1).min(6)
+    };
+    let avg_part = (avg_log2 / 2).min(2);
+
+    let palette_part: i64 = if active_30 >= 26 || metrics.heat_type == HeatType::Inferno {
+        2
+    } else {
+        i64::from(active_30 >= 12 || metrics.heat_type == HeatType::OnFire)
+    };
+
+    let darkness_part: i64 = i64::from(metrics.heat_darkness_30.min(120) >= 48);
+    let heat_part: i64 = i64::from((metrics.sum_30 / 30) >= 6);
+
+    (streak_part + record_part + avg_part + palette_part + darkness_part + heat_part)
+        .min(MAX_CONTRIB_BOOST_BONUS)
+}
+
+/// Decay/boost/streak state machine mirroring `pet/rules.py::record_activity`.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct DecayState {
+    /// Stored decay (`<= 10`; negative values represent boost power).
+    pub decay: i64,
+    /// Stored consecutive active-day Pet Streak.
+    pub streak: u64,
+    /// Last active UTC day index (epoch seconds / 86400).
+    pub active_day: Option<i64>,
+    /// Boost bonus already applied on `active_day` (for same-day top-ups).
+    pub day_bonus: Option<i64>,
+}
+
+impl DecayState {
+    /// Effective decay on UTC day `today`.
+    #[must_use]
+    pub fn current_decay(self, today: i64) -> i64 {
+        let base = self.decay.min(DECAY_MAX);
+        match self.active_day {
+            None => base,
+            Some(last) => (base.saturating_add((today - last - 1).max(0))).min(DECAY_MAX),
+        }
+    }
+
+    /// Effective Pet Streak on UTC day `today`.
+    #[must_use]
+    pub fn current_streak(self, today: i64) -> u64 {
+        if self.current_decay(today) >= 0 || self.streak == 0 {
+            return 0;
+        }
+        match self.active_day {
+            None => self.streak,
+            Some(last) => {
+                if today - last <= 1 {
+                    self.streak
+                } else {
+                    0
+                }
+            }
+        }
+    }
+
+    /// Record real activity on UTC day `today` with contribution-momentum `boost_bonus` (`0..=8`).
+    /// Returns `(decay_before, decay_after)`.
+    pub fn record_activity(&mut self, today: i64, boost_bonus: i64) -> (i64, i64) {
+        let before = self.current_decay(today);
+        let bonus = boost_bonus.clamp(0, MAX_CONTRIB_BOOST_BONUS);
+        if let Some(last) = self.active_day {
+            if today <= last {
+                if today == last && before < 0 {
+                    if let Some(raw_applied) = self.day_bonus {
+                        let applied = raw_applied.clamp(0, MAX_CONTRIB_BOOST_BONUS);
+                        let target = if self.current_streak(today) >= 2 {
+                            bonus
+                        } else {
+                            bonus / 2
+                        };
+                        if target > applied {
+                            let after = before - (target - applied);
+                            self.decay = after;
+                            self.day_bonus = Some(target);
+                            return (before, after);
+                        }
+                    }
+                }
+                return (before, before);
+            }
+        }
+
+        let (after, new_streak, applied) = if self.active_day.is_none() && before == 0 {
+            (0, 0, None)
+        } else if before > 0 {
+            (before - 1, 0, None)
+        } else {
+            let cur_streak = self.current_streak(today);
+            if cur_streak >= 1 && self.active_day == Some(today - 1) {
+                (before - (STREAK_STEP + bonus), cur_streak + 1, Some(bonus))
+            } else {
+                (before - (BOOST_STEP + bonus / 2), 1, Some(bonus / 2))
+            }
+        };
+
+        self.decay = after;
+        self.streak = new_streak;
+        self.active_day = Some(today);
+        self.day_bonus = applied;
+        (before, after)
+    }
+}
+
+/// Pure XP gain (visitor leaderboard score: ignores level bonus, boost, lines, and badges).
+#[must_use]
+pub fn pure_gain(base: u64, mult: f64, decay_pct: i64) -> u128 {
+    if decay_pct.min(DECAY_MAX) == DECAY_MAX || base == 0 || !mult.is_finite() || mult <= 0.0 {
+        return 0;
+    }
+    let val = ((base as f64) * mult).floor();
+    if val < 1.0 {
+        1
+    } else if val >= (u128::MAX as f64) {
+        u128::MAX
+    } else {
+        val as u128
+    }
+}
+
+/// Event-type scaling mode for [`compute_gain`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EventKind {
+    /// Active owner/visitor activity (`scale_div = 1`, eligible for Cycle Prestige Resonance).
+    Active,
+    /// Passive GitHub Actions workflow runs (`scale_div = 25`, never triggers Resonance).
+    PassiveAction,
+}
+
+/// Compute damped XP gain (including smooth 6% surge knee and Cycle Prestige Resonance).
+#[must_use]
+pub fn compute_gain(
+    base: f64,
+    mult: f64,
+    lv: SciNum,
+    decay_pct: i64,
+    lines_mult: f64,
+    badge_mult: f64,
+    kind: EventKind,
+) -> SciNum {
+    let dec_eff = decay_pct.min(DECAY_MAX);
+    if base <= 0.0 || dec_eff >= DECAY_MAX || !mult.is_finite() || mult <= 0.0 {
+        return SciNum::ZERO;
+    }
+    let scale_div = match kind {
+        EventKind::Active => 1.0,
+        EventKind::PassiveAction => ACTION_PASSIVE_DIV,
+    };
+    let boost = if dec_eff < 0 {
+        let den = BOOST_POLY_DEN as f64;
+        ((den + (-dec_eff) as f64) / den).powi(2)
+    } else {
+        ((DECAY_MAX - dec_eff) as f64) / (DECAY_MAX as f64)
+    };
+    let raw_no_lv_lin = base * mult * boost * lines_mult * badge_mult / scale_div;
+    let log10_raw_no_lv = raw_no_lv_lin.max(1e-9).log10();
+
+    let lv_log10 = lv.log10();
+    let stage_idx = if lv.exp() >= 12 {
+        EVO_MAX_STAGES
+    } else {
+        ((lv_log10 * 25.0) as u64).min(EVO_MAX_STAGES)
+    };
+    let evo_ratio = ((EVO_STEP + stage_idx) as f64) / (EVO_STEP as f64);
+    let bonus_one_f = BONUS_ONE as f64;
+    let log10_lv_bonus = if lv.is_zero() {
+        evo_ratio.log10()
+    } else if lv_log10 > 6.0 {
+        2.0 * lv_log10 - bonus_one_f.log10() + evo_ratio.log10()
+    } else {
+        let lv_f = 10f64.powf(lv_log10);
+        (((bonus_one_f + (bonus_one_f / 1000.0) * lv_f + lv_f * lv_f) / bonus_one_f) * evo_ratio)
+            .log10()
+    };
+
+    let log10_raw = log10_raw_no_lv + log10_lv_bonus;
+    let cur_xp_log10 = if lv.is_zero() {
+        0.0
+    } else {
+        2.0 * lv_log10 + 1.0
+    };
+    let mut xp_knee_log10 = cur_xp_log10 + (SURGE_KNEE_RATIO / scale_div).log10();
+    if dec_eff > 0 {
+        xp_knee_log10 += (((DECAY_MAX - dec_eff) as f64) / (DECAY_MAX as f64)).log10();
+    }
+    let log10_knee = if cur_xp_log10 > 1.0 {
+        log10_raw_no_lv.max(xp_knee_log10)
+    } else {
+        log10_raw_no_lv
+    };
+
+    let log10_gain = if cur_xp_log10 > 1.0 && log10_raw > log10_knee {
+        let ln_ratio = ((log10_raw - log10_knee) * LN10).max(0.0);
+        let mut d_res = 0.0;
+        if kind == EventKind::Active && dec_eff <= 0 && cur_xp_log10 > RESONANCE_START_DIGITS {
+            let ramp = ((cur_xp_log10 - RESONANCE_START_DIGITS) / RESONANCE_START_DIGITS).min(1.0);
+            let boost_fac = if dec_eff < 0 {
+                1.0 + RESONANCE_BOOST_ALPHA * (1.0 + (-dec_eff) as f64).ln()
+            } else {
+                1.0
+            };
+            d_res = RESONANCE_K * cur_xp_log10 * (1.0 + ln_ratio / 8.0).ln() * boost_fac * ramp;
+        }
+        log10_knee + (1.0 + ln_ratio).ln() / LN10 + d_res
+    } else {
+        log10_raw
+    };
+
+    let out = SciNum::from_log10(log10_gain);
+    if out.is_zero() {
+        SciNum::from_u128(1)
+    } else {
+        out
+    }
+}
+
+/// Roll `n` dice in `lo..=hi` (capping individual draws at [`ROLLS_CAP`] like `pet/rules.py::roll`).
+#[must_use]
+pub fn roll(rng: &mut Rng, lo: u64, hi: u64, n: u64) -> f64 {
+    let rolled = n.min(ROLLS_CAP);
+    let mut sum = 0u64;
+    for _ in 0..rolled {
+        sum += rng.range_u64(lo, hi);
+    }
+    (sum as f64) + ((n - rolled) as f64) * (u64::midpoint(lo, hi) as f64)
+}
+
+/// Roll main crit tiers (`0.01% x240,905`, `0.1% x1,000`, `1% x50`, `10% x5`).
+#[must_use]
+pub fn roll_crit(rng: &mut Rng) -> f64 {
+    let r = rng.f64();
+    if r < 0.0001 {
+        240_905.0
+    } else if r < 0.0011 {
+        1_000.0
+    } else if r < 0.0111 {
+        50.0
+    } else if r < 0.1111 {
+        5.0
+    } else {
+        1.0
+    }
+}
+
+/// Roll passive GitHub Actions crit tier (`5% x5`).
+#[must_use]
+pub fn roll_action_crit(rng: &mut Rng) -> f64 {
+    if rng.f64() < 0.05 {
+        5.0
+    } else {
+        1.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rank::contribution_metrics;
+
+    #[test]
+    fn levels_cycles_and_badges_match_python_rules() {
+        for k in [0u128, 1, 2, 3, 1_000_000, 10_000_000_000] {
+            assert_eq!(level_u128(10 * k * k), k);
+            if k > 0 {
+                assert_eq!(level_u128(10 * k * k - 1), k - 1);
+            }
+        }
+        assert_eq!(cycle_of(SciNum::ZERO), 1);
+        assert_eq!(cycle_of(SciNum::from_u128(999_999_999_999)), 1);
+        assert_eq!(cycle_badge(SciNum::from_u128(999_999_999_999)), "");
+        for (exp, want_cycle, want_badge) in [
+            (12, 2, "★2"),
+            (35, 2, "★2"),
+            (36, 3, "★3"),
+            (83, 3, "★3"),
+            (84, 4, "★4"),
+            (180, 5, "★5"),
+            (12275, 10, "★10"),
+            (12276, 11, "★11"),
+        ] {
+            let lv = SciNum::new(1.0, exp);
+            assert_eq!(cycle_of(lv), want_cycle, "exp={exp}");
+            assert_eq!(cycle_badge(lv), want_badge, "exp={exp}");
+        }
+
+        assert_eq!(badges_bonus_num(&[]), BADGE_ONE);
+        assert_eq!(badges_bonus_num(&[("pull-shark", 1)]), 200);
+        assert_eq!(badges_bonus_num(&[("pull-shark", 4)]), 6500);
+        assert_eq!(badges_bonus_num(&[("starstruck", 4)]), 20100);
+        assert_eq!(badges_bonus_num(&[("future-badge", 2)]), 300);
+        assert_eq!(badges_bonus_num(&[("quickdraw", 1)]), 125);
+        assert_eq!(lines_bonus_num(0, 0), LINES_ONE);
+        assert_eq!(lines_bonus_num(1_000_000, 0), 2 * LINES_ONE);
+    }
+
+    #[test]
+    fn decay_boost_streak_and_same_day_bonus_topup() {
+        let mut st = DecayState::default();
+        // Day 20000 establishes baseline x1.0
+        assert_eq!(st.record_activity(20_000, 0), (0, 0));
+        // Day 20001 enters 1-day Boost (-2)
+        assert_eq!(st.record_activity(20_001, 0), (0, -2));
+        assert_eq!(st.current_streak(20_001), 1);
+        // Same-day top-up with contrib bonus=6 adds +3 (bonus // 2)
+        assert_eq!(st.record_activity(20_001, 6), (-2, -5));
+        // Day 20002 enters 2d Pet Streak (-5 - (3 + 6) = -14)
+        assert_eq!(st.record_activity(20_002, 6), (-5, -14));
+        assert_eq!(st.current_streak(20_002), 2);
+        // 30 idle days reach dormancy cap DECAY_MAX = 10
+        assert_eq!(st.current_decay(20_032), DECAY_MAX);
+        assert_eq!(st.current_streak(20_032), 0);
+        // Reopening from dormancy pays 0 (before == 10) and steps decay to 9
+        assert_eq!(st.record_activity(20_032, 8), (DECAY_MAX, DECAY_MAX - 1));
+    }
+
+    #[test]
+    fn contrib_boost_bonus_scales_with_streak_record_and_heat() {
+        let idle = contribution_metrics(&[0; 30]);
+        assert_eq!(contrib_boost_bonus(&idle), 0);
+
+        let inferno = contribution_metrics(&[10; 65]);
+        assert_eq!(contrib_boost_bonus(&inferno), MAX_CONTRIB_BOOST_BONUS);
+    }
+
+    #[test]
+    fn pure_gain_excludes_owner_multipliers_and_respects_dormancy() {
+        let mult = multiplier(25.0, RankCounts::from_array([500, 20, 10, 10, 50, 20]));
+        let g = compute_gain(
+            10.0,
+            mult,
+            SciNum::from_u128(5_000),
+            -10,
+            25.0,
+            201.0,
+            EventKind::Active,
+        );
+        let p = pure_gain(10, mult, -10);
+        assert!(g > SciNum::from_u128(p));
+        assert_eq!(p, pure_gain(10, mult, 0));
+        assert_eq!(pure_gain(10, mult, DECAY_MAX), 0);
+    }
+}

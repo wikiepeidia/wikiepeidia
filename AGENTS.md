@@ -21,7 +21,7 @@ Leave a blank line before the trailers, place `chuchoagaran` above all AI co-aut
 
 ## Branch & Pull Request Workflow
 
-When adding features or non-trivial fixes in this repository (and the user asks to commit/ship), prefer creating a topic branch and opening a Pull Request into `main` (via `gh pr create`) rather than pushing directly to `main`, unless the user explicitly asks for a direct push to `main`. Run `python tests/fast.py --all` (the whole unit + stress + browser suite on every core) before opening the PR; while working, run `python tests/fast.py` (fast unit tests only, ~3–5s) or filter by name like `python tests/fast.py gauge pet`.
+When adding features or non-trivial fixes in this repository (and the user asks to commit/ship), prefer creating a topic branch and opening a Pull Request into `main` (via `gh pr create`) rather than pushing directly to `main`, unless the user explicitly asks for a direct push to `main`. Run `python tests/fast.py --all` (the whole Python unit + stress + browser + Rust suite on every core) before opening the PR; while working, run `python tests/fast.py` (fast Python unit tests only, ~2–4s), `python tests/fast.py --only rust` (Rust unit + stress, ~0.2s), or filter by name like `python tests/fast.py gauge pet`.
 
 **Always check open PR comments and Devin Review threads first:** Before implementing a new feature or pushing follow-up changes to an open PR, check for any unread human comments, `CHANGES_REQUESTED` reviews, or unresolved GraphQL `reviewThreads` from **Devin Review (`devin-ai-integration[bot]`)** (`gh pr list --state open`, `gh pr view <n> --json reviews,comments`, and GraphQL `reviewThreads`). Batch all valid fixes together, add regression tests, push once, reply on every thread with the commit SHA and what changed (or why not), and resolve the threads so PRs stay clean and merge-ready fast.
 
@@ -119,5 +119,5 @@ Open only the module or JSON file you need instead of scanning everything:
 | `.github/scripts/quote/ai_quote.py` | Hourly AI quote generator & SVG card (`ai-quote.yml`, config in `data/quote-config.json`) | No (CI only) |
 | `.github/scripts/tools/` | `build_site.py` (Pages Pyodide bundler), `image_check.py`, `repository_stats.py`, `schedule_gate.py` | Build/CI tools |
 | `site/` | Interactive rank & pet calculator + `/leaderboard/` (`app.js`, `brand.js`, `leaderboard.js`, `preview.py`, `i18n.js`, `translations.json`) | Pages frontend |
-| `tests/` | `fast.py` (unit by default; `--stress`, `--browser`, `--all`), `unit/`, `stress/`, `browser/` | Tests |
+| `tests/` | `fast.py` (unit by default; `--rust`, `--stress`, `--browser`, `--all`), `unit/`, `stress/`, `browser/`, `rust/` (zero-dep Rust unit + multithreaded stress crate) | Tests |
 

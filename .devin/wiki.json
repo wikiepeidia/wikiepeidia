@@ -25,7 +25,7 @@
       "content": "Ranks follow github-readme-stats' calculateRank.js with include_all_commits: metrics.core.rank_score turns commits, PRs, issues, reviews, stars, and followers into a percentile (lower is better), and readme_rank maps it to S (top 1%), A+ (12.5), A (25), A- (37.5), B+ (50), B (62.5), B- (75), C+ (87.5), or C. Tier names shared across cards and site: C Bronze, C+ Gold, B- Jade, B Emerald, B+ Platinum, A- Diamond, A Master, A+ Grandmaster, S Mythic, and Conqueror past S. Numbers can be astronomically large on purpose (Python ints and Decimal), so code avoids floats wherever values grow without bound."
     },
     {
-      "content": "Tests are plain unittest organized into tests/unit/, tests/stress/ (including real_life_testing/), and tests/browser/ (Playwright with a shared pre-warmed Pyodide browser context). python tests/fast.py runs the fast unit suite on every CPU core (~2 s); python tests/fast.py --all runs unit + stress + browser (~15 s); --stress, --browser, --only <tier>, and keyword filters (e.g. python tests/fast.py gauge pet) narrow runs. CI (.github/workflows/pages.yml) runs python tests/fast.py --all on every push and PR."
+      "content": "Tests combine Python unittest under tests/unit/, tests/stress/ (including real_life_testing/ and live Python-Rust parity), and tests/browser/ (Playwright with a shared pre-warmed Pyodide browser context) with a zero-dependency Rust unit & multithreaded stress crate under tests/rust/ (bignum, infinite_number, rank, pet, sim). python tests/fast.py runs fast Python unit tests on every CPU core (~2 s); --rust adds Rust, --stress runs unit + stress + rust (~2-3 s warm), --only rust runs Rust only (~0.2 s), and --all runs unit + stress + browser + rust. CI (.github/workflows/pages.yml) runs python tests/fast.py --all on every push and PR."
     }
   ],
   "pages": [
@@ -45,7 +45,7 @@
     },
     {
       "title": "Repository Layout and Data Files",
-      "purpose": "Directory map: .github/scripts/{data,metrics,pet,quote,tools}/, .github/workflows/, site/ (Pages app), tests/{unit,stress,browser}/ and tests/stress/real_life_testing/, database/ (Neon SQL inspection pack), images/ (README icon tiles, game icons, custom avatars), docs/ (DESIGN.md, PRODUCT.md), notebooks/icons-to-svg-colab.ipynb, .devin/wiki.json, .coderabbit.yaml, .github/dependabot.yml. Explain each JSON file in .github/scripts/data/ and what to edit for copy/theme changes.",
+      "purpose": "Directory map: .github/scripts/{data,metrics,pet,quote,tools}/, .github/workflows/, site/ (Pages app), tests/{unit,stress,browser,rust}/ and tests/stress/real_life_testing/, database/ (Neon SQL inspection pack), images/ (README icon tiles, game icons, custom avatars), docs/ (DESIGN.md, PRODUCT.md), notebooks/icons-to-svg-colab.ipynb, .devin/wiki.json, .coderabbit.yaml, .github/dependabot.yml. Explain each JSON file in .github/scripts/data/ and what to edit for copy/theme changes.",
       "parent": "Overview"
     },
     {
@@ -182,11 +182,11 @@
     },
     {
       "title": "Testing",
-      "purpose": "The tiered unittest suite: tests/fast.py (parallel runner across CPU cores; unit-only default in ~2 s, --stress, --browser, --all in ~15 s, --only <tier>, keyword filters), tests/helpers.py, and the 9 focused unit modules in tests/unit/ (test_pet_rules, test_pet_card_store, test_pet_scanners, test_metrics_rank, test_metrics_wakatime, test_infinite_number, test_ai_quote, test_site_unit, test_workflows_tools). Link to the stress and browser pages."
+      "purpose": "The tiered test suite: tests/fast.py (parallel runner across CPU cores; Python unit-only default in ~2 s, --rust, --stress [unit+stress+rust], --browser, --all [unit+stress+browser+rust], --only <tier>, keyword filters), tests/helpers.py, the 9 focused Python unit modules in tests/unit/ (test_pet_rules, test_pet_card_store, test_pet_scanners, test_metrics_rank, test_metrics_wakatime, test_infinite_number, test_ai_quote, test_site_unit, test_workflows_tools), and the zero-dependency Rust crate in tests/rust/. Link to the stress and browser pages."
     },
     {
       "title": "Stress, Property and Real-Life Replay Tests",
-      "purpose": "tests/stress/: test_stress_pet.py (including the multithreaded 10-year real-account sindresorhus/antfu/wikiepeidia SciNum simulation), test_stress_metrics.py, test_stress_ai_quote.py, test_stress_cross.py (monotonicity, exact giant-number math, idempotent visits on partial failure, burst stress tests), test_real_life.py with tests/stress/real_life_testing/ (record.py captures real public GitHub burst fixtures replayed end-to-end through the scanners and pet CLI), and the optional local zero-dependency Rust multithreaded stress & 100-year Monte Carlo suite in tests/stress/real_life_testing/rust_stress/ (not required in CI).",
+      "purpose": "tests/rust/ (zero-dependency modular Rust crate with src/{bignum,infinite_number,rank,pet,sim,main}.rs, PORTING.md, 14 Rust unit tests, and tests/stress_suite.rs running 6 x 100-year real-account sims, 1M parallel Monte Carlo trials, 100K Tier 2+ Roblox infinite-number + 3,012 group-boundary sweeps, 100K rank/multiplier monotonicity + 10K rank_needs exact-minimum checks, and 50K multi-year Pet Decay/Streak/Cycle sweeps in ~70 ms via cargo test --release, plus --parity JSON vectors) paired with streamlined Python integration/SVG/CLI/real-life tests in tests/stress/ (test_stress_pet.py, test_stress_metrics.py, test_stress_ai_quote.py, test_stress_cross.py including live Python-Rust parity, and test_real_life.py with tests/stress/real_life_testing/).",
       "parent": "Testing"
     },
     {
