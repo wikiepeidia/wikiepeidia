@@ -1,8 +1,8 @@
 name: Generate pacman animation
 
 on:
-  schedule: # execute every 12 hours
-    - cron: "17 */12 * * *"
+  schedule: # execute every 12h, offset from metrics.yml & pet.yml; 30m after cron-job.org (47 1,13)
+    - cron: "17 2,14 * * *"
 
   workflow_dispatch:
 

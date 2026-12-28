@@ -4,7 +4,8 @@ name: Check README images
 # This one looks at what the README actually shows: each image is there, is an SVG, and was updated recently.
 on:
   schedule:
-    - cron: "53 */6 * * *"
+    # Runs right after metrics (0/3/6/...) + pet (1/7/13/19) + snake (2/14) backup windows complete
+    - cron: "53 2,8,14,20 * * *"
   workflow_dispatch:
   push:
     branches: [main]

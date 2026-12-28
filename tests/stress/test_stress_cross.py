@@ -63,10 +63,16 @@ def _gate(workflow):
 
 
 def _cron_period(cron):
-    """Seconds between runs of a '<minute> <hour> * * *' cron with a fixed minute ('*' or '*/n' hours)."""
+    """Seconds between runs of a '<minute> <hour> * * *' cron ('*', '*/n', or evenly-spaced comma hours)."""
     minute, hour, *rest = cron.split()
     assert minute.isdigit() and rest == ["*", "*", "*"], cron
-    return 3600 * (1 if hour == "*" else int(hour.removeprefix("*/")))
+    if hour == "*":
+        return 3600
+    if hour.startswith("*/"):
+        return 3600 * int(hour.removeprefix("*/"))
+    hours = sorted(int(h) for h in hour.split(","))
+    gaps = [(hours[(i + 1) % len(hours)] - hours[i]) % 24 or 24 for i in range(len(hours))]
+    return 3600 * max(gaps)
 
 
 class TestPetMatchesRankCard(unittest.TestCase):
