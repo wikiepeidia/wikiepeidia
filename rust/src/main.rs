@@ -4,6 +4,7 @@
 //! ```text
 //! cargo run --release --manifest-path rust/Cargo.toml --bin wikiepeidia_rust_tests            # 6x100y sim + 1M Monte Carlo
 //! cargo run --release --manifest-path rust/Cargo.toml --bin wikiepeidia_rust_tests -- --parity # emit JSON parity vectors
+//! cargo run --release --manifest-path rust/Cargo.toml --bin wikiepeidia_rust_tests -- --serve  # NDJSON stdio RPC worker
 //! ```
 
 use std::env;
@@ -207,6 +208,10 @@ fn emit_parity_json() {
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--serve") {
+        rank_engine::rpc::serve();
+        return;
+    }
     if args.iter().any(|a| a == "--parity") {
         emit_parity_json();
         return;
@@ -265,8 +270,8 @@ fn main() {
     );
     assert!(reports[1].y10 >= 1e11, "antfu 10y must hit 100B+ digits");
     assert!(
-        reports[2].y10 >= 1e6,
-        "wikiepeidia 10y must hit Million+ digits"
+        reports[2].y1 >= 1e6 && reports[2].y5 >= 1e9 && reports[2].y10 >= 5e11,
+        "wikiepeidia must hit ~M digits Y1, ~B digits Y5, ~T digits Y10"
     );
     assert!(
         reports[5].y10 - 365.0 < 1.0,

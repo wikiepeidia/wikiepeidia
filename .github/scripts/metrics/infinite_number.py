@@ -1,105 +1,19 @@
 """Canonical infinite-number readable formatter ported from chuchoagaran.github.io.
 
-Uses the unified Roblox / idle-game naming system from chuchoagaran.github.io:
-- Tier 1 (10^3..10^3000): dictionary short-scale names the way idle games
-  spell them, one prefix per unit (Sexdecillion, Novemdecillion,
-  Sexvigintillion, Septenvigintillion, Novemtrigintillion), with Tres- only
-  before viginti at every hundred (Tresvigintillion, Tresviginticentillion) and
-  in Trescentillion (Trecentillion is 10^903).
-- Tier 2+ (10^3003..10^9,007,199,254,740,991): Roblox EternityNum /
-  Bowers-Munafo SI-style prefixes (Millillion, Micrillion, Nanillion,
-  Picillion, Femtillion) without IEEE-754 float overflow or Python int-to-str
-  digit limits.
+Single source of truth lives in `rust/src/infinite_number.rs` (shared by both the browser WASM
+app and CI scripts via `metrics._rust`). Strictly Roblox / idle-game naming (`Sexdecillion`,
+`Novemdecillion`, `Tresvigintillion`, `Trescentillion` / `Trecentillion`, `Millillion`–`Femtillion`).
 """
 
 from __future__ import annotations
 
 import math
-from decimal import Context, Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
-BASICS = (
-    "", "Thousand", "Million", "Billion", "Trillion", "Quadrillion",
-    "Quintillion", "Sextillion", "Septillion", "Octillion", "Nonillion",
-)
-
-# Idle-game / dictionary spelling (Cookie Clicker, AdCap, Egg Inc, Roblox number modules): every unit keeps one prefix,
-# so Sexvigintillion, Septenvigintillion, Novemtrigintillion, never Conway's Ses-/Septem-/Noven- liaisons
-TIER1_UNITS = ("", "un", "duo", "tre", "quattuor", "quin", "sex", "septen", "octo", "novem")
-TIER1_TENS = (
-    "", "deci", "viginti", "triginta", "quadraginta", "quinquaginta",
-    "sexaginta", "septuaginta", "octoginta", "nonaginta",
-)
-TIER1_HUNDREDS = (
-    "", "centi", "ducenti", "trecenti", "quadringenti", "quingenti",
-    "sescenti", "septingenti", "octingenti", "nongenti",
-)
-
-MILLI_ONES = ("", "un", "du", "tri", "quadri", "quin", "sex", "septi", "octi", "noni")
-TIER_PREFIXES = ("", "milli", "micro", "nano", "pico", "femto")
+from metrics import _rust
 
 # Maximum exponent covered by upstream chuchoagaran.github.io (JS MAX_SAFE_INTEGER, inside Femtillion).
 MAX_NAMED_EXPONENT = 2**53 - 1
-
-
-def get_tier1_root(number: int) -> str:
-    """Return lowercase Latin root for 10..999 (unit + tens + hundreds), spelled the idle-game way."""
-    units = number % 10
-    tens = (number // 10) % 10
-    hundreds = (number // 100) % 10
-    # The one irregular unit: Tres- before viginti at every hundred (Tresvigintillion 10^72, Tresviginticentillion
-    # 10^372, like Sexdeci-) and before a bare centi (Trescentillion 10^312, apart from 10^903 Trecentillion)
-    tres = "s" if units == 3 and (tens == 2 or (tens == 0 and hundreds == 1)) else ""
-    return TIER1_UNITS[units] + tres + TIER1_TENS[tens] + TIER1_HUNDREDS[hundreds]
-
-
-def get_tier1_name(index: int) -> str:
-    """Return canonical Tier 1 English -illion name for 1-based group index (1..1000)."""
-    if index <= 0:
-        return ""
-    if index <= 10:
-        return BASICS[index]
-
-    stem = get_tier1_root(index - 1)
-    if stem and stem[-1] in "ai":
-        stem = stem[:-1]
-    return stem[:1].upper() + stem[1:] + "illion"
-
-
-def get_tier_multiplier(chunk: int) -> str:
-    """Return Roblox/Bowers-Munafo multiplier prefix for an upper-tier chunk (1..999)."""
-    if chunk <= 1:
-        return ""
-    if chunk < 10:
-        return MILLI_ONES[chunk]
-    return get_tier1_root(chunk)
-
-
-def get_full_name_from_exponent(exponent: int) -> str:
-    """Return the canonical English scale name for 10**exponent (matches chuchoagaran.github.io)."""
-    if exponent < 3:
-        return "Under a Thousand"
-    if exponent > MAX_NAMED_EXPONENT:
-        return f"10^{exponent:,}"
-
-    suffix_index = exponent // 3 - 1
-    if suffix_index < 1000:
-        return get_tier1_name(suffix_index + 1)
-
-    upper, low = divmod(suffix_index, 1000)
-    parts: list[str] = []
-    tier = 1
-    while upper:
-        upper, chunk = divmod(upper, 1000)
-        if chunk:
-            parts.append(get_tier_multiplier(chunk) + TIER_PREFIXES[tier])
-        tier += 1
-
-    name = "".join(reversed(parts))
-    if low:
-        name += get_tier1_name(low + 1).lower()
-    else:
-        name = name[:-1] + "illion"
-    return name[:1].upper() + name[1:]
 
 
 def _int_log10(abs_int: int) -> int:
@@ -112,108 +26,45 @@ def _int_log10(abs_int: int) -> int:
     return est
 
 
-def _normalize_decimal(dec: Decimal, extra_exp: int = 0) -> tuple[bool, Decimal, int] | None:
-    """Extract (is_negative, scaled_decimal, group_exp) via as_tuple(), bypassing Decimal Emax/Emin."""
+def get_tier1_root(number: int) -> str:
+    """Return lowercase Latin root for 10..999 (unit + tens + hundreds), spelled the idle-game way."""
+    return _rust.call("tier1_root", n=max(0, int(number)))
+
+
+def get_tier1_name(index: int) -> str:
+    """Return canonical Tier 1 English -illion name for 1-based group index (1..1000)."""
+    return _rust.call("tier1_name", n=max(0, int(index)))
+
+
+def get_tier_multiplier(chunk: int) -> str:
+    """Return Roblox/Bowers-Munafo multiplier prefix for an upper-tier chunk (1..999)."""
+    return _rust.call("tier_multiplier", n=max(0, int(chunk)))
+
+
+def get_full_name_from_exponent(exponent: int) -> str:
+    """Return the canonical English scale name for 10**exponent (matches chuchoagaran.github.io)."""
+    exp = int(exponent)
+    if exp < 3:
+        return "Under a Thousand"
+    if exp > MAX_NAMED_EXPONENT:
+        return f"10^{exp:,}"
+    return _rust.call("full_name_from_exp", exp=exp)
+
+
+def _dec_to_mantissa_exp(dec: Decimal, extra_exp: int = 0) -> tuple[str, int] | None:
+    """Extract lossless `(mantissa_str, exponent)` via `as_tuple()`, bypassing Decimal Emax/Emin."""
     if not dec.is_finite():
         return None
     sign_bit, digits, dec_exp = dec.as_tuple()
     assert isinstance(dec_exp, int)
-    first_nz = 0
-    while first_nz < len(digits) and digits[first_nz] == 0:
-        first_nz += 1
-    if first_nz == len(digits):
-        return False, Decimal(0), 0
-    sig = digits[first_nz:]
-    total_exp = dec_exp + extra_exp + len(sig) - 1
-    neg = bool(sign_bit)
-    if total_exp < 3:
-        if total_exp < -10:
-            return False, Decimal(0), 0
-        head = sig[:12]
-        scaled = Decimal((0, head, total_exp - len(head) + 1))
-        return neg, scaled, 0
-    group_exp = (total_exp // 3) * 3
-    head = sig[:10]
-    scaled = Decimal((0, head, total_exp - group_exp - len(head) + 1))
-    return neg, scaled, group_exp
-
-
-def _decimal_parts(value: int | float | Decimal) -> tuple[bool, Decimal, int] | None:
-    """Extract (is_negative, scaled_1_to_1000_decimal, group_exponent) or None if non-finite."""
-    if isinstance(value, bool):
-        value = int(value)
-    if isinstance(value, float):
-        if not math.isfinite(value):
-            return None
-        return _normalize_decimal(Decimal(str(value)))
-    if isinstance(value, Decimal):
-        return _normalize_decimal(value)
-
-    # Exact arbitrary-precision Python int
-    if value == 0:
-        return False, Decimal(0), 0
-    neg = value < 0
-    mag = -value if neg else value
-    exp = _int_log10(mag)
-    if exp < 3:
-        return neg, Decimal(mag), 0
-    group_exp = (exp // 3) * 3
-    # Extract 6 significant digits below the group boundary so rounding is exact without str(huge_int)
-    shift = max(0, group_exp - 6)
-    head = mag // (10 ** shift)
-    scaled = Decimal((0, Decimal(head).as_tuple().digits, shift - group_exp))
-    return neg, scaled, group_exp
-
-
-def _format_scaled(neg: bool, scaled: Decimal, group_exp: int) -> str:
-    """Format a normalized (neg, scaled, group_exp) tuple with full English -illion names."""
-    sign = "-" if neg else ""
-    if group_exp < 3:
-        rounded = int(scaled.to_integral_value(rounding=ROUND_HALF_UP))
-        if rounded == 1000:
-            return f"{sign}1 Thousand"
-        return "0" if rounded == 0 else f"{sign}{rounded}"
-
-    magnitude = group_exp + scaled.adjusted()
-    precision = Context(prec=16, rounding=ROUND_HALF_UP)
-    if magnitude > MAX_NAMED_EXPONENT:
-        coefficient = scaled.scaleb(-scaled.adjusted(), context=precision)
-        rounded = coefficient.quantize(Decimal(".1"), context=precision)
-        if rounded == 10:
-            rounded = Decimal(1)
-            magnitude += 1
-        return f"{sign}{rounded.normalize(context=precision):f}e{magnitude:,}"
-
-    rounded = scaled.quantize(Decimal(".1"), context=precision)
-    if rounded == 1000:
-        rounded = Decimal(1)
-        group_exp += 3
-    rounded_magnitude = group_exp + rounded.adjusted()
-    if rounded_magnitude > MAX_NAMED_EXPONENT:
-        return f"{sign}1e{rounded_magnitude:,}"
-    return f"{sign}{rounded.normalize(context=precision):f} {get_full_name_from_exponent(group_exp)}"
-
-
-def format_readable(value: int | float | Decimal, threshold: int = 100_000_000_000) -> str:
-    """Format a number with commas below `threshold`, or full English -illion names above it."""
-    parts = _decimal_parts(value)
-    if parts is None:
-        return "0"
-
-    neg, scaled, group_exp = parts
-    if scaled == 0 and group_exp == 0:
-        return "0"
-
-    # Below threshold: render exact comma-separated integer
-    if threshold > 0:
-        if isinstance(value, (int, float)) and abs(value) < threshold:
-            text = f"{value:,.0f}" if isinstance(value, float) else f"{value:,}"
-            return "0" if text == "-0" else text
-        if isinstance(value, Decimal) and group_exp <= _int_log10(threshold) and value.copy_abs() < threshold:
-            text = f"{value:,.0f}"
-            return "0" if text == "-0" else text
-
-    return _format_scaled(neg, scaled, group_exp)
+    if not digits or not any(digits):
+        return None
+    # Keep up to 24 significant digits so half-up rounding never loses precision while keeping RPC tiny
+    lead = digits[:24]
+    drop = len(digits) - len(lead)
+    sign = "-" if sign_bit else ""
+    mant = sign + "".join(str(d) for d in lead)
+    return mant, dec_exp + drop + extra_exp
 
 
 def format_readable_sci(mantissa: int | float | Decimal, exponent: int) -> str:
@@ -223,16 +74,52 @@ def format_readable_sci(mantissa: int | float | Decimal, exponent: int) -> str:
     if isinstance(mantissa, float):
         if not math.isfinite(mantissa):
             return "0"
-        m = Decimal(str(mantissa))
+        dec = Decimal(str(mantissa))
     elif isinstance(mantissa, Decimal):
-        m = mantissa
+        dec = mantissa
     else:
-        m = Decimal(mantissa)
+        if mantissa == 0:
+            return "0"
+        neg = mantissa < 0
+        mag = -mantissa if neg else mantissa
+        exp = _int_log10(mag)
+        shift = max(0, exp - 23)
+        head = mag // (10 ** shift) if shift else mag
+        return _rust.call("format_readable_sci", m=f"{'-' if neg else ''}{head}", e=str(shift + int(exponent)))
 
-    parts = _normalize_decimal(m, extra_exp=exponent)
+    parts = _dec_to_mantissa_exp(dec, extra_exp=int(exponent))
     if parts is None:
         return "0"
-    neg, scaled, group_exp = parts
-    if scaled == 0 and group_exp == 0:
-        return "0"
-    return _format_scaled(neg, scaled, group_exp)
+    m_str, e_val = parts
+    return _rust.call("format_readable_sci", m=m_str, e=str(e_val))
+
+
+def format_readable(value: int | float | Decimal, threshold: int = 100_000_000_000) -> str:
+    """Format a number with commas below `threshold`, or full English -illion names above it."""
+    if isinstance(value, bool):
+        value = int(value)
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return "0"
+        if value == 0:
+            return "0"
+        if threshold > 0 and abs(value) < threshold:
+            text = f"{value:,.0f}"
+            return "0" if text == "-0" else text
+        return format_readable_sci(value, 0)
+    if isinstance(value, Decimal):
+        if not value.is_finite():
+            return "0"
+        if value == 0:
+            return "0"
+        if threshold > 0 and value.adjusted() <= _int_log10(threshold) and value.copy_abs() < threshold:
+            text = f"{value:,.0f}"
+            return "0" if text == "-0" else text
+        return format_readable_sci(value, 0)
+    if isinstance(value, int):
+        if value == 0:
+            return "0"
+        if threshold > 0 and abs(value) < threshold:
+            return f"{value:,}"
+        return format_readable_sci(value, 0)
+    return "0"

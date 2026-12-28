@@ -146,7 +146,7 @@ class TestPetMatchesRankCard(unittest.TestCase):
                  patch.object(pet.rules, "multiplier", spy), patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "owner"}):
                 _quiet(pet.main, stats=lambda login, full=True: graded, since=lambda *a: 0)
                 svg = Path("images/pet.svg").read_text(encoding="utf8")
-            tile = re.search(r'>XP multiplier</text>\s*<text class="value"[^>]*>([^<]+)<', svg)[1]
+            tile = re.search(r'>⚡ XP multiplier</text>\s*<text class="value"[^>]*>([^<]+)<', svg)[1]
             with self.subTest(trial=trial, counts=counts):
                 self.assertEqual(len(set(used)), 1, "grow and render must use one multiplier")
                 expected_tile = pa.core._SVG_NUM.sub(lambda m: m.group(1).translate(pa.core._SWAP_SEP),

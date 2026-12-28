@@ -57,6 +57,17 @@ class TestRankMathAndFormatting(unittest.TestCase):
         self.assertEqual(core.readme_rank(10**500, 10**500, 10**500, 10**500, 10**500, 10**500), "S")
         self.assertLess(core.rank_score(1000, 50, 25, 2, 50, 10), core.rank_score(0, 0, 0, 0, 0, 0))
 
+        # Exact 37.5% cutoff: 3.0 + (4*550/600 + 50/60) = 7.5 -> 37.5% -> A- (roadmap targets A, never A-)
+        exact_aminus = (1000, 50, 0, 2, 550, 50)
+        self.assertEqual(core.rank_score(*exact_aminus), 37.5)
+        self.assertEqual(core.readme_rank(*exact_aminus), "A-")
+        self.assertEqual(core.rank_needs(exact_aminus, 4, 37.5), 0)
+        body = []
+        _, note = rank_card.rank_panel(body, 114, "A-", exact_aminus)
+        self.assertIn("to A", note)
+        self.assertNotIn("to A-", note)
+        self.assertIn("A-", "\n".join(body))
+
         # rank_needs hits target exactly and returns None when impossible
         counts = (200, 5, 3, 2, 10, 5)
         target = 50.0

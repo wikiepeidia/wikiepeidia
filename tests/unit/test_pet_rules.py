@@ -133,13 +133,17 @@ class TestMultipliersCritsDecayAndBoost(unittest.TestCase):
             self.assertEqual(gains, sorted(gains))
             for sc, g in zip((95.0, 50.0, 34.61, 25.0, 12.5, 1.0), gains):
                 self.assertGreaterEqual(g, rules.pure_gain(10, rules.multiplier(sc, seen), -114))
-        # At live Cycle 4 (xp ~ 10^340), a single commit burst stays a lively yet bounded fraction of cur_xp (never 10^6x!)
+        # At live Cycle 4 (xp ~ 10^340), active Cycle Prestige Resonance drives smooth multi-year growth
+        # (Million digits Y1 -> Billion Y5 -> Trillion Y10) without quadratic runaway, while decayed bursts stay strictly damped
         live_xp = 286 * 10**338
         live_lv = stages.level(live_xp)
         a_minus_mult = rules.multiplier(34.61, seen)
         burst = rules.gain(27, a_minus_mult, live_lv, -114, lines, badges)
-        self.assertGreater(burst, live_xp // 20)   # lively enough to advance multiple stages per month
-        self.assertLess(burst, live_xp)            # bounded well below 100% of cur_xp per normal burst
+        self.assertGreater(burst, live_xp // 20)
+        self.assertLess(burst, live_xp * 10**20)
+        raw_dec5, _ = rules.raw_gain_parts(27, a_minus_mult, live_lv, 5, lines, badges)
+        gain_dec5 = rules.gain(27, a_minus_mult, live_lv, 5, lines, badges)
+        self.assertLess(gain_dec5, raw_dec5)
         # Automated Actions passive stays a quiet idle trickle (< 1.5% of cur_xp per 2h sweep)
         st = {"xp": live_xp, "seen": seen, "decay": -114, "streak": 6, "active_day": 20_814, "lines": lines, "badges": badges}
         with patch.object(rules, "roll_crit", return_value=(None, 1)):

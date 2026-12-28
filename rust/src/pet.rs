@@ -17,11 +17,15 @@ pub const SURGE_KNEE_RATIO: f64 = 0.06;
 /// Passive GitHub Actions workflow-run XP divisor.
 pub const ACTION_PASSIVE_DIV: f64 = 25.0;
 /// Cycle Prestige Resonance logarithmic growth rate.
-pub const RESONANCE_K: f64 = 0.00095;
+pub const RESONANCE_K: f64 = 0.0078;
 /// Cycle Prestige Resonance boost amplification alpha.
 pub const RESONANCE_BOOST_ALPHA: f64 = 0.16;
 /// Digit depth (`log10(cur_xp)`) where Cycle Prestige Resonance begins ramping.
-pub const RESONANCE_START_DIGITS: f64 = 24.0;
+pub const RESONANCE_START_DIGITS: f64 = 12.0;
+/// Digit depth where Resonance smoothly bends from Year-1 sprint (`D`) into `t^5.3` cruise.
+pub const RESONANCE_PIVOT_DIGITS: f64 = 15_000.0;
+/// Smooth power-law taper exponent so `dD/dt ~ D^(1 - p)` => `D(t) ~ t^(1/p)` (M@1y, B@5y, T@10y).
+pub const RESONANCE_TAPER_EXP: f64 = 0.19;
 /// Quadratic boost polynomial denominator (`((20 + power) / 20)^2`).
 pub const BOOST_POLY_DEN: u128 = 20;
 /// Single-day active boost step (when starting a fresh boost).
@@ -797,6 +801,26 @@ pub enum EventKind {
     PassiveAction,
 }
 
+/// Smooth Cycle Prestige Resonance digit-depth bonus (`log10` increment).
+///
+/// Uses `d_eff(D) = D / (1 + D / RESONANCE_PIVOT_DIGITS)^(1/6)` so active accounts sprint to
+/// ~Million digits in Year 1, cruise at `D(t) ~ t^6` through ~Billion digits in Year 5 and
+/// ~Trillion digits in Year 10, and remain strictly ordered & finite over 100 years.
+#[must_use]
+pub fn resonance_delta(log10_xp: f64, ln_ratio: f64, dec_eff: i64) -> f64 {
+    if dec_eff > 0 || log10_xp <= RESONANCE_START_DIGITS || ln_ratio <= 0.0 {
+        return 0.0;
+    }
+    let ramp = ((log10_xp - RESONANCE_START_DIGITS) / RESONANCE_START_DIGITS).min(1.0);
+    let boost_fac = if dec_eff < 0 {
+        1.0 + RESONANCE_BOOST_ALPHA * (1.0 + (-dec_eff) as f64).ln()
+    } else {
+        1.0
+    };
+    let d_eff = log10_xp / (1.0 + log10_xp / RESONANCE_PIVOT_DIGITS).powf(RESONANCE_TAPER_EXP);
+    RESONANCE_K * d_eff * (1.0 + ln_ratio).ln() * boost_fac * ramp
+}
+
 /// Compute damped XP gain (including smooth 6% surge knee and Cycle Prestige Resonance).
 #[must_use]
 pub fn compute_gain(
@@ -849,28 +873,42 @@ pub fn compute_gain(
     } else {
         2.0 * lv_log10 + 1.0
     };
-    let mut xp_knee_log10 = cur_xp_log10 + (SURGE_KNEE_RATIO / scale_div).log10();
-    if dec_eff > 0 {
-        xp_knee_log10 += (((DECAY_MAX - dec_eff) as f64) / (DECAY_MAX as f64)).log10();
-    }
-    let log10_knee = if cur_xp_log10 > 1.0 {
-        log10_raw_no_lv.max(xp_knee_log10)
+    let xp_knee_offset = (SURGE_KNEE_RATIO / scale_div).log10()
+        + if dec_eff > 0 {
+            (((DECAY_MAX - dec_eff) as f64) / (DECAY_MAX as f64)).log10()
+        } else {
+            0.0
+        };
+    let xp_knee_log10 = cur_xp_log10 + xp_knee_offset;
+    let use_xp_knee = cur_xp_log10 > 1.0 && xp_knee_log10 >= log10_raw_no_lv;
+    let log10_knee = if use_xp_knee {
+        xp_knee_log10
     } else {
         log10_raw_no_lv
     };
-
-    let log10_gain = if cur_xp_log10 > 1.0 && log10_raw > log10_knee {
-        let ln_ratio = ((log10_raw - log10_knee) * LN10).max(0.0);
-        let mut d_res = 0.0;
-        if kind == EventKind::Active && dec_eff <= 0 && cur_xp_log10 > RESONANCE_START_DIGITS {
-            let ramp = ((cur_xp_log10 - RESONANCE_START_DIGITS) / RESONANCE_START_DIGITS).min(1.0);
-            let boost_fac = if dec_eff < 0 {
-                1.0 + RESONANCE_BOOST_ALPHA * (1.0 + (-dec_eff) as f64).ln()
+    // Exact cancellation of `2 * lv_log10` prevents f64 ULP loss past 10^15 digits
+    let log10_diff = if cur_xp_log10 > 1.0 {
+        if use_xp_knee {
+            let lv_minus_xp = if lv.exp() >= 14 {
+                -bonus_one_f.log10() + evo_ratio.log10() - 1.0
             } else {
-                1.0
+                log10_lv_bonus - cur_xp_log10
             };
-            d_res = RESONANCE_K * cur_xp_log10 * (1.0 + ln_ratio / 8.0).ln() * boost_fac * ramp;
+            log10_raw_no_lv + lv_minus_xp - xp_knee_offset
+        } else {
+            log10_lv_bonus
         }
+    } else {
+        0.0
+    };
+
+    let log10_gain = if cur_xp_log10 > 1.0 && log10_diff > 0.0 {
+        let ln_ratio = (log10_diff * LN10).max(0.0);
+        let d_res = if kind == EventKind::Active {
+            resonance_delta(cur_xp_log10, ln_ratio, dec_eff)
+        } else {
+            0.0
+        };
         log10_knee + (1.0 + ln_ratio).ln() / LN10 + d_res
     } else {
         log10_raw
@@ -1204,28 +1242,32 @@ pub const fn crit_style(mult: u64) -> &'static str {
     }
 }
 
-/// Exact raw `(raw_before_damp, final_gain)` for a `PetNum` level (matches `pet/rules.py`).
+/// Exact `(raw_before_damp, raw_without_level_bonus, final_gain)` for a [`PetNum`] level
+/// with optional passive `scale_div` (`1` for active events, `25` for passive Actions).
 #[must_use]
-pub fn gain_exact_or_damped(
+#[allow(clippy::too_many_arguments)]
+pub fn gain_exact_or_damped_parts(
     data: &EngineData,
-    base: u64,
+    base: u128,
     mult: SciNum,
     lv: &PetNum,
     decay_pct: i64,
     lines: [u128; 2],
     badges: &[(&str, i64)],
-) -> (PetNum, PetNum) {
+    scale_div: u64,
+) -> (PetNum, PetNum, PetNum) {
     let (dec_num, dec_den) = decay_multiplier_pair(decay_pct);
     if dec_num == 0 || base == 0 || mult.is_zero() {
-        return (PetNum::zero(), PetNum::zero());
+        return (PetNum::zero(), PetNum::zero(), PetNum::zero());
     }
+    let div = u128::from(scale_div.max(1));
     let lines_num = lines_bonus_num(lines[0], lines[1]);
     let badge_num = u128::from(badges_bonus_num(badges));
 
     let lv_b = level_bonus_pet(data, lv);
-    let base_mult = mult.mul_f64(base as f64);
+    let base_mult = mult * SciNum::from_u128(base);
 
-    // Match Python `int(base * mult)` truncation BEFORE multiplying by decay/lines/badges/level_bonus.
+    // Match `int(base * mult)` truncation BEFORE multiplying by decay/lines/badges/level_bonus.
     let (raw_before_damp, raw_no_lv) = if base_mult.exp() < 15 {
         let bm_exact = if base_mult.is_zero() {
             0u128
@@ -1235,13 +1277,13 @@ pub fn gain_exact_or_damped(
                 .max(0.0) as u128
         };
         if bm_exact == 0 {
-            return (PetNum::zero(), PetNum::from_u128(1));
+            return (PetNum::zero(), PetNum::zero(), PetNum::from_u128(1));
         }
         let ext_num = BigUint::from_u128(bm_exact)
             .mul(&BigUint::from_u128(dec_num))
             .mul(&BigUint::from_u128(lines_num))
             .mul(&BigUint::from_u128(badge_num));
-        let ext_den = dec_den * LINES_ONE * u128::from(BADGE_ONE);
+        let ext_den = dec_den * LINES_ONE * u128::from(BADGE_ONE) * div;
         let raw_no_lv = PetNum::from_big(ext_num.div_u128(ext_den));
         let raw_before_damp = match &lv_b {
             PetNum::Int(lv_big) => {
@@ -1251,7 +1293,8 @@ pub fn gain_exact_or_damped(
                 let raw_no_lv_log10 = (bm_exact as f64).log10()
                     + (dec_num as f64 / dec_den as f64).log10()
                     + (lines_num as f64 / LINES_ONE as f64).log10()
-                    + (badge_num as f64 / BADGE_ONE as f64).log10();
+                    + (badge_num as f64 / BADGE_ONE as f64).log10()
+                    - (div as f64).log10();
                 PetNum::from_log10(raw_no_lv_log10 + (lv_sci.log10() - (BONUS_ONE as f64).log10()))
             }
         };
@@ -1260,7 +1303,8 @@ pub fn gain_exact_or_damped(
         let raw_no_lv_log10 = base_mult.log10()
             + (dec_num as f64 / dec_den as f64).log10()
             + (lines_num as f64 / LINES_ONE as f64).log10()
-            + (badge_num as f64 / BADGE_ONE as f64).log10();
+            + (badge_num as f64 / BADGE_ONE as f64).log10()
+            - (div as f64).log10();
         let raw_no_lv = PetNum::from_log10(raw_no_lv_log10);
         let raw_before_damp =
             PetNum::from_log10(raw_no_lv_log10 + (lv_b.log10() - (BONUS_ONE as f64).log10()));
@@ -1275,19 +1319,19 @@ pub fn gain_exact_or_damped(
         }
     };
     let dec = decay_pct.min(DECAY_MAX);
-    let mut xp_knee = cur_xp.mul_u128(60).div_u128(1000);
+    let mut xp_knee = cur_xp.mul_u128(60).div_u128(1000 * div);
     if dec > 0 {
         xp_knee = xp_knee
             .mul_u128((DECAY_MAX - dec) as u128)
             .div_u128(DECAY_MAX as u128);
     }
-    let knee = if raw_no_lv >= xp_knee {
-        raw_no_lv
+    let (knee, use_xp_knee) = if raw_no_lv >= xp_knee {
+        (&raw_no_lv, false)
     } else {
-        xp_knee
+        (&xp_knee, true)
     };
 
-    let damped = if !knee.is_zero() && raw_before_damp > knee {
+    let damped = if !knee.is_zero() && &raw_before_damp > knee {
         let log10_raw = raw_before_damp.log10();
         let log10_knee = knee.log10();
         let log10_xp = if cur_xp.is_zero() {
@@ -1295,23 +1339,39 @@ pub fn gain_exact_or_damped(
         } else {
             cur_xp.log10()
         };
-        let ln_ratio = ((log10_raw - log10_knee) * LN10).max(0.0);
-        let mut d_res = 0.0;
-        if dec <= 0 && log10_xp > RESONANCE_START_DIGITS {
-            let ramp = ((log10_xp - RESONANCE_START_DIGITS) / RESONANCE_START_DIGITS).min(1.0);
-            let boost_fac = if dec < 0 {
-                1.0 + RESONANCE_BOOST_ALPHA * (1.0 + (-dec) as f64).ln()
-            } else {
-                1.0
-            };
-            d_res = RESONANCE_K * log10_xp * (1.0 + ln_ratio / 8.0).ln() * boost_fac * ramp;
-        }
+        // Avoid f64 ULP cancellation when log10_raw & log10_knee exceed 10^15
+        let log10_diff = if log10_xp > 1e12 && use_xp_knee {
+            let idx = stage_index_exact(data, lv).min(EVO_MAX_STAGES);
+            let evo_ratio = ((EVO_STEP + idx) as f64) / (EVO_STEP as f64);
+            let xp_knee_offset = (SURGE_KNEE_RATIO / (div as f64)).log10()
+                + if dec > 0 {
+                    (((DECAY_MAX - dec) as f64) / (DECAY_MAX as f64)).log10()
+                } else {
+                    0.0
+                };
+            (raw_no_lv.log10() - (BONUS_ONE as f64).log10() + evo_ratio.log10()
+                - 1.0
+                - xp_knee_offset)
+                .max(0.0)
+        } else {
+            (log10_raw - log10_knee).max(0.0)
+        };
+        let ln_ratio = log10_diff * LN10;
+        let d_res = if div == 1 {
+            resonance_delta(log10_xp, ln_ratio, dec)
+        } else {
+            0.0
+        };
         let log10_out = log10_knee + (1.0 + ln_ratio).ln() / LN10 + d_res;
         if d_res == 0.0 {
             if let Some(k_exact) = knee.as_u128() {
                 if k_exact < 10_000_000_000_000_000 {
                     let v = ((k_exact as f64) * (1.0 + ln_ratio)).floor() as u128;
-                    return (raw_before_damp, PetNum::from_u128(v.max(k_exact).max(1)));
+                    return (
+                        raw_before_damp,
+                        raw_no_lv,
+                        PetNum::from_u128(v.max(k_exact).max(1)),
+                    );
                 }
             }
         }
@@ -1325,7 +1385,31 @@ pub fn gain_exact_or_damped(
     } else {
         damped
     };
-    (raw_before_damp, final_gain)
+    (raw_before_damp, raw_no_lv, final_gain)
+}
+
+/// Exact raw `(raw_before_damp, final_gain)` for active visits (`scale_div = 1`).
+#[must_use]
+pub fn gain_exact_or_damped(
+    data: &EngineData,
+    base: u64,
+    mult: SciNum,
+    lv: &PetNum,
+    decay_pct: i64,
+    lines: [u128; 2],
+    badges: &[(&str, i64)],
+) -> (PetNum, PetNum) {
+    let (raw, _, gained) = gain_exact_or_damped_parts(
+        data,
+        u128::from(base),
+        mult,
+        lv,
+        decay_pct,
+        lines,
+        badges,
+        1,
+    );
+    (raw, gained)
 }
 
 /// Formatted total multiplier text matching `pet/rules.py::total_multiplier_text`.

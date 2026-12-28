@@ -75,6 +75,7 @@ class TestPetCardRendering(unittest.TestCase):
         svg_hi = card.render(st_hi, now)
         ET.fromstring(svg_hi)
         for expected in ("★2", "tile-ultra", "ultra-stroke", "🔥 Pet streak", "💻 Code lines", "400d Pet Streak",
+                         "✨ Total XP farmed", "📈 Level bonus", "⚡ XP multiplier", "🍖 Fed", "🎾 Played",
                          "Total lines modified:", "Top 1 visit", "+50,000 XP", "+10 Million XP",
                          "0 / 20 Trillion XP", "20 Trillion XP left", 'class="xp-pct number"', ">0%</text>",
                          'class="boost-chev"', 'class="lines-stream"', 'class="lines-seam"'):

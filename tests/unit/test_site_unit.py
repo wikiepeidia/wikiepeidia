@@ -288,19 +288,8 @@ const dec = new TextDecoder();
         )
         for name, payload in cases.items():
             if name == "ranked_damped_367_digit_feed":
-                # Match the exact base roll and treat emoji drawn by WASM SplitMix64(12345, 67890)
-                def _sm64_next(state):
-                    state = (state + 0x9E3779B97F4A7C15) & ((1 << 64) - 1)
-                    z = ((state ^ (state >> 30)) * 0xBF58476D1CE4E5B9) & ((1 << 64) - 1)
-                    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & ((1 << 64) - 1)
-                    return state, (z ^ (z >> 31)) & ((1 << 64) - 1)
-
-                st = (((67890 << 32) | 12345) ^ 0x9E3779B97F4A7C15) & ((1 << 64) - 1)
-                st, r1 = _sm64_next(st)
-                st, r2 = _sm64_next(st)
-                wasm_base = 5 + (r1 % 11)
-                wasm_treat = pet.FOODS[r2 % len(pet.FOODS)]
-                with patch("random.randint", return_value=wasm_base), patch("random.choice", return_value=wasm_treat):
+                # Match the exact seed passed to WASM (`(67890 << 32) | 12345`) for byte-for-byte SVG parity
+                with patch("random.getrandbits", return_value=(67890 << 32) | 12345):
                     py_res = self._preview(**payload)
             else:
                 py_res = self._preview(**payload)

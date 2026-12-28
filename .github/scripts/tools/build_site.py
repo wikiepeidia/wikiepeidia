@@ -18,7 +18,7 @@ WASM_OUT = RUST_DIR / "target" / "wasm32-unknown-unknown" / "wasm-release" / "ra
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-from pet import card as pet_card  # noqa: E402
+from metrics import _rust  # noqa: E402
 
 # Static JSON configs shipped into _site/data/ (plus packed pet-stages.json with inlined icons).
 DATA_FILES = (
@@ -78,14 +78,8 @@ def build(target):
     for rel in DATA_FILES:
         shutil.copy(SCRIPTS / rel, target / rel)
     # Inline all stage icons (devicons, brand/stack/game/AI SVGs, custom PNGs) into the browser copy of data/pet-stages.json.
-    license_note = json.loads((SCRIPTS / "data" / "devicons.json").read_text(encoding="utf8"))["license"]
-    core_stages = json.loads((SCRIPTS / "data" / "pet-stages.json").read_text(encoding="utf8"))["stages"]
-    packed = [
-        stage | {"icon": pet_card.icon(stage["name"]) or stage["icon"]} if "icon" in stage else stage
-        for stage in core_stages
-    ]
     (target / "data" / "pet-stages.json").write_text(
-        json.dumps({"license": license_note, "stages": packed}, ensure_ascii=False, separators=(",", ":")),
+        json.dumps(_rust.pack_pet_stages(), ensure_ascii=False, separators=(",", ":")),
         encoding="utf8",
     )
 

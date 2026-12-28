@@ -173,16 +173,20 @@ def main(argv):
             rust_future = rust_pool.submit(run_rust, words)
 
         if filtered:
+            # Ensure native single-source Rust binary is built once before parallel Python workers start.
+            for p in (str(REPO_ROOT), str(TESTS)):
+                if p not in sys.path:
+                    sys.path.insert(0, p)
+            import tests.helpers  # noqa: F401
+            from metrics import _rust
+            os.environ["WIKIEPEIDIA_RUST_BIN"] = str(_rust.ensure_binary())
+
             browser_tests = [name for name in filtered if ".browser." in name]
             other = [name for name in filtered if ".browser." not in name]
             if browser_tests:
                 _build_browser_site(stack)
             elif _needs_wasm_prebuild(other):
                 # Compile WASM once before parallel Python workers invoke build_site.build().
-                for p in (str(REPO_ROOT), str(TESTS)):
-                    if p not in sys.path:
-                        sys.path.insert(0, p)
-                import tests.helpers  # noqa: F401
                 from tools import build_site
                 build_site.ensure_wasm()
 

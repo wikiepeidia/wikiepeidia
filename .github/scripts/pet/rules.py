@@ -1,4 +1,4 @@
-"""Browser-safe pet XP, multiplier, decay/boost/streak, crit, badges, code-lines, and command rules."""
+"""Pet XP economy (delegated to single-source Rust `rank_engine`), decay/streak state, and command rules."""
 
 import calendar
 import math
@@ -7,10 +7,10 @@ import re
 import sys
 import time
 import unicodedata
-from decimal import Decimal, MAX_EMAX, localcontext
+from decimal import Decimal
 from difflib import get_close_matches
 
-from metrics import infinite_number, rank_card
+from metrics import _rust, rank_card
 from pet import bignum, stages
 
 if hasattr(sys, "set_int_max_str_digits"):
@@ -45,17 +45,6 @@ CRIT_TIERS = (
 )
 CRIT_STYLES = ((240905, "ultra"), (1000, "mythic"), (50, "mega"), (5, "lucky"))
 BADGE_ONE = 100
-BADGE_WEIGHTS = {
-    "quickdraw": (25,), "yolo": (25,),
-    "heart-on-your-sleeve": (300,), "open-sourcerer": (300,),
-    "pair-extraordinaire": (100, 300, 700, 1500),
-    "galaxy-brain": (200, 600, 1500, 4000),
-    "pull-shark": (100, 400, 1600, 6400),
-    "starstruck": (300, 1500, 5000, 20000),
-    "public-sponsor": (250,),
-    "arctic-code-vault-contributor": (2500,),
-    "mars-2020-contributor": (10000,),
-}
 BADGE_UNKNOWN_STEP = 100
 ROLLS = 1000
 REVIEWS = 3
@@ -69,14 +58,14 @@ BOOST_POLY_DEN = 20
 BOOST_STEP = 2
 STREAK_STEP = 3
 MAX_CONTRIB_BOOST_BONUS = 8
-MAX_BOOST_XP_EXP = 15_003
-BOOST_MAX_POWER = 10**500
 EVO_STEP = 100
 BONUS_ONE = 10**8
 SURGE_KNEE_NUM, SURGE_KNEE_DEN = 60, 1000
-RESONANCE_K = Decimal("0.00095")
+RESONANCE_K = Decimal("0.0078")
 RESONANCE_BOOST_ALPHA = Decimal("0.16")
-RESONANCE_START_DIGITS = Decimal(24)
+RESONANCE_START_DIGITS = Decimal(12)
+RESONANCE_PIVOT_DIGITS = Decimal(15_000)
+RESONANCE_TAPER_EXP = Decimal("0.19")
 
 SOUNDS = {
     "feed": ["🍖 Nom nom", "🍕 Chomp", "🍪 Crunch", "🍜 Slurp", "🧁 Gulp"],
@@ -118,17 +107,6 @@ STREAK_TIERS = (
 NEW_PET = {"xp": 0, "feeds": 0, "plays": 0, "last_fed": None, "recent": [], "top": [],
            "decay": 0, "streak": 0, "active_day": None, "lines": [0, 0]}
 
-with localcontext() as _ctx:
-    _ctx.prec = 60
-    _LN10 = Decimal(10).ln()
-    _LN2 = Decimal(2).ln()
-    _LOG10_2 = _LN2 / _LN10
-    _LOG10_BOOST_DEN = Decimal(BOOST_POLY_DEN).ln() / _LN10
-
-
-def _evo_ratio(s):
-    return EVO_STEP + s, EVO_STEP
-
 
 def clean(counts):
     out = []
@@ -160,8 +138,17 @@ def _clean_decay(value):
         return 0
 
 
+def _clean_streak(value):
+    if isinstance(value, bool):
+        return 0
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
 def _clean_day(value):
-    if value is None:
+    if isinstance(value, bool) or value is None:
         return None
     try:
         return int(value)
@@ -169,7 +156,16 @@ def _clean_day(value):
         return None
 
 
-def _clean_streak(value):
+def _clean_day_bonus(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return max(0, min(MAX_CONTRIB_BOOST_BONUS, int(value)))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _clean_count(value):
     if isinstance(value, bool):
         return 0
     try:
@@ -182,21 +178,9 @@ def _clean_crit(value):
     if isinstance(value, bool):
         return 1
     try:
-        parsed = int(value or 1)
+        return max(1, int(value or 1))
     except (TypeError, ValueError, OverflowError):
         return 1
-    return parsed if parsed > 1 else 1
-
-
-def _clean_count(value):
-    if isinstance(value, bool):
-        return 0
-    if isinstance(value, (int, float)):
-        return max(0, int(value)) if math.isfinite(value) else 0
-    try:
-        return max(0, int(value))
-    except (TypeError, ValueError, OverflowError):
-        return 0
 
 
 def _clean_xp(value, *, allow_zero=False):
@@ -237,16 +221,34 @@ def _clean_lines(value):
     return out
 
 
+def _badges_list(badges):
+    return [[slug, tier] for slug, tier in _clean_badges(badges).items()]
+
+
+def _mult_str(mult):
+    if isinstance(mult, Decimal):
+        return "0" if not mult.is_finite() or mult <= 0 else str(mult)
+    if isinstance(mult, float):
+        return "0" if not math.isfinite(mult) or mult <= 0 else repr(mult)
+    return str(mult)
+
+
+def _pad_counts(counts):
+    cleaned = clean(counts)
+    padded = (cleaned + [0] * 6)[:6]
+    return [str(min(c, 10**36)) for c in padded]
+
+
 def rank_multiplier(score):
-    top = min(max(Decimal(str(score)), Decimal("1e-300")), Decimal(100))
-    return (Decimal(100) / top) ** 8
+    return Decimal(_rust.call("pet_rank_multiplier", score=float(score)))
 
 
 def stats_multiplier(counts):
-    units = sum(count * xp for count, xp in zip(clean(counts), ACTIVITY_XP))
-    if units.bit_length() > 3000:
+    cleaned = clean(counts)
+    units = sum(c * xp for c, xp in zip(cleaned, ACTIVITY_XP))
+    if units.bit_length() > 118:  # > u128::MAX (synthetic giant-int stress input)
         return Decimal(units.bit_length()) * Decimal(2).log10()
-    return (Decimal(10) + units).log10()
+    return Decimal(str(_rust.call("pet_stats_multiplier", counts=_pad_counts(cleaned))))
 
 
 def multiplier(score, counts=()):
@@ -268,25 +270,11 @@ def roll_crit(tiers=CRIT_TIERS):
 
 
 def crit_style(mult):
-    val = _clean_crit(mult)
-    for threshold, style in CRIT_STYLES:
-        if val >= threshold:
-            return style
-    return ""
+    return _rust.call("pet_crit_style", mult=_clean_crit(mult))
 
 
 def badges_bonus_num(badges):
-    clean_map = _clean_badges(badges)
-    if not clean_map:
-        return BADGE_ONE
-    bonus = 0
-    for slug, tier in clean_map.items():
-        weights = BADGE_WEIGHTS.get(slug)
-        if weights:
-            bonus += weights[tier - 1] if tier <= len(weights) else weights[-1] + (tier - len(weights)) * weights[-1]
-        else:
-            bonus += BADGE_UNKNOWN_STEP * tier
-    return BADGE_ONE + bonus
+    return int(_rust.call("pet_badges_bonus_num", badges=_badges_list(badges)))
 
 
 def _fixed_bonus_text(num, one):
@@ -307,34 +295,19 @@ def badges_bonus_text(badges):
 
 
 def level_bonus(lv):
-    num, den = _evo_ratio(min(stages.stage_index(lv), stages.EVO_MAX_STAGES))
-    if isinstance(lv, bignum.SciNum):
-        return ((lv * lv) * num) // den
-    return (BONUS_ONE + (BONUS_ONE // 1000) * lv + lv * lv) * num // den
+    return stages._from_raw(_rust.call("pet_level_bonus", lv=stages._num_str(lv)))
 
 
 def bonus_text(lv):
-    bonus = level_bonus(lv)
-    if isinstance(bonus, bignum.SciNum):
-        return f"×{stages.number(bonus // BONUS_ONE)}"
-    if bonus >= 10**12 * BONUS_ONE:
-        return f"×{stages.number(bonus // BONUS_ONE)}"
-    num, den = _evo_ratio(min(stages.stage_index(lv), stages.EVO_MAX_STAGES))
-    step = ((BONUS_ONE // 1000) + 2 * lv + 1) * num // den
-    places = 0
-    while places < 3 and step * 10**places < BONUS_ONE:
-        places += 1
-    whole, part = divmod((bonus * 10**places + BONUS_ONE // 2) // BONUS_ONE, 10**places)
-    return f"×{whole:,}" + (f".{part:0{places}d}" if places else "")
+    return _rust.call("pet_bonus_text", lv=stages._num_str(lv))
 
 
 def times(mult):
-    return f"×{mult:.1f}" if mult < Decimal("999.95") else f"×{stages.number(max(mult, 1000))}"
+    return _rust.call("pet_times", mult=_mult_str(mult))
 
 
 def streak_days_text(days):
-    n = _clean_streak(days)
-    return f"{n:,}d" if n < 1_000_000 else f"{stages.number(n)}-d"
+    return _rust.call("pet_streak_days_text", days=_clean_streak(days))
 
 
 def current_decay(state, now=None):
@@ -364,174 +337,62 @@ def current_streak(state, now=None):
     return streak if today - last <= 1 else 0
 
 
-def _boost_sci(power):
-    n = BOOST_POLY_DEN + power
-    den_sq = BOOST_POLY_DEN * BOOST_POLY_DEN
-    if power <= 10**9:
-        with localcontext() as ctx:
-            ctx.prec = 50
-            val = Decimal(n * n) / Decimal(den_sq)
-            exp10 = val.adjusted()
-            return val.scaleb(-exp10), exp10
-    bits = n.bit_length()
-    shift = max(0, bits - 128)
-    top = n >> shift
-    with localcontext() as ctx:
-        ctx.prec = 60
-        log10_n = Decimal(top).ln() / _LN10 + Decimal(shift) * _LOG10_2
-        log10_val = Decimal(2) * (log10_n - _LOG10_BOOST_DEN)
-        exp10 = int(log10_val)
-        mantissa = Decimal(10) ** (log10_val - exp10)
-        if mantissa >= 10:
-            mantissa /= 10
-            exp10 += 1
-    return mantissa, exp10
-
-
 def decay_multiplier_pair(decay_pct):
-    dec = _clean_decay(decay_pct)
-    if dec >= 0:
-        return DECAY_MAX - dec, DECAY_MAX
-    n = BOOST_POLY_DEN + min(-dec, BOOST_MAX_POWER)
-    return n * n, BOOST_POLY_DEN * BOOST_POLY_DEN
+    n, d = _rust.call("pet_decay_pair", decay=_clean_decay(decay_pct))
+    return int(n), int(d)
 
 
 def decay_text(decay_pct):
-    dec = _clean_decay(decay_pct)
-    if dec >= 0:
-        whole, frac = divmod(DECAY_MAX - dec, DECAY_MAX)
-        return f"×{whole}.{frac}"
-    mantissa, exp10 = _boost_sci(-dec)
-    if exp10 < 6:
-        val = mantissa.scaleb(exp10)
-        if exp10 < 2:
-            rounded = val.quantize(Decimal("0.01"))
-            return f"×{rounded:.2f}" if rounded < 100 else f"×{int(rounded):,}"
-        whole = int(val.quantize(Decimal("1")))
-        return f"×{stages.number(whole)}" if whole >= 1_000_000 else f"×{whole:,}"
-    if exp10 > infinite_number.MAX_NAMED_EXPONENT:
-        return f"×1e{infinite_number.format_readable(exp10, threshold=1_000_000)}"
-    named = infinite_number.format_readable_sci(mantissa, exp10)
-    if len(named) > 36:
-        m_round = mantissa.quantize(Decimal("0.1"))
-        if m_round >= 10:
-            m_round, exp10 = Decimal(1), exp10 + 1
-        m_txt = f"{m_round}".rstrip("0").rstrip(".")
-        return f"×{m_txt}e{infinite_number.format_readable(exp10, threshold=1_000_000)}"
-    return f"×{named}"
-
-
-def _clean_boost_bonus(value):
-    if isinstance(value, bool):
-        return 0
-    try:
-        return min(MAX_CONTRIB_BOOST_BONUS, max(0, int(value or 0)))
-    except (TypeError, ValueError, OverflowError):
-        return 0
-
-
-def _clean_nonneg_int(value):
-    if isinstance(value, bool):
-        return 0
-    try:
-        return max(0, int(value or 0))
-    except (TypeError, ValueError, OverflowError):
-        return 0
-
-
-def _avg_log2_bonus(value, cap):
-    if isinstance(value, bool) or value is None:
-        return 0
-    try:
-        if isinstance(value, Decimal):
-            if not value.is_finite() or value < 1:
-                return 0
-            if value >= Decimal("1e30"):
-                return cap
-            whole = int(value)
-        elif isinstance(value, int):
-            if value < 1:
-                return 0
-            whole = value
-        else:
-            fval = float(value)
-            if not math.isfinite(fval) or fval < 1.0:
-                return 0
-            whole = int(fval)
-    except (TypeError, ValueError, OverflowError):
-        return 0
-    return min(cap, (1 + whole).bit_length() - 1)
+    return _rust.call("pet_decay_text", decay=_clean_decay(decay_pct))
 
 
 def contrib_boost_bonus(metrics):
     if not isinstance(metrics, dict):
         return 0
-    current = _clean_nonneg_int(metrics.get("current"))
-    longest = max(current, _clean_nonneg_int(metrics.get("longest")))
-    prev_longest = _clean_nonneg_int(metrics.get("prev_longest"))
-    record = bool(metrics.get("record")) and current >= longest and current >= 2
-    active_30 = min(30, _clean_nonneg_int(metrics.get("active_30")))
-    sum_30 = _clean_nonneg_int(metrics.get("sum_30"))
-
-    streak_part = 0 if current <= 0 else (1 if current < 7 else 2 if current < 21 else 3 if current < 60 else 4)
-    if current < 2:
-        record_part = 0
-    elif (record and prev_longest > 0 and current > prev_longest) or (record and current >= 14):
-        record_part = 3
-    elif record or current >= longest:
-        record_part = 2
-    elif longest > 0 and current * 2 >= longest:
-        record_part = 1
-    else:
-        record_part = 0
-    avg_part = min(2, _avg_log2_bonus(metrics.get("avg_365"), 6) // 2)
-    heat_type = str(metrics.get("heat_type") or "").strip().lower()
-    palette_part = 2 if (active_30 >= 26 or heat_type == "inferno") else 1 if (active_30 >= 12 or heat_type == "on fire") else 0
-    raw_darkness = metrics.get("heat_darkness_30")
-    if isinstance(raw_darkness, int) and not isinstance(raw_darkness, bool) and raw_darkness >= 0:
-        darkness = min(120, raw_darkness)
-    elif isinstance(metrics.get("counts_30"), (list, tuple)) and metrics["counts_30"]:
-        cleaned_30 = [_clean_nonneg_int(c) for c in metrics["counts_30"][:30]]
-        dark_peak = max(max(cleaned_30, default=0), 4)
-        darkness = sum(0 if c == 0 else 1 + min(3, (4 * c - 1) // dark_peak) for c in cleaned_30)
-    else:
-        darkness = 0
-    darkness_part = 1 if darkness >= 48 else 0
-    heat_part = 1 if (sum_30 // 30) >= 6 else 0
-    return min(MAX_CONTRIB_BOOST_BONUS, streak_part + record_part + avg_part + palette_part + darkness_part + heat_part)
+    return int(_rust.call("pet_contrib_boost_bonus", metrics={
+        "current": _clean_count(metrics.get("current")),
+        "longest": _clean_count(metrics.get("longest")),
+        "prev_longest": _clean_count(metrics.get("prev_longest")),
+        "record": bool(metrics.get("record")),
+        "active_30": _clean_count(metrics.get("active_30")),
+        "sum_30": str(_clean_count(metrics.get("sum_30"))),
+        "heat_darkness_30": _clean_count(metrics.get("heat_darkness_30")),
+        "heat_type": str(metrics.get("heat_type") or ""),
+        "avg_365": float(metrics.get("avg_365") or 0.0) if math.isfinite(float(metrics.get("avg_365") or 0.0)) else 0.0,
+    }))
 
 
 def record_activity(state, now, *, boost_bonus=0):
+    """Apply real GitHub activity on UTC day `now`. Returns `(decay_before, decay_after)`."""
     before = current_decay(state, now)
+    bonus = max(0, min(MAX_CONTRIB_BOOST_BONUS, int(boost_bonus or 0))) if not isinstance(boost_bonus, bool) else 0
     if now is None:
         return before, before
     try:
         today = utc_day(now)
     except (TypeError, ValueError, OverflowError):
         return before, before
-    last, bonus = _clean_day(state.get("active_day")), _clean_boost_bonus(boost_bonus)
+    last = _clean_day(state.get("active_day"))
     if last is not None and today <= last:
-        raw_applied = state.get("day_bonus")
-        if today == last and before < 0 and isinstance(raw_applied, int) and not isinstance(raw_applied, bool):
-            applied = _clean_boost_bonus(raw_applied)
-            target = bonus if current_streak(state, now) >= 2 else bonus // 2
-            if target > applied:
-                after = before - (target - applied)
-                state["decay"], state["day_bonus"] = after, target
-                return before, after
+        if today == last and before < 0 and "day_bonus" in state:
+            applied = _clean_day_bonus(state.get("day_bonus"))
+            if applied is not None:
+                target = bonus if current_streak(state, now) >= 2 else bonus // 2
+                if target > applied:
+                    after = before - (target - applied)
+                    state["decay"], state["day_bonus"] = after, target
+                    return before, after
         return before, before
     if last is None and before == 0:
         after, new_streak, applied = 0, 0, None
     elif before > 0:
         after, new_streak, applied = before - 1, 0, None
     else:
-        cur_streak = current_streak(state, now)
-        if cur_streak >= 1 and last is not None and today == last + 1:
-            new_streak, applied = cur_streak + 1, bonus
-            after = before - (STREAK_STEP + applied)
+        streak_now = current_streak(state, now)
+        if streak_now >= 1 and last == today - 1:
+            after, new_streak, applied = before - (STREAK_STEP + bonus), streak_now + 1, bonus
         else:
-            new_streak, applied = 1, bonus // 2
-            after = before - (BOOST_STEP + applied)
+            after, new_streak, applied = before - (BOOST_STEP + bonus // 2), 1, bonus // 2
     state["decay"], state["streak"], state["active_day"] = after, new_streak, today
     if applied is None:
         state.pop("day_bonus", None)
@@ -546,100 +407,64 @@ def lines_total(lines):
 
 
 def lines_bonus_num(lines):
-    total = lines_total(lines)
-    return LINES_ONE + math.isqrt(total ** 3) // 1000
+    added, removed = _clean_lines(lines)
+    return int(_rust.call("pet_lines_bonus_num", lines=[str(min(added, 10**36)), str(min(removed, 10**36))]))
 
 
 def lines_bonus_text(lines):
     return _fixed_bonus_text(lines_bonus_num(lines), LINES_ONE)
 
 
+def _gain_rpc(base, mult, lv, decay_pct=0, lines=None, badges=None, *, scale_div=1):
+    added, removed = _clean_lines(lines)
+    return _rust.call_raw(
+        "pet_gain_parts",
+        base=str(max(0, int(base))),
+        mult=_mult_str(mult),
+        lv=stages._num_str(lv),
+        decay=_clean_decay(decay_pct),
+        lines=[str(min(added, 10**36)), str(min(removed, 10**36))],
+        badges=_badges_list(badges),
+        scale_div=max(1, int(scale_div or 1)),
+    )
+
+
 def raw_gain_parts(base, mult, lv, decay_pct=0, lines=None, badges=None, *, scale_div=1):
-    """Return (raw_before_damp, raw_without_level_bonus) before smooth surge damping."""
-    decay_num, decay_den = decay_multiplier_pair(decay_pct)
-    if decay_num == 0 or base <= 0:
+    """Return `(raw_before_damp, raw_without_level_bonus)` via single-source Rust engine."""
+    if _clean_decay(decay_pct) == DECAY_MAX or base <= 0:
         return 0, 0
-    div = max(1, int(scale_div or 1))
-    base_mult = bignum.compact(int(base * mult)) if mult < Decimal("1e900") else bignum.SciNum.from_value(Decimal(base) * mult)
-    ext_num = base_mult * decay_num * lines_bonus_num(lines) * badges_bonus_num(badges)
-    ext_den = decay_den * LINES_ONE * BADGE_ONE * div
-    raw_no_lv = bignum.compact(ext_num // ext_den)
-    lv_b = level_bonus(lv)
-    raw = bignum.compact((ext_num * lv_b) // (ext_den * BONUS_ONE))
-    return raw, raw_no_lv
-
-
-def damp_gain(raw, raw_no_lv, lv, *, scale_div=1, decay_pct=0):
-    """Smoothly log-compress late-game surges above 6% of cur_xp, plus Cycle Prestige Resonance on active play."""
-    if raw <= 0:
-        return 0
-    div = max(1, int(scale_div or 1))
-    dec = _clean_decay(decay_pct)
-    cur_xp = (lv * lv) * 10
-    xp_knee = (cur_xp * SURGE_KNEE_NUM) // (SURGE_KNEE_DEN * div)
-    if dec > 0:
-        xp_knee = (xp_knee * (DECAY_MAX - dec)) // DECAY_MAX
-    knee = raw_no_lv if raw_no_lv >= xp_knee else xp_knee
-    if knee > 0 and raw > knee:
-        use_sci = isinstance(raw, bignum.SciNum) or isinstance(knee, bignum.SciNum) or isinstance(cur_xp, bignum.SciNum)
-        log10_raw = bignum.log10(raw)
-        log10_knee = bignum.log10(knee)
-        log10_xp = bignum.log10(cur_xp) if cur_xp > 0 else Decimal(0)
-        with localcontext() as ctx:
-            ctx.prec = max(60, len(str(int(log10_xp))) + 32)
-            ln_ratio = max(Decimal(0), (log10_raw - log10_knee) * _LN10)
-            # Cycle Prestige Resonance: scales digit growth gently with current digit depth D >= 24 (Cycle 2+)
-            # on active, non-decaying, non-passive events so steady GitHub activity climbs cleanly to millions/trillions of digits.
-            d_res = Decimal(0)
-            if div == 1 and dec <= 0 and log10_xp > RESONANCE_START_DIGITS:
-                ramp = min(Decimal(1), (log10_xp - RESONANCE_START_DIGITS) / RESONANCE_START_DIGITS)
-                boost_fac = Decimal(1) + RESONANCE_BOOST_ALPHA * Decimal(1 + max(0, -dec)).ln() if dec < 0 else Decimal(1)
-                d_res = RESONANCE_K * log10_xp * (Decimal(1) + ln_ratio / Decimal(8)).ln() * boost_fac * ramp
-            log10_base = log10_knee + (Decimal(1) + ln_ratio).ln() / _LN10
-            log10_out = log10_base + d_res
-        if use_sci or log10_out >= bignum.COMPACT_EXP:
-            return bignum.SciNum.from_log10(log10_out)
-        if d_res == 0 and raw.bit_length() <= 6000 and knee.bit_length() <= 6000:
-            knee_digits = (knee.bit_length() * 302) // 1000 + 1
-            with localcontext() as ctx:
-                ctx.prec = min(max(50, knee_digits + 25), 2000)
-                ctx.Emax = min(MAX_EMAX, max(ctx.Emax, max(raw.bit_length(), knee.bit_length()) + 100))
-                ctx.Emin = -ctx.Emax
-                damped = Decimal(knee) * (Decimal(1) + (Decimal(raw) / Decimal(knee)).ln())
-                return max(knee, int(damped))
-        return bignum.compact(bignum.SciNum.from_log10(log10_out))
-    return bignum.compact(raw)
+    res = _gain_rpc(base, mult, lv, decay_pct, lines, badges, scale_div=scale_div)
+    return stages._from_raw(res["raw"]), stages._from_raw(res["raw_no_lv"])
 
 
 def gain(base, mult, lv, decay_pct=0, lines=None, badges=None, *, scale_div=1):
-    raw, raw_no_lv = raw_gain_parts(base, mult, lv, decay_pct, lines, badges, scale_div=scale_div)
-    if raw == 0 and (decay_multiplier_pair(decay_pct)[0] == 0 or base <= 0):
+    if _clean_decay(decay_pct) == DECAY_MAX or base <= 0:
         return 0
-    out = damp_gain(raw, raw_no_lv, lv, scale_div=scale_div, decay_pct=decay_pct)
-    return out if out > 1 else 1
+    return stages._from_raw(_gain_rpc(base, mult, lv, decay_pct, lines, badges, scale_div=scale_div)["gain"])
 
 
 def pure_gain(base, mult, decay_pct=0):
     if _clean_decay(decay_pct) == DECAY_MAX or base <= 0:
         return 0
-    return max(1, int(base * mult))
+    return stages._from_raw(_rust.call(
+        "pet_pure_gain",
+        base=str(max(0, int(base))),
+        mult=_mult_str(mult),
+        decay=_clean_decay(decay_pct),
+    ))
 
 
 def total_multiplier_text(score, counts, lv, decay_pct=0, lines=None, badges=None):
-    decay_num, decay_den = decay_multiplier_pair(decay_pct)
-    if decay_num == 0:
-        return "×0.0"
-    mult = multiplier(score, counts)
-    lv_b = level_bonus(lv)
-    ext_num = (bignum.compact(int(mult * 1000)) if mult < Decimal("1e900") else bignum.SciNum.from_value(mult * 1000))
-    total_num = ext_num * lv_b * decay_num * lines_bonus_num(lines) * badges_bonus_num(badges)
-    total_den = 1000 * BONUS_ONE * decay_den * LINES_ONE * BADGE_ONE
-    if isinstance(total_num, bignum.SciNum):
-        return f"×{stages.number(total_num // total_den)}"
-    tenths = (total_num * 10 + total_den // 2) // total_den
-    if tenths < 10_000:
-        return f"×{tenths // 10}.{tenths % 10}"
-    return f"×{stages.number(max(1000, (total_num + total_den // 2) // total_den))}"
+    added, removed = _clean_lines(lines)
+    return _rust.call(
+        "pet_total_multiplier_text",
+        score=float(score),
+        counts=_pad_counts(counts),
+        lv=stages._num_str(lv),
+        decay=_clean_decay(decay_pct),
+        lines=[str(min(added, 10**36)), str(min(removed, 10**36))],
+        badges=_badges_list(badges),
+    )
 
 
 def board(rank, score, counts, xp, decay_pct=0, lines=None, *, owner_visit=False, badges=None):
@@ -658,7 +483,7 @@ def board(rank, score, counts, xp, decay_pct=0, lines=None, *, owner_visit=False
         pays["code"] = f"Up to +{stages.number(code_max)} XP / 1K lines{' (before crits)' if code_max > 0 else ''}"
         damped = any(
             raw_gain_parts(base, mult, lv, decay_pct, clean_lines, clean_badges)[0]
-            > gain(base, mult, lv, decay_pct, clean_lines, clean_badges)
+            != gain(base, mult, lv, decay_pct, clean_lines, clean_badges)
             for base in (*(hi for _, hi in VISIT_ROLL.values()), 1000 * CODE_ROLL[1])
         )
     return {

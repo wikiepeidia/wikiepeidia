@@ -102,23 +102,20 @@ Open only the module or JSON file you need instead of scanning everything:
 | File / Package | Responsibility | Shipped in `_site/`? |
 |---|---|---|
 | `.github/scripts/data/` | Config JSONs: `pet-stages.json` (core/stack/games/memes/AI/ranks), `pet-countries.json` (197 countries), `devicons.json`, `streak-copy.json`, `card-themes.json`, `quote-config.json` | Yes (`_site/data/`, except `quote-config.json`; `devicons.json` inlined) |
-| `rust/` | Zero-dep `rank_engine` crate: `wasm32-unknown-unknown` browser card engine (`_site/wasm/rank_engine.wasm`) + native unit/parity/multithreaded stress binary (`wikiepeidia_rust_tests`) | Yes (`.wasm` binary) |
-| `.github/scripts/metrics/infinite_number.py` | Roblox / idle-game readable large-number naming engine (`chuchoagaran`; mirrored in `rust/src/infinite_number.rs`) | CI + parity oracle |
-| `.github/scripts/metrics/core.py` | Pure rank math (`rank_score`, `rank_needs`, `rank_mix`, `side_quest`, `contribution_metrics`) & shared SVG primitives | CI + parity oracle |
-| `.github/scripts/metrics/rank_card.py` | README Rank & Contribution Streak SVG renderer, tier themes, dials, and summit card | CI + parity oracle |
+| `rust/` | **Single-source** zero-dep `rank_engine` crate: `wasm32` browser engine (`_site/wasm/rank_engine.wasm`) + native `--serve` RPC & 14 multithreaded stress suites (`wikiepeidia_rust_tests`) | Yes (`.wasm` binary) |
+| `.github/scripts/metrics/_rust.py` | Persistent NDJSON stdio RPC client to `rank_engine --serve` + shared stage icon packer | No (CI/Python bridge) |
+| `.github/scripts/metrics/{infinite_number,core,rank_card}.py` | Thin Python facades delegating infinite-number naming (`chuchoagaran`), rank math, and Rank/Streak SVG rendering to `rust/` (plus shared WakaTime dial helpers) | No (CI facades) |
 | `.github/scripts/metrics/github.py` | GitHub GraphQL/REST transport (`gh`, `profile_rank`, `daily_history`) & `metrics.yml` CLI entrypoint | No (CI only) |
 | `.github/scripts/metrics/wakatime_card.py` | WakaTime API client and `metrics-wakatime.svg` 50-week activity-graph renderer | No (CI only) |
 | `.github/scripts/metrics/wakatime_archive.py` | Neon Postgres HTTP SQL client & WakaTime archive | No (CI only) |
-| `.github/scripts/pet/stages.py` | Stage/country loader, Infinite Scaled Cycles (`stage_cycle`, `cycle_badge`), hunger & mood | CI + parity oracle |
-| `.github/scripts/pet/rules.py` | Pure XP, multiplier, decay/boost/streak, crit, badges, code-lines, and command rules | CI + parity oracle |
-| `.github/scripts/pet/store.py` | State hydration, leaderboard/visit merge & serialization, and visitor `apply()` | CI + parity oracle |
-| `.github/scripts/pet/card.py` | Pet SVG card renderer (`pet.svg`), emoji/stack/game/meme/AI icons, rank rings & meters | CI + parity oracle |
+| `.github/scripts/pet/{stages,rules,card}.py` | Thin Python facades delegating stages/cycles, pet economy/curve, and `pet.svg` rendering to `rust/` (plus command/cooldown/grow orchestration) | No (CI facades) |
+| `.github/scripts/pet/store.py` | State hydration, leaderboard/visit merge & serialization, and visitor `apply()` | No (CI only) |
 | `.github/scripts/pet/github.py` | Visitor/owner stats, visitor `code_lines`, and `reviews_since` GitHub fetchers | No (CI only) |
 | `.github/scripts/pet/lines.py` | All-repo/all-branch code-lines, merged-others-PRs, Actions passives, badges & contrib scanners | No (CI only) |
 | `.github/scripts/pet/archive.py` | Optional Neon Postgres archive of paid visits, baselines & private merged-PR state | No (CI only) |
 | `.github/scripts/pet/cli.py` | `pet.yml` entrypoint orchestrating sweeps, visits, leaderboard JSONs & replies | No (CI only) |
 | `.github/scripts/quote/ai_quote.py` | Hourly AI quote generator & SVG card (`ai-quote.yml`, config in `data/quote-config.json`) | No (CI only) |
-| `.github/scripts/tools/` | `build_site.py` (Pages WASM + data bundler), `image_check.py`, `repository_stats.py`, `schedule_gate.py` | Build/CI tools |
-| `site/` | Interactive rank & pet calculator + `/leaderboard/` (`app.js`, `wasm-engine.js`, `brand.js`, `leaderboard.js`, `preview.py` parity oracle, `i18n.js`, `translations.json`) | Pages frontend |
-| `tests/` | `fast.py` (unit by default; `--rust`, `--stress`, `--browser`, `--all`), `unit/` (incl. Python↔WASM parity), `stress/`, `browser/` | Tests |
+| `.github/scripts/tools/` | `build_site.py` (Pages WASM + data bundler), `db_check.py`, `image_check.py`, `repository_stats.py`, `schedule_gate.py` | Build/CI tools |
+| `site/` | Interactive rank & pet calculator + `/leaderboard/` (`app.js`, `wasm-engine.js`, `brand.js`, `leaderboard.js`, `preview.py` RPC facade, `i18n.js`, `translations.json`) | Pages frontend |
+| `tests/` | `fast.py` (unit by default; `--rust`, `--stress`, `--browser`, `--all`), `unit/` (incl. Node.js WASM parity), `stress/`, `browser/` | Tests |
 

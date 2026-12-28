@@ -76,14 +76,20 @@ fn clean_crit(v: Option<&JsonVal>) -> u64 {
 
 fn parse_visit_row(v: &JsonVal) -> Option<VisitRow> {
     let arr = v.as_arr()?;
-    if arr.len() < 5 {
+    if arr.len() < 2 {
         return None;
     }
     let login = arr[0].as_str()?.to_owned();
     let action = arr[1].as_str().unwrap_or("feed").to_owned();
-    let when = arr[2].as_f64().filter(|f| f.is_finite());
-    let grade = arr[3].as_str().and_then(Grade::from_str_opt);
-    let xp = parse_petnum(Some(&arr[4]), true);
+    let when = arr
+        .get(2)
+        .and_then(JsonVal::as_f64)
+        .filter(|f| f.is_finite());
+    let grade = arr
+        .get(3)
+        .and_then(JsonVal::as_str)
+        .and_then(Grade::from_str_opt);
+    let xp = arr.get(4).and_then(|x| parse_petnum(Some(x), true));
     let treat = arr
         .get(5)
         .and_then(JsonVal::as_str)
@@ -103,7 +109,9 @@ fn parse_visit_row(v: &JsonVal) -> Option<VisitRow> {
     })
 }
 
-fn hydrate_pet_state(raw_pet: Option<&str>) -> PetState {
+/// Parse raw `pet.json` text into a normalized [`PetState`].
+#[must_use]
+pub fn hydrate_pet_state(raw_pet: Option<&str>) -> PetState {
     let mut state = PetState::default();
     let Some(raw) = raw_pet.filter(|s| !s.trim().is_empty()) else {
         return state;
@@ -406,7 +414,7 @@ fn build_board_known(
             "Up to +{} XP / 1K lines{suffix}",
             format_petnum(&c_hi, 1_000_000)
         );
-        let is_damped = f_hi_raw > f_hi || p_hi_raw > p_hi || c_hi_raw > c_hi;
+        let is_damped = f_hi_raw != f_hi || p_hi_raw != p_hi || c_hi_raw != c_hi;
         (feed_s, play_s, code_s, is_damped)
     };
 
@@ -474,8 +482,11 @@ fn build_board_unknown(
         badges,
     );
 
-    let damped =
-        f_lo_raw > f_lo || f_hi_raw > f_hi || p_lo_raw > p_lo || p_hi_raw > p_hi || c_lo_raw > c_lo;
+    let damped = f_lo_raw != f_lo
+        || f_hi_raw != f_hi
+        || p_lo_raw != p_lo
+        || p_hi_raw != p_hi
+        || c_lo_raw != c_lo;
 
     BoardPayload {
         rank: None,
