@@ -215,8 +215,19 @@ class TestRankStreakCardRendering(unittest.TestCase):
             self.assertIn('class="streak-wave"', svg)
             self.assertIn('class="rank-scan"', svg)
             self.assertIn('class="rank-tip"', svg)
+            self.assertIn('heat-cell"', svg)
+            self.assertIn('strip-accent-line heat-today', svg)
+            self.assertIn("@keyframes heat-ripple", svg)
+            self.assertIn("@keyframes heat-breathe", svg)
             self.assertIn("bar-gloss", svg)
             self.assertIn("Best streak", svg)
+
+            # Empty heatmap days stay static track (no heat-cell animation on zero-contribution days)
+            rank_card.render_rank_streak({today - timedelta(days=35): 1}, joined, today, "C", (20, 0, 1, 0, 0, 0))
+            svg_quiet = Path("images/metrics-activity.svg").read_text(encoding="utf8")
+            ET.fromstring(svg_quiet)
+            self.assertNotIn('heat-cell"', svg_quiet)
+            self.assertIn('strip-accent-line heat-today', svg_quiet)
 
             # High-grade card with a multi-stat quest renders cascading quest-ping mini-bars
             q_counts = (5000, 150, 80, 120, 80, 40)
@@ -269,15 +280,15 @@ class TestRankStreakCardRendering(unittest.TestCase):
             rank_card.rank_stat_crystal(c_star_heavy, ("#111", "#222", "#333", "#444"), "#fff", "#0ff", "#0ff", 2),
         )
 
-        # Every rank tier renders valid XML with progressive Esports Crest upgrades from Unknown/C -> S★
+        # Every rank tier renders valid XML with progressive Esports Crest upgrades & lite motion from Unknown/C -> S★
         tier_cases = (
-            (None, (100, None, 5, 2, 1, 0), ("rb-clip", 'stroke-dasharray="4 3"'), ("url(#rb-aura)", 'class="rb-sheen"')),
-            ("C", (20, 0, 1, 0, 0, 0), ("rb-clip", "url(#rb-aura)"), ("url(#rb-glow)", 'class="rb-sheen"')),
-            ("B+", (3200, 48, 28, 70, 22, 40), ("url(#rb-aura)", "url(#rb-edge)"), ("url(#rb-glow)", 'class="rb-sheen"')),
-            ("A-", (3200, 75, 40, 120, 45, 50), ("url(#rb-aura2)", 'class="rb-twinkle"', "url(#rb-glow)"), ('class="rb-sheen"',)),
-            ("A+", (6000, 180, 90, 250, 220, 180), ('class="rb-sheen"', 'rotate(-17'), ("rotate(19",)),
-            ("S", (30000, 800, 400, 800, 6000, 2500), ("#00e5ff", "rotate(-19", "rotate(19", 'class="rb-sheen"'), ("Top 0.00% reached",)),
-            ("S", (10**9, 10**9, 10**9, 10**9, 10**9, 10**9), ("url(#prism)", "#ffe45e", 'class="rb-sheen"', "Top 0.00% reached"), ()),
+            (None, (100, None, 5, 2, 1, 0), ("rb-clip", 'stroke-dasharray="4 3"'), ("url(#rb-aura)", 'class="rb-chev"', 'class="rb-orbit"', 'class="rb-sheen"')),
+            ("C", (20, 0, 1, 0, 0, 0), ("rb-clip", "url(#rb-aura)", 'class="rb-chev"', 'class="rb-breathe"'), ("url(#rb-glow)", 'class="rb-orbit"', 'class="rb-sheen"')),
+            ("B+", (3200, 48, 28, 70, 22, 40), ("url(#rb-aura)", "url(#rb-edge)", 'class="rb-chev"', 'class="rb-breathe"'), ("url(#rb-glow)", 'class="rb-orbit"', 'class="rb-sheen"')),
+            ("A-", (3200, 75, 40, 120, 45, 50), ("url(#rb-aura2)", 'class="rb-twinkle"', 'class="rb-orbit"', "url(#rb-glow)"), ('class="rb-sheen"', 'class="rb-halo"')),
+            ("A+", (6000, 180, 90, 250, 220, 180), ('class="rb-sheen"', 'class="rb-orbit"', 'rotate(-17'), ("rotate(19", 'class="rb-halo"')),
+            ("S", (30000, 800, 400, 800, 6000, 2500), ("#00e5ff", "rotate(-19", "rotate(19", 'class="rb-sheen"', 'class="rb-orbit"'), ("Top 0.00% reached", 'class="rb-halo"')),
+            ("S", (10**9, 10**9, 10**9, 10**9, 10**9, 10**9), ("url(#prism)", "#ffe45e", 'class="rb-sheen"', 'class="rb-orbit"', 'class="rb-halo"', "Top 0.00% reached"), ()),
         )
         with temp_workdir(), contextlib.redirect_stdout(io.StringIO()):
             for grade, counts, must_have, must_not_have in tier_cases:
