@@ -225,7 +225,9 @@ class TestArchive(unittest.TestCase):
         huge = json.dumps([[f"Joke {n} 💀 " + "x" * 200, f"Bot {n} (M)"] for n in range(20000)], ensure_ascii=False)
         start = time.perf_counter()
         archive, _ = self._load(huge.encode("utf8"))
-        self.assertEqual(len(archive), 20000)
+        self.assertEqual(len(archive), aq.MAX_ARCHIVE)
+        self.assertTrue(archive[0][0].startswith(f"Joke {20000 - aq.MAX_ARCHIVE} "))
+        self.assertTrue(archive[-1][0].startswith("Joke 19999 "))
         self.assertLess(time.perf_counter() - start, 3)
 
     def test_rebuild_from_cards_dedupes_and_skips_fallbacks(self):

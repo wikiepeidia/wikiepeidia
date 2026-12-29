@@ -41,10 +41,23 @@ GROQ_MODELS = (
 
 OUTPUT_REF = "refs/remotes/origin/ai-quote-output"
 ARCHIVE_PATH = Path("images/ai-quotes.json")
-MIN_ARCHIVE = 12
-API_BUDGET_TIERS = ((30, 0.50), (80, 0.30), (200, 0.20))
-API_BUDGET_FLOOR = 0.12
+MIN_ARCHIVE = 20
+MAX_ARCHIVE = 150
+MAX_FILL_BATCH = 5
+API_BUDGET_TIERS = ((50, 0.70), (90, 0.45), (140, 0.25))
+API_BUDGET_FLOOR = 0.15
 SVG_NS = "{http://www.w3.org/2000/svg}"
+
+_EN_STOP = frozenset({
+    "the", "and", "for", "that", "with", "this", "from", "now", "every", "all", "are", "was",
+    "were", "have", "has", "had", "not", "but", "you", "your", "my", "our", "they", "their",
+    "its", "into", "when", "then", "only", "just", "always", "never", "still", "about", "because",
+    "until", "after", "before", "without", "while", "which", "where", "would", "could", "should",
+    "being", "been", "does", "doesn't", "don't", "won't", "can't", "didn't", "themselves", "itself",
+    "myself", "ourselves", "through", "instead", "keep", "keeps", "shows", "thinks", "says", "runs",
+    "added", "renamed", "configured", "changed", "wrote", "made", "set", "named", "production",
+    "server", "error", "memory", "global",
+})
 
 STYLE = """
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
@@ -62,6 +75,7 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 """
 
 _XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
+_CODEBLOCK_RE = re.compile(r"\{codeblock\s*:", re.IGNORECASE)
 _NARROW_CHARS = frozenset("ilI1|.,;:'!` ()[]{}/\\-tfjr")
 _WIDE_CHARS = frozenset("MWmw@%&")
 
@@ -106,6 +120,33 @@ def card_from_svg(svg_bytes):
     return (quote, author) if quote else None
 
 
+def is_english_quote(text):
+    """Detect pure-English prose quotes (ignoring codeblocks) so legacy English entries can be purged."""
+    prose = " ".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code)
+    letters = [c for c in prose if c.isalpha()]
+    if not letters:
+        return False
+    if sum(1 for c in letters if ord(c) < 128) / len(letters) < 0.96:
+        return False
+    words = re.findall(r"[a-z]+(?:'[a-z]+)?", prose.lower())
+    if not words:
+        return False
+    hits = sum(1 for w in words if w in _EN_STOP)
+    return hits >= 3 or (hits >= 2 and hits / len(words) >= 0.16)
+
+
+def prune_archive(archive):
+    """Drop legacy English quotes and keep the newest `MAX_ARCHIVE` entries (FIFO rolling window)."""
+    kept = []
+    for card in reversed(archive):
+        if not is_english_quote(card[0]):
+            kept.append(card)
+            if len(kept) >= MAX_ARCHIVE:
+                break
+    kept.reverse()
+    return kept
+
+
 def load_archive():
     saved = _git_show(ARCHIVE_PATH.as_posix())
     if saved:
@@ -122,7 +163,7 @@ def load_archive():
                     out.append((q, a, {"lang": meta["lang"].strip()}))
                 else:
                     out.append((q, a))
-            return out
+            return prune_archive(out)
         except (ValueError, TypeError):
             print("::warning::Quote archive unreadable; rebuilding it from the card history.")
     commits = subprocess.run(["git", "log", "--reverse", "--format=%H", OUTPUT_REF, "--", "images/ai-quote.svg"],
@@ -134,7 +175,7 @@ def load_archive():
         if card and comparable_quote(card[0]) not in seen and card not in FALLBACK_QUOTES:
             seen.add(comparable_quote(card[0]))
             archive.append(card)
-    return archive
+    return prune_archive(archive)
 
 
 def api_generate_chance(archive_size):
@@ -163,6 +204,8 @@ def choose_quote(archive, current=None, rng=None, *, force_new=None, seeds=()):
         quote, author, from_api = fetch_ai_quote(rng, history=[card[0] for card in archive])
         if from_api:
             archive.append((quote, author))
+            if len(archive) > MAX_ARCHIVE:
+                del archive[:-MAX_ARCHIVE]
             return quote, author, "new"
         if not archive:
             return quote, author, "fallback"
@@ -299,21 +342,22 @@ def _sliced(quote, author, model_name):
 def tokenize_quote(text):
     segments, pos, buf, length = [], 0, [], len(text)
     while pos < length:
-        codeblock = re.match(r"\{codeblock\s*:", text[pos:], re.IGNORECASE)
-        if codeblock:
-            depth, cursor = 1, pos + codeblock.end()
-            while cursor < length and depth > 0:
-                depth += (text[cursor] == "{") - (text[cursor] == "}")
-                cursor += 1
-            if depth == 0:
-                inner = " ".join(text[pos + codeblock.end():cursor - 1].split()).strip()
-                if buf:
-                    segments.append((False, "".join(buf)))
-                    buf.clear()
-                if inner:
-                    segments.append((True, inner))
-                pos = cursor
-                continue
+        if text[pos] == "{":
+            codeblock = _CODEBLOCK_RE.match(text, pos)
+            if codeblock:
+                depth, cursor = 1, codeblock.end()
+                while cursor < length and depth > 0:
+                    depth += (text[cursor] == "{") - (text[cursor] == "}")
+                    cursor += 1
+                if depth == 0:
+                    inner = " ".join(text[codeblock.end():cursor - 1].split()).strip()
+                    if buf:
+                        segments.append((False, "".join(buf)))
+                        buf.clear()
+                    if inner:
+                        segments.append((True, inner))
+                    pos = cursor
+                    continue
         if text[pos] == "`":
             end = text.find("`", pos + 1)
             if end != -1:
@@ -566,18 +610,24 @@ def fetch_ai_quote(rng=None, history=()):
     candidates += [("groq-fallback", GROQ_URL, groq_key, *model) for model in groq_models[1:]]
     target_language = pick_target_language(rng)
     chaos_theme = pick_chaos_theme(rng)
+    last_english = None
     for name, url, key, model, extra in candidates:
         try:
             quote, author = call_provider(name, url, key, model, extra, list(history)[-24:], target_language, chaos_theme)
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
+            if is_english_quote(quote):
+                last_english = last_english or (quote, author)
+                raise ValueError(f"Model replied in English instead of {target_language}")
             return quote, author, True
         except HTTPError as error:
             hint = " — key may be expired" if error.code in (401, 403) else ""
             print(f"::warning::AI quote provider {name} ({model}) failed (HTTP {error.code}{hint}).")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as error:
             print(f"::warning::AI quote provider {name} ({model}) failed ({type(error).__name__}: {error}).")
+    if last_english is not None:
+        return last_english[0], last_english[1], True
     print("::warning::All AI quote providers unavailable; using built-in fallback quote.")
     quote, author = rng.choice(FALLBACK_QUOTES)
     return quote, author, False
@@ -644,11 +694,33 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
     return output_path
 
 
+def _fill_batch_count():
+    raw = (os.environ.get("FILL_QUOTES") or "").strip()
+    if not raw:
+        return 1
+    try:
+        return max(1, min(MAX_FILL_BATCH, int(raw)))
+    except ValueError:
+        return 1
+
+
 def main():
     archive = load_archive()
     current = card_from_svg(_git_show("images/ai-quote.svg"))
-    quote, author, source = choose_quote(archive, current and current[0], seeds=SEED_QUOTES)
-    print(f"::notice::AI quote: {source} ({len(archive)} archived).")
+    batch = _fill_batch_count()
+    quote, author, source = choose_quote(
+        archive, current and current[0], force_new=(True if batch > 1 else None), seeds=SEED_QUOTES
+    )
+    if batch > 1 and source == "new":
+        for _ in range(batch - 1):
+            extra_q, extra_a, from_api = fetch_ai_quote(history=[card[0] for card in archive])
+            if not from_api:
+                break
+            archive.append((extra_q, extra_a))
+            if len(archive) > MAX_ARCHIVE:
+                del archive[:-MAX_ARCHIVE]
+            quote, author = extra_q, extra_a
+    print(f"::notice::AI quote: {source} ({len(archive)} archived, batch={batch}).")
     render_quote_svg(quote, author)
     ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
     ARCHIVE_PATH.write_text(json.dumps(archive, ensure_ascii=False, indent=0) + "\n", encoding="utf8")

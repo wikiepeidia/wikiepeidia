@@ -11,6 +11,16 @@ on:
         required: false
         type: boolean
         default: false
+      fill_count:
+        description: 'Number of fresh AI quotes to generate in one manual backfill run (1-5)'
+        required: false
+        type: choice
+        default: '1'
+        options:
+          - '1'
+          - '2'
+          - '3'
+          - '5'
   push:
     branches: [main]
     paths: [.github/workflows/ai-quote.yml, .github/scripts/quote/ai_quote.py, .github/scripts/data/quote-config.json]
@@ -45,7 +55,8 @@ jobs:
         env:
           GROK_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.GROK_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          FORCE_NEW_QUOTE: ${{ inputs.force_new && '1' || '' }}
+          FORCE_NEW_QUOTE: ${{ (inputs.force_new || (inputs.fill_count && inputs.fill_count != '1')) && '1' || '' }}
+          FILL_QUOTES: ${{ inputs.fill_count || '1' }}
         run: |
           if [[ -n "$GROK_API_KEY" ]]; then
             # Groq retires model IDs often; the script skips configured models missing from this live list.

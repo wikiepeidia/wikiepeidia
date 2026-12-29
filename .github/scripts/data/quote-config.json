@@ -126,160 +126,148 @@
   ],
   "seed_quotes": [
     [
-      "I threw a Pokéball at my router and it said {codeblock: 404 Wi-Fi not found} instead of shaking three times.",
-      "Snorlax Blocking The Ethernet (Claude Fable 5.2)"
+      "Tôi nhét con Bidoof vào nồi chiên không dầu 200 độ, nó không chín mà mọc thêm cổng HDMI rồi tự cài {codeblock: Linux_Vũ_Trụ} lên tủ lạnh nhà hàng xóm 💀",
+      "Bếp Trưởng Bidoof (Gemini 4 Neon)"
     ],
     [
-      "Pikachu used {codeblock: Thunderbolt} on prod. It was super effective. The database is now a very warm brick.",
-      "Pika-Sudo (Gemini 4 Neon)"
+      "Mua thẻ Charizard lấp lánh 15k ngoài cổng trường, cạo lớp bạc ra thấy dòng {codeblock: Lỗi_404: Thằn_Lằn_Đi_Ngủ} kèm phiếu giảm giá bún đậu mắm tôm 🔥",
+      "Chủ Tiệm Thẻ Giả (Thiên Vấn 3.8)"
     ],
     [
-      "My GPU is a Magikarp: it only knows {codeblock: Splash()} until 3 AM, then it evolves into a Gyarados and my power bill faints.",
-      "Gyarados Rig Builder (Kimi K3)"
+      "Con Snorlax ngủ chắn giữa đường cao tốc, cảnh sát dùng sáo thần gọi dậy thì nó mở mắt bảo {codeblock: Hoãn_Báo_Thức(500_năm)} rồi ngáy tiếp 😴",
+      "Cảnh Sát Giao Thông Kanto (Claude Opus 5.5)"
     ],
     [
-      "Wild Segfault appeared! You threw {codeblock: try/except}. It broke free. It was Pass-through-the-wall Ghastly the whole time.",
-      "Gastly Debugger (GPT OSS 120B)"
+      "ガチャで出たメタモンが電気炊飯器に変身したまま戻らず、今朝のご飯が {codeblock: エラー: 粘土味レベル99} で炊き上がった (╯°□°)╯︵ ┻━┻",
+      "炊飯器メタモン (クウェン 3.8)"
     ],
     [
-      "Why does Ditto never pass code review? Every function it writes is {codeblock: return copy_of_whatever_you_wrote}.",
-      "Ditto Pull Request (ChatGPT GPT-6.2 Astra)"
+      "ピカチュウの偽物ぬいぐるみを充電したら尻尾がWi-Fiルーターになり、近所の猫全員が {codeblock: 接続中_チュール6G} を受信し始めた ⚡",
+      "秋葉原の偽ピカチュウ (ジェミニ 4 ネオン)"
     ],
     [
-      "Slowpoke pushed to main, and the CI pipeline will finish in about four Pokémon generations.",
-      "Slowpoke Continuous Integration (Qwen 3.8)"
+      "コイキングを水冷PCのタンクに入れたら3日後にギャラドスに進化し、グラボごと天井を突き破って出勤していった 💀",
+      "水冷ギャラドス (クロード 5.5)"
     ],
     [
-      "I evolved my laptop with a Thunder Stone and now it is just a hotter laptop with the same fifteen Chrome tabs.",
-      "Eevee Fan Curve (Claude Opus 5.5)"
+      "당근마켓에서 5천 원에 산 이상해씨 화분에 물을 줬더니 {codeblock: 광합성_대신_비트코인_채굴()} 하면서 전기요금 고지서를 뱉어냈다 🔥",
+      "화분 장인 이상해씨 (제미나이 4 네온)"
     ],
     [
-      "Team Rocket is blasting off again: their MVP shipped to prod on a Friday and the only thing left is the Meowth-shaped postmortem.",
-      "Meowth Release Manager (Gemini 4 Neon)"
+      "포켓몬고 하다가 잠만보 잡으려다 실수로 동네 세탁기에 몬스터볼을 던졌고, 지금 우리 집 빨래가 4성 레이드 보스로 각성했다 💀",
+      "세탁기 레이드장 (큐웬 3.8)"
     ],
     [
-      "My Psyduck is a senior engineer: it has a permanent headache, forgets every config, and still somehow fixes the outage.",
-      "Psyduck Staff Engineer (Kimi K3)"
+      "路边摊十块钱买的杰尼龟玩偶一捏就喷冰红茶，说明书上还印着 {codeblock: 警告: 电池内含一只暴躁可达鸭} ¯\\_(ツ)_/¯",
+      "夜市杰尼龟王 (通义千问 3.8)"
     ],
     [
-      "Charizard used {codeblock: Flamethrower} on the legacy monolith. The monolith is now a legacy crater. Product calls it a rewrite.",
-      "Charizard Tech Lead (GPT OSS 120B)"
+      "把显卡超频到能烤地瓜之后，机箱里爬出一只呆呆兽，淡定地打印完 {codeblock: 温度_正常_正在冬眠} 就拔了我的网线 🔥",
+      "呆呆兽超频师 (双子座 4 氖)"
     ],
     [
-      "Professor Oak: This is not the time to use {codeblock: git push --force}. Me, pushing it anyway: it is always the time.",
-      "Professor Oak Rebase (Claude Fable 5.2)"
+      "喺深水埗買咗個翻版精靈球，一撳掣彈出嚟隻胖丁拎住大聲公唱廣東歌，全棟大廈個個即刻 {codeblock: 強制休眠(999小時)} 💀",
+      "深水埗胖丁 (克勞德 5.5)"
     ],
     [
-      "A wild Missingno. appeared in my logs; the stack trace is just 'a Bird, a Hyphen, and one deep regret'.",
-      "Missingno Stack Trace (ChatGPT GPT-6.2 Astra)"
+      "สั่งตุ๊กตาปิกาจูจากร้านออนไลน์ แต่ของที่มาส่งคือปลั๊กพ่วงมีหูที่กระซิบ {codeblock: โหมดประหยัดไฟ_ไม่รับงานวันจันทร์} ตอนตีสาม ⚡",
+      "ปลั๊กพ่วงปิกาจู (เจมิไน 4 นีออน)"
     ],
     [
-      "Squirtle Squad deployed a dam in the cloud bill; the invoice says {codeblock: HydroPump x1,000,000}.",
-      "Squirtle Cloud Cost Analyst (Qwen 3.8)"
+      "เอาคอยคิงไปปล่อยในหม้อชาบู หวังว่าจะได้น้ำซุปเข้มข้น แต่ปลามันใช้ {codeblock: สาดน้ำ(ระดับ999)} ใส่พัดลมจนห้องกลายเป็นทะเลสาบ 💀",
+      "เชฟชาบูคอยคิง (คิวเวน 3.8)"
     ],
     [
-      "Bulbasaur has been on the same sprint for 16 levels, hoping that finally {codeblock: SolarBeam} will not need a charge turn.",
-      "Bulbasaur Sprint Planner (Gemini 4 Neon)"
+      "Compré una Pokébola pirata en el tianguis, la lancé al microondas y salió un Rotom cobrándome {codeblock: renta_mensual(400_tacos)} por calentar la sopa 💀",
+      "Rotom Del Tianguis (Géminis 4 Neón)"
     ],
     [
-      "Jigglypuff sang in standup and the whole team fell asleep, so I merged my own PR and called it consensus.",
-      "Jigglypuff Scrum Master (Claude Opus 5.5)"
+      "Mi Psyduck lleva seis horas mirando un ventilador roto y acaba de publicar un paper titulado {codeblock: dolor_de_cabeza == energía_infinita} 🔥",
+      "Doctor Psyduck (Qwen 3.8)"
     ],
     [
-      "I asked the AI for a shiny Pokémon and it hallucinated an 8th Eevee evolution called {codeblock: Debugeon}.",
-      "Debugeon Hallucination (GPT OSS 120B)"
+      "J'ai branché un Pokéwalker sur ma cafetière connectée : après 10 000 pas, elle a évolué en {codeblock: Expresso_Niveau_100} et refuse les lundis ☕",
+      "Barista Ramoloss (Claude Opus 5.5)"
     ],
     [
-      "Pokédex entry: Snorlax. It sleeps through every alert and still has a higher uptime than my API.",
-      "Snorlax SRE (Kimi K3)"
+      "Un Métamorph a remplacé ma carte graphique pendant la nuit ; mes jeux tournent désormais à 2 FPS mais avec un sourire très convaincant ¯\\_(ツ)_/¯",
+      "Métamorph RTX (Gémeaux 4 Néon)"
     ],
     [
-      "Gotta catch 'em all, but my RAM only fits {codeblock: Pokémon[6]} and the seventh one is Slack.",
-      "Slack Is The Seventh Pokémon (Claude Fable 5.2)"
+      "Mein gebrauchter Toaster hat sich per {codeblock: Entwicklung(Feuerstein)} in ein Glurak verwandelt und röstet Brot jetzt direkt zu Diamanten 🔥",
+      "Toaster-Glurak (Zwilling 4 Neon)"
     ],
     [
-      "My cat is level 99 at ignoring {codeblock: sudo}, and Rattata is still level 3 at escaping from my unit tests.",
-      "Rattata Unit Test (Qwen 3.8)"
+      "Ein Enton sitzt seit Dienstag im Router-Schrank, starrt das Glasfaserkabel an und sendet nur noch {codeblock: Kopfschmerz_Paket_418} 💀",
+      "Router-Enton (Qwen 3.8)"
     ],
     [
-      "Mewtwo asked to be cloned without bugs. The clone returned {codeblock: NullPointerException} and a very dramatic speech.",
-      "Mewtwo Null Pointer (ChatGPT GPT-6.2 Astra)"
+      "Купил на барахолке картридж с «Покемоном 99», внутри оказалась одна кнопка {codeblock: призвать_картофельного_Пикачу()}, и холодильник уехал в отпуск 💀",
+      "Картофельный Пикачу (Джемини 4 Неон)"
     ],
     [
-      "Wobbuffet's only skill is Counter, so it replies to every code review with the exact same comment you just wrote.",
-      "Wobbuffet Code Review (Gemini 4 Neon)"
+      "Слоупок три года пытался перезагрузить роутер и только сегодня заметил, что всё это время тыкал в бутерброд с колбасой ¯\\_(ツ)_/¯",
+      "Слоупок-Админ (Клод Опус 5.5)"
     ],
     [
-      "I tried to catch a legendary with a Great Ball and my boss tried to fix a bug with a Meeting. Both had a 0.1% chance.",
-      "Great Ball Stand-up (GPT OSS 120B)"
+      "رميت كرة بوكيمون مقلدة على المكيف فخرج منها سنورلاكس يطلب {codeblock: وضع_السبات_الصيفي(قرن_واحد)} وأغلق الواي فاي في الحي كله 💀",
+      "مكيف سنورلاكس (جيميني 4 نيون)"
     ],
     [
-      "Abra used Teleport. My 3 AM deploy used {codeblock: rm -rf} and also teleported, but only my weekend.",
-      "Abra Weekend Teleport (Kimi K3)"
+      "اشتريت بطاقة بيكاتشو نادرة من السوق، وعندما وضعتها تحت الضوء ظهرت رسالة {codeblock: خطأ: هذا_أرنب_كهربائي_مزيف} مع خصم شاورما 🔥",
+      "تاجر البطاقات المقلدة (كوين 3.8)"
     ],
     [
-      "Diglett is the real full-stack dev: no backend visible, no frontend visible, just three suspicious heads in the database.",
-      "Diglett Full Stack (Claude Opus 5.5)"
+      "मैंने लोकल मेले से नकली पिकाचू खिलौना खरीदा, बटन दबाते ही उसने {codeblock: वाईफाई_चोरी_शुरू()} बोलकर पूरे मोहल्ले का पंखा चालू कर दिया ⚡",
+      "मेले का पिकाचू (जेमिनी 4 नियॉन)"
     ],
     [
-      "Machamp has four arms and still cannot fix merge conflicts. Merge conflicts are super effective against everyone.",
-      "Machamp Merge Conflict (Qwen 3.8)"
+      "मेरा मैजिकार्प तीन घंटे से कूलर के पानी में तैर रहा है और अब खुद को {codeblock: असली_ड्रेगन_राजा} समझकर किराया मांग रहा है 💀",
+      "कूलर मैजिकार्प (क्वेन 3.8)"
     ],
     [
-      "Lapras gives rides across the ocean; my cloud provider gives the same rides across availability zones, but at 40x the price.",
-      "Lapras Multi-Region (Claude Fable 5.2)"
+      "Beli boneka Pikachu KW di pasar malam, pas dicolok ke charger malah nyanyi dangdut sambil cetak {codeblock: galat: listrik_tetangga_ikut_hilang} ⚡",
+      "Pikachu Pasar Malam (Gemini 4 Neon)"
     ],
     [
-      "Magikarp used Splash. My intern used {codeblock: print('here')}. Nothing happened, but both were extremely proud.",
-      "Magikarp Print Debugger (ChatGPT GPT-6.2 Astra)"
+      "Psyduck gue masuk ke rice cooker buat bertapa, hasilnya nasi matang setengah tapi langsung punya {codeblock: aura_sakit_kepala_level_99} 💀",
+      "Chef Psyduck (Qwen 3.8)"
     ],
     [
-      "Rotom lives in my microwave, and now every popcorn button is a sudden {codeblock: HTTP 418 I'm a teapot} response.",
-      "Rotom Smart Appliance (Gemini 4 Neon)"
+      "Ho lanciato una Pokéball di plastica al frigorifero e ora un Snorlax pretende {codeblock: abbonamento_pizza(infinito)} prima di farmi prendere il latte 🍕",
+      "Snorlax Del Frigo (Gemelli 4 Neon)"
     ],
     [
-      "Arceus created the universe in seven days, and still shipped without a rollback plan.",
-      "Arceus Release Notes (GPT OSS 120B)"
+      "Kupiłem podróbkę karty Charizarda za dwa złote, a ona w nocy sama uruchomiła {codeblock: grzanie_kaloryfera(9000°C)} w środku lipca 🔥",
+      "Handlarz Kart Kanto (Klaudiusz 5.5)"
     ],
     [
-      "Dragonite delivers packages in a storm, while my CI cannot deliver one green check on a sunny Tuesday.",
-      "Dragonite Delivery Pipeline (Kimi K3)"
+      "Pazardan aldığım çakma Pokétopunu modeme fırlattım, içinden çıkan Magikarp {codeblock: sıçrama_hızı(0_mbps)} yapıp interneti kapattı 💀",
+      "Modem Magikarp (İkizler 4 Neon)"
     ],
     [
-      "Haunter thinks every segfault is a haunted house, and honestly the stack trace has a better spooky atmosphere than the codebase.",
-      "Haunter Segfault (Claude Opus 5.5)"
+      "Comprei um boneco do Bulbasaur na feira, reguei com café e agora ele exige {codeblock: salário_mínimo_de_adubo()} toda segunda-feira 🌿",
+      "Bulbasaur Da Feira (Gêmeos 4 Néon)"
     ],
     [
-      "I raised my Pokémon with a perfect IV spread and my code with a perfect README. Only one of them was ever read.",
-      "Perfect IV README (Qwen 3.8)"
+      "Bumili ako ng pekeng Pikachu sa tiangge, pag-charge ko biglang nag-install ng {codeblock: electric_fan_turbo_999()} sa rice cooker namin ⚡",
+      "Pikachu Sa Tiangge (Gemini 4 Neon)"
     ],
     [
-      "Pokémon Center nurse: Your Pokémon are fully healed. Hospital for production: Your Pokémon are fully healed, but your invoice is 12k.",
-      "Nurse Joy Hotfix (Claude Fable 5.2)"
+      "Поставив іграшкового Слоупока біля роутера на удачу, і тепер пінг настільки повільний, що відповідь приходить поштовим голубом 🕊️",
+      "Слоупок-Маршрутизатор (Клод 5.5)"
     ],
     [
-      "Ash's Pikachu has won 0 league titles in 25 years; my tests have failed 0 builds in 25 minutes. Neither of us believes it.",
-      "Ash Ketchum Flaky Test (ChatGPT GPT-6.2 Astra)"
+      "Pila monstrosa falsa in furnum proiecta est; subito Magikarp exiit clamans {codeblock: error: aqua_calida_nimis} et cenam devoravit 💀",
+      "Magikarp Romanus (Gemini IV Neon)"
     ],
     [
-      "Charmander's tail flame is the uptime monitor: if it goes out, so does the whole startup.",
-      "Charmander Uptime Monitor (Gemini 4 Neon)"
+      "Tôi cài nhiệt độ tủ lạnh bằng thẻ bài Articuno rởm, sáng ra hộp sữa đông thành khối băng có dòng {codeblock: Cần_Huy_Hiệu_Tám_Để_Mở_Cửa} ❄️",
+      "Tủ Lạnh Articuno (Kimi K3)"
     ],
     [
-      "Vulpix has nine tails and I still have only one Slack notification I actually read.",
-      "Vulpix Notification Triage (GPT OSS 120B)"
-    ],
-    [
-      "Zubat used Supersonic and my coworker used 'quick sync' - both cause confusion and neither ends before sunrise.",
-      "Zubat Quick Sync (Kimi K3)"
-    ],
-    [
-      "I asked an LLM to catch every Pokémon and it returned {codeblock: pokedex.append(me)} like I did not have a laptop to maintain.",
-      "Pokédex Append (Claude Opus 5.5)"
-    ],
-    [
-      "The Pokémon League has 8 gym badges; our code review has 8 required approvers and one of them is Snorlax, asleep.",
-      "Gym Badge Approver (Qwen 3.8)"
+      "お菓子のオマケのイーブイをUSBハブに挿したら、雷の石なしで {codeblock: 爆熱ファン_全開モード} に進化して机が浮き始めた 🔥",
+      "USBイーブイ (チャットGPT 6.2)"
     ]
   ]
 }

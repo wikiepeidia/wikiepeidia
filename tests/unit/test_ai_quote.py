@@ -418,10 +418,31 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         old = "The logger wrote its own resignation letter."
         with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), patch.object(
             aq, "call_provider", side_effect=[("The {codeblock: logger} wrote its own resignation letter!", "New"),
-                                             ("The clipboard still has my first draft.", "Clipboard")]
+                                             ("Bidoof nhai mất dây mạng ở tầng ba 💀", "Bidoof (Kimi)")]
         ) as provider:
-            self.assertEqual(aq.fetch_ai_quote(history=[old])[0], "The clipboard still has my first draft.")
+            self.assertEqual(aq.fetch_ai_quote(history=[old])[0], "Bidoof nhai mất dây mạng ở tầng ba 💀")
             self.assertEqual(provider.call_count, 2)
+
+    def test_english_api_reply_fails_over_to_non_english_candidate(self):
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), patch.object(
+            aq, "call_provider", side_effect=[
+                ("I set the config flag to true in production and now the server cries.", "Old Bot (GPT)"),
+                ("ピカチュウがサーバーの電源を引っこ抜いた ⚡", "雷猫 (クウェン)"),
+            ]
+        ) as provider, contextlib.redirect_stdout(io.StringIO()):
+            q, a, from_api = aq.fetch_ai_quote()
+        self.assertTrue(from_api)
+        self.assertEqual((q, a), ("ピカチュウがサーバーの電源を引っこ抜いた ⚡", "雷猫 (クウェン)"))
+        self.assertEqual(provider.call_count, 2)
+        # If every candidate replies in English, keep the first English reply as last-resort fallback
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), \
+             patch.object(aq, "GROQ_AVAILABLE", ["openai/gpt-oss-20b"]), \
+             patch.object(aq, "call_provider", return_value=(
+                 "I set the config flag to true in production and now the server cries.", "Old Bot (GPT)"
+             )), contextlib.redirect_stdout(io.StringIO()):
+            q, a, from_api = aq.fetch_ai_quote()
+        self.assertTrue(from_api)
+        self.assertEqual(a, "Old Bot (GPT)")
 
     def test_groq_skips_models_missing_from_live_list(self):
         listed = ["openai/gpt-oss-20b", "whisper-large-v3"]
@@ -474,14 +495,14 @@ class TestBylineAndRotation(unittest.TestCase):
         self.assertIsNone(aq.card_from_svg(b'<svg xmlns="http://www.w3.org/2000/svg"><title>no byline</title></svg>'))
 
     def test_smart_api_budget_and_uniform_random_rotation(self):
-        # Smart adaptive API budget: fills small archive fast (100%), then tapers down as archive grows to save API calls
+        # Smart adaptive API budget: fills archive quickly (100% < 20, 70% < 50), then tapers as archive grows
         self.assertEqual(aq.api_generate_chance(0), 1.0)
-        self.assertEqual(aq.api_generate_chance(11), 1.0)
-        self.assertEqual(aq.api_generate_chance(12), 0.50)
-        self.assertEqual(aq.api_generate_chance(30), 0.30)
-        self.assertEqual(aq.api_generate_chance(80), 0.20)
-        self.assertEqual(aq.api_generate_chance(250), aq.API_BUDGET_FLOOR)
-        self.assertLess(aq.api_generate_chance(250), aq.api_generate_chance(30))
+        self.assertEqual(aq.api_generate_chance(19), 1.0)
+        self.assertEqual(aq.api_generate_chance(20), 0.70)
+        self.assertEqual(aq.api_generate_chance(50), 0.45)
+        self.assertEqual(aq.api_generate_chance(90), 0.25)
+        self.assertEqual(aq.api_generate_chance(200), aq.API_BUDGET_FLOOR)
+        self.assertLess(aq.api_generate_chance(200), aq.api_generate_chance(30))
 
         archive = [(f"Archived joke number {n}.", f"Bot {n} (GPT OSS 120B)") for n in range(30)]
         with patch.object(aq, "fetch_ai_quote", return_value=("Fresh joke.", "Fresh (Kimi K3)", True)) as fetch:
@@ -498,10 +519,10 @@ class TestBylineAndRotation(unittest.TestCase):
             fetch.assert_called_once()
         # A rotation never re-shows the card that's up right now, and picks uniformly across ALL archived languages/entries
         mixed_archive = [
-            ("Plain English archived joke.", "Bot 1"),
             ("Xóa nhầm prod lúc 3 giờ sáng 💀", "Thánh Xóa (千问 3.8)", {"lang": "Vietnamese (Tiếng Việt)"}),
             ("本番環境で 印刷('助けて') を実行した", "猫エンジニア (クウェン)", {"lang": "Japanese (日本語)"}),
             ("J'ai cassé prod avec Farfetch'd", "Canard (Clôde)"),
+            ("Beli boneka Pikachu KW di pasar malam ⚡", "Pikachu (Gemini)"),
         ]
         counts = {c[0]: 0 for c in mixed_archive}
         with patch.object(aq, "fetch_ai_quote") as fetch, patch.object(aq, "MIN_ARCHIVE", 0):
@@ -516,17 +537,33 @@ class TestBylineAndRotation(unittest.TestCase):
         for q in (c[0] for c in mixed_archive[1:]):
             self.assertGreater(counts[q], 90)  # ~133 each out of 400 (uniform pure random, zero regex bias)
 
-        # load_archive stays backwards compatible with both legacy 2-tuples and 3-tuples carrying lang metadata
-        raw_saved = json.dumps([["Quote A", "Bot A", {"lang": "Japanese (日本語)"}], ["Quote B", "Bot B"]]).encode("utf8")
+        # load_archive purges legacy English entries, keeps non-English 2/3-tuples, and enforces MAX_ARCHIVE FIFO cap
+        raw_saved = json.dumps([
+            ["I set a global MAX_WORKERS; pods keep spawning themselves, memory dies.", "Old EN"],
+            ["In production, bugs are just features that got lost on the way to the coffee machine.", "Old EN 2"],
+            ["本番環境で 印刷('助けて') を実行した", "猫 (クウェン)", {"lang": "Japanese (日本語)"}],
+            ["J'ai cassé le serveur avec {codeblock: git push --force}", "Canard (Claude)"],
+            ["Pila monstrosa falsa in furnum proiecta est; Magikarp exiit clamans 💀", "Magikarp (Gemini)"],
+        ]).encode("utf8")
         with patch.object(aq, "_git_show", return_value=raw_saved):
             loaded = aq.load_archive()
-        self.assertEqual(loaded, [("Quote A", "Bot A", {"lang": "Japanese (日本語)"}), ("Quote B", "Bot B")])
+        self.assertEqual(loaded, [
+            ("本番環境で 印刷('助けて') を実行した", "猫 (クウェン)", {"lang": "Japanese (日本語)"}),
+            ("J'ai cassé le serveur avec {codeblock: git push --force}", "Canard (Claude)"),
+            ("Pila monstrosa falsa in furnum proiecta est; Magikarp exiit clamans 💀", "Magikarp (Gemini)"),
+        ])
+        oversized = [(f"Câu đùa tiếng Việt số {i} 💀", f"Bot {i}") for i in range(aq.MAX_ARCHIVE + 25)]
+        pruned = aq.prune_archive(oversized)
+        self.assertEqual(len(pruned), aq.MAX_ARCHIVE)
+        self.assertEqual(pruned[0][0], f"Câu đùa tiếng Việt số 25 💀")
+        self.assertEqual(pruned[-1][0], f"Câu đùa tiếng Việt số {aq.MAX_ARCHIVE + 24} 💀")
 
     def test_pokemon_seed_quotes_render_and_join_the_rotation_pool(self):
         self.assertGreaterEqual(len(aq.SEED_QUOTES), 30)
         self.assertEqual(len({aq.comparable_quote(q) for q, _ in aq.SEED_QUOTES}), len(aq.SEED_QUOTES))
         with tempfile.TemporaryDirectory() as tmp:
             for n, (quote, author) in enumerate(aq.SEED_QUOTES):
+                self.assertFalse(aq.is_english_quote(quote), f"Seed quote must not be English: {quote!r}")
                 self.assertLessEqual(len(quote), 260)
                 self.assertLessEqual(len(author), 100)
                 self.assertRegex(author, r"\(.+\)$")
@@ -595,6 +632,29 @@ class TestMainIntegration(unittest.TestCase):
                 # No API quote and nothing archived (no git here): the built-in fallback, which the workflow won't publish
                 self.assertEqual(gh_out.read_text(encoding="utf8").split(), ["from_api=false", "publish=false"])
                 self.assertIn('<tspan class="code">1 + &#x27;1&#x27;</tspan>', svg_path.read_text(encoding="utf8"))
+
+                # Run with FILL_QUOTES=3 batch backfill (works even without FORCE_NEW_QUOTE on a large archive)
+                gh_out.write_text("", encoding="utf8")
+                existing = [(f"Câu đùa cũ số {i} 💀", f"Bot {i} (M)") for i in range(40)]
+                with patch.dict(os.environ, {"GITHUB_OUTPUT": str(gh_out), "FILL_QUOTES": "3"}, clear=False), \
+                     patch.object(aq, "load_archive", return_value=list(existing)), \
+                     patch.object(aq, "fetch_ai_quote", side_effect=[
+                         ("Món mì Bidoof số 1 💀", "Bếp 1 (Gemini)", True),
+                         ("Món mì Bidoof số 2 🔥", "Bếp 2 (Qwen)", True),
+                         ("Món mì Bidoof số 3 ⚡", "Bếp 3 (Claude)", True),
+                     ]) as batch_fetch:
+                    os.environ.pop("FORCE_NEW_QUOTE", None)
+                    aq.main()
+                self.assertEqual(batch_fetch.call_count, 3)
+                saved_batch = json.loads(Path("images/ai-quotes.json").read_text(encoding="utf8"))
+                self.assertEqual(len(saved_batch), 43)
+                self.assertIn("Món mì Bidoof số 3", svg_path.read_text(encoding="utf8"))
+
+                # FILL_QUOTES clamps safely to MAX_FILL_BATCH (5) and handles invalid strings
+                with patch.dict(os.environ, {"FILL_QUOTES": "99"}):
+                    self.assertEqual(aq._fill_batch_count(), aq.MAX_FILL_BATCH)
+                with patch.dict(os.environ, {"FILL_QUOTES": "nope"}):
+                    self.assertEqual(aq._fill_batch_count(), 1)
 
                 # Run without GITHUB_OUTPUT set
                 with patch.dict(os.environ, {}, clear=False), \
