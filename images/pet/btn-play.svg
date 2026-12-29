@@ -13,7 +13,7 @@
     .tag-txt { fill: #ffffff; font: 700 9px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .04em }
     .cmd-sh { fill: #d6d0be; font: 800 13.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .02em }
     .cmd { fill: #181c24; font: 800 13.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .02em }
-    .pp { fill: #075985; font: 700 10.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace }
+    .cd { fill: #075985; font: 700 9.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace }
     .cur { fill: #0369a1; animation: hop .9s steps(2, end) -.3s infinite }
     @keyframes hop { 0% { transform: translateX(0) } 100% { transform: translateX(3px) } }
     @media (prefers-reduced-motion: reduce) { .cur { animation: none } }
@@ -28,7 +28,7 @@
       .tag-txt { fill: #e0f2fe }
       .cmd-sh { fill: #06090f }
       .cmd { fill: #f0f6fc }
-      .pp { fill: #38bdf8 }
+      .cd { fill: #38bdf8 }
       .cur { fill: #38bdf8 }
     }
   </style>
@@ -62,5 +62,5 @@
   <text class="cmd-sh" x="73" y="29">PLAY</text>
   <text class="cmd" x="72" y="28">PLAY</text>
   <text class="tag-txt" x="75" y="47.5" text-anchor="middle">TOY</text>
-  <text class="pp" x="188" y="48" text-anchor="end">PP 1/1h</text>
+  <text class="cd" x="188" y="48" text-anchor="end">1h COOLDOWN</text>
 </svg>

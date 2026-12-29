@@ -13,7 +13,7 @@
     .tag-txt { fill: #ffffff; font: 700 9px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .04em }
     .cmd-sh { fill: #d6d0be; font: 800 13.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .02em }
     .cmd { fill: #181c24; font: 800 13.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .02em }
-    .pp { fill: #5b21b6; font: 700 10.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace }
+    .cd { fill: #5b21b6; font: 700 9.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace }
     .cur { fill: #6d28d9; animation: hop .9s steps(2, end) -.6s infinite }
     .blink { animation: bl 1.2s steps(2, end) infinite }
     @keyframes hop { 0% { transform: translateX(0) } 100% { transform: translateX(3px) } }
@@ -30,7 +30,7 @@
       .tag-txt { fill: #f3e8ff }
       .cmd-sh { fill: #06090f }
       .cmd { fill: #f0f6fc }
-      .pp { fill: #c4b5fd }
+      .cd { fill: #c4b5fd }
       .cur { fill: #c4b5fd }
     }
   </style>
@@ -66,5 +66,5 @@
   <text class="cmd-sh" x="73" y="29">FEED CODE</text>
   <text class="cmd" x="72" y="28">FEED CODE</text>
   <text class="tag-txt" x="78" y="47.5" text-anchor="middle">CODE</text>
-  <text class="pp" x="188" y="48" text-anchor="end">PP 1/24h</text>
+  <text class="cd" x="188" y="48" text-anchor="end">24h COOLDOWN</text>
 </svg>
