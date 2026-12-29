@@ -48,7 +48,7 @@
     },
     {
       "title": "Repository Layout and Data Files",
-      "purpose": "Directory map: .github/scripts/{data,metrics,pet,quote,tools}/, .github/workflows/, rust/ (zero-dependency WASM card engine + stress crate), site/ (Pages app), tests/{unit,stress,browser}/ and tests/stress/real_life_testing/, database/ (Neon SQL inspection pack), images/ (README icon tiles, game icons, custom avatars), docs/ (DESIGN.md, PRODUCT.md), notebooks/icons-to-svg-colab.ipynb, .devin/wiki.json, .coderabbit.yaml, .github/dependabot.yml. Explain each JSON file in .github/scripts/data/ and what to edit for copy/theme changes.",
+      "purpose": "Directory map: .github/scripts/{data,metrics,pet,quote,tools}/, .github/workflows/, rust/ (zero-dependency WASM card engine + stress crate), site/ (Pages app), tests/{unit,stress,browser}/ and tests/stress/real_life_testing/, database/ (Neon SQL inspection pack), images/ (README icon tiles, game icons, custom avatars), docs/ (DESIGN.md, PRODUCT.md, CRON.md), notebooks/icons-to-svg-colab.ipynb, REVIEW.md (Devin Review & shared PR rules), .devin/wiki.json, .coderabbit.yaml + .coderabbit/{instructions,pre-merge-checks}/, .github/dependabot.yml. Explain each JSON file in .github/scripts/data/ and what to edit for copy/theme changes.",
       "parent": "Overview"
     },
     {
@@ -58,7 +58,7 @@
     },
     {
       "title": "Agent Rules, Pull Requests and Reviews",
-      "purpose": "The rules in AGENTS.md and GEMINI.md: readable & modular small-file style, keeping all easter eggs & joke files intact, keeping .devin/wiki.json in sync (<= 30 pages), topic branch + PR workflow, always inspecting and resolving open PR comments/reviews/threads before new work, running python tests/fast.py --all before a PR, mock renders pushed to pr-previews/pr-<number>/, Devin Review as the primary automatic PR reviewer (CodeRabbit opt-in only when explicitly requested, Codex ignored), branch deletion rules (never deleting live output branches), and the chuchoagaran co-author trailer for infinite-number changes.",
+      "purpose": "The rules in AGENTS.md, REVIEW.md, and GEMINI.md plus CodeRabbit V3 (.coderabbit.yaml + .coderabbit/{instructions,pre-merge-checks}/*.md): readable & modular small-file style, keeping all easter eggs & joke files intact, keeping .devin/wiki.json in sync (<= 30 pages), topic branch + PR workflow, always inspecting and resolving open PR comments/reviews/threads before new work, running python tests/fast.py --all before a PR, mock renders pushed to pr-previews/pr-<number>/, Devin Review as the primary automatic PR reviewer (governed by REVIEW.md), CodeRabbit V3 strictly manual-only (@coderabbitai review only, never auto-review, to preserve the 1/hr public quota with Vietnamese output and path-scoped Markdown instructions), Codex ignored, branch deletion rules (never deleting live output branches), and the chuchoagaran co-author trailer for infinite-number changes.",
       "parent": "Overview"
     },
     {

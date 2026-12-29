@@ -1245,7 +1245,6 @@ pub const fn crit_style(mult: u64) -> &'static str {
 /// Exact `(raw_before_damp, raw_without_level_bonus, final_gain)` for a [`PetNum`] level
 /// with optional passive `scale_div` (`1` for active events, `25` for passive Actions).
 #[must_use]
-#[allow(clippy::too_many_arguments)]
 pub fn gain_exact_or_damped_parts(
     data: &EngineData,
     base: u128,

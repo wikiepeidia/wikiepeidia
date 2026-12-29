@@ -29,6 +29,20 @@ impl fmt::Display for ParseSciNumError {
 
 impl Error for ParseSciNumError {}
 
+/// Error returned when parsing a [`PetNum`] string fails.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ParsePetNumError {
+    input: String,
+}
+
+impl fmt::Display for ParsePetNumError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "invalid pet number: {:?}", self.input)
+    }
+}
+
+impl Error for ParsePetNumError {}
+
 /// Non-negative compact scientific big number (`m * 10^e`, `1 <= m < 10`, or canonical zero).
 #[derive(Clone, Copy, Debug)]
 pub struct SciNum {
@@ -72,11 +86,24 @@ impl SciNum {
         if !m.is_finite() || m <= 0.0 {
             return Self::ZERO;
         }
+        // Lift subnormal floats into the normal range before `log10`/`powi` so `10^shift` never
+        // underflows to `0.0` (which would divide by zero into `inf` and hang the scaling loop).
+        if m < f64::MIN_POSITIVE {
+            m *= 1e16;
+            e = e.saturating_sub(16);
+        }
         if m >= 1e6 || m < 1e-6 {
             let shift = m.log10().floor() as i128;
             let shift_i32 = i32::try_from(shift).unwrap_or(0);
-            m /= 10f64.powi(shift_i32);
+            if shift_i32 < 0 {
+                m *= 10f64.powi(-shift_i32);
+            } else if shift_i32 > 0 {
+                m /= 10f64.powi(shift_i32);
+            }
             e = e.saturating_add(i128::from(shift_i32));
+        }
+        if !m.is_finite() || m <= 0.0 {
+            return Self::ZERO;
         }
         while m >= 10.0 {
             m *= 0.1;
@@ -392,7 +419,7 @@ const BIG_BASE_U32: u32 = 1_000_000_000;
 
 /// Arbitrary-precision non-negative integer stored in little-endian base-`10^9` limbs.
 /// Used for exact arithmetic strictly below `10^1000` (1-to-1 with Python `int` below `COMPACT_EXP`).
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub struct BigUint {
     limbs: Vec<u32>,
 }
@@ -841,7 +868,14 @@ impl PetNum {
             return Some(Self::zero());
         };
         let sig = &digits[first_nz..];
-        let total_exp = (int_s.len() as i128) - (first_nz as i128) - 1 + exp_val;
+        let shift = (int_s.len() as i128) - (first_nz as i128) - 1;
+        let Some(total_exp) = shift.checked_add(exp_val) else {
+            return if exp_val < 0 {
+                Some(Self::zero())
+            } else {
+                None
+            };
+        };
         if total_exp < 0 {
             return Some(Self::zero());
         }
@@ -993,6 +1027,34 @@ impl Default for PetNum {
     }
 }
 
+impl fmt::Display for PetNum {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.to_raw_str())
+    }
+}
+
+impl FromStr for PetNum {
+    type Err = ParsePetNumError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse_raw(s).ok_or_else(|| ParsePetNumError {
+            input: s.to_owned(),
+        })
+    }
+}
+
+impl Hash for PetNum {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        // Invariant: `Int` holds values strictly `< 10^COMPACT_EXP` and `Sci` holds values
+        // `>= 10^COMPACT_EXP`, so distinct variants are never equal under `PartialEq`/`Ord`.
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Self::Int(b) => b.hash(state),
+            Self::Sci(s) => s.hash(state),
+        }
+    }
+}
+
 impl PartialEq for PetNum {
     fn eq(&self, other: &Self) -> bool {
         self.cmp(other) == Ordering::Equal
@@ -1068,6 +1130,45 @@ mod tests {
         let n = SciNum::new(125.0, 3);
         assert_eq!(n.exp(), 5);
         assert!((n.mantissa() - 1.25).abs() < 1e-12);
+
+        // Subnormal positive floats and extreme exponents must normalize without hanging or NaN
+        let sub = SciNum::new(5e-324, 500);
+        assert_eq!(sub.exp(), 176);
+        assert!((sub.mantissa() - 5.0).abs() < 0.5);
+        let sub_tiny = SciNum::new(1e-320, 100);
+        assert_eq!(sub_tiny, SciNum::ZERO);
+        let huge = SciNum::new(f64::MAX, i128::MAX);
+        assert_eq!(huge.exp(), i128::MAX);
+        assert!(huge.mantissa().is_finite());
+
+        // PetNum Hash, Display, and FromStr agree with Eq across Int and Sci variants
+        let mut set = std::collections::HashSet::new();
+        let p_int: PetNum = "9876543210".parse().expect("valid int petnum");
+        let p_sci: PetNum = "1.25e+5000".parse().expect("valid sci petnum");
+        assert_eq!(p_int.to_string(), "9876543210");
+        assert_eq!(p_sci.to_string(), "1.25e+5000");
+        assert!("invalid".parse::<PetNum>().is_err());
+        // Extreme negative/positive exponents must never overflow i128 (CodeRabbit regression)
+        assert_eq!(
+            ".1e-170141183460469231731687303715884105728"
+                .parse::<PetNum>()
+                .expect("i128::MIN exponent underflows cleanly to zero"),
+            PetNum::zero()
+        );
+        assert_eq!(
+            ".1e-170141183460469231731687303715884105727"
+                .parse::<PetNum>()
+                .expect("i128::MIN+1 exponent underflows cleanly to zero"),
+            PetNum::zero()
+        );
+        assert!("10e+170141183460469231731687303715884105727"
+            .parse::<PetNum>()
+            .is_err());
+        set.insert(p_int.clone());
+        set.insert(p_int);
+        set.insert(p_sci.clone());
+        set.insert(p_sci);
+        assert_eq!(set.len(), 2);
     }
 
     #[test]

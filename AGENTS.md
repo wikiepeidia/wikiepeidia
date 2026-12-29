@@ -80,7 +80,7 @@ After Devin Review runs:
 
 ## Code Review Rules
 
-For **Devin Review** (and any other reviewer reading `AGENTS.md` — keep this file under Devin's 16 KiB auto-load limit):
+Detailed PR review rules for **Devin Review** live in `REVIEW.md` (auto-loaded by Devin Review and referenced by CodeRabbit V3 via `.coderabbit.yaml` + `.coderabbit/{instructions,pre-merge-checks}/*.md`). Keep `AGENTS.md` under Devin's 16 KiB auto-load limit:
 
 - Report bugs, security/privacy leaks, or regressions a visitor or the owner would really hit, with the concrete input or flow that triggers them. Put everything in one review.
 - Don't report missing `Co-authored-by` trailers unless a commit in this PR actually adds or modifies infinite-number code (`.github/scripts/metrics/infinite_number.py`, `tests/unit/test_infinite_number.py`, or infinite-number formatting).

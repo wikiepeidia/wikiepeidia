@@ -200,6 +200,33 @@ class TestWorkflowsAndReadme(unittest.TestCase):
             for pat in secret_patterns:
                 self.assertIsNone(pat.search(text), f"Potential secret in {path}")
 
+        # CodeRabbit V3 config: strictly manual-only (never auto-review under any circumstance) + frontmatter limits
+        cr_cfg = yaml.safe_load((REPO_ROOT / ".coderabbit.yaml").read_text(encoding="utf8"))
+        self.assertEqual(cr_cfg.get("version"), 3)
+        self.assertIs(cr_cfg.get("inheritance"), False)
+        self.assertIs(cr_cfg.get("verify", {}).get("auto_verify", {}).get("enabled"), False)
+        auto_rev = cr_cfg.get("reviews", {}).get("auto_review", {})
+        self.assertIs(auto_rev.get("enabled"), False)
+        self.assertIs(auto_rev.get("incremental_review"), False)
+        self.assertIs(auto_rev.get("drafts"), False)
+        self.assertEqual(auto_rev.get("description_keyword", ""), "")
+        self.assertEqual(auto_rev.get("labels", []), [])
+        self.assertEqual(auto_rev.get("base_branches", []), [])
+        approvals = cr_cfg.get("reviews", {}).get("behavior", {}).get("auto_approvals", {})
+        self.assertNotIn("max_security_risk", approvals)
+        self.assertNotIn("max_merge_risk", approvals)
+        cr_docs = sorted((REPO_ROOT / ".coderabbit").rglob("*.md"))
+        self.assertGreaterEqual(len(cr_docs), 4)
+        for doc in cr_docs:
+            raw_doc = doc.read_text(encoding="utf8")
+            self.assertTrue(raw_doc.startswith("---\n"), f"{doc} missing YAML frontmatter")
+            _, fm_text, body_text = raw_doc.split("---\n", 2)
+            fm = yaml.safe_load(fm_text)
+            self.assertRegex(str(fm.get("id", "")), r"^[A-Za-z0-9._-]{1,50}$", f"invalid id in {doc}")
+            if "name" in fm:
+                self.assertLessEqual(len(str(fm["name"])), 50, f"name exceeds 50 chars in {doc}")
+            self.assertLessEqual(len(body_text), 10_000, f"body exceeds 10k chars in {doc}")
+
 
 class TestTools(unittest.TestCase):
     def test_image_check_limits_and_problem_reporting(self):

@@ -5,7 +5,8 @@
 //! and Conqueror giant scale names).
 
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
+use std::error::Error;
+use std::fmt::{self, Write as _};
 
 use crate::bignum::PetNum;
 use crate::data::EngineData;
@@ -13,7 +14,43 @@ use crate::date::CivilDate;
 use crate::infinite_number::{
     comma_u128, floor_xp, format_petnum, format_readable_i128, giants, ladders,
 };
-use crate::json::{self, write_str, JsonVal};
+use crate::json::{self, write_str, JsonVal, ParseJsonError};
+
+/// Error returned when a browser/RPC preview request fails validation or JSON parsing.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PreviewError {
+    /// Input payload was not valid JSON.
+    Json(ParseJsonError),
+    /// A required request field (`login`, `created_at`, `today`, `counts`) was missing.
+    MissingField(&'static str),
+    /// An ISO date field (`created_at` or `today`) was malformed.
+    InvalidDate(&'static str),
+}
+
+impl fmt::Display for PreviewError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Json(err) => write!(f, "bad preview json: {err}"),
+            Self::MissingField(field) => write!(f, "missing {field}"),
+            Self::InvalidDate(field) => write!(f, "invalid {field} date"),
+        }
+    }
+}
+
+impl Error for PreviewError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Json(err) => Some(err),
+            Self::MissingField(_) | Self::InvalidDate(_) => None,
+        }
+    }
+}
+
+impl From<ParseJsonError> for PreviewError {
+    fn from(err: ParseJsonError) -> Self {
+        Self::Json(err)
+    }
+}
 use crate::pet::{
     badges_bonus_text, bonus_text, decay_text, gain_exact_or_damped, is_damped_gain_approx,
     level_pet, lines_bonus_text, multiplier_sci, pure_gain_pet, rank_multiplier_sci,
@@ -508,34 +545,38 @@ fn build_board_unknown(
 }
 
 /// Execute a full browser preview request (exact JSON contract of `site/preview.py::preview`).
+///
+/// # Errors
+/// Returns [`PreviewError`] if `raw` is invalid JSON, omits required fields, or carries
+/// invalid ISO dates.
 pub fn preview_json(
     data: &EngineData,
     raw: &str,
     now_secs: f64,
     rng_seed: u64,
-) -> Result<String, String> {
-    let req = json::parse(raw).map_err(|e| format!("bad preview json: {e}"))?;
+) -> Result<String, PreviewError> {
+    let req = json::parse(raw)?;
     let login = req
         .get("login")
         .and_then(JsonVal::as_str)
-        .ok_or("missing login")?;
+        .ok_or(PreviewError::MissingField("login"))?;
     let created_str = req
         .get("created_at")
         .and_then(JsonVal::as_str)
-        .ok_or("missing created_at")?;
+        .ok_or(PreviewError::MissingField("created_at"))?;
     let today_str = req
         .get("today")
         .and_then(JsonVal::as_str)
-        .ok_or("missing today")?;
-    let joined = CivilDate::parse_iso(created_str.get(..10).unwrap_or(created_str))
-        .ok_or("invalid created_at date")?;
-    let today = CivilDate::parse_iso(today_str).ok_or("invalid today date")?;
+        .ok_or(PreviewError::MissingField("today"))?;
+    let joined =
+        CivilDate::parse_iso(created_str).ok_or(PreviewError::InvalidDate("created_at"))?;
+    let today = CivilDate::parse_iso(today_str).ok_or(PreviewError::InvalidDate("today"))?;
 
     let mut counts: [Option<u128>; 6] = [None; 6];
     let counts_arr = req
         .get("counts")
         .and_then(JsonVal::as_arr)
-        .ok_or("missing counts")?;
+        .ok_or(PreviewError::MissingField("counts"))?;
     for (i, item) in counts_arr.iter().take(6).enumerate() {
         counts[i] = match item {
             JsonVal::Null => None,

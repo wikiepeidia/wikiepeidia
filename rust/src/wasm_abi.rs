@@ -4,7 +4,7 @@
 //! boundary checks null/empty inputs and enforces exact `Layout` parity between allocation and
 //! deallocation.
 
-#![allow(unsafe_code)]
+#![expect(unsafe_code, reason = "C ABI FFI boundary for wasm32-unknown-unknown")]
 
 use std::alloc::{alloc, dealloc, Layout};
 use std::cell::{Cell, RefCell};
@@ -136,7 +136,7 @@ pub unsafe extern "C" fn wasm_preview(
         };
         match preview_json(data, raw, now_secs, seed) {
             Ok(json_out) => write_result(json_out.as_bytes()),
-            Err(err) => error_payload(&err),
+            Err(err) => error_payload(&err.to_string()),
         }
     })
 }

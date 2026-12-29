@@ -24,3 +24,20 @@ pub mod sim;
 
 #[cfg(target_arch = "wasm32")]
 pub mod wasm_abi;
+
+// Pin Send + Sync on core public engine types so refactors cannot silently regress thread safety.
+const _: () = {
+    const fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<bignum::BigUint>();
+    assert_send_sync::<bignum::ParsePetNumError>();
+    assert_send_sync::<bignum::ParseSciNumError>();
+    assert_send_sync::<bignum::PetNum>();
+    assert_send_sync::<bignum::SciNum>();
+    assert_send_sync::<data::DataError>();
+    assert_send_sync::<data::EngineData>();
+    assert_send_sync::<date::CivilDate>();
+    assert_send_sync::<json::ParseJsonError>();
+    assert_send_sync::<pet::PetState>();
+    assert_send_sync::<preview::PreviewError>();
+    assert_send_sync::<rank::RankCounts>();
+};

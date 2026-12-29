@@ -18,17 +18,25 @@ pub struct CivilDate {
 }
 
 impl CivilDate {
-    /// Parse an ISO `YYYY-MM-DD` (or leading 10 bytes of an ISO timestamp).
+    /// Parse an ISO `YYYY-MM-DD` (or leading 10 ASCII bytes of an ISO timestamp).
     #[must_use]
     pub fn parse_iso(raw: &str) -> Option<Self> {
-        let s = raw.get(..10)?;
-        let bytes = s.as_bytes();
+        let bytes = raw.as_bytes().get(..10)?;
         if bytes[4] != b'-' || bytes[7] != b'-' {
             return None;
         }
-        let year: i32 = s[0..4].parse().ok()?;
-        let month: u8 = s[5..7].parse().ok()?;
-        let day: u8 = s[8..10].parse().ok()?;
+        if !bytes[0..4].iter().all(u8::is_ascii_digit)
+            || !bytes[5..7].iter().all(u8::is_ascii_digit)
+            || !bytes[8..10].iter().all(u8::is_ascii_digit)
+        {
+            return None;
+        }
+        let year = i32::from(bytes[0] - b'0') * 1000
+            + i32::from(bytes[1] - b'0') * 100
+            + i32::from(bytes[2] - b'0') * 10
+            + i32::from(bytes[3] - b'0');
+        let month = (bytes[5] - b'0') * 10 + (bytes[6] - b'0');
+        let day = (bytes[8] - b'0') * 10 + (bytes[9] - b'0');
         if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
             return None;
         }
@@ -143,5 +151,16 @@ mod tests {
         assert_eq!(visit_date(1_798_200_000.0), "25/12/2026");
         assert_eq!(visit_date(100.0), "");
         assert_eq!(visit_date(f64::NAN), "");
+
+        // Reject signed/non-ASCII inputs cleanly without UTF-8 slicing panics
+        for bad in [
+            "+123-01-01",
+            "-001-01-01",
+            "🎉🎉🎉🎉-01-01",
+            "2024-é-01",
+            "2024-01-0",
+        ] {
+            assert!(CivilDate::parse_iso(bad).is_none(), "should reject {bad:?}");
+        }
     }
 }
