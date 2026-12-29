@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="316" height="46" viewBox="0 0 316 46" role="img" aria-labelledby="t d">
+  <title id="t">HALL OF FAME — Top 1,000 Pure XP</title>
+  <desc id="d">Open the pet visitor leaderboard sorted by Top 1,000 Pure XP</desc>
+  <style>
+    .px { shape-rendering: crispEdges }
+    .out { fill: #1e2430 }
+    .hi { fill: #fbbf24 }
+    .lo { fill: #b45309 }
+    .face { fill: #fdfbf2 }
+    .well-out { fill: #b45309 }
+    .well { fill: #fef6d8 }
+    .tag { fill: #9a3412 }
+    .tag-txt { fill: #fef3c7; font: 700 9.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .04em }
+    .cmd-sh { fill: #d6d0be; font: 800 12.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .02em }
+    .cmd { fill: #181c24; font: 800 12.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .02em }
+    .cur { fill: #b45309 }
+    @media (prefers-color-scheme: dark) {
+      .out { fill: #05070c }
+      .hi { fill: #fbbf24 }
+      .lo { fill: #92400e }
+      .face { fill: #131a24 }
+      .well-out { fill: #f59e0b }
+      .well { fill: #261b08 }
+      .tag { fill: #78350f }
+      .tag-txt { fill: #fde68a }
+      .cmd-sh { fill: #06090f }
+      .cmd { fill: #f0f6fc }
+      .cur { fill: #fbbf24 }
+    }
+  </style>
+  <g class="px">
+    <path class="out" d="M4 0h308v2h2v2h2v38h-2v2h-2v2H4v-2H2v-2H0V4h2V2h2V0Z"/>
+    <path class="lo" d="M4 2h308v2h2v38h-2v2H4v-2H2V4h2V2Z"/>
+    <path class="hi" d="M4 2h308v2H4v38H2V4h2V2Z"/>
+    <rect class="face" x="4" y="4" width="308" height="36"/>
+    <rect class="lo" x="4" y="40" width="308" height="2"/>
+    <rect class="lo" x="312" y="4" width="2" height="38"/>
+    <!-- Recessed pixel sprite box -->
+    <rect class="well-out" x="10" y="8" width="30" height="30"/>
+    <rect class="well" x="12" y="10" width="26" height="26"/>
+    <!-- 11x11 Pixel-Art Gold Trophy Cup (2x scale at 14,12) -->
+    <g transform="translate(14 12) scale(2)">
+      <path fill="#1f1713" d="M2 0h7v1h2v3H9v1H8v1H7v1h1v1h1v1h1v2H1V9h1V8h1V7h1V6H3V5H2V4H0V1h2V0Z"/>
+      <rect fill="#f59e0b" x="3" y="1" width="5" height="4"/>
+      <rect fill="#fef08a" x="4" y="1" width="1" height="3"/>
+      <rect fill="#b45309" x="7" y="1" width="1" height="4"/>
+      <rect fill="#d97706" x="4" y="5" width="3" height="1"/>
+      <rect fill="#f59e0b" x="5" y="6" width="1" height="1"/>
+      <rect fill="#f59e0b" x="4" y="7" width="3" height="1"/>
+      <rect fill="#78350f" x="2" y="9" width="7" height="1"/>
+      <rect class="well" x="1" y="2" width="1" height="1"/>
+      <rect class="well" x="9" y="2" width="1" height="1"/>
+    </g>
+    <!-- RPG cursor + pixel tag -->
+    <path class="cur" d="M48 18h2v2h2v2h2v2h-2v2h-2v2h-2V18Z"/>
+    <rect class="tag" x="218" y="15" width="84" height="16"/>
+  </g>
+  <text class="cmd-sh" x="61" y="28">LEADERBOARD</text>
+  <text class="cmd" x="60" y="27">LEADERBOARD</text>
+  <text class="tag-txt" x="260" y="26.5" text-anchor="middle">TOP 1,000 XP</text>
+</svg>
