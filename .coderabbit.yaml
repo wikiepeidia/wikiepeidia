@@ -1,4 +1,162 @@
-# Reviews run only on "@coderabbitai review" (see AGENTS.md): it is slow and rate-limited
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v3.json
+# Optimized for public-repo free tier (1 review/hour):
+# - Devin Review runs automatically on every PR/push (see REVIEW.md & AGENTS.md).
+# - CodeRabbit stays on-demand (`@coderabbitai review` or `[cr]` in PR body) so every
+#   single hourly slot delivers a deep, high-signal, zero-noise Vietnamese review.
+version: 3
+inheritance: true
+language: vi-VN
+
 reviews:
+  behavior:
+    profile: assertive
+
+    # Skip intentional joke/easter-egg docs, binary/SVG assets, lockfiles, and vendored icon dumps
+    # so the 1/hr review budget goes 100% to real code and workflows.
+    path_filters:
+      - "!LICENSE"
+      - "!docs/ACCESSIBILITY.md"
+      - "!docs/CODE_OF_CONDUCT.md"
+      - "!docs/CONTRIBUTING.md"
+      - "!docs/SECURITY.md"
+      - "!docs/SUPPORT.md"
+      - "!docs/TODO.MD"
+      - "!docs/HANDOVER.md"
+      - "!.devin/NOTICE.MD"
+      - "!.github/ISSUE_TEMPLATE/**"
+      - "!images/**"
+      - "!rust/Cargo.lock"
+      - "!.github/scripts/data/devicons.json"
+      - "!pr-previews/**"
+
+    code_guidelines:
+      enabled: true
+      filePatterns:
+        - "AGENTS.md"
+        - "REVIEW.md"
+
+    merge_risk_instructions: |
+      High risk:
+      - Changes to `rust/src/wasm_abi.rs` (only `unsafe` module in the crate) or WASM ABI signatures in `site/wasm-engine.js`.
+      - Math/rounding changes in `rust/src/{bignum,infinite_number,rank,pet,preview}.rs` that can break Python↔WASM parity, exact grade cutoffs, `Ord`/`Eq`/`Hash` transitivity, or `pet.json` persistence (`xp_approx`, compact `SciNum` format).
+      - Changes to `.github/scripts/tools/build_site.py` that risk leaking Python/CI scripts or tokens into `_site/`.
+      - Changes to `.github/workflows/*.yml`, `pet/archive.py`, or `metrics/wakatime_archive.py` affecting secrets, Neon Postgres queries, or branch publishing.
+      Low risk:
+      - Docs, `.devin/wiki.json`, `site/translations.json` copy tweaks, and unit/stress tests.
+
+    security_risk_instructions: |
+      Threat model for this public GitHub profile + Pages repo:
+      - Untrusted GitHub usernames, issue titles, treat strings, AI quotes, and external JSON enter SVG templates (`rust/src/{rank_card,pet_card}.rs`, `quote/ai_quote.py`) and browser DOM (`site/*.js`) — flag any unescaped XML/HTML/SVG injection or CSS/attribute breakout.
+      - Untrusted PR/issue inputs flow into `.github/workflows/*.yml` — flag `${{ github.event.* }}` shell injection, unpinned third-party actions, and over-broad `permissions:`.
+      - `METRICS_TOKEN`, `WAKATIME_OAUTH_TOKEN`, and `DATABASE_URL` (Neon Postgres) are CI-only secrets — flag any leak into logs, SVGs, `_site/`, or public JSON files, and verify SQL parameterization/escaping.
+      - Private repository names/counts must never be exposed in public cards or JSON outputs.
+
+    status:
+      progress_updates: true
+      fail_on_error: false
+
+    auto_approvals:
+      enabled: true
+      min_blocking_severity: major
+      approve_on_skipped_review: false
+      max_merge_risk: moderate
+      max_security_risk: low
+
+    multi_repo_analysis:
+      automatic_linking_mode: auto
+      linked_repositories:
+        - repository: "wikiepeidia/wikiepeidia.github.io"
+          instructions: "Companion profile site that fetches shared raw SVG/PNG assets from main/images/ (such as rust-rare-tile.svg) and links into this repository's GitHub Pages app."
+
+  # Preserve the 1 review/hour public quota: never auto-spend it on WIP/draft pushes.
+  # Summon manually with `@coderabbitai review` or include `[cr]` in the PR description.
   auto_review:
     enabled: false
+    description_keyword: "[cr]"
+    incremental_review: false
+    pause_after_reviewed_commits: 1
+    drafts: false
+    base_branches:
+      - ".*"
+
+  output:
+    review_info: true
+    review_details: true
+    agent_fixes: true
+
+    summary:
+      placement: walkthrough
+      instructions: |
+        Tóm tắt ngắn gọn, súc tích bằng tiếng Việt: thay đổi hành vi thực tế, rủi ro chính (nếu có),
+        và mức độ bao phủ test. Giữ nguyên tên file, mã lệnh, định danh kỹ thuật và thuật ngữ Rust/WASM/CI bằng tiếng Anh.
+
+    walkthrough:
+      collapse: true
+      review_status: true
+      changed_files_summary: true
+      related_issues: true
+      related_prs: true
+
+    metadata:
+      labels:
+        mode: apply
+      reviewers:
+        mode: apply
+
+  tools:
+    # Rust / WASM single-source engine
+    clippy:
+      enabled: true
+
+    # Python CI facades, scanners, tests
+    ruff:
+      enabled: true
+
+    # Browser frontend (site/*.js)
+    eslint:
+      enabled: true
+    oxc:
+      enabled: true
+
+    # GitHub Actions workflows & YAML/Shell safety
+    actionlint:
+      enabled: true
+    zizmor:
+      enabled: true
+    shellcheck:
+      enabled: true
+    yamllint:
+      enabled: true
+    github-checks:
+      enabled: true
+
+    # Security, secrets & static pattern rules
+    ast-grep:
+      enabled: true
+      essential_rules: true
+    gitleaks:
+      enabled: true
+    trufflehog:
+      enabled: true
+    semgrep:
+      enabled: true
+    opengrep:
+      enabled: true
+    osvScanner:
+      enabled: true
+
+    # Disabled: no Dockerfiles, and prose/markdown linters spam false positives on intentional joke/easter-egg MDs.
+    hadolint:
+      enabled: false
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+
+fun:
+  art: true
+  in_progress_fortune: true
+  tone_instructions: |
+    Chính xác về mặt kỹ thuật, ngắn gọn, đi thẳng vào bằng chứng và kịch bản lỗi cụ thể.
+    Không bịa lỗi, không suy đoán mơ hồ, không nitpick phong cách cá nhân.
+    Ưu tiên bug thực tế, bảo mật, soundness Rust/WASM và regression CI/Pages.

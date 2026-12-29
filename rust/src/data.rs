@@ -1,7 +1,48 @@
 //! Typed configuration data loaded once from `.github/scripts/data/*.json` (in CI/tests or WASM init).
 
-use crate::json::{self, JsonVal};
+use std::error::Error;
+use std::fmt;
+
+use crate::json::{self, JsonVal, ParseJsonError};
 use crate::rank::Grade;
+
+/// Error returned when loading [`EngineData`] from bundled configuration JSON fails.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum DataError {
+    /// Input was not valid JSON.
+    Json(ParseJsonError),
+    /// A required top-level or nested configuration field was missing.
+    MissingField(&'static str),
+    /// A required non-empty array (`heat_palettes` or `stages`) contained zero entries.
+    EmptyCollection(&'static str),
+}
+
+impl fmt::Display for DataError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Json(err) => write!(f, "invalid bundle json: {err}"),
+            Self::MissingField(field) => write!(f, "missing required config field: {field}"),
+            Self::EmptyCollection(field) => {
+                write!(f, "config collection must not be empty: {field}")
+            }
+        }
+    }
+}
+
+impl Error for DataError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Json(err) => Some(err),
+            Self::MissingField(_) | Self::EmptyCollection(_) => None,
+        }
+    }
+}
+
+impl From<ParseJsonError> for DataError {
+    fn from(err: ParseJsonError) -> Self {
+        Self::Json(err)
+    }
+}
 
 /// Colour theme for a single README rank grade (matches `card-themes.json`).
 #[derive(Clone, Debug)]
@@ -252,17 +293,39 @@ const ALL_GRADES: [Grade; 9] = [
 
 impl EngineData {
     /// Parse bundled JSON `{card_themes, streak_copy, pet_stages, pet_countries}`.
-    pub fn from_bundle_json(raw: &str) -> Result<Self, String> {
-        let root = json::parse(raw).map_err(|e| e.to_string())?;
-        let themes = root.get("card_themes").ok_or("missing card_themes")?;
-        let streak = root.get("streak_copy").ok_or("missing streak_copy")?;
-        let core_stages = root.get("pet_stages").ok_or("missing pet_stages")?;
-        let country_stages = root.get("pet_countries").ok_or("missing pet_countries")?;
+    ///
+    /// # Errors
+    /// Returns [`DataError`] if `raw` is malformed JSON, lacks required theme/stage fields,
+    /// or defines empty `heat_palettes` / `stages`.
+    pub fn from_bundle_json(raw: &str) -> Result<Self, DataError> {
+        let root = json::parse(raw)?;
+        let themes = root
+            .get("card_themes")
+            .ok_or(DataError::MissingField("card_themes"))?;
+        let streak = root
+            .get("streak_copy")
+            .ok_or(DataError::MissingField("streak_copy"))?;
+        let core_stages = root
+            .get("pet_stages")
+            .ok_or(DataError::MissingField("pet_stages"))?;
+        let country_stages = root
+            .get("pet_countries")
+            .ok_or(DataError::MissingField("pet_countries"))?;
 
-        let rt_obj = themes.get("rank_themes").ok_or("missing rank_themes")?;
-        let tiers_obj = themes.get("tiers").ok_or("missing tiers")?;
-        let needle_obj = themes.get("needle").ok_or("missing needle")?;
-        let unknown = parse_theme(themes.get("unknown").ok_or("missing unknown")?);
+        let rt_obj = themes
+            .get("rank_themes")
+            .ok_or(DataError::MissingField("rank_themes"))?;
+        let tiers_obj = themes
+            .get("tiers")
+            .ok_or(DataError::MissingField("tiers"))?;
+        let needle_obj = themes
+            .get("needle")
+            .ok_or(DataError::MissingField("needle"))?;
+        let unknown = parse_theme(
+            themes
+                .get("unknown")
+                .ok_or(DataError::MissingField("unknown"))?,
+        );
 
         let rank_themes = ALL_GRADES.map(|g| {
             rt_obj
@@ -272,9 +335,19 @@ impl EngineData {
         let tiers = ALL_GRADES.map(|g| s(tiers_obj.get(g.as_str())));
         let needle = ALL_GRADES.map(|g| needle_obj.get(g.as_str()).map(|v| arr2(Some(v))));
 
-        let summit_obj = themes.get("summit").ok_or("missing summit")?;
-        let summit_light = parse_summit(summit_obj.get("light").ok_or("missing summit.light")?);
-        let summit_dark = parse_summit(summit_obj.get("dark").ok_or("missing summit.dark")?);
+        let summit_obj = themes
+            .get("summit")
+            .ok_or(DataError::MissingField("summit"))?;
+        let summit_light = parse_summit(
+            summit_obj
+                .get("light")
+                .ok_or(DataError::MissingField("summit.light"))?,
+        );
+        let summit_dark = parse_summit(
+            summit_obj
+                .get("dark")
+                .ok_or(DataError::MissingField("summit.dark"))?,
+        );
 
         let heat_palettes: Vec<HeatPalette> = streak
             .get("heat_palettes")
@@ -336,10 +409,10 @@ impl EngineData {
         parse_stages_into(core_stages, &mut stages);
         parse_stages_into(country_stages, &mut stages);
         if heat_palettes.is_empty() {
-            return Err("empty heat_palettes".to_owned());
+            return Err(DataError::EmptyCollection("heat_palettes"));
         }
         if stages.is_empty() {
-            return Err("empty stages".to_owned());
+            return Err(DataError::EmptyCollection("stages"));
         }
         stages.sort_by_key(|st| st.level);
 

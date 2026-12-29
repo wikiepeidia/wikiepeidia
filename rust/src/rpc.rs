@@ -179,7 +179,7 @@ fn dispatch(req: &JsonVal, data: &mut Option<EngineData>) -> String {
                     *data = Some(d);
                     ok_raw("true")
                 }
-                Err(e) => err_json(&e),
+                Err(e) => err_json(&e.to_string()),
             }
         }
 
@@ -915,7 +915,7 @@ fn dispatch(req: &JsonVal, data: &mut Option<EngineData>) -> String {
             let seed = parse_u128_val(req.get("rng_seed")) as u64;
             match preview::preview_json(d, raw, now, seed) {
                 Ok(out) => ok_str(&out),
-                Err(e) => err_json(&e),
+                Err(e) => err_json(&e.to_string()),
             }
         }
 

@@ -474,12 +474,16 @@ pub fn ladders(text: &str) -> Vec<(String, Vec<String>)> {
         if let Some(pos) = missing.iter().position(|w| w == &name) {
             missing.remove(pos);
             let max_len = name.len() + 2;
-            let shorter: Vec<&String> = below.iter().filter(|step| step.len() <= max_len).collect();
+            let shorter: Vec<&str> = below
+                .iter()
+                .map(String::as_str)
+                .filter(|step| step.len() <= max_len)
+                .collect();
             let stride = shorter.len() / 25 + 1;
             let mut steps: Vec<String> = shorter
                 .iter()
                 .step_by(stride)
-                .map(|s| (*s).clone())
+                .map(|s| (*s).to_owned())
                 .collect();
             steps.push(name.clone());
             found.push((name.clone(), steps));
