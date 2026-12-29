@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import unicodedata
+from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from html import escape
 from pathlib import Path
@@ -20,7 +21,11 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_MAX_TOKENS = 1536
+HISTORY_PROMPT_LIMIT = 12
+GROQ_PRIMARY_WEIGHT = 0.85  # proportional to free daily caps: Groq ~300 RPD (3x100) vs OpenRouter 50 RPD
 
 _CFG = json.loads((_SCRIPTS / "data" / "quote-config.json").read_text(encoding="utf8"))
 SYSTEM_PROMPT = _CFG["system_prompt"]
@@ -29,6 +34,7 @@ FALLBACK_QUOTES = [tuple(q) for q in _CFG["fallback_quotes"]]
 _QUOTE_PAIRS = tuple(tuple(p) for p in _CFG["quote_pairs"])
 
 GROQ_AVAILABLE = os.environ.get("GROQ_AVAILABLE_MODELS", "").split()
+_GROQ_LIVE_CACHE = {}
 GROQ_MODELS = (
     ("openai/gpt-oss-120b", {"max_completion_tokens": 1024, "reasoning_effort": "low"}),
     ("openai/gpt-oss-20b", {"max_completion_tokens": 1024, "reasoning_effort": "low"}),
@@ -41,8 +47,11 @@ ARCHIVE_PATH = Path("images/ai-quotes.json")
 MIN_ARCHIVE = 20
 MAX_ARCHIVE = 150
 MAX_FILL_BATCH = 5
-API_BUDGET_TIERS = ((50, 0.70), (90, 0.45), (140, 0.25))
-API_BUDGET_FLOOR = 0.15
+# Deterministic UTC-hour generation cadence: (archive_limit, every_N_hours) -> hard cap = 24 / N calls/day
+API_STRIDE_TIERS = ((50, 2), (100, 4), (150, 6))
+API_STRIDE_FLOOR = 8  # once full (150 quotes): 3 fresh quotes/day (UTC 00, 08, 16) -> <1% of free quota
+API_BUDGET_TIERS = tuple((limit, 1.0 / stride) for limit, stride in API_STRIDE_TIERS)
+API_BUDGET_FLOOR = 1.0 / API_STRIDE_FLOOR
 SVG_NS = "{http://www.w3.org/2000/svg}"
 
 STYLE = """
@@ -137,22 +146,60 @@ def load_archive():
     return archive[-MAX_ARCHIVE:]
 
 
-def api_generate_chance(archive_size):
-    """Adaptive API call probability: fills small archives quickly, then saves API credits once large."""
+def _last_generated_utc():
+    """Return UTC timestamp of the last commit that modified `images/ai-quotes.json`, or None."""
+    proc = subprocess.run(
+        ["git", "log", "-1", "--format=%ct", OUTPUT_REF, "--", ARCHIVE_PATH.as_posix()],
+        capture_output=True, text=True,
+    )
+    raw = proc.stdout.strip() if proc.returncode == 0 else ""
+    if not raw.isdigit():
+        return None
+    return datetime.fromtimestamp(int(raw), timezone.utc)
+
+
+def _utc_slot(dt, stride):
+    return (dt.year, dt.month, dt.day, dt.hour // stride)
+
+
+def generate_stride_hours(archive_size):
+    """Adaptive UTC-hour generation stride: fast bootstrap (<20), tapering to 3 calls/day at full archive."""
     n = max(0, int(archive_size))
     if n < MIN_ARCHIVE:
-        return 1.0
-    for limit, chance in API_BUDGET_TIERS:
+        return 1
+    for limit, stride in API_STRIDE_TIERS:
         if n < limit:
-            return chance
-    return API_BUDGET_FLOOR
+            return stride
+    return API_STRIDE_FLOOR
 
 
-def choose_quote(archive, current=None, rng=None, *, force_new=None):
+def api_generate_chance(archive_size):
+    """Equivalent hourly API generation fraction (`1 / generate_stride_hours`)."""
+    return 1.0 / generate_stride_hours(archive_size)
+
+
+def choose_quote(
+    archive, current=None, rng=None, *, force_new=None, utc_hour=None,
+    now_utc=None, last_gen_utc=None, exhausted=None,
+):
     rng = rng or random
     force = (os.environ.get("FORCE_NEW_QUOTE") == "1") if force_new is None else bool(force_new)
-    if force or rng.random() < api_generate_chance(len(archive)):
-        quote, author, from_api = fetch_ai_quote(rng, history=[card[0] for card in archive])
+    stride = generate_stride_hours(len(archive))
+    if force:
+        want_new = True
+    elif now_utc is not None:
+        want_new = now_utc.hour % stride == 0 and (
+            last_gen_utc is None
+            or (now_utc >= last_gen_utc and _utc_slot(now_utc, stride) != _utc_slot(last_gen_utc, stride))
+        )
+    elif utc_hour is not None:
+        want_new = (int(utc_hour) % stride == 0)
+    else:
+        want_new = rng.random() < api_generate_chance(len(archive))
+    if want_new:
+        quote, author, from_api = fetch_ai_quote(
+            rng, history=[card[0] for card in archive], exhausted=exhausted
+        )
         if from_api:
             archive.append((quote, author))
             if len(archive) > MAX_ARCHIVE:
@@ -535,29 +582,79 @@ def call_provider(name, url, api_key, model, extra_payload=None, history=()):
     return parsed
 
 
-def fetch_ai_quote(rng=None, history=()):
+def _discover_groq_models(groq_key):
+    """Lazily fetch live Groq model IDs only when actually generating (never on rotation-only runs)."""
+    if GROQ_AVAILABLE:
+        return list(GROQ_AVAILABLE)
+    if os.environ.get("GROQ_DISCOVER_MODELS") != "1" or not groq_key:
+        return []
+    if groq_key in _GROQ_LIVE_CACHE:
+        return _GROQ_LIVE_CACHE[groq_key]
+    headers = {"Authorization": f"Bearer {groq_key}", "User-Agent": "wikiepeidia-ai-quote/1.0"}
+    try:
+        with urlopen(Request(GROQ_MODELS_URL, headers=headers), timeout=8) as response:
+            data = json.load(response)
+        items = (data.get("data") or []) if isinstance(data, dict) else []
+        models = [item["id"] for item in items if isinstance(item, dict) and isinstance(item.get("id"), str)]
+    except (HTTPError, OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+        models = []
+    _GROQ_LIVE_CACHE[groq_key] = models
+    return models
+
+
+def _resolve_groq_models(groq_key):
+    available = _discover_groq_models(groq_key)
+    qwen = max((m for m in available if m.startswith("qwen/qwen3")), default=None)
+    configured = tuple(
+        (qwen, extra) if (qwen and mid.startswith("qwen/qwen3")) else (mid, extra)
+        for mid, extra in GROQ_MODELS
+    )
+    return [m for m in configured if not available or m[0] in available]
+
+
+def fetch_ai_quote(rng=None, history=(), *, exhausted=None):
     rng = rng or random
+    skip = exhausted if exhausted is not None else set()
     candidates = []
     groq_key = (os.environ.get("GROK_API_KEY") or os.environ.get("GROQ_API_KEY") or "").strip()
     openrouter_key = (os.environ.get("OPENROUTER_API_KEY") or "").strip()
-    groq_models = [m for m in GROQ_MODELS if not GROQ_AVAILABLE or m[0] in GROQ_AVAILABLE] if groq_key else []
-    groq_models = rng.sample(groq_models, len(groq_models))
-    if groq_models:
-        candidates.append(("groq", GROQ_URL, groq_key, *groq_models[0]))
-    if openrouter_key:
-        candidates.append(("openrouter", OPENROUTER_URL, openrouter_key, "openrouter/free",
-                           {"max_tokens": 4096, "reasoning": {"effort": "low"}}))
-    if len(candidates) > 1:
-        rng.shuffle(candidates)
+    groq_models = []
+    if groq_key and ("groq", "*") not in skip:
+        groq_models = [m for m in _resolve_groq_models(groq_key) if ("groq", m[0]) not in skip]
+        groq_models = rng.sample(groq_models, len(groq_models))
+    openrouter_cand = None
+    if openrouter_key and ("openrouter", "*") not in skip:
+        openrouter_cand = (
+            "openrouter", OPENROUTER_URL, openrouter_key, "openrouter/free",
+            {"max_tokens": OPENROUTER_MAX_TOKENS, "reasoning": {"effort": "low"}},
+        )
+    if groq_models and openrouter_cand:
+        if rng.random() < GROQ_PRIMARY_WEIGHT:
+            candidates = [("groq", GROQ_URL, groq_key, *groq_models[0]), openrouter_cand]
+        else:
+            candidates = [openrouter_cand, ("groq", GROQ_URL, groq_key, *groq_models[0])]
+    elif groq_models:
+        candidates = [("groq", GROQ_URL, groq_key, *groq_models[0])]
+    elif openrouter_cand:
+        candidates = [openrouter_cand]
     candidates += [("groq-fallback", GROQ_URL, groq_key, *model) for model in groq_models[1:]]
+    prompt_history = list(history)[-HISTORY_PROMPT_LIMIT:]
     for name, url, key, model, extra in candidates:
+        provider_group = "openrouter" if name == "openrouter" else "groq"
+        if (provider_group, "*") in skip or (provider_group, model) in skip:
+            continue
         try:
-            quote, author = call_provider(name, url, key, model, extra, list(history)[-24:])
+            quote, author = call_provider(name, url, key, model, extra, prompt_history)
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
             return quote, author, True
         except HTTPError as error:
+            if error.code == 401:
+                skip.add((provider_group, "*"))
+            elif error.code in (403, 429):
+                # OpenRouter free cap/auth is global; Groq 403 (model permissions) & 429 (quota) are per-model.
+                skip.add(("openrouter", "*") if provider_group == "openrouter" else ("groq", model))
             hint = " — key may be expired" if error.code in (401, 403) else ""
             print(f"::warning::AI quote provider {name} ({model}) failed (HTTP {error.code}{hint}).")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as error:
@@ -642,17 +739,30 @@ def main():
     archive = load_archive()
     current = card_from_svg(_git_show("images/ai-quote.svg"))
     batch = _fill_batch_count()
-    quote, author, source = choose_quote(archive, current and current[0], force_new=(True if batch > 1 else None))
+    now_utc = datetime.now(timezone.utc)
+    last_gen_utc = _last_generated_utc()
+    exhausted = set()
+    quote, author, source = choose_quote(
+        archive,
+        current and current[0],
+        force_new=(True if batch > 1 else None),
+        now_utc=now_utc,
+        last_gen_utc=last_gen_utc,
+        exhausted=exhausted,
+    )
     if batch > 1 and source == "new":
         for _ in range(batch - 1):
-            extra_q, extra_a, from_api = fetch_ai_quote(history=[card[0] for card in archive])
+            extra_q, extra_a, from_api = fetch_ai_quote(
+                history=[card[0] for card in archive], exhausted=exhausted
+            )
             if not from_api:
                 break
             archive.append((extra_q, extra_a))
             if len(archive) > MAX_ARCHIVE:
                 del archive[:-MAX_ARCHIVE]
             quote, author = extra_q, extra_a
-    print(f"::notice::AI quote: {source} ({len(archive)} archived, batch={batch}).")
+    stride = generate_stride_hours(len(archive))
+    print(f"::notice::AI quote: {source} ({len(archive)} archived, stride={stride}h, utc={now_utc.hour:02d}h, batch={batch}).")
     render_quote_svg(quote, author)
     ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
     ARCHIVE_PATH.write_text(json.dumps(archive, ensure_ascii=False, indent=0) + "\n", encoding="utf8")

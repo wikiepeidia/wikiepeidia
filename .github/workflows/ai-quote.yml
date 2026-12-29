@@ -55,16 +55,10 @@ jobs:
         env:
           GROK_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.GROK_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_DISCOVER_MODELS: '1'
           FORCE_NEW_QUOTE: ${{ (inputs.force_new || (inputs.fill_count && inputs.fill_count != '1')) && '1' || '' }}
           FILL_QUOTES: ${{ inputs.fill_count || '1' }}
-        run: |
-          if [[ -n "$GROK_API_KEY" ]]; then
-            # Groq retires model IDs often; the script skips configured models missing from this live list.
-            GROQ_AVAILABLE_MODELS=$(curl -fsS --max-time 8 -H "Authorization: Bearer $GROK_API_KEY" https://api.groq.com/openai/v1/models |
-              jq -r '[.data[].id] | join(" ")') || GROQ_AVAILABLE_MODELS=""
-            export GROQ_AVAILABLE_MODELS
-          fi
-          python3 .github/scripts/quote/ai_quote.py
+        run: python3 .github/scripts/quote/ai_quote.py
 
       - name: Check whether an existing quote card can be preserved
         id: publish_gate
