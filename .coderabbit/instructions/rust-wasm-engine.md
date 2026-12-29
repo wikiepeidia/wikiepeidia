@@ -3,6 +3,7 @@ id: rust-wasm-engine
 name: Rust & WASM Engine Review Rules
 paths:
   - "rust/**"
+  - "tests/rust/**"
 ---
 
 `rust/` (`rank_engine`) is the **single-source, zero-dependency** Rust engine powering BOTH the browser WASM bundle (`_site/wasm/rank_engine.wasm`) and GitHub Actions CI via native `--serve` NDJSON RPC (`.github/scripts/metrics/_rust.py`).

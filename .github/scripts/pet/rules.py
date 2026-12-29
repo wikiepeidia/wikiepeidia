@@ -202,7 +202,8 @@ def _clean_badges(value):
         except (TypeError, ValueError, OverflowError):
             continue
         if tier >= 1:
-            out[slug] = min(100, tier)
+            clamped = min(100, tier)
+            out[slug] = max(out.get(slug, 0), clamped)
     return out
 
 

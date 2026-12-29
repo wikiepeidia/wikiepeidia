@@ -7,8 +7,11 @@ Zero-dependency Rust crate serving TWO roles from one codebase:
    self-hosted WebAssembly module, loaded via native `WebAssembly.instantiateStreaming` in
    `site/wasm-engine.js`, offline-cached by `site/sw.js`, with zero external CDN scripts in CSP.
 2. **Native unit, differential-parity & multithreaded stress engine (`rlib` + `wikiepeidia_rust_tests`):**
-   Runs 18 unit tests + 7 multithreaded stress suites (6 × 100-year sims, 1M Monte Carlo trials,
-   100K rank/infinite-number sweeps) across all CPU cores in ~70 ms via `cargo test --release`.
+   Runs 20 Rust unit tests (`tests/rust/unit/`) + 18 multithreaded stress suites (`tests/rust/stress/`:
+   all 11 GitHub badges combinatorial/duplicate/overflow sweeps, live `@wikiepeidia` 369-digit replay + 10K visitor storm,
+   6 × 100-year sims, 20-archetype 100-year curve matrix, 1M + 5M Monte Carlo trials, 100K Tier 2+
+   naming & rank sweeps, 50K BigUint/JSON/infinite-number ceiling fuzz, 3,000+ SVG XML/XSS fuzz) across all CPU cores in
+   ~0.4 s via `cargo test --release`.
 
 ## API Mapping
 
@@ -30,7 +33,7 @@ Zero-dependency Rust crate serving TWO roles from one codebase:
 |---|---|
 | `site/preview.py` (reference oracle) | `tests/unit/test_site_unit.py::test_wasm_engine_matches_python_preview_parity` (runs compiled `rank_engine.wasm` in Node.js across 10 scenarios, checking exact field & rank-card SVG parity) |
 | `tests/stress/test_stress_cross.py::TestRustParityAndPythonNumberTypes` | `rust/src/main.rs --parity` (live Python ↔ Rust math/naming/economy parity) |
-| `test_stress_pet.py`, `test_stress_metrics.py`, `test_stress_cross.py` | `rust/tests/stress_suite.rs` (6 × 100-year sims, 1M Monte Carlo, 100K Tier 2+ Roblox naming, 3,012 boundary sweeps, 100K rank/multiplier monotonicity, 10K `rank_needs`, 50K decay/streak cycles in ~70 ms) |
+| `test_stress_pet.py`, `test_stress_metrics.py`, `test_stress_cross.py` | `tests/rust/stress/` (`progression.rs`, `math_naming.rs`, `cards_pipeline.rs`, `badges_and_real_replay.rs` — all 11 GitHub badges combinatorial/duplicate/overflow sweeps, live `@wikiepeidia` replay + 10K visitor storm, 6 × 100-year sims, 20-archetype matrix, 1M + 5M Monte Carlo, 100K Tier 2+ Roblox naming, 3,012 boundary + `2^53-1`/`i128::MAX` ceiling sweeps, 100K rank/multiplier monotonicity, 10K `rank_needs`/`side_quest`, 50K BigUint/JSON/decay fuzz, 3,000+ SVG & 400 E2E preview fuzz) |
 
 ## Safety & Deliberate Differences
 

@@ -64,6 +64,8 @@ class TestMultipliersCritsDecayAndBoost(unittest.TestCase):
         self.assertEqual(rules.badges_bonus_num({"pull-shark": 4}), 6500)
         self.assertEqual(rules.badges_bonus_num({"starstruck": 4}), 20100)
         self.assertEqual(rules.badges_bonus_num({"future-badge": 2}), 300)
+        self.assertEqual(rules._clean_badges({"Pull-Shark": 4, "pull-shark": 2}), {"pull-shark": 4})
+        self.assertEqual(rules.badges_bonus_num({"Pull-Shark": 4, "pull-shark": 2}), 6500)
         self.assertEqual(rules.badges_bonus_text({"quickdraw": 1}), "×1.25")
 
         # Code lines super-linear bonus (exact integer math even at 10^30)

@@ -6,7 +6,7 @@ This file governs **Devin Review** (primary automated PR reviewer on every open/
 
 - Report **reproducible bugs, security/privacy leaks, soundness holes, or real user/owner regressions** with a concrete triggering input or call path. Put all findings into one consolidated review.
 - Verify surrounding code and downstream callers before flagging an issue so already-handled cases are not reported.
-- Do **not** report pure style, wording nits, speculative concerns without a failing scenario, or missing `chuchoagaran` `Co-authored-by` trailers unless a commit actually modifies infinite-number code (`rust/src/infinite_number.rs`, `.github/scripts/metrics/infinite_number.py`, `tests/unit/test_infinite_number.py`, or infinite-number formatting in `core.py`).
+- Do **not** report pure style, wording nits, speculative concerns without a failing scenario, or missing `chuchoagaran` `Co-authored-by` trailers unless a commit actually modifies infinite-number code (`rust/src/infinite_number.rs`, `.github/scripts/metrics/infinite_number.py`, `tests/unit/test_infinite_number.py`, `tests/rust/unit/infinite_number.rs`, or infinite-number formatting in `core.py`).
 
 ## High-Scrutiny Areas
 
