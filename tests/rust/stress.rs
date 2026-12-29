@@ -5,6 +5,8 @@
 
 mod common;
 
+#[path = "stress/badges_and_real_replay.rs"]
+mod badges_and_real_replay;
 #[path = "stress/cards_pipeline.rs"]
 mod cards_pipeline;
 #[path = "stress/math_naming.rs"]

@@ -244,7 +244,7 @@ pub fn format_readable_digits(neg: bool, sig: &[u8], total_exp: i128) -> String 
 
     if total_exp > i128::from(MAX_NAMED_EXPONENT) {
         let (digits, carry) = round_half_up_digits(sig, 2);
-        let mag = (total_exp + carry) as u128;
+        let mag = (total_exp as u128).saturating_add(carry as u128);
         let coeff = if digits[1] == 0 {
             format!("{}", digits[0])
         } else {
@@ -355,7 +355,9 @@ pub fn format_readable_dec_str(mantissa_str: &str, exponent: i128) -> String {
     };
     let dec_exp = -(frac_part.len() as i128);
     let sig = &digits[first_nz..];
-    let total_exp = dec_exp + exponent + (sig.len() as i128) - 1;
+    let total_exp = exponent
+        .saturating_add(dec_exp)
+        .saturating_add((sig.len() as i128) - 1);
     format_readable_digits(neg, sig, total_exp)
 }
 
@@ -424,6 +426,17 @@ pub fn floor_xp(value: &crate::bignum::PetNum) -> String {
         crate::bignum::PetNum::Sci(s) => {
             if s.is_zero() {
                 return "0".to_owned();
+            }
+            if s.exp() > i128::from(MAX_NAMED_EXPONENT) {
+                let m10 = (s.mantissa() * 10.0).floor().clamp(10.0, 99.0) as u64;
+                let whole = m10 / 10;
+                let frac = m10 % 10;
+                let coeff = if frac == 0 {
+                    format!("{whole}")
+                } else {
+                    format!("{whole}.{frac}")
+                };
+                return format!("{coeff}e{}", comma_u128(s.exp() as u128));
             }
             let group_exp = (s.exp() / 3) * 3;
             let shift = (s.exp() - group_exp) as i32;

@@ -3,10 +3,13 @@
 //!
 //! Mirrors `.github/scripts/pet/{stages,rules}.py`.
 
+use std::collections::BTreeMap;
+
 use crate::bignum::{BigUint, PetNum, SciNum};
 use crate::data::EngineData;
 use crate::infinite_number::{
-    comma_u128, format_petnum, format_readable_i128, format_readable_sci, MAX_NAMED_EXPONENT,
+    comma_u128, format_petnum, format_readable_i128, format_readable_sci, format_readable_u128,
+    MAX_NAMED_EXPONENT,
 };
 use crate::rank::{ContributionMetrics, Grade, HeatType, RankCounts};
 
@@ -554,13 +557,20 @@ pub fn pure_gain_pet(base: u64, mult: SciNum, decay_pct: i64) -> PetNum {
 /// GitHub achievement badge numerator (`BADGE_ONE + weighted_sum`) matching `pet/rules.py::badges_bonus_num`.
 #[must_use]
 pub fn badges_bonus_num(badges: &[(&str, i64)]) -> u64 {
-    let mut bonus: u64 = 0;
+    let mut dedup: BTreeMap<String, usize> = BTreeMap::new();
     for &(raw_slug, raw_tier) in badges {
         let slug = raw_slug.trim().to_ascii_lowercase();
         if slug.is_empty() || raw_tier < 1 {
             continue;
         }
         let tier = (raw_tier.min(100)) as usize;
+        dedup
+            .entry(slug)
+            .and_modify(|prev| *prev = (*prev).max(tier))
+            .or_insert(tier);
+    }
+    let mut bonus: u64 = 0;
+    for (slug, tier) in dedup {
         let weights: Option<&[u64]> = match slug.as_str() {
             "quickdraw" | "yolo" => Some(&[25]),
             "heart-on-your-sleeve" | "open-sourcerer" => Some(&[300]),
@@ -626,7 +636,7 @@ pub fn decay_multiplier_pair(decay_pct: i64) -> (u128, u128) {
     if dec >= 0 {
         ((DECAY_MAX - dec) as u128, DECAY_MAX as u128)
     } else {
-        let power = (-dec) as u128;
+        let power = u128::from(dec.unsigned_abs());
         let n = BOOST_POLY_DEN.saturating_add(power);
         (n.saturating_mul(n), BOOST_POLY_DEN * BOOST_POLY_DEN)
     }
@@ -706,7 +716,10 @@ impl DecayState {
         let base = self.decay.min(DECAY_MAX);
         match self.active_day {
             None => base,
-            Some(last) => (base.saturating_add((today - last - 1).max(0))).min(DECAY_MAX),
+            Some(last) => {
+                let gap = today.saturating_sub(last).saturating_sub(1).max(0);
+                base.saturating_add(gap).min(DECAY_MAX)
+            }
         }
     }
 
@@ -719,7 +732,7 @@ impl DecayState {
         match self.active_day {
             None => self.streak,
             Some(last) => {
-                if today - last <= 1 {
+                if today.saturating_sub(last) <= 1 {
                     self.streak
                 } else {
                     0
@@ -744,7 +757,7 @@ impl DecayState {
                             bonus / 2
                         };
                         if target > applied {
-                            let after = before - (target - applied);
+                            let after = before.saturating_sub(target - applied);
                             self.decay = after;
                             self.day_bonus = Some(target);
                             return (before, after);
@@ -761,10 +774,18 @@ impl DecayState {
             (before - 1, 0, None)
         } else {
             let cur_streak = self.current_streak(today);
-            if cur_streak >= 1 && self.active_day == Some(today - 1) {
-                (before - (STREAK_STEP + bonus), cur_streak + 1, Some(bonus))
+            if cur_streak >= 1 && self.active_day == today.checked_sub(1) {
+                (
+                    before.saturating_sub(STREAK_STEP + bonus),
+                    cur_streak.saturating_add(1),
+                    Some(bonus),
+                )
             } else {
-                (before - (BOOST_STEP + bonus / 2), 1, Some(bonus / 2))
+                (
+                    before.saturating_sub(BOOST_STEP + bonus / 2),
+                    1,
+                    Some(bonus / 2),
+                )
             }
         };
 
@@ -1185,7 +1206,7 @@ pub fn decay_text(decay_pct: i64) -> String {
         let num = DECAY_MAX - dec;
         return format!("×{}.{}", num / DECAY_MAX, num % DECAY_MAX);
     }
-    let power = (-dec) as f64;
+    let power = dec.unsigned_abs() as f64;
     let den = BOOST_POLY_DEN as f64;
     let val = ((den + power) / den).powi(2);
     if !val.is_finite() {
@@ -1565,12 +1586,12 @@ pub fn fit_card_num(value: &PetNum, threshold: u128, max_chars: usize) -> String
         return "0".to_owned();
     }
     let mut m_round = (sci.mantissa() * 10.0).round() / 10.0;
-    let mut exp = sci.exp();
+    let mut exp_u = sci.exp().max(0) as u128;
     if m_round >= 10.0 {
         m_round = 1.0;
-        exp += 1;
+        exp_u = exp_u.saturating_add(1);
     }
     let raw = format!("{m_round:.1}");
     let m_txt = raw.trim_end_matches('0').trim_end_matches('.');
-    format!("{m_txt}e{}", format_readable_i128(exp, 1_000_000))
+    format!("{m_txt}e{}", format_readable_u128(exp_u, 1_000_000))
 }

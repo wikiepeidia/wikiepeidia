@@ -205,6 +205,7 @@ pub fn hydrate_pet_state(raw_pet: Option<&str>) -> PetState {
     }
 
     if let Some(entries) = val.get("badges").and_then(JsonVal::as_obj) {
+        let mut dedup: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
         for (raw_slug, raw_tier) in entries {
             let slug = raw_slug.trim().to_ascii_lowercase();
             if slug.is_empty() {
@@ -212,10 +213,15 @@ pub fn hydrate_pet_state(raw_pet: Option<&str>) -> PetState {
             }
             if let Some(t) = raw_tier.as_i64() {
                 if t >= 1 {
-                    state.badges.push((slug, t.min(100)));
+                    let clamped = t.min(100);
+                    dedup
+                        .entry(slug)
+                        .and_modify(|prev| *prev = (*prev).max(clamped))
+                        .or_insert(clamped);
                 }
             }
         }
+        state.badges = dedup.into_iter().collect();
     }
 
     state.owner = val
