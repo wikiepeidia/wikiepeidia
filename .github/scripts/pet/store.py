@@ -10,6 +10,7 @@ from pet import bignum, rules, stages
 
 LEADERBOARD_LIMIT = 1000
 ARCHIVE_QUEUE_UNCONFIGURED_LIMIT = 200
+ARCHIVE_QUEUE_HARD_LIMIT = 2000
 
 
 def _hydrate_visits(rows):
