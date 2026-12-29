@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="316" height="44" viewBox="0 0 316 44" role="img" aria-labelledby="t d">
+  <title id="t">XP Calculator</title>
+  <desc id="d">Preview your GitHub README rank card and pet XP payout</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif }
+    .card { fill: #f6f8fa; stroke: #d1d9e0; stroke-width: 1 }
+    .well { fill: #dbeafe; stroke: #93c5fd; stroke-width: .85 }
+    .arc { fill: none; stroke: #0969da; stroke-width: 1.8; stroke-linecap: round }
+    .needle { fill: none; stroke: #1f2328; stroke-width: 1.75; stroke-linecap: round }
+    .hub { fill: #0969da }
+    .title { fill: #1f2328; font-size: 13px; font-weight: 700; letter-spacing: -.01em }
+    .meta { fill: #0969da; font-size: 11.5px; font-weight: 600 }
+    .chev { fill: none; stroke: #0969da; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .7 }
+    @media (prefers-color-scheme: dark) {
+      .card { fill: #161b22; stroke: #30363d }
+      .well { fill: #12263f; stroke: #1f558f }
+      .arc { stroke: #58a6ff }
+      .needle { stroke: #f0f6fc }
+      .hub { fill: #58a6ff }
+      .title { fill: #f0f6fc }
+      .meta { fill: #79c0ff }
+      .chev { stroke: #79c0ff }
+    }
+  </style>
+  <rect class="card" x=".75" y=".75" width="314.5" height="42.5" rx="9"/>
+  <rect class="well" x="9" y="8" width="28" height="28" rx="7"/>
+  <g transform="translate(15 14)">
+    <path class="arc" d="M2 12a6 6 0 0 1 12 0"/>
+    <path class="needle" d="M8 12 11.8 7.6"/>
+    <circle class="hub" cx="8" cy="12" r="1.4"/>
+  </g>
+  <text class="title" x="46" y="26.5">XP Calculator</text>
+  <text class="meta" x="288" y="26" text-anchor="end">Preview your rank</text>
+  <path class="chev" d="M297 18 301.5 22 297 26"/>
+</svg>

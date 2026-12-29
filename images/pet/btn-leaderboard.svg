@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="316" height="44" viewBox="0 0 316 44" role="img" aria-labelledby="t d">
+  <title id="t">Leaderboard</title>
+  <desc id="d">View the Top 1,000 Pure XP pet visitor leaderboard</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif }
+    .card { fill: #f6f8fa; stroke: #d1d9e0; stroke-width: 1 }
+    .well { fill: #fef3c7; stroke: #fcd34d; stroke-width: .85 }
+    .ico { fill: none; stroke: #9a3412; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
+    .title { fill: #1f2328; font-size: 13px; font-weight: 700; letter-spacing: -.01em }
+    .meta { fill: #9a3412; font-size: 11.5px; font-weight: 600 }
+    .chev { fill: none; stroke: #9a3412; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .7 }
+    @media (prefers-color-scheme: dark) {
+      .card { fill: #161b22; stroke: #30363d }
+      .well { fill: #2c2008; stroke: #854d0e }
+      .ico { stroke: #fbbf24 }
+      .title { fill: #f0f6fc }
+      .meta { fill: #fbbf24 }
+      .chev { stroke: #fbbf24 }
+    }
+  </style>
+  <rect class="card" x=".75" y=".75" width="314.5" height="42.5" rx="9"/>
+  <rect class="well" x="9" y="8" width="28" height="28" rx="7"/>
+  <g class="ico" transform="translate(15 14)">
+    <path d="M4.5 2.5h7v4a3.5 3.5 0 0 1-7 0v-4Z"/>
+    <path d="M4.5 4H2.3a1.6 1.6 0 0 0 0 3.2h2.2M11.5 4h2.2a1.6 1.6 0 0 1 0 3.2h-2.2"/>
+    <path d="M8 10v3.2M5.2 13.5h5.6"/>
+  </g>
+  <text class="title" x="46" y="26.5">Leaderboard</text>
+  <text class="meta" x="288" y="26" text-anchor="end">Top 1,000 Pure XP</text>
+  <path class="chev" d="M297 18 301.5 22 297 26"/>
+</svg>

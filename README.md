@@ -25,18 +25,29 @@ Here are some ideas to get you started
 
 ## Pet
 
-<a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood, recent visitors and top 10 visits" /></a>
-
-<p>
-  <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://img.shields.io/badge/%F0%9F%8D%96_Feed_it-1h_cooldown-16a34a?style=for-the-badge" alt="Feed it (1h cooldown)" /></a>
-  <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&amp;body=Just+press+Create+%F0%9F%8E%BE"><img src="https://img.shields.io/badge/%F0%9F%8E%BE_Play_with_it-1h_cooldown-0284c7?style=for-the-badge" alt="Play with it (1h cooldown)" /></a>
-  <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+code&amp;body=Just+press+Create+%F0%9F%8D%9D"><img src="https://img.shields.io/badge/%F0%9F%8D%9D_Feed_your_code-24h_cooldown-7c3aed?style=for-the-badge" alt="Feed your code (24h cooldown)" /></a>
-</p>
-
-<p>
-  <a href="https://wikiepeidia.github.io/wikiepeidia/leaderboard/"><img src="https://img.shields.io/badge/%F0%9F%8F%86_Leaderboard-b45309?style=flat-square" alt="Pet leaderboard" /></a>
-  <a href="https://wikiepeidia.github.io/wikiepeidia/"><img src="https://img.shields.io/badge/%F0%9F%A7%AE_XP_Calculator-475569?style=flat-square" alt="XP Calculator" /></a>
-</p>
+<table>
+  <tr>
+    <td colspan="3" align="center">
+      <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood, recent visitors and top 10 visits" width="640" /></a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="images/pet/btn-feed.svg" alt="Feed it (1h cooldown)" width="200" height="62" /></a>
+    </td>
+    <td align="center" width="34%">
+      <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&amp;body=Just+press+Create+%F0%9F%8E%BE"><img src="images/pet/btn-play.svg" alt="Play with it (1h cooldown)" width="200" height="62" /></a>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+code&amp;body=Just+press+Create+%F0%9F%8D%9D"><img src="images/pet/btn-code.svg" alt="Feed your code (24h cooldown)" width="200" height="62" /></a>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">
+      <a href="https://wikiepeidia.github.io/wikiepeidia/leaderboard/"><img src="images/pet/btn-leaderboard.svg" alt="Leaderboard — Top 1,000 Pure XP" width="316" height="44" /></a>&nbsp;&nbsp;<a href="https://wikiepeidia.github.io/wikiepeidia/"><img src="images/pet/btn-calculator.svg" alt="XP Calculator — Preview your rank" width="316" height="44" /></a>
+    </td>
+  </tr>
+</table>
 
 ## GitHub Stats
 
