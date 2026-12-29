@@ -592,10 +592,18 @@ class TestBylineAndRotation(unittest.TestCase):
 
         # Same UTC window (e.g. manual default run at 08:25 after 08:11 scheduled gen) must NOT double-generate (Devin PR #97)
         full_arch = [(f"Archived joke number {n}.", f"Bot {n} (M)") for n in range(150)]
+        t_0011 = datetime(2026, 12, 29, 0, 11, tzinfo=timezone.utc)
         t_0811 = datetime(2026, 12, 29, 8, 11, tzinfo=timezone.utc)
         t_0825 = datetime(2026, 12, 29, 8, 25, tzinfo=timezone.utc)
+        t_0911 = datetime(2026, 12, 29, 9, 11, tzinfo=timezone.utc)
         t_1611 = datetime(2026, 12, 29, 16, 11, tzinfo=timezone.utc)
         with patch.object(aq, "fetch_ai_quote", return_value=("Fresh.", "Fresh (M)", True)) as fetch:
+            # Rotation-only hour (09:11) NEVER calls API even if the 08:00 slot was missed (last gen 00:11)
+            self.assertEqual(
+                aq.choose_quote(list(full_arch), full_arch[0][0], random.Random(0), now_utc=t_0911, last_gen_utc=t_0011)[2],
+                "rotated",
+            )
+            fetch.assert_not_called()
             # Same 8h window [08..15] -> rotates for free (0 API calls)
             self.assertEqual(
                 aq.choose_quote(list(full_arch), full_arch[0][0], random.Random(0), now_utc=t_0825, last_gen_utc=t_0811)[2],

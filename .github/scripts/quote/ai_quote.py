@@ -188,10 +188,10 @@ def choose_quote(
     if force:
         want_new = True
     elif now_utc is not None:
-        if last_gen_utc is not None:
-            want_new = now_utc >= last_gen_utc and _utc_slot(now_utc, stride) != _utc_slot(last_gen_utc, stride)
-        else:
-            want_new = (now_utc.hour % stride == 0)
+        want_new = now_utc.hour % stride == 0 and (
+            last_gen_utc is None
+            or (now_utc >= last_gen_utc and _utc_slot(now_utc, stride) != _utc_slot(last_gen_utc, stride))
+        )
     elif utc_hour is not None:
         want_new = (int(utc_hour) % stride == 0)
     else:
