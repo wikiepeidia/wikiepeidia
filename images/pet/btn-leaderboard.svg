@@ -1,31 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="316" height="44" viewBox="0 0 316 44" role="img" aria-labelledby="t d">
-  <title id="t">Leaderboard</title>
-  <desc id="d">View the Top 1,000 Pure XP pet visitor leaderboard</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="316" height="46" viewBox="0 0 316 46" role="img" aria-labelledby="t d">
+  <title id="t">HALL OF FAME — Top 1,000 Pure XP</title>
+  <desc id="d">Open the pet visitor leaderboard sorted by Top 1,000 Pure XP</desc>
   <style>
-    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif }
-    .card { fill: #f6f8fa; stroke: #d1d9e0; stroke-width: 1 }
-    .well { fill: #fef3c7; stroke: #fcd34d; stroke-width: .85 }
-    .ico { fill: none; stroke: #9a3412; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
-    .title { fill: #1f2328; font-size: 13px; font-weight: 700; letter-spacing: -.01em }
-    .meta { fill: #9a3412; font-size: 11.5px; font-weight: 600 }
-    .chev { fill: none; stroke: #9a3412; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .7 }
+    .px { shape-rendering: crispEdges }
+    .out { fill: #1e2430 }
+    .hi { fill: #fbbf24 }
+    .lo { fill: #b45309 }
+    .face { fill: #fdfbf2 }
+    .well-out { fill: #b45309 }
+    .well { fill: #fef6d8 }
+    .tag { fill: #9a3412 }
+    .tag-txt { fill: #fef3c7; font: 700 9.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .04em }
+    .cmd-sh { fill: #d6d0be; font: 800 12.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .02em }
+    .cmd { fill: #181c24; font: 800 12.5px 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'Courier New', monospace; letter-spacing: .02em }
+    .cur { fill: #b45309 }
     @media (prefers-color-scheme: dark) {
-      .card { fill: #161b22; stroke: #30363d }
-      .well { fill: #2c2008; stroke: #854d0e }
-      .ico { stroke: #fbbf24 }
-      .title { fill: #f0f6fc }
-      .meta { fill: #fbbf24 }
-      .chev { stroke: #fbbf24 }
+      .out { fill: #05070c }
+      .hi { fill: #fbbf24 }
+      .lo { fill: #92400e }
+      .face { fill: #131a24 }
+      .well-out { fill: #f59e0b }
+      .well { fill: #261b08 }
+      .tag { fill: #78350f }
+      .tag-txt { fill: #fde68a }
+      .cmd-sh { fill: #06090f }
+      .cmd { fill: #f0f6fc }
+      .cur { fill: #fbbf24 }
     }
   </style>
-  <rect class="card" x=".75" y=".75" width="314.5" height="42.5" rx="9"/>
-  <rect class="well" x="9" y="8" width="28" height="28" rx="7"/>
-  <g class="ico" transform="translate(15 14)">
-    <path d="M4.5 2.5h7v4a3.5 3.5 0 0 1-7 0v-4Z"/>
-    <path d="M4.5 4H2.3a1.6 1.6 0 0 0 0 3.2h2.2M11.5 4h2.2a1.6 1.6 0 0 1 0 3.2h-2.2"/>
-    <path d="M8 10v3.2M5.2 13.5h5.6"/>
+  <g class="px">
+    <path class="out" d="M4 0h308v2h2v2h2v38h-2v2h-2v2H4v-2H2v-2H0V4h2V2h2V0Z"/>
+    <path class="lo" d="M4 2h308v2h2v38h-2v2H4v-2H2V4h2V2Z"/>
+    <path class="hi" d="M4 2h308v2H4v38H2V4h2V2Z"/>
+    <rect class="face" x="4" y="4" width="308" height="36"/>
+    <rect class="lo" x="4" y="40" width="308" height="2"/>
+    <rect class="lo" x="312" y="4" width="2" height="38"/>
+    <!-- Recessed pixel sprite box -->
+    <rect class="well-out" x="10" y="8" width="30" height="30"/>
+    <rect class="well" x="12" y="10" width="26" height="26"/>
+    <!-- 11x11 Pixel-Art Gold Trophy Cup (2x scale at 14,12) -->
+    <g transform="translate(14 12) scale(2)">
+      <path fill="#1f1713" d="M2 0h7v1h2v3H9v1H8v1H7v1h1v1h1v1h1v2H1V9h1V8h1V7h1V6H3V5H2V4H0V1h2V0Z"/>
+      <rect fill="#f59e0b" x="3" y="1" width="5" height="4"/>
+      <rect fill="#fef08a" x="4" y="1" width="1" height="3"/>
+      <rect fill="#b45309" x="7" y="1" width="1" height="4"/>
+      <rect fill="#d97706" x="4" y="5" width="3" height="1"/>
+      <rect fill="#f59e0b" x="5" y="6" width="1" height="1"/>
+      <rect fill="#f59e0b" x="4" y="7" width="3" height="1"/>
+      <rect fill="#78350f" x="2" y="9" width="7" height="1"/>
+      <rect class="well" x="1" y="2" width="1" height="1"/>
+      <rect class="well" x="9" y="2" width="1" height="1"/>
+    </g>
+    <!-- RPG cursor + pixel tag -->
+    <path class="cur" d="M48 18h2v2h2v2h2v2h-2v2h-2v2h-2V18Z"/>
+    <rect class="tag" x="218" y="15" width="84" height="16"/>
   </g>
-  <text class="title" x="46" y="26.5">Leaderboard</text>
-  <text class="meta" x="288" y="26" text-anchor="end">Top 1,000 Pure XP</text>
-  <path class="chev" d="M297 18 301.5 22 297 26"/>
+  <text class="cmd-sh" x="61" y="28">LEADERBOARD</text>
+  <text class="cmd" x="60" y="27">LEADERBOARD</text>
+  <text class="tag-txt" x="260" y="26.5" text-anchor="middle">TOP 1,000 XP</text>
 </svg>

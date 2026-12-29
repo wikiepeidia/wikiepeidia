@@ -33,18 +33,18 @@ Here are some ideas to get you started
   </tr>
   <tr>
     <td align="center" width="33%">
-      <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="images/pet/btn-feed.svg" alt="Feed it (1h cooldown)" width="200" height="62" /></a>
+      <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="images/pet/btn-feed.svg" alt="Feed it (1h cooldown)" width="200" height="64" /></a>
     </td>
     <td align="center" width="34%">
-      <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&amp;body=Just+press+Create+%F0%9F%8E%BE"><img src="images/pet/btn-play.svg" alt="Play with it (1h cooldown)" width="200" height="62" /></a>
+      <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+play&amp;body=Just+press+Create+%F0%9F%8E%BE"><img src="images/pet/btn-play.svg" alt="Play with it (1h cooldown)" width="200" height="64" /></a>
     </td>
     <td align="center" width="33%">
-      <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+code&amp;body=Just+press+Create+%F0%9F%8D%9D"><img src="images/pet/btn-code.svg" alt="Feed your code (24h cooldown)" width="200" height="62" /></a>
+      <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+code&amp;body=Just+press+Create+%F0%9F%8D%9D"><img src="images/pet/btn-code.svg" alt="Feed your code (24h cooldown)" width="200" height="64" /></a>
     </td>
   </tr>
   <tr>
     <td colspan="3" align="center">
-      <a href="https://wikiepeidia.github.io/wikiepeidia/leaderboard/"><img src="images/pet/btn-leaderboard.svg" alt="Leaderboard — Top 1,000 Pure XP" width="316" height="44" /></a>&nbsp;&nbsp;<a href="https://wikiepeidia.github.io/wikiepeidia/"><img src="images/pet/btn-calculator.svg" alt="XP Calculator — Preview your rank" width="316" height="44" /></a>
+      <a href="https://wikiepeidia.github.io/wikiepeidia/leaderboard/?view=top"><img src="images/pet/btn-leaderboard.svg" alt="Leaderboard — Top 1,000 Pure XP" width="316" height="46" /></a>&nbsp;&nbsp;<a href="https://wikiepeidia.github.io/wikiepeidia/"><img src="images/pet/btn-calculator.svg" alt="XP Calculator — Preview your rank" width="316" height="46" /></a>
     </td>
   </tr>
 </table>
