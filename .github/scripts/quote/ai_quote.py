@@ -146,6 +146,22 @@ def load_archive():
     return archive[-MAX_ARCHIVE:]
 
 
+def _last_generated_utc():
+    """Return UTC timestamp of the last commit that modified `images/ai-quotes.json`, or None."""
+    proc = subprocess.run(
+        ["git", "log", "-1", "--format=%ct", OUTPUT_REF, "--", ARCHIVE_PATH.as_posix()],
+        capture_output=True, text=True,
+    )
+    raw = proc.stdout.strip() if proc.returncode == 0 else ""
+    if not raw.isdigit():
+        return None
+    return datetime.fromtimestamp(int(raw), timezone.utc)
+
+
+def _utc_slot(dt, stride):
+    return (dt.year, dt.month, dt.day, dt.hour // stride)
+
+
 def generate_stride_hours(archive_size):
     """Adaptive UTC-hour generation stride: fast bootstrap (<20), tapering to 3 calls/day at full archive."""
     n = max(0, int(archive_size))
@@ -162,13 +178,24 @@ def api_generate_chance(archive_size):
     return 1.0 / generate_stride_hours(archive_size)
 
 
-def choose_quote(archive, current=None, rng=None, *, force_new=None, utc_hour=None, exhausted=None):
+def choose_quote(
+    archive, current=None, rng=None, *, force_new=None, utc_hour=None,
+    now_utc=None, last_gen_utc=None, exhausted=None,
+):
     rng = rng or random
     force = (os.environ.get("FORCE_NEW_QUOTE") == "1") if force_new is None else bool(force_new)
-    if utc_hour is not None:
-        want_new = force or (int(utc_hour) % generate_stride_hours(len(archive)) == 0)
+    stride = generate_stride_hours(len(archive))
+    if force:
+        want_new = True
+    elif now_utc is not None:
+        if last_gen_utc is not None:
+            want_new = now_utc >= last_gen_utc and _utc_slot(now_utc, stride) != _utc_slot(last_gen_utc, stride)
+        else:
+            want_new = (now_utc.hour % stride == 0)
+    elif utc_hour is not None:
+        want_new = (int(utc_hour) % stride == 0)
     else:
-        want_new = force or rng.random() < api_generate_chance(len(archive))
+        want_new = rng.random() < api_generate_chance(len(archive))
     if want_new:
         quote, author, from_api = fetch_ai_quote(
             rng, history=[card[0] for card in archive], exhausted=exhausted
@@ -623,10 +650,10 @@ def fetch_ai_quote(rng=None, history=(), *, exhausted=None):
                 raise ValueError("Repeated quote")
             return quote, author, True
         except HTTPError as error:
-            if error.code in (401, 403):
+            if error.code == 401:
                 skip.add((provider_group, "*"))
-            elif error.code == 429:
-                # OpenRouter free cap is global (50 RPD); Groq caps are per-model (100 RPD / 8k TPM).
+            elif error.code in (403, 429):
+                # OpenRouter free cap/auth is global; Groq 403 (model permissions) & 429 (quota) are per-model.
                 skip.add(("openrouter", "*") if provider_group == "openrouter" else ("groq", model))
             hint = " — key may be expired" if error.code in (401, 403) else ""
             print(f"::warning::AI quote provider {name} ({model}) failed (HTTP {error.code}{hint}).")
@@ -712,13 +739,15 @@ def main():
     archive = load_archive()
     current = card_from_svg(_git_show("images/ai-quote.svg"))
     batch = _fill_batch_count()
-    utc_hour = datetime.now(timezone.utc).hour
+    now_utc = datetime.now(timezone.utc)
+    last_gen_utc = _last_generated_utc()
     exhausted = set()
     quote, author, source = choose_quote(
         archive,
         current and current[0],
         force_new=(True if batch > 1 else None),
-        utc_hour=utc_hour,
+        now_utc=now_utc,
+        last_gen_utc=last_gen_utc,
         exhausted=exhausted,
     )
     if batch > 1 and source == "new":
@@ -733,7 +762,7 @@ def main():
                 del archive[:-MAX_ARCHIVE]
             quote, author = extra_q, extra_a
     stride = generate_stride_hours(len(archive))
-    print(f"::notice::AI quote: {source} ({len(archive)} archived, stride={stride}h, utc={utc_hour:02d}h, batch={batch}).")
+    print(f"::notice::AI quote: {source} ({len(archive)} archived, stride={stride}h, utc={now_utc.hour:02d}h, batch={batch}).")
     render_quote_svg(quote, author)
     ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
     ARCHIVE_PATH.write_text(json.dumps(archive, ensure_ascii=False, indent=0) + "\n", encoding="utf8")

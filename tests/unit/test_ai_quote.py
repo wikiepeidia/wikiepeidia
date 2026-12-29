@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
@@ -464,6 +465,26 @@ class TestProviderCallsAndFailover(unittest.TestCase):
             self.assertTrue(ok2)
             self.assertNotIn("openrouter", [name for name, _ in calls])
 
+        # 4. Groq HTTP 403 (per-model permission block) must still try remaining Groq models (Devin PR #97)
+        err403 = HTTPError(aq.GROQ_URL, 403, "Forbidden", Message(), None)
+        groq_calls = []
+        def fake_groq_403(name, url, key, model, extra, hist):
+            groq_calls.append(model)
+            if len(groq_calls) == 1:
+                raise err403
+            return ("ピカチュウ復活 ⚡", "雷猫 (クウェン)")
+
+        groq_ex = set()
+        with patch.dict(os.environ, {"GROK_API_KEY": "gsk_only"}, clear=True), \
+             patch.object(aq, "call_provider", side_effect=fake_groq_403), \
+             contextlib.redirect_stdout(io.StringIO()):
+            q403, _, ok403 = aq.fetch_ai_quote(rng=random.Random(0), exhausted=groq_ex)
+        self.assertTrue(ok403)
+        self.assertEqual(q403, "ピカチュウ復活 ⚡")
+        self.assertEqual(len(groq_calls), 2)
+        self.assertNotIn(("groq", "*"), groq_ex)
+        self.assertIn(("groq", groq_calls[0]), groq_ex)
+
     def test_all_failure_modes_degrade_safely_without_leaking_secrets(self):
         secret1 = "gsk_never_leak_groq_key"
         secret2 = "sk-or-never-leak-openrouter-key"
@@ -568,6 +589,31 @@ class TestBylineAndRotation(unittest.TestCase):
                 srcs = [aq.choose_quote(list(arch), arch[0][0], random.Random(h), utc_hour=h)[2] for h in range(24)]
             self.assertEqual(srcs.count("new"), expected_calls, f"size={size}")
             self.assertEqual(fetch.call_count, expected_calls, f"size={size}")
+
+        # Same UTC window (e.g. manual default run at 08:25 after 08:11 scheduled gen) must NOT double-generate (Devin PR #97)
+        full_arch = [(f"Archived joke number {n}.", f"Bot {n} (M)") for n in range(150)]
+        t_0811 = datetime(2026, 12, 29, 8, 11, tzinfo=timezone.utc)
+        t_0825 = datetime(2026, 12, 29, 8, 25, tzinfo=timezone.utc)
+        t_1611 = datetime(2026, 12, 29, 16, 11, tzinfo=timezone.utc)
+        with patch.object(aq, "fetch_ai_quote", return_value=("Fresh.", "Fresh (M)", True)) as fetch:
+            # Same 8h window [08..15] -> rotates for free (0 API calls)
+            self.assertEqual(
+                aq.choose_quote(list(full_arch), full_arch[0][0], random.Random(0), now_utc=t_0825, last_gen_utc=t_0811)[2],
+                "rotated",
+            )
+            fetch.assert_not_called()
+            # Explicit force_new=True still overrides inside same window
+            self.assertEqual(
+                aq.choose_quote(list(full_arch), full_arch[0][0], random.Random(0), force_new=True, now_utc=t_0825, last_gen_utc=t_0811)[2],
+                "new",
+            )
+            self.assertEqual(fetch.call_count, 1)
+            # Next 8h window [16..23] generates normally
+            self.assertEqual(
+                aq.choose_quote(list(full_arch), full_arch[0][0], random.Random(0), now_utc=t_1611, last_gen_utc=t_0811)[2],
+                "new",
+            )
+            self.assertEqual(fetch.call_count, 2)
 
         archive = [(f"Archived joke number {n}.", f"Bot {n} (GPT OSS 120B)") for n in range(30)]
         with patch.object(aq, "fetch_ai_quote", return_value=("Fresh joke.", "Fresh (Kimi K3)", True)) as fetch:
