@@ -200,9 +200,18 @@ class TestWorkflowsAndReadme(unittest.TestCase):
             for pat in secret_patterns:
                 self.assertIsNone(pat.search(text), f"Potential secret in {path}")
 
-        # CodeRabbit V3 config & Markdown document frontmatter limits (Devin Review regressions)
+        # CodeRabbit V3 config: strictly manual-only (never auto-review under any circumstance) + frontmatter limits
         cr_cfg = yaml.safe_load((REPO_ROOT / ".coderabbit.yaml").read_text(encoding="utf8"))
         self.assertEqual(cr_cfg.get("version"), 3)
+        self.assertIs(cr_cfg.get("inheritance"), False)
+        self.assertIs(cr_cfg.get("verify", {}).get("auto_verify", {}).get("enabled"), False)
+        auto_rev = cr_cfg.get("reviews", {}).get("auto_review", {})
+        self.assertIs(auto_rev.get("enabled"), False)
+        self.assertIs(auto_rev.get("incremental_review"), False)
+        self.assertIs(auto_rev.get("drafts"), False)
+        self.assertEqual(auto_rev.get("description_keyword", ""), "")
+        self.assertEqual(auto_rev.get("labels", []), [])
+        self.assertEqual(auto_rev.get("base_branches", []), [])
         approvals = cr_cfg.get("reviews", {}).get("behavior", {}).get("auto_approvals", {})
         self.assertNotIn("max_security_risk", approvals)
         self.assertNotIn("max_merge_risk", approvals)

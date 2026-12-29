@@ -1,11 +1,16 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v3.json
 # Optimized for public-repo free tier (1 review/hour):
 # - Devin Review runs automatically on every PR/push (see REVIEW.md & AGENTS.md).
-# - CodeRabbit stays on-demand (`@coderabbitai review` or `[cr]` in PR body) so every
-#   single hourly slot delivers a deep, high-signal, zero-noise Vietnamese review.
+# - CodeRabbit NEVER auto-reviews under any circumstance (no auto_review, no incremental
+#   review, no description keyword, no auto_verify, no org inheritance) — it runs ONLY
+#   when explicitly summoned with `@coderabbitai review` so every 1/hr public slot counts.
 version: 3
-inheritance: true
+inheritance: false
 language: vi-VN
+
+verify:
+  auto_verify:
+    enabled: false
 
 reviews:
   behavior:
@@ -24,7 +29,11 @@ reviews:
       - "!docs/HANDOVER.md"
       - "!.devin/NOTICE.MD"
       - "!.github/ISSUE_TEMPLATE/**"
-      - "!images/**"
+      - "!images/TODO/**"
+      - "!images/**/*.png"
+      - "!images/**/*.jpg"
+      - "!images/**/*.jpeg"
+      - "!images/**/*.webp"
       - "!rust/Cargo.lock"
       - "!.github/scripts/data/devicons.json"
       - "!pr-previews/**"
@@ -66,16 +75,16 @@ reviews:
         - repository: "wikiepeidia/wikiepeidia.github.io"
           instructions: "Companion profile site that fetches shared raw SVG/PNG assets from main/images/ (such as rust-rare-tile.svg) and links into this repository's GitHub Pages app."
 
-  # Preserve the 1 review/hour public quota: never auto-spend it on WIP/draft pushes.
-  # Summon manually with `@coderabbitai review` or include `[cr]` in the PR description.
+  # Preserve the 1 review/hour public quota: NEVER auto-review under any circumstance.
+  # Runs ONLY when explicitly summoned via a `@coderabbitai review` PR comment.
   auto_review:
     enabled: false
-    description_keyword: "[cr]"
+    description_keyword: ""
     incremental_review: false
-    pause_after_reviewed_commits: 1
+    pause_after_reviewed_commits: 0
     drafts: false
-    base_branches:
-      - ".*"
+    labels: []
+    base_branches: []
 
   output:
     review_info: true

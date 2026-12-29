@@ -868,7 +868,14 @@ impl PetNum {
             return Some(Self::zero());
         };
         let sig = &digits[first_nz..];
-        let total_exp = (int_s.len() as i128) - (first_nz as i128) - 1 + exp_val;
+        let shift = (int_s.len() as i128) - (first_nz as i128) - 1;
+        let Some(total_exp) = shift.checked_add(exp_val) else {
+            return if exp_val < 0 {
+                Some(Self::zero())
+            } else {
+                None
+            };
+        };
         if total_exp < 0 {
             return Some(Self::zero());
         }
@@ -1141,6 +1148,22 @@ mod tests {
         assert_eq!(p_int.to_string(), "9876543210");
         assert_eq!(p_sci.to_string(), "1.25e+5000");
         assert!("invalid".parse::<PetNum>().is_err());
+        // Extreme negative/positive exponents must never overflow i128 (CodeRabbit regression)
+        assert_eq!(
+            ".1e-170141183460469231731687303715884105728"
+                .parse::<PetNum>()
+                .expect("i128::MIN exponent underflows cleanly to zero"),
+            PetNum::zero()
+        );
+        assert_eq!(
+            ".1e-170141183460469231731687303715884105727"
+                .parse::<PetNum>()
+                .expect("i128::MIN+1 exponent underflows cleanly to zero"),
+            PetNum::zero()
+        );
+        assert!("10e+170141183460469231731687303715884105727"
+            .parse::<PetNum>()
+            .is_err());
         set.insert(p_int.clone());
         set.insert(p_int);
         set.insert(p_sci.clone());
