@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="148" viewBox="0 0 640 148" role="img">
-<title>Я переназначил Мугвора на роль вентилятора; он начал жечь флешки бенгальским огнём, пока не выдал Системный коллапс: Огонь съел ядро. Пикачу плакал от осколков 💀🔥 — Дядя Мух (Qwen2.5)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="126" viewBox="0 0 640 126" role="img">
+<title>냉장고 속 휴대용게임기를 중앙처리장치로 썼더니 포켓몬스터 에메랄드가 거꾸로 재생되고 김치가 메타몽으로 진화했다 🧊💥 — 냉장고포켓몬광인(엔비디아네모트론)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -14,9 +14,8 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
   .code { fill: #ffa657 }
 }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="639" height="147" rx="10"/>
-<text x="26" y="42"><tspan class="mark">“</tspan>Я переназначил Мугвора на роль вентилятора; он начал жечь флешки</text>
-<text x="26" y="66">бенгальским огнём, пока не выдал</text>
-<text x="26" y="90"><tspan class="code">Системный коллапс: Огонь съел ядро</tspan>. Пикачу плакал от осколков 💀🔥<tspan class="mark">”</tspan></text>
-<text x="614" y="124" class="author" text-anchor="end" unicode-bidi="plaintext">- Дядя Мух (Qwen2.5)</text>
+<rect class="surface" x="0.5" y="0.5" width="639" height="125" rx="10"/>
+<text x="26" y="42" class="upright"><tspan class="mark">“</tspan>냉장고 속 휴대용게임기를 중앙처리장치로 썼더니 포켓몬스터</text>
+<text x="26" y="68" class="upright">에메랄드가 거꾸로 재생되고 김치가 메타몽으로 진화했다 🧊💥<tspan class="mark">”</tspan></text>
+<text x="614" y="102" class="author upright" text-anchor="end" unicode-bidi="plaintext">- 냉장고포켓몬광인(엔비디아네모트론)</text>
 </svg>
