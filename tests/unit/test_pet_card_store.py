@@ -47,17 +47,22 @@ class TestPetCardRendering(unittest.TestCase):
             self.assertIn("pet-grade", ring)
 
     def test_remote_github_avatar_fetch_and_fallbacks(self):
+        import http.client
         from metrics import _rust
 
         class _FakeResp:
-            def __init__(self, body: bytes, final_url: str):
+            def __init__(self, body: bytes, final_url: str, headers: dict | None = None, read_error: Exception | None = None):
                 self._body = body
                 self._url = final_url
+                self.headers = headers or {}
+                self._read_error = read_error
 
             def geturl(self):
                 return self._url
 
             def read(self, n=-1):
+                if self._read_error is not None:
+                    raise self._read_error
                 return self._body if n < 0 else self._body[:n]
 
             def __enter__(self):
@@ -74,20 +79,24 @@ class TestPetCardRendering(unittest.TestCase):
         self.assertIsNone(_rust._fetch_remote_icon("https://evil.example/a.png"))
         # Offline / fetch_remote=False leaves URL untouched so Rust uses emoji fallback
         self.assertEqual(_rust._resolve_icon_uri(avatar_url, {}, fetch_remote=False), avatar_url)
-        # Valid PNG and JPEG avatars inline to base64 data URIs
+        # Valid PNG and JPEG avatars inline to base64 data URIs (including matching Content-Length)
         _rust._REMOTE_ICON_CACHE.clear()
-        with patch.object(_rust.urllib.request, "urlopen", return_value=_FakeResp(png_bytes, avatar_url)):
+        with patch.object(_rust.urllib.request, "urlopen", return_value=_FakeResp(png_bytes, avatar_url, {"Content-Length": str(len(png_bytes))})):
             uri = _rust._resolve_icon_uri(avatar_url, {}, fetch_remote=True)
             self.assertTrue(uri.startswith("data:image/png;base64,"))
         _rust._REMOTE_ICON_CACHE.clear()
         with patch.object(_rust.urllib.request, "urlopen", return_value=_FakeResp(jpeg_bytes, avatar_url)):
             uri = _rust._resolve_icon_uri(avatar_url, {}, fetch_remote=True)
             self.assertTrue(uri.startswith("data:image/jpeg;base64,"))
-        # HTML/non-image, oversized, redirected-off-host, and network error all fall back to raw URL (-> emoji)
+        # HTML/non-image, oversized, redirected-off-host, truncated Content-Length, bad Content-Length, IncompleteRead, and network error all fall back to raw URL (-> emoji)
         for bad_resp in (
             _FakeResp(b"<html>not an image</html>", avatar_url),
             _FakeResp(png_bytes, "https://evil.example/redirect.png"),
             _FakeResp(b"\x89PNG\r\n\x1a\n" + b"z" * (_rust._REMOTE_ICON_MAX_BYTES + 10), avatar_url),
+            _FakeResp(b"\xff\xd8\xff\xe0", avatar_url, {"Content-Length": "100"}),
+            _FakeResp(jpeg_bytes, avatar_url, {"Content-Length": str(_rust._REMOTE_ICON_MAX_BYTES + 1)}),
+            _FakeResp(jpeg_bytes, avatar_url, {"Content-Length": "not-a-number"}),
+            _FakeResp(jpeg_bytes, avatar_url, read_error=http.client.IncompleteRead(b"\xff\xd8\xff\xe0", 96)),
         ):
             _rust._REMOTE_ICON_CACHE.clear()
             with patch.object(_rust.urllib.request, "urlopen", return_value=bad_resp):

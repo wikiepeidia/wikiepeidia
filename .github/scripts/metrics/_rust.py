@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import atexit
 import base64
+import http.client
 import json
 import os
 import shutil
@@ -63,9 +64,20 @@ def _fetch_remote_icon(url: str) -> str | None:
             if not final_url.startswith(_REMOTE_ICON_HOSTS):
                 print(f"::warning::Blocked redirected stage icon URL: {final_url}")
                 return None
+            headers = getattr(resp, "headers", None)
+            content_len_hdr = headers.get("Content-Length") if headers is not None else None
+            expected_len: int | None = None
+            if content_len_hdr is not None and content_len_hdr.strip():
+                expected_len = int(content_len_hdr.strip())
+                if expected_len < 0 or expected_len > _REMOTE_ICON_MAX_BYTES:
+                    print(f"::warning::Stage icon Content-Length invalid or exceeded {_REMOTE_ICON_MAX_BYTES} bytes: {url}")
+                    return None
             raw = resp.read(_REMOTE_ICON_MAX_BYTES + 1)
         if len(raw) > _REMOTE_ICON_MAX_BYTES:
             print(f"::warning::Stage icon exceeded {_REMOTE_ICON_MAX_BYTES} bytes: {url}")
+            return None
+        if expected_len is not None and len(raw) != expected_len:
+            print(f"::warning::Stage icon response truncated ({len(raw)}/{expected_len} bytes): {url}")
             return None
         mime = _sniff_image_mime(raw)
         if not mime:
@@ -74,7 +86,7 @@ def _fetch_remote_icon(url: str) -> str | None:
         uri = f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
         _REMOTE_ICON_CACHE[url] = uri
         return uri
-    except (OSError, ValueError, urllib.error.URLError) as err:
+    except (OSError, ValueError, urllib.error.URLError, http.client.HTTPException) as err:
         print(f"::warning::Could not fetch remote stage icon {url}; falling back to emoji ({err})")
         return None
 
