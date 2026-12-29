@@ -6,12 +6,11 @@ use std::fmt::Write as _;
 use crate::bignum::PetNum;
 use crate::data::EngineData;
 use crate::date::visit_date;
-use crate::infinite_number::{format_petnum, format_readable_i128};
+use crate::infinite_number::{format_petnum, format_readable_u128};
 use crate::pet::{
-    badges_bonus_num, bonus_text, crit_style, cycle_badge, cycle_of, decay_text, fit_card_num,
-    hunger, level_bonus_pet, level_pet, lines_bonus_text, multiplier_sci, stage_cycle_exact,
-    stage_progress, streak_days_text, times_sci, PetState, VisitRow, BADGE_ONE, BONUS_ONE,
-    DECAY_MAX,
+    badges_bonus_num, bonus_text, crit_style, cycle_badge, cycle_of, decay_text, hunger,
+    level_pet, lines_bonus_text, multiplier_sci, stage_cycle_exact, stage_progress,
+    streak_days_text, times_sci, PetState, VisitRow, BADGE_ONE, DECAY_MAX,
 };
 use crate::rank::{escape_xml, fit_width, Grade};
 
@@ -31,6 +30,7 @@ pub const PET_STYLE: &str = "\ntext { font: 15px -apple-system, BlinkMacSystemFo
 .xp-pct { fill: #04479e; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums }\n\
 .owner { fill: #0969da; font-weight: 600 }\n\
 .who { font-size: 12px }\n\
+.who-muted { fill: #59636e }\n\
 .rank-num { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums }\n\
 .gave { font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums }\n\
 .date-box { fill: #ffffff; fill-opacity: .78; stroke: #d1d9e0; stroke-width: .75 }\n\
@@ -113,7 +113,7 @@ pub const PET_STYLE: &str = "\ntext { font: 15px -apple-system, BlinkMacSystemFo
 @keyframes seam-beat { 0%, 44%, 100% { opacity: .28 } 60% { opacity: .95 } }\n\
 @keyframes twinkle { 50% { opacity: .15 } }\n\
 @media (prefers-reduced-motion: reduce) {\n  .move, .boost-chev, .boost-surge, .decay-calm, .decay-warn, .lines-stream, .lines-seam, .board-recent, .board-top { animation: none }\n  .shine, .boost-shine, .boost-surge, .decay-calm, .lines-stream { opacity: 0 }\n  .lines-seam { opacity: .45 }\n  .board-recent { opacity: 1 }\n  .board-top, .board-dots { display: none }\n  .board-hint { display: inline }\n}\n\
-@media (prefers-color-scheme: dark) {\n  text { fill: #e6edf3 }\n  .surface { fill: #0d1117; stroke: #30363d }\n  .muted, .key, .xp-meta { fill: #9198a1 }\n  .xp-pct { fill: #f0f6fc }\n  .owner, .board-dot-on { fill: #4493f8 }\n  .board-dot, .track { fill: #30363d }\n  .xp-track { fill: #30363d; stroke: none }\n  .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }\n  .tile-div { stroke: #30363d }\n  .date-box { fill: #0d1117; fill-opacity: .68; stroke: #30363d; stroke-width: .75 }\n  .crit-lucky { fill: #facc15 } .crit-mega { fill: #fb923c } .crit-mythic { fill: #f0abfc } .crit-ultra { fill: #67e8f9 }\n  .tile-lucky { stroke: #ca8a04 } .tile-mega { stroke: #ea580c } .tile-mythic { stroke: #d946ef }\n  .tile-ultra { fill: url(#ultra-bg); stroke: url(#ultra-stroke); stroke-width: 1.6 }\n  .ultra-bg-a { stop-color: #0b2239 } .ultra-bg-b { stop-color: #21133b } .ultra-bg-c { stop-color: #2b1d0c }\n  .ultra-star { fill: #67e8f9; opacity: .9 }\n  .decay-0 { fill: #3fb950 } .decay-1 { fill: #6bd443 } .decay-2 { fill: #9be236 } .decay-3 { fill: #d4dd2c }\n  .decay-4 { fill: #f0c419 } .decay-5 { fill: #f7a524 } .decay-6 { fill: #fb8528 } .decay-7 { fill: #ff6838 }\n  .decay-8 { fill: #ff5e4d } .decay-9 { fill: #ff4a3d } .decay-10 { fill: #ff3b30 }\n  .boost-1 { fill: #58a6ff }\n  .streak-1 { fill: #fbbf24 } .streak-2 { fill: #fb923c } .streak-3 { fill: #fb7185 }\n  .streak-4 { fill: #e879f9 } .streak-5 { fill: #c084fc } .streak-6 { fill: #34d399 }\n  .streak-7 { fill: #facc15 } .streak-8 { fill: #2dd4bf } .streak-9 { fill: #67e8f9 }\n  .streak-strip-1 { stroke: #f59e0b } .streak-strip-2 { stroke: #fb923c } .streak-strip-3 { stroke: #fb7185 }\n  .streak-strip-4 { stroke: #e879f9 } .streak-strip-5 { stroke: #a78bfa } .streak-strip-6 { stroke: #34d399 }\n  .streak-strip-7 { stroke: #facc15 } .streak-strip-8, .streak-strip-9 { stroke: url(#boost-rain); stroke-width: 1.4 }\n  .sg-1a { stop-color: #f59e0b } .sg-1b { stop-color: #fde047 }\n  .sg-2a { stop-color: #fb7185 } .sg-2b { stop-color: #fb923c }\n  .sg-3a { stop-color: #e879f9 } .sg-3b { stop-color: #fb7185 }\n  .sg-4a { stop-color: #c084fc } .sg-4b { stop-color: #f472b6 }\n  .sg-5a { stop-color: #818cf8 } .sg-5b { stop-color: #22d3ee }\n  .sg-6a { stop-color: #34d399 } .sg-6b { stop-color: #2dd4bf }\n  .sg-7a { stop-color: #f59e0b } .sg-7b { stop-color: #fde047 }\n  .lines-accent, .lines-r0 { fill: #2dd4bf }\n  .lines-r1 { fill: #ff4d4d } .lines-r2 { fill: #e879f9 } .lines-r3 { fill: #818cf8 }\n  .lines-r4 { fill: #22d3ee } .lines-r5 { fill: #34d399 }\n  .diff-add, .lines-r4 .diff-add { fill: #3fb950 } .diff-del, .lines-r4 .diff-del { fill: #ff7b72 }\n  .lines-r5 .diff-add { fill: #34d399 } .lines-r5 .diff-del { fill: #38bdf8 }\n  .lines-r3 .diff-add { fill: #c084fc } .lines-r3 .diff-del { fill: #fbbf24 }\n  .lines-r2 .diff-add { fill: #fb923c } .lines-r2 .diff-del { fill: #fb7185 }\n  .lines-r1 .diff-add { fill: #f59e0b } .lines-r1 .diff-del { fill: #ff3b30 }\n  .cycle-1-bg { fill: #2c1d06; stroke: #f59e0b } .cycle-1-txt { fill: #fde68a }\n  .cycle-2-bg { fill: #201238; stroke: #a78bfa } .cycle-2-txt { fill: #ddd6fe }\n  .cycle-3-bg { fill: #330c18; stroke: #fb7185 } .cycle-3-txt { fill: #fecdd3 }\n  .cycle-4-bg { fill: #0b1f2e; stroke: url(#cycle-prism); stroke-width: 1.5 } .cycle-4-txt { fill: #67e8f9 }\n}\n";
+@media (prefers-color-scheme: dark) {\n  text { fill: #e6edf3 }\n  .surface { fill: #0d1117; stroke: #30363d }\n  .muted, .key, .xp-meta, .who-muted { fill: #9198a1 }\n  .xp-pct { fill: #f0f6fc }\n  .owner, .board-dot-on { fill: #4493f8 }\n  .board-dot, .track { fill: #30363d }\n  .xp-track { fill: #30363d; stroke: none }\n  .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }\n  .tile-div { stroke: #30363d }\n  .date-box { fill: #0d1117; fill-opacity: .68; stroke: #30363d; stroke-width: .75 }\n  .crit-lucky { fill: #facc15 } .crit-mega { fill: #fb923c } .crit-mythic { fill: #f0abfc } .crit-ultra { fill: #67e8f9 }\n  .tile-lucky { stroke: #ca8a04 } .tile-mega { stroke: #ea580c } .tile-mythic { stroke: #d946ef }\n  .tile-ultra { fill: url(#ultra-bg); stroke: url(#ultra-stroke); stroke-width: 1.6 }\n  .ultra-bg-a { stop-color: #0b2239 } .ultra-bg-b { stop-color: #21133b } .ultra-bg-c { stop-color: #2b1d0c }\n  .ultra-star { fill: #67e8f9; opacity: .9 }\n  .decay-0 { fill: #3fb950 } .decay-1 { fill: #6bd443 } .decay-2 { fill: #9be236 } .decay-3 { fill: #d4dd2c }\n  .decay-4 { fill: #f0c419 } .decay-5 { fill: #f7a524 } .decay-6 { fill: #fb8528 } .decay-7 { fill: #ff6838 }\n  .decay-8 { fill: #ff5e4d } .decay-9 { fill: #ff4a3d } .decay-10 { fill: #ff3b30 }\n  .boost-1 { fill: #58a6ff }\n  .streak-1 { fill: #fbbf24 } .streak-2 { fill: #fb923c } .streak-3 { fill: #fb7185 }\n  .streak-4 { fill: #e879f9 } .streak-5 { fill: #c084fc } .streak-6 { fill: #34d399 }\n  .streak-7 { fill: #facc15 } .streak-8 { fill: #2dd4bf } .streak-9 { fill: #67e8f9 }\n  .streak-strip-1 { stroke: #f59e0b } .streak-strip-2 { stroke: #fb923c } .streak-strip-3 { stroke: #fb7185 }\n  .streak-strip-4 { stroke: #e879f9 } .streak-strip-5 { stroke: #a78bfa } .streak-strip-6 { stroke: #34d399 }\n  .streak-strip-7 { stroke: #facc15 } .streak-strip-8, .streak-strip-9 { stroke: url(#boost-rain); stroke-width: 1.4 }\n  .sg-1a { stop-color: #f59e0b } .sg-1b { stop-color: #fde047 }\n  .sg-2a { stop-color: #fb7185 } .sg-2b { stop-color: #fb923c }\n  .sg-3a { stop-color: #e879f9 } .sg-3b { stop-color: #fb7185 }\n  .sg-4a { stop-color: #c084fc } .sg-4b { stop-color: #f472b6 }\n  .sg-5a { stop-color: #818cf8 } .sg-5b { stop-color: #22d3ee }\n  .sg-6a { stop-color: #34d399 } .sg-6b { stop-color: #2dd4bf }\n  .sg-7a { stop-color: #f59e0b } .sg-7b { stop-color: #fde047 }\n  .lines-accent, .lines-r0 { fill: #2dd4bf }\n  .lines-r1 { fill: #ff4d4d } .lines-r2 { fill: #e879f9 } .lines-r3 { fill: #818cf8 }\n  .lines-r4 { fill: #22d3ee } .lines-r5 { fill: #34d399 }\n  .diff-add, .lines-r4 .diff-add { fill: #3fb950 } .diff-del, .lines-r4 .diff-del { fill: #ff7b72 }\n  .lines-r5 .diff-add { fill: #34d399 } .lines-r5 .diff-del { fill: #38bdf8 }\n  .lines-r3 .diff-add { fill: #c084fc } .lines-r3 .diff-del { fill: #fbbf24 }\n  .lines-r2 .diff-add { fill: #fb923c } .lines-r2 .diff-del { fill: #fb7185 }\n  .lines-r1 .diff-add { fill: #f59e0b } .lines-r1 .diff-del { fill: #ff3b30 }\n  .cycle-1-bg { fill: #2c1d06; stroke: #f59e0b } .cycle-1-txt { fill: #fde68a }\n  .cycle-2-bg { fill: #201238; stroke: #a78bfa } .cycle-2-txt { fill: #ddd6fe }\n  .cycle-3-bg { fill: #330c18; stroke: #fb7185 } .cycle-3-txt { fill: #fecdd3 }\n  .cycle-4-bg { fill: #0b1f2e; stroke: url(#cycle-prism); stroke-width: 1.5 } .cycle-4-txt { fill: #67e8f9 }\n}\n";
 
 const PET_X: i32 = 68;
 const PET_Y: i32 = 67;
@@ -206,6 +206,73 @@ fn rank_css(data: &EngineData) -> String {
     out
 }
 
+fn est_text_px(text: &str, font_px: f64, bold: bool) -> f64 {
+    let scale = (font_px / 16.0) * if bold { 1.12 } else { 1.04 };
+    text.chars()
+        .map(|c| {
+            let w = if matches!(c, 'M' | 'W' | 'm' | 'w' | '@' | '…') {
+                13.0
+            } else if c.is_ascii_uppercase() {
+                10.2
+            } else if matches!(
+                c,
+                'i' | 'l'
+                    | 'I'
+                    | '1'
+                    | '|'
+                    | '.'
+                    | ','
+                    | ';'
+                    | ':'
+                    | '\''
+                    | '!'
+                    | ' '
+                    | '('
+                    | ')'
+                    | '/'
+                    | '\\'
+                    | '-'
+                    | 't'
+                    | 'f'
+                    | 'j'
+                    | 'r'
+            ) {
+                4.8
+            } else {
+                8.4
+            };
+            w * scale
+        })
+        .sum()
+}
+
+/// Shrink font-size proportionally first (keeping full `-illion` names crisp instead of
+/// barcode-squished), then apply a `textLength` hard clamp if still wider than `width`.
+fn fit_text_attrs(text: &str, px: f64, width: f64, bold: bool) -> String {
+    if width <= 0.0 || px <= 0.0 {
+        return String::new();
+    }
+    let est = est_text_px(text, px, bold);
+    if est <= width {
+        return String::new();
+    }
+    let min_px = (px * 0.52).max(8.0).min(px);
+    let raw_scaled = px * (width / est);
+    let scaled = ((raw_scaled * 2.0).floor() / 2.0).clamp(min_px, px);
+    let mut attrs = String::new();
+    if scaled < px - 0.1 {
+        let _ = write!(attrs, r#" style="font-size:{}px""#, fmt_g(scaled));
+    }
+    if est_text_px(text, scaled, bold) > width * 0.85 {
+        let _ = write!(
+            attrs,
+            r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
+            fmt_g(width)
+        );
+    }
+    attrs
+}
+
 fn line_svg(
     x: i32,
     y: i32,
@@ -223,12 +290,10 @@ fn line_svg(
     } else {
         format!("{lead}{text}")
     };
-    let fit = fit_width(&combined, px, width).map_or_else(String::new, |w| {
-        format!(
-            r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
-            fmt_g(w)
-        )
-    });
+    let is_bold = cls
+        .split_whitespace()
+        .any(|c| matches!(c, "value" | "name" | "head" | "gave" | "decay-status" | "lines-status"));
+    let fit = fit_text_attrs(&combined, px, width, is_bold);
     let lead_el = if lead.is_empty() {
         String::new()
     } else if lead_cls.is_empty() {
@@ -253,7 +318,9 @@ fn line_svg(
 
 fn short_login(text: &str, px: f64, width: f64) -> String {
     let mut chars: Vec<char> = text.chars().collect();
-    while fit_width(&chars.iter().collect::<String>(), px, width).is_some() && chars.len() > 2 {
+    // 1.18x safety margin accommodates wider Linux/DejaVu Sans bold glyphs so `@login` never crowds `+XP`.
+    while est_text_px(&chars.iter().collect::<String>(), px, true) * 1.18 > width && chars.len() > 2
+    {
         chars.truncate(chars.len() - 2);
         chars.push('…');
     }
@@ -737,12 +804,7 @@ fn decay_meter(decay_pct: i64, streak: u64) -> Vec<String> {
         )
     };
 
-    let fit_attr = fit_width(&status, 14.0, f64::from(track - 150)).map_or_else(String::new, |w| {
-        format!(
-            r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
-            fmt_g(w)
-        )
-    });
+    let fit_attr = fit_text_attrs(&status, 14.0, f64::from(track - 150), true);
     if bar_w <= 0 {
         return vec![
             format!(
@@ -947,11 +1009,11 @@ fn lines_meter(lines: [u128; 2]) -> Vec<String> {
     } else {
         let add_txt = format!(
             "+{} added",
-            format_readable_i128(added as i128, 1_000_000_000_000)
+            format_readable_u128(added, 1_000_000_000_000)
         );
         let del_txt = format!(
             "−{} removed",
-            format_readable_i128(removed as i128, 1_000_000_000_000)
+            format_readable_u128(removed, 1_000_000_000_000)
         );
         let diff_attr = fit_width(&format!("{add_txt} · {del_txt}"), 12.0, 285.0).map_or_else(
             String::new,
@@ -974,7 +1036,7 @@ fn lines_meter(lines: [u128; 2]) -> Vec<String> {
     } else {
         format!(
             "Total lines modified: {} lines",
-            format_readable_i128(total as i128, 1_000_000_000_000)
+            format_readable_u128(total, 1_000_000_000_000)
         )
     };
     let tot_attr = fit_width(&total_txt, 12.0, 270.0).map_or_else(String::new, |w| {
@@ -1182,10 +1244,10 @@ fn render_visitor(
         }
     });
     let gcls = grade_class(grade);
-    let tint = if gcls.is_empty() {
-        String::new()
+    let login_cls = if gcls.is_empty() {
+        "who who-muted".to_owned()
     } else {
-        format!(r#" class="{gcls}""#)
+        format!("who {gcls}")
     };
     let given = if ranked {
         entry.pure_xp.as_ref().or(entry.xp.as_ref())
@@ -1214,68 +1276,28 @@ fn render_visitor(
     };
     let gave = given.map_or_else(
         || "–".to_owned(),
-        |v| format!("+{} XP", fit_card_num(v, 1_000_000, 26)),
+        |v| format!("+{} XP", format_petnum(v, 1_000_000)),
     );
     let when_txt = entry.when.map_or_default(visit_date);
     let x = TILES_X + (BOARD_W + TILE_GAP) * ((i % 2) as i32);
     let top = VISITORS_Y + 10 + BOARD_ROW * ((i / 2) as i32);
     let date_x = x + BOARD_W - 4 - DATE_W;
-    let (xp_x, xp_room) = if when_txt.is_empty() {
-        (x + BOARD_W - 10, GAVE_W + 32.0)
+    let xp_x = if when_txt.is_empty() {
+        x + BOARD_W - 10
     } else {
-        (date_x - 8, GAVE_W)
+        date_x - 8
     };
-    let fit = fit_width(&gave, 12.0, xp_room);
-    let gave_est: f64 = gave
-        .chars()
-        .map(|c| {
-            let w = if matches!(c, 'M' | 'W' | 'm' | 'w') {
-                13.0
-            } else if c.is_ascii_uppercase() {
-                10.2
-            } else if matches!(
-                c,
-                'i' | 'l'
-                    | 'I'
-                    | '1'
-                    | '|'
-                    | '.'
-                    | ','
-                    | ';'
-                    | ':'
-                    | '\''
-                    | '!'
-                    | ' '
-                    | '('
-                    | ')'
-                    | '/'
-                    | '\\'
-                    | '-'
-                    | 't'
-                    | 'f'
-                    | 'j'
-                    | 'r'
-            ) {
-                4.8
-            } else {
-                8.4
-            };
-            w * (12.0 / 16.0)
-        })
-        .sum();
-    let gave_used = if fit.is_some() {
-        xp_room
+    let gave_est = est_text_px(&gave, 12.0, true);
+    let max_xp_room = if when_txt.is_empty() {
+        GAVE_W + 82.0
     } else {
-        xp_room.min(gave_est * 1.08 + 4.0)
+        GAVE_W + 50.0
     };
-    let name_room =
-        (((f64::from(xp_x) - gave_used - f64::from(x + 29) - 8.0) * 0.82) as i32).max(44);
-    let fit_attr = fit.map_or_else(String::new, |w| {
-        format!(
-            r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
-            fmt_g(w)
-        )
-    });
+    let xp_room = gave_est.clamp(GAVE_W, max_xp_room);
+    let gave_used = xp_room.min(gave_est + 4.0);
+    let name_x = x + 29;
+    let avail_name_px = (f64::from(xp_x) - gave_used - f64::from(name_x) - 6.0).max(36.0);
+    let fit_attr = fit_text_attrs(&gave, 12.0, xp_room, true);
     let tile_cls = if ccls.is_empty() {
         "tile".to_owned()
     } else {
@@ -1319,12 +1341,21 @@ fn render_visitor(
             BOARD_W - 1
         ));
     }
-    let user_short = short_login(&format!("@{}", entry.login), 12.0, f64::from(name_room));
+    let user_short = short_login(&format!("@{}", entry.login), 12.0, avail_name_px);
+    let name_fit = fit_text_attrs(&user_short, 12.0, avail_name_px, true);
+    let nclip = format!("nclip-{}-{i}", if ranked { "t" } else { "r" });
     parts.push(format!(
-        r#"<text class="muted who" x="{}" y="{}">{lead_mark}<tspan x="{}"{tint}>{}</tspan></text>"#,
+        r#"<defs><clipPath id="{nclip}"><rect x="{name_x}" y="{top}" width="{}" height="25"/></clipPath></defs>"#,
+        fmt_g(avail_name_px)
+    ));
+    parts.push(format!(
+        r#"<text class="muted who" x="{}" y="{}">{lead_mark}</text>"#,
         x + 9,
+        top + 17
+    ));
+    parts.push(format!(
+        r#"<text class="{login_cls}" x="{name_x}" y="{}" clip-path="url(#{nclip})"{name_fit}>{}</text>"#,
         top + 17,
-        x + 29,
         escape_xml(&user_short)
     ));
     parts.push(format!(
@@ -1522,28 +1553,18 @@ pub fn render(
         s
     };
 
-    let lv_txt = fit_card_num(&lv, 1_000_000_000, 32);
-    let next_lv_txt = fit_card_num(&lv.add_num(&PetNum::from_u128(1)), 1_000_000_000, 32);
-    let need_txt = fit_card_num(&need_xp, 1_000_000_000_000, 30);
+    let lv_txt = format_petnum(&lv, 1_000_000_000);
+    let next_lv_txt = format_petnum(&lv.add_num(&PetNum::from_u128(1)), 1_000_000_000);
+    let need_txt = format_petnum(&need_xp, 1_000_000_000_000);
     let xp_left = if next_lv_txt == lv_txt {
         format!("{need_txt} XP left")
     } else {
         format!("{need_txt} XP to level {next_lv_txt}")
     };
-    let mut lv_bonus_txt = bonus_text(data, &lv);
-    if lv_bonus_txt.len() > 32 {
-        lv_bonus_txt = format!(
-            "×{}",
-            fit_card_num(
-                &level_bonus_pet(data, &lv).div_u128(BONUS_ONE),
-                1_000_000,
-                30
-            )
-        );
-    }
+    let lv_bonus_txt = bonus_text(data, &lv);
 
     let mut tiles = Vec::with_capacity(18);
-    let xp_exact = fit_card_num(xp, 1_000_000_000_000, 30);
+    let xp_exact = format_petnum(xp, 1_000_000_000_000);
     for (x, y, key, val) in [
         (TILES_X, TILES_Y, "✨ Total XP farmed", xp_exact.as_str()),
         (
@@ -1616,7 +1637,7 @@ pub fn render(
     tiles.push(line_svg(
         bx + 12,
         by + 39,
-        &format_readable_i128(state.feeds as i128, 1_000_000),
+        &format_readable_u128(state.feeds, 1_000_000),
         "value",
         half_w,
         16.5,
@@ -1645,7 +1666,7 @@ pub fn render(
     tiles.push(line_svg(
         mid + 12,
         by + 39,
-        &format_readable_i128(state.plays as i128, 1_000_000),
+        &format_readable_u128(state.plays, 1_000_000),
         "value",
         half_w,
         16.5,
@@ -1759,8 +1780,8 @@ pub fn render(
             107,
             &format!(
                 "{} / {} XP",
-                fit_card_num(&cur_xp, 1_000_000_000_000, 30),
-                fit_card_num(&span, 1_000_000_000_000, 30)
+                format_petnum(&cur_xp, 1_000_000_000_000),
+                format_petnum(&span, 1_000_000_000_000)
             ),
             "muted xp-meta",
             270.0,
