@@ -1,6 +1,6 @@
 ---
 id: repo-invariants
-name: "Repository Invariants (Naming, Isolation & Easter Eggs)"
+name: "Repository Invariants"
 mode: "warning"
 report: "coderabbit"
 enabled: true

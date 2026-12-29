@@ -59,8 +59,6 @@ reviews:
       enabled: true
       min_blocking_severity: major
       approve_on_skipped_review: false
-      max_merge_risk: moderate
-      max_security_risk: low
 
     multi_repo_analysis:
       automatic_linking_mode: auto
