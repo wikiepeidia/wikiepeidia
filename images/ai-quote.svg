@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="156" viewBox="0 0 640 156" role="img">
-<title>পিকাচু মাইক্রোওয়েভে গাইড করে, ফল্টে ল্যামিনেটেড গ্লাসে চিট্টি চিট্টি জ্বলছে, শেষ পর্যন্ত বলল: &#x27;আমার কিউবিক্সের নেটওয়ার্ক টুনা সোয়াপ করছে!&#x27; — বিটরব (জিপিটি‑৪.২)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="172" viewBox="0 0 640 172" role="img">
+<title>Tôi đặt biến môi trường DEBUG=1 trong production; khi deploy, CI coi server là staging và trả về trang 404 với tiêu đề &quot;Bánh mì đang nướng&quot;; cuối cùng log ghi &quot;Bánh đã nướng, nhưng chưa được serve&quot; 🍞 — Bếp Lỗi (GPT 4.0)</title>
 <style>
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -14,9 +14,10 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
   .code { fill: #ffa657 }
 }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="639" height="155" rx="10"/>
-<text x="26" y="42" class="upright"><tspan class="mark">“</tspan>পিকাচু মাইক্রোওয়েভে গাইড করে, ফল্টে ল্যামিনেটেড গ্লাসে</text>
-<text x="26" y="70" class="upright">চিট্টি চিট্টি জ্বলছে, শেষ পর্যন্ত বলল: &#x27;আমার কিউবিক্সের</text>
-<text x="26" y="98" class="upright">নেটওয়ার্ক টুনা সোয়াপ করছে!&#x27;<tspan class="mark">”</tspan></text>
-<text x="614" y="132" class="author upright" text-anchor="end" unicode-bidi="plaintext">- বিটরব (জিপিটি‑৪.২)</text>
+<rect class="surface" x="0.5" y="0.5" width="639" height="171" rx="10"/>
+<text x="26" y="42"><tspan class="mark">“</tspan>Tôi đặt biến môi trường DEBUG=1 trong production; khi deploy, CI</text>
+<text x="26" y="66">coi server là staging và trả về trang 404 với tiêu đề &quot;Bánh mì</text>
+<text x="26" y="90">đang nướng&quot;; cuối cùng log ghi &quot;Bánh đã nướng, nhưng chưa được</text>
+<text x="26" y="114">serve&quot; 🍞<tspan class="mark">”</tspan></text>
+<text x="614" y="148" class="author" text-anchor="end" unicode-bidi="plaintext">- Bếp Lỗi (GPT 4.0)</text>
 </svg>
