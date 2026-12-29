@@ -29,11 +29,11 @@ class TestCenturyStorageBounds(unittest.TestCase):
         stale_ts = int(now) - 10 * 365 * 86_400
         cooldowns = {f"old_user_{i}": {"feed": stale_ts, "code": stale_ts} for i in range(500)}
         cooldowns["active_user"] = {"feed": int(now) - 60}
-        # Simulate a prolonged Neon outage piling up 2,500 queued archive records
+        # Simulate unconfigured Neon capping archive_queue at 200 (while configured DATABASE_URL never drops pending visits)
         queued = [
             {"issue": i + 1, "login": f"u{i}", "action": "feed", "xp": "1e+100000000000000",
              "pure_xp": "1000", "treat": "🍕", "rank": "A", "visited_at": "2126-12-29T00:00:00Z", "crit": 5}
-            for i in range(2_500)
+            for i in range(400)
         ]
         loaded_state = {
             "xp": bignum.to_json(xp_100y), "feeds": 500_000, "plays": 500_000, "last_fed": int(now) - 120,
@@ -54,9 +54,10 @@ class TestCenturyStorageBounds(unittest.TestCase):
                 Path("images").mkdir()
                 pet_cli.ISSUES_PATH.write_text("[]", encoding="utf8")
                 fake_show = lambda p: json.dumps(loaded_state).encode("utf8") if p == pet_cli.STATE_PATH else None
-                with patch.dict(os.environ, {"DATABASE_URL": "postgres://mock"}, clear=False), \
+                with patch.dict(os.environ, {}, clear=False), \
                      patch.object(pet_cli, "_git_show", side_effect=fake_show), \
                      patch.object(pet_cli, "pet_archive", None):
+                    os.environ.pop("DATABASE_URL", None)
                     pet_cli.main(
                         stats=lambda login, full=True: ("S", 0.01, [300_000, 20_000, 5_000, 30_000, 100_000, 50_000]),
                         since=lambda *a, **kw: 0,
@@ -66,9 +67,9 @@ class TestCenturyStorageBounds(unittest.TestCase):
                 saved = json.loads(saved_raw)
                 # Expired cooldowns pruned on scheduled sweep (only active_user remains)
                 self.assertEqual(set(saved.get("cooldowns", {}).keys()), {"active_user"})
-                # Answered bounded at 200, outage archive_queue bounded at ARCHIVE_QUEUE_HARD_LIMIT (2000)
+                # Answered bounded at 200; unconfigured archive_queue bounded at 200
                 self.assertLessEqual(len(saved["answered"]), 200)
-                self.assertEqual(len(saved["archive_queue"]), store.ARCHIVE_QUEUE_HARD_LIMIT)
+                self.assertEqual(len(saved["archive_queue"]), store.ARCHIVE_QUEUE_UNCONFIGURED_LIMIT)
                 # Normal steady-state pet.json (after Neon flush removes archive_queue) stays < 16 KB even at 100T-digit XP
                 steady = dict(saved)
                 steady.pop("archive_queue", None)
@@ -78,7 +79,38 @@ class TestCenturyStorageBounds(unittest.TestCase):
                 svg_text = pet_cli.SVG_PATH.read_text(encoding="utf8")
                 ET.fromstring(svg_text)
                 self.assertNotIn("NaN", svg_text)
-                # When all cooldowns expire, the key is dropped cleanly on scheduled sweep
+
+                # Regression (Devin PR #98): old open issue edited into `pet: feed` after a quiet sweep must NOT bypass cooldown!
+                day1_1000 = int(now) - 8 * 86_400
+                day1_1030 = day1_1000 + 1800
+                two_sweep_state = dict(loaded_state)
+                two_sweep_state["cooldowns"] = {"alice": {"feed": day1_1030}, "ancient": {"feed": stale_ts}}
+                two_sweep_state["archive_queue"] = []
+                # Sweep 1 (Day 8): alice has an open non-pet issue from Day 1 10:00 -> her 10:30 cooldown is preserved, ancient is pruned!
+                open_day1 = [{"number": 777, "title": "regular note", "state": "OPEN",
+                              "createdAt": time.strftime(rules.STAMP, time.gmtime(day1_1000)),
+                              "author": {"login": "alice"}, "comments": []}]
+                pet_cli.ISSUES_PATH.write_text(json.dumps(open_day1), encoding="utf8")
+                with patch.object(pet_cli, "_git_show", side_effect=lambda p: json.dumps(two_sweep_state).encode() if p == pet_cli.STATE_PATH else None), \
+                     patch.object(pet_cli, "pet_archive", None):
+                    pet_cli.main(stats=lambda login, full=True: ("S", 0.01, [300_000, 20_000, 5_000, 30_000, 100_000, 50_000]),
+                                 since=lambda *a, **kw: 0, now=now)
+                after_sweep1 = json.loads(pet_cli.STATE_PATH.read_text(encoding="utf8"))
+                self.assertIn("alice", after_sweep1["cooldowns"])
+                self.assertNotIn("ancient", after_sweep1["cooldowns"])
+                # Sweep 2: alice edits issue #777 title to `pet: feed` -> blocked by preserved cooldown (zero feeds added!)
+                open_day1[0]["title"] = "pet: feed"
+                pet_cli.ISSUES_PATH.write_text(json.dumps(open_day1), encoding="utf8")
+                with patch.object(pet_cli, "_git_show", side_effect=lambda p: json.dumps(after_sweep1).encode() if p == pet_cli.STATE_PATH else None), \
+                     patch.object(pet_cli, "pet_archive", None):
+                    pet_cli.main(stats=lambda login, full=True: ("S", 0.01, [300_000, 20_000, 5_000, 30_000, 100_000, 50_000]),
+                                 since=lambda *a, **kw: 0, now=now + 60)
+                after_sweep2 = json.loads(pet_cli.STATE_PATH.read_text(encoding="utf8"))
+                self.assertEqual(after_sweep2["feeds"], after_sweep1["feeds"])
+                replies = json.loads(pet_cli.REPLIES_PATH.read_text(encoding="utf8"))
+                self.assertIn("cooldown", replies[0][1].lower())
+
+                # When all cooldowns expire with no old open issues, the key is dropped cleanly on scheduled sweep
                 hydrated = store.hydrate_state(steady)
                 self.assertEqual(rules.cooldowns(hydrated, now + 86_400), {})
                 hydrated.pop("cooldowns", None)
