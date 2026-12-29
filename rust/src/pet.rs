@@ -717,8 +717,8 @@ impl DecayState {
         match self.active_day {
             None => base,
             Some(last) => {
-                let gap = today.saturating_sub(last).saturating_sub(1).max(0);
-                base.saturating_add(gap).min(DECAY_MAX)
+                let gap = (i128::from(today) - i128::from(last) - 1).max(0);
+                (i128::from(base) + gap).min(i128::from(DECAY_MAX)) as i64
             }
         }
     }
@@ -732,7 +732,7 @@ impl DecayState {
         match self.active_day {
             None => self.streak,
             Some(last) => {
-                if today.saturating_sub(last) <= 1 {
+                if i128::from(today) - i128::from(last) <= 1 {
                     self.streak
                 } else {
                     0

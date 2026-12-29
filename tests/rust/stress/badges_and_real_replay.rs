@@ -691,6 +691,16 @@ fn stress_rank_extremes_u128_max_conqueror_and_decay_i64_extremes() {
             "bad decay_text for {dec}: {txt:?}"
         );
     }
+    // Exact i128 gap regression (Devin PR #96): decay = active_day = i64::MIN on day 20816 MUST be dormant (DECAY_MAX = 10), not -2!
+    let extreme_dormant = DecayState {
+        decay: i64::MIN,
+        streak: 500,
+        active_day: Some(i64::MIN),
+        day_bonus: Some(8),
+    };
+    assert_eq!(extreme_dormant.current_decay(20_816), DECAY_MAX);
+    assert_eq!(extreme_dormant.current_streak(20_816), 0);
+
     // Hostile DecayState with i64::MIN active_day / decay must never panic or wrap active
     for (decay, active_day, today) in [
         (i64::MIN, Some(i64::MIN), 20_816),
