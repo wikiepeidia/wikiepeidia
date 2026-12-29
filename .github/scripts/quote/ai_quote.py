@@ -25,10 +25,7 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 _CFG = json.loads((_SCRIPTS / "data" / "quote-config.json").read_text(encoding="utf8"))
 SYSTEM_PROMPT = _CFG["system_prompt"]
 USER_PROMPT = _CFG["user_prompt"]
-CHAOS_THEMES = tuple(_CFG["chaos_themes"])
-TARGET_LANGUAGES = tuple(_CFG["target_languages"])
 FALLBACK_QUOTES = [tuple(q) for q in _CFG["fallback_quotes"]]
-SEED_QUOTES = [tuple(q) for q in _CFG.get("seed_quotes", ())]  # hand-written Pokémon/meme cards mixed into the rotation
 _QUOTE_PAIRS = tuple(tuple(p) for p in _CFG["quote_pairs"])
 
 GROQ_AVAILABLE = os.environ.get("GROQ_AVAILABLE_MODELS", "").split()
@@ -47,17 +44,6 @@ MAX_FILL_BATCH = 5
 API_BUDGET_TIERS = ((50, 0.70), (90, 0.45), (140, 0.25))
 API_BUDGET_FLOOR = 0.15
 SVG_NS = "{http://www.w3.org/2000/svg}"
-
-_EN_STOP = frozenset({
-    "the", "and", "for", "that", "with", "this", "from", "now", "every", "all", "are", "was",
-    "were", "have", "has", "had", "not", "but", "you", "your", "my", "our", "they", "their",
-    "its", "into", "when", "then", "only", "just", "always", "never", "still", "about", "because",
-    "until", "after", "before", "without", "while", "which", "where", "would", "could", "should",
-    "being", "been", "does", "doesn't", "don't", "won't", "can't", "didn't", "themselves", "itself",
-    "myself", "ourselves", "through", "instead", "keep", "keeps", "shows", "thinks", "says", "runs",
-    "added", "renamed", "configured", "changed", "wrote", "made", "set", "named", "production",
-    "server", "error", "memory", "global",
-})
 
 STYLE = """
 text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
@@ -120,33 +106,6 @@ def card_from_svg(svg_bytes):
     return (quote, author) if quote else None
 
 
-def is_english_quote(text):
-    """Detect pure-English prose quotes (ignoring codeblocks) so legacy English entries can be purged."""
-    prose = " ".join(val for is_code, val in tokenize_quote(str(text or "")) if not is_code)
-    letters = [c for c in prose if c.isalpha()]
-    if not letters:
-        return False
-    if sum(1 for c in letters if ord(c) < 128) / len(letters) < 0.96:
-        return False
-    words = re.findall(r"[a-z]+(?:'[a-z]+)?", prose.lower())
-    if not words:
-        return False
-    hits = sum(1 for w in words if w in _EN_STOP)
-    return hits >= 3 or (hits >= 2 and hits / len(words) >= 0.16)
-
-
-def prune_archive(archive):
-    """Drop legacy English quotes and keep the newest `MAX_ARCHIVE` entries (FIFO rolling window)."""
-    kept = []
-    for card in reversed(archive):
-        if not is_english_quote(card[0]):
-            kept.append(card)
-            if len(kept) >= MAX_ARCHIVE:
-                break
-    kept.reverse()
-    return kept
-
-
 def load_archive():
     saved = _git_show(ARCHIVE_PATH.as_posix())
     if saved:
@@ -163,7 +122,7 @@ def load_archive():
                     out.append((q, a, {"lang": meta["lang"].strip()}))
                 else:
                     out.append((q, a))
-            return prune_archive(out)
+            return out[-MAX_ARCHIVE:]
         except (ValueError, TypeError):
             print("::warning::Quote archive unreadable; rebuilding it from the card history.")
     commits = subprocess.run(["git", "log", "--reverse", "--format=%H", OUTPUT_REF, "--", "images/ai-quote.svg"],
@@ -175,7 +134,7 @@ def load_archive():
         if card and comparable_quote(card[0]) not in seen and card not in FALLBACK_QUOTES:
             seen.add(comparable_quote(card[0]))
             archive.append(card)
-    return prune_archive(archive)
+    return archive[-MAX_ARCHIVE:]
 
 
 def api_generate_chance(archive_size):
@@ -189,15 +148,7 @@ def api_generate_chance(archive_size):
     return API_BUDGET_FLOOR
 
 
-def pick_target_language(rng=None):
-    return (rng or random).choice(TARGET_LANGUAGES)
-
-
-def pick_chaos_theme(rng=None):
-    return (rng or random).choice(CHAOS_THEMES)
-
-
-def choose_quote(archive, current=None, rng=None, *, force_new=None, seeds=()):
+def choose_quote(archive, current=None, rng=None, *, force_new=None):
     rng = rng or random
     force = (os.environ.get("FORCE_NEW_QUOTE") == "1") if force_new is None else bool(force_new)
     if force or rng.random() < api_generate_chance(len(archive)):
@@ -210,9 +161,7 @@ def choose_quote(archive, current=None, rng=None, *, force_new=None, seeds=()):
         if not archive:
             return quote, author, "fallback"
     shown = comparable_quote(current or "")
-    known = {comparable_quote(card[0]) for card in archive}
-    extra = [card for card in seeds if comparable_quote(card[0]) not in known]
-    pool = [card for card in [*archive, *extra] if comparable_quote(card[0]) != shown] or archive
+    pool = [card for card in archive if comparable_quote(card[0]) != shown] or archive
     picked = rng.choice(pool)
     return picked[0], picked[1], "rotated"
 
@@ -555,15 +504,8 @@ def _wrap_segments(segments, max_chars=66, joins=None, max_px=572.0):
     return lines or [[(False, "")]]
 
 
-def call_provider(name, url, api_key, model, extra_payload=None, history=(), target_language=None, chaos_theme=None):
-    chosen_lang = target_language or pick_target_language()
-    chosen_theme = chaos_theme or pick_chaos_theme()
-    user_content = (
-        f"Target language: {chosen_lang}. Chaos theme: {chosen_theme}.\n"
-        f"Write everything in {chosen_lang} (including your surrealist nickname and transliterated real model name).\n"
-        f"{USER_PROMPT}\n"
-        f"{json.dumps(list(history), ensure_ascii=False)}"
-    )
+def call_provider(name, url, api_key, model, extra_payload=None, history=()):
+    user_content = f"{USER_PROMPT}\n{json.dumps(list(history), ensure_ascii=False)}"
     payload = {
         "model": model,
         "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_content}],
@@ -608,26 +550,18 @@ def fetch_ai_quote(rng=None, history=()):
     if len(candidates) > 1:
         rng.shuffle(candidates)
     candidates += [("groq-fallback", GROQ_URL, groq_key, *model) for model in groq_models[1:]]
-    target_language = pick_target_language(rng)
-    chaos_theme = pick_chaos_theme(rng)
-    last_english = None
     for name, url, key, model, extra in candidates:
         try:
-            quote, author = call_provider(name, url, key, model, extra, list(history)[-24:], target_language, chaos_theme)
+            quote, author = call_provider(name, url, key, model, extra, list(history)[-24:])
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
-            if is_english_quote(quote):
-                last_english = last_english or (quote, author)
-                raise ValueError(f"Model replied in English instead of {target_language}")
             return quote, author, True
         except HTTPError as error:
             hint = " — key may be expired" if error.code in (401, 403) else ""
             print(f"::warning::AI quote provider {name} ({model}) failed (HTTP {error.code}{hint}).")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError) as error:
             print(f"::warning::AI quote provider {name} ({model}) failed ({type(error).__name__}: {error}).")
-    if last_english is not None:
-        return last_english[0], last_english[1], True
     print("::warning::All AI quote providers unavailable; using built-in fallback quote.")
     quote, author = rng.choice(FALLBACK_QUOTES)
     return quote, author, False
@@ -708,9 +642,7 @@ def main():
     archive = load_archive()
     current = card_from_svg(_git_show("images/ai-quote.svg"))
     batch = _fill_batch_count()
-    quote, author, source = choose_quote(
-        archive, current and current[0], force_new=(True if batch > 1 else None), seeds=SEED_QUOTES
-    )
+    quote, author, source = choose_quote(archive, current and current[0], force_new=(True if batch > 1 else None))
     if batch > 1 and source == "new":
         for _ in range(batch - 1):
             extra_q, extra_a, from_api = fetch_ai_quote(history=[card[0] for card in archive])
