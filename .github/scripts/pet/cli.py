@@ -362,6 +362,13 @@ def main(stats=pet_github.fetch_stats, clock=time.monotonic, since=None, now=Non
         state, mine, owner, now, lines_cache, prev_extras_count, scanned_extras, actions_reader, prev_checked, active_repos,
         sweep_lv=day_lv.get(today), prev_extras_schema=prev_extras_schema,
     )
+    # Prune stale cooldowns only past BOTH the 7-day closed-issue window AND the oldest open issue (prevents old-open-issue title-edit bypass)
+    if "cooldowns" in state and len(issues) < ISSUE_LIMIT:
+        open_times = [rules.stamp_time(i.get("createdAt")) for i in issues if i.get("state") != "CLOSED"]
+        finite_open = [t for t in open_times if math.isfinite(t)]
+        cutoff = min([now - 7 * rules.DAY, *finite_open])
+        if not rules.cooldowns(state, cutoff):
+            state.pop("cooldowns", None)
     still_open = {issue["number"] for issue in issues} if len(issues) < ISSUE_LIMIT else set(answered)
     state["answered"] = [n for n in answered[:-200] if n in still_open] + answered[-200:]
     if state.get("seen"):
