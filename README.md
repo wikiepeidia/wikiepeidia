@@ -25,12 +25,9 @@ Here are some ideas to get you started
 
 ## Pet
 
+<a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood, recent visitors and top 10 visits" width="640" /></a>
+
 <table>
-  <tr>
-    <td colspan="3" align="center">
-      <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood, recent visitors and top 10 visits" width="640" /></a>
-    </td>
-  </tr>
   <tr>
     <td align="center" width="33%">
       <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="images/pet/btn-feed.svg" alt="Feed it (1h cooldown)" width="200" height="64" /></a>
