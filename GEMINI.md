@@ -39,5 +39,5 @@ See `AGENTS.md` for the full table; quick pointers for common edits:
 - **Metrics (`.github/scripts/metrics/`):** `_rust.py` (RPC bridge), thin facades (`core.py`, `rank_card.py`, `infinite_number.py`), `github.py` (CI), `wakatime_card.py` (CI), `wakatime_archive.py` (CI)
 - **Pet (`.github/scripts/pet/`):** thin facades (`stages.py`, `rules.py`, `card.py`), `bignum.py`, `store.py`, `github.py` (CI), `lines.py` (CI), `archive.py` (CI), `cli.py` (CI)
 - **Quote & Tools:** `.github/scripts/quote/ai_quote.py`, `.github/scripts/tools/{build_site,db_check,image_check,repository_stats,schedule_gate}.py`
-- **Tests:** `tests/fast.py` (default = `tests/unit/`; `--rust`, `--stress`, `--browser`, `--all`), `tests/unit/` (incl. Node.js Python↔WASM parity), `tests/stress/`, `tests/browser/`
+- **Tests:** `tests/fast.py` (default = `tests/unit/`; `--rust`, `--stress`, `--browser`, `--all`), `tests/unit/` (incl. Node.js Python↔WASM parity), `tests/stress/`, `tests/browser/`, `tests/rust/` (`unit/` + `stress/` wired via `rust/Cargo.toml`)
 

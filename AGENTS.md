@@ -102,7 +102,7 @@ Open only the module or JSON file you need instead of scanning everything:
 | File / Package | Responsibility | Shipped in `_site/`? |
 |---|---|---|
 | `.github/scripts/data/` | Config JSONs: `pet-stages.json` (core/stack/games/memes/AI/ranks), `pet-countries.json` (197 countries), `devicons.json`, `streak-copy.json`, `card-themes.json`, `quote-config.json` | Yes (`_site/data/`, except `quote-config.json`; `devicons.json` inlined) |
-| `rust/` | **Single-source** zero-dep `rank_engine` crate: `wasm32` browser engine (`_site/wasm/rank_engine.wasm`) + native `--serve` RPC & 14 multithreaded stress suites (`wikiepeidia_rust_tests`) | Yes (`.wasm` binary) |
+| `rust/` | **Single-source** zero-dep `rank_engine` crate: `wasm32` browser engine (`_site/wasm/rank_engine.wasm`) + native `--serve` RPC (`wikiepeidia_rust_tests`) | Yes (`.wasm` binary) |
 | `.github/scripts/metrics/_rust.py` | Persistent NDJSON stdio RPC client to `rank_engine --serve` + shared stage icon packer | No (CI/Python bridge) |
 | `.github/scripts/metrics/{infinite_number,core,rank_card}.py` | Thin Python facades delegating infinite-number naming (`chuchoagaran`), rank math, and Rank/Streak SVG rendering to `rust/` (plus shared WakaTime dial helpers) | No (CI facades) |
 | `.github/scripts/metrics/github.py` | GitHub GraphQL/REST transport (`gh`, `profile_rank`, `daily_history`) & `metrics.yml` CLI entrypoint | No (CI only) |
@@ -117,5 +117,5 @@ Open only the module or JSON file you need instead of scanning everything:
 | `.github/scripts/quote/ai_quote.py` | Hourly AI quote generator & SVG card (`ai-quote.yml`, config in `data/quote-config.json`) | No (CI only) |
 | `.github/scripts/tools/` | `build_site.py` (Pages WASM + data bundler), `db_check.py`, `image_check.py`, `repository_stats.py`, `schedule_gate.py` | Build/CI tools |
 | `site/` | Interactive rank & pet calculator + `/leaderboard/` (`app.js`, `wasm-engine.js`, `brand.js`, `leaderboard.js`, `preview.py` RPC facade, `i18n.js`, `translations.json`) | Pages frontend |
-| `tests/` | `fast.py` (unit by default; `--rust`, `--stress`, `--browser`, `--all`), `unit/` (incl. Node.js WASM parity), `stress/`, `browser/` | Tests |
+| `tests/` | `fast.py` (unit by default; `--rust`, `--stress`, `--browser`, `--all`), `unit/` (incl. Node.js WASM parity), `stress/`, `browser/`, `rust/` (`unit/` + `stress/` wired via `rust/Cargo.toml`) | Tests |
 

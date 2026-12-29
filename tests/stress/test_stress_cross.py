@@ -101,7 +101,7 @@ class TestPetMatchesRankCard(unittest.TestCase):
                 self.assertEqual(score, pa.rank_score(*card_counts))  # the top% the card's dial is drawn from
 
     def test_stress_one_more_of_any_stat_never_lowers_grade_score_or_multiplier(self):
-        # Deep 100,000-trial monotonicity sweep runs in rust/tests/stress_suite.rs; keep a fast Python check.
+        # Deep 100,000-trial monotonicity sweep runs in tests/rust/stress/math_naming.rs; keep a fast Python check.
         rng = random.Random(99)
         for trial in range(80):
             counts = [rng.choice(EXTREMES) if rng.random() < .6 else rng.randint(0, 10**rng.randint(0, 9))
