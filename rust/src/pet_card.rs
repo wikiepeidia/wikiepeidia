@@ -6,12 +6,11 @@ use std::fmt::Write as _;
 use crate::bignum::PetNum;
 use crate::data::EngineData;
 use crate::date::visit_date;
-use crate::infinite_number::{format_petnum, format_readable_i128};
+use crate::infinite_number::{format_petnum, format_readable_u128};
 use crate::pet::{
-    badges_bonus_num, bonus_text, crit_style, cycle_badge, cycle_of, decay_text, fit_card_num,
-    hunger, level_bonus_pet, level_pet, lines_bonus_text, multiplier_sci, stage_cycle_exact,
-    stage_progress, streak_days_text, times_sci, PetState, VisitRow, BADGE_ONE, BONUS_ONE,
-    DECAY_MAX,
+    badges_bonus_num, bonus_text, crit_style, cycle_badge, cycle_of, decay_text, hunger,
+    level_pet, lines_bonus_text, multiplier_sci, stage_cycle_exact, stage_progress,
+    streak_days_text, times_sci, PetState, VisitRow, BADGE_ONE, DECAY_MAX,
 };
 use crate::rank::{escape_xml, fit_width, Grade};
 
@@ -206,6 +205,73 @@ fn rank_css(data: &EngineData) -> String {
     out
 }
 
+fn est_text_px(text: &str, font_px: f64, bold: bool) -> f64 {
+    let scale = (font_px / 16.0) * if bold { 1.12 } else { 1.04 };
+    text.chars()
+        .map(|c| {
+            let w = if matches!(c, 'M' | 'W' | 'm' | 'w') {
+                13.0
+            } else if c.is_ascii_uppercase() {
+                10.2
+            } else if matches!(
+                c,
+                'i' | 'l'
+                    | 'I'
+                    | '1'
+                    | '|'
+                    | '.'
+                    | ','
+                    | ';'
+                    | ':'
+                    | '\''
+                    | '!'
+                    | ' '
+                    | '('
+                    | ')'
+                    | '/'
+                    | '\\'
+                    | '-'
+                    | 't'
+                    | 'f'
+                    | 'j'
+                    | 'r'
+            ) {
+                4.8
+            } else {
+                8.4
+            };
+            w * scale
+        })
+        .sum()
+}
+
+/// Shrink font-size proportionally first (keeping full `-illion` names crisp instead of
+/// barcode-squished), then apply a `textLength` hard clamp if still wider than `width`.
+fn fit_text_attrs(text: &str, px: f64, width: f64, bold: bool) -> String {
+    if width <= 0.0 || px <= 0.0 {
+        return String::new();
+    }
+    let est = est_text_px(text, px, bold);
+    if est <= width {
+        return String::new();
+    }
+    let min_px = (px * 0.52).max(8.0).min(px);
+    let raw_scaled = px * (width / est);
+    let scaled = ((raw_scaled * 2.0).floor() / 2.0).clamp(min_px, px);
+    let mut attrs = String::new();
+    if scaled < px - 0.1 {
+        let _ = write!(attrs, r#" style="font-size:{}px""#, fmt_g(scaled));
+    }
+    if est_text_px(text, scaled, bold) > width - 1.0 {
+        let _ = write!(
+            attrs,
+            r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
+            fmt_g(width)
+        );
+    }
+    attrs
+}
+
 fn line_svg(
     x: i32,
     y: i32,
@@ -223,12 +289,10 @@ fn line_svg(
     } else {
         format!("{lead}{text}")
     };
-    let fit = fit_width(&combined, px, width).map_or_else(String::new, |w| {
-        format!(
-            r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
-            fmt_g(w)
-        )
-    });
+    let is_bold = cls
+        .split_whitespace()
+        .any(|c| matches!(c, "value" | "name" | "head" | "gave" | "decay-status" | "lines-status"));
+    let fit = fit_text_attrs(&combined, px, width, is_bold);
     let lead_el = if lead.is_empty() {
         String::new()
     } else if lead_cls.is_empty() {
@@ -737,12 +801,7 @@ fn decay_meter(decay_pct: i64, streak: u64) -> Vec<String> {
         )
     };
 
-    let fit_attr = fit_width(&status, 14.0, f64::from(track - 150)).map_or_else(String::new, |w| {
-        format!(
-            r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
-            fmt_g(w)
-        )
-    });
+    let fit_attr = fit_text_attrs(&status, 14.0, f64::from(track - 150), true);
     if bar_w <= 0 {
         return vec![
             format!(
@@ -947,11 +1006,11 @@ fn lines_meter(lines: [u128; 2]) -> Vec<String> {
     } else {
         let add_txt = format!(
             "+{} added",
-            format_readable_i128(added as i128, 1_000_000_000_000)
+            format_readable_u128(added, 1_000_000_000_000)
         );
         let del_txt = format!(
             "−{} removed",
-            format_readable_i128(removed as i128, 1_000_000_000_000)
+            format_readable_u128(removed, 1_000_000_000_000)
         );
         let diff_attr = fit_width(&format!("{add_txt} · {del_txt}"), 12.0, 285.0).map_or_else(
             String::new,
@@ -974,7 +1033,7 @@ fn lines_meter(lines: [u128; 2]) -> Vec<String> {
     } else {
         format!(
             "Total lines modified: {} lines",
-            format_readable_i128(total as i128, 1_000_000_000_000)
+            format_readable_u128(total, 1_000_000_000_000)
         )
     };
     let tot_attr = fit_width(&total_txt, 12.0, 270.0).map_or_else(String::new, |w| {
@@ -1214,68 +1273,28 @@ fn render_visitor(
     };
     let gave = given.map_or_else(
         || "–".to_owned(),
-        |v| format!("+{} XP", fit_card_num(v, 1_000_000, 26)),
+        |v| format!("+{} XP", format_petnum(v, 1_000_000)),
     );
     let when_txt = entry.when.map_or_default(visit_date);
     let x = TILES_X + (BOARD_W + TILE_GAP) * ((i % 2) as i32);
     let top = VISITORS_Y + 10 + BOARD_ROW * ((i / 2) as i32);
     let date_x = x + BOARD_W - 4 - DATE_W;
-    let (xp_x, xp_room) = if when_txt.is_empty() {
-        (x + BOARD_W - 10, GAVE_W + 32.0)
+    let xp_x = if when_txt.is_empty() {
+        x + BOARD_W - 10
     } else {
-        (date_x - 8, GAVE_W)
+        date_x - 8
     };
-    let fit = fit_width(&gave, 12.0, xp_room);
-    let gave_est: f64 = gave
-        .chars()
-        .map(|c| {
-            let w = if matches!(c, 'M' | 'W' | 'm' | 'w') {
-                13.0
-            } else if c.is_ascii_uppercase() {
-                10.2
-            } else if matches!(
-                c,
-                'i' | 'l'
-                    | 'I'
-                    | '1'
-                    | '|'
-                    | '.'
-                    | ','
-                    | ';'
-                    | ':'
-                    | '\''
-                    | '!'
-                    | ' '
-                    | '('
-                    | ')'
-                    | '/'
-                    | '\\'
-                    | '-'
-                    | 't'
-                    | 'f'
-                    | 'j'
-                    | 'r'
-            ) {
-                4.8
-            } else {
-                8.4
-            };
-            w * (12.0 / 16.0)
-        })
-        .sum();
-    let gave_used = if fit.is_some() {
-        xp_room
+    let gave_est = est_text_px(&gave, 12.0, true);
+    let max_xp_room = if when_txt.is_empty() {
+        GAVE_W + 82.0
     } else {
-        xp_room.min(gave_est * 1.08 + 4.0)
+        GAVE_W + 50.0
     };
+    let xp_room = gave_est.clamp(GAVE_W, max_xp_room);
+    let gave_used = xp_room.min(gave_est + 4.0);
     let name_room =
-        (((f64::from(xp_x) - gave_used - f64::from(x + 29) - 8.0) * 0.82) as i32).max(44);
-    let fit_attr = fit.map_or_else(String::new, |w| {
-        format!(
-            r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
-            fmt_g(w)
-        )
-    });
+        (((f64::from(xp_x) - gave_used - f64::from(x + 29) - 8.0) * 0.85) as i32).max(44);
+    let fit_attr = fit_text_attrs(&gave, 12.0, xp_room, true);
     let tile_cls = if ccls.is_empty() {
         "tile".to_owned()
     } else {
@@ -1522,28 +1541,18 @@ pub fn render(
         s
     };
 
-    let lv_txt = fit_card_num(&lv, 1_000_000_000, 32);
-    let next_lv_txt = fit_card_num(&lv.add_num(&PetNum::from_u128(1)), 1_000_000_000, 32);
-    let need_txt = fit_card_num(&need_xp, 1_000_000_000_000, 30);
+    let lv_txt = format_petnum(&lv, 1_000_000_000);
+    let next_lv_txt = format_petnum(&lv.add_num(&PetNum::from_u128(1)), 1_000_000_000);
+    let need_txt = format_petnum(&need_xp, 1_000_000_000_000);
     let xp_left = if next_lv_txt == lv_txt {
         format!("{need_txt} XP left")
     } else {
         format!("{need_txt} XP to level {next_lv_txt}")
     };
-    let mut lv_bonus_txt = bonus_text(data, &lv);
-    if lv_bonus_txt.len() > 32 {
-        lv_bonus_txt = format!(
-            "×{}",
-            fit_card_num(
-                &level_bonus_pet(data, &lv).div_u128(BONUS_ONE),
-                1_000_000,
-                30
-            )
-        );
-    }
+    let lv_bonus_txt = bonus_text(data, &lv);
 
     let mut tiles = Vec::with_capacity(18);
-    let xp_exact = fit_card_num(xp, 1_000_000_000_000, 30);
+    let xp_exact = format_petnum(xp, 1_000_000_000_000);
     for (x, y, key, val) in [
         (TILES_X, TILES_Y, "✨ Total XP farmed", xp_exact.as_str()),
         (
@@ -1616,7 +1625,7 @@ pub fn render(
     tiles.push(line_svg(
         bx + 12,
         by + 39,
-        &format_readable_i128(state.feeds as i128, 1_000_000),
+        &format_readable_u128(state.feeds, 1_000_000),
         "value",
         half_w,
         16.5,
@@ -1645,7 +1654,7 @@ pub fn render(
     tiles.push(line_svg(
         mid + 12,
         by + 39,
-        &format_readable_i128(state.plays as i128, 1_000_000),
+        &format_readable_u128(state.plays, 1_000_000),
         "value",
         half_w,
         16.5,
@@ -1759,8 +1768,8 @@ pub fn render(
             107,
             &format!(
                 "{} / {} XP",
-                fit_card_num(&cur_xp, 1_000_000_000_000, 30),
-                fit_card_num(&span, 1_000_000_000_000, 30)
+                format_petnum(&cur_xp, 1_000_000_000_000),
+                format_petnum(&span, 1_000_000_000_000)
             ),
             "muted xp-meta",
             270.0,

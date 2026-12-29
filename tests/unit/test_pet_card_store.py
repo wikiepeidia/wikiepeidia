@@ -238,6 +238,53 @@ class TestPetCardRendering(unittest.TestCase):
         self.assertEqual(card.visit_date(now), "23/12/2026")
         self.assertEqual(card.visit_date("bad"), "")
 
+    def test_full_illion_numbers_never_collapse_to_scientific_below_ceiling(self):
+        from decimal import Decimal
+        from pet import bignum
+        from metrics import infinite_number as inf
+
+        now = 1_798_500_000
+        sci_pat = re.compile(r"\b\d+(?:\.\d+)?e\d", re.I)
+
+        # 1. User-reported 1.8e437, live 2.81e449, longest Tier 1 (42 chars), Tier 2 Millillion,
+        #    60-char compound Millillion, 100y Picillion compound, exact Femtillion, and MAX_NAMED_EXPONENT
+        cases = [
+            ("1.8e+437", "180 Quattuorquadragintacentillion", "1.8e437"),
+            ("2.811656e+449", "281.2 Octoquadragintacentillion", "2.8e449"),
+            ("9.999e+2267", "999.9 Quattuorquinquagintaseptingentillion", "1e2,268"),
+            ("1e+3003", "1 Millillion", "1e3003"),
+            ("9.999e+2999999", "999.9 Novemnonagintanongentimillioctononagintanongentillion", "1e3"),
+            ("1e+100000000000000", "Tretrigintapicotretriginta", "1e100"),
+            ("1e+3000000000000003", "1 Femtillion", "1e3"),
+            (f"1e+{inf.MAX_NAMED_EXPONENT}", "Trifemtodupico", "1e9"),
+        ]
+        for xp_raw, expected_substr, forbidden_sci in cases:
+            with self.subTest(xp=xp_raw):
+                st = store.hydrate_state({
+                    "xp": xp_raw,
+                    "feeds": 2, "plays": 1, "last_fed": now - 60,
+                    "owner": "wikiepeidia", "rank": "A-", "score": 32.7,
+                    "decay": -136, "streak": 8, "active_day": rules.utc_day(now),
+                    "lines": [4_706_753, 2_173_742],
+                    "recent": [["hinatanguyen", "feed", now, "C", "1.8e+437", "🍖", 1, 989]],
+                })
+                svg = card.render(st, now)
+                root = ET.fromstring(svg)
+                text_nodes = [el.text for el in root.iter() if el.tag.endswith("text") and el.text]
+                joined = "\n".join(text_nodes)
+                self.assertIn(expected_substr, joined)
+                self.assertNotIn(forbidden_sci, joined)
+                self.assertNotRegex(joined, sci_pat, f"Unexpected scientific fallback in pet card for {xp_raw}: {joined}")
+                # Visitor +XP also stays full -illion name (never +1.8e437 XP)
+                self.assertIn("+180 Quattuorquadragintacentillion XP", joined)
+
+        # 2. Past MAX_NAMED_EXPONENT (> 9,007,199,254,740,991): cleanly falls back to scientific notation
+        over = bignum.SciNum(Decimal("1.8"), inf.MAX_NAMED_EXPONENT + 1)
+        st_over = store.hydrate_state({"xp": over, "last_fed": now - 60, "owner": "wikiepeidia", "rank": "A-", "score": 32.7})
+        svg_over = card.render(st_over, now)
+        ET.fromstring(svg_over)
+        self.assertIn(f"1.8e{inf.MAX_NAMED_EXPONENT + 1:,}", svg_over)
+
 
 class TestPetStoreArchiveAndCli(unittest.TestCase):
     def test_apply_receipts_owner_vs_visitor_cooldown_callout_and_pure_xp(self):

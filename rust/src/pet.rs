@@ -1212,7 +1212,7 @@ pub fn decay_text(decay_pct: i64) -> String {
     let den = BOOST_POLY_DEN as f64;
     let val = ((den + power) / den).powi(2);
     if !val.is_finite() {
-        return "×1e15".to_owned();
+        return "×1 Quadrillion".to_owned();
     }
     let exp10 = val.log10().floor() as i128;
     if exp10 < 6 {
@@ -1233,20 +1233,7 @@ pub fn decay_text(decay_pct: i64) -> String {
     if exp10 > i128::from(MAX_NAMED_EXPONENT) {
         return format!("×1e{}", format_readable_i128(exp10, 1_000_000));
     }
-    let named = format_readable_sci(val, 0);
-    if named.len() > 36 {
-        let mant = val / 10f64.powi(exp10 as i32);
-        let mut m_round = (mant * 10.0).round() / 10.0;
-        let mut e = exp10;
-        if m_round >= 10.0 {
-            m_round = 1.0;
-            e += 1;
-        }
-        let raw = format!("{m_round:.1}");
-        let trimmed = raw.trim_end_matches('0').trim_end_matches('.');
-        return format!("×{trimmed}e{}", format_readable_i128(e, 1_000_000));
-    }
-    format!("×{named}")
+    format!("×{}", format_readable_sci(val, 0))
 }
 
 /// Crit tier CSS style name matching `pet/rules.py::crit_style`.
@@ -1576,7 +1563,9 @@ pub fn is_damped_gain_approx(raw: &PetNum, gained: &PetNum, lv_after: &PetNum) -
     raw != gained && !gained.is_zero() && gained.exp10() >= lv_after.exp10() + 11
 }
 
-/// Format a pet card number with compact scientific fallback past `max_chars` (matches `pet/card.py::_fit_num`).
+/// Format a number with optional compact scientific fallback past an explicit `max_chars` cap.
+/// `pet_card.rs` renders full `-illion` names directly via `format_petnum` (scaling font size
+/// proportionally instead of collapsing to scientific notation below `MAX_NAMED_EXPONENT`).
 #[must_use]
 pub fn fit_card_num(value: &PetNum, threshold: u128, max_chars: usize) -> String {
     let text = format_petnum(value, threshold);
