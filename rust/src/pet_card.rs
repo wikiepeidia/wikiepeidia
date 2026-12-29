@@ -30,6 +30,7 @@ pub const PET_STYLE: &str = "\ntext { font: 15px -apple-system, BlinkMacSystemFo
 .xp-pct { fill: #04479e; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums }\n\
 .owner { fill: #0969da; font-weight: 600 }\n\
 .who { font-size: 12px }\n\
+.who-muted { fill: #59636e }\n\
 .rank-num { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums }\n\
 .gave { font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums }\n\
 .date-box { fill: #ffffff; fill-opacity: .78; stroke: #d1d9e0; stroke-width: .75 }\n\
@@ -112,7 +113,7 @@ pub const PET_STYLE: &str = "\ntext { font: 15px -apple-system, BlinkMacSystemFo
 @keyframes seam-beat { 0%, 44%, 100% { opacity: .28 } 60% { opacity: .95 } }\n\
 @keyframes twinkle { 50% { opacity: .15 } }\n\
 @media (prefers-reduced-motion: reduce) {\n  .move, .boost-chev, .boost-surge, .decay-calm, .decay-warn, .lines-stream, .lines-seam, .board-recent, .board-top { animation: none }\n  .shine, .boost-shine, .boost-surge, .decay-calm, .lines-stream { opacity: 0 }\n  .lines-seam { opacity: .45 }\n  .board-recent { opacity: 1 }\n  .board-top, .board-dots { display: none }\n  .board-hint { display: inline }\n}\n\
-@media (prefers-color-scheme: dark) {\n  text { fill: #e6edf3 }\n  .surface { fill: #0d1117; stroke: #30363d }\n  .muted, .key, .xp-meta { fill: #9198a1 }\n  .xp-pct { fill: #f0f6fc }\n  .owner, .board-dot-on { fill: #4493f8 }\n  .board-dot, .track { fill: #30363d }\n  .xp-track { fill: #30363d; stroke: none }\n  .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }\n  .tile-div { stroke: #30363d }\n  .date-box { fill: #0d1117; fill-opacity: .68; stroke: #30363d; stroke-width: .75 }\n  .crit-lucky { fill: #facc15 } .crit-mega { fill: #fb923c } .crit-mythic { fill: #f0abfc } .crit-ultra { fill: #67e8f9 }\n  .tile-lucky { stroke: #ca8a04 } .tile-mega { stroke: #ea580c } .tile-mythic { stroke: #d946ef }\n  .tile-ultra { fill: url(#ultra-bg); stroke: url(#ultra-stroke); stroke-width: 1.6 }\n  .ultra-bg-a { stop-color: #0b2239 } .ultra-bg-b { stop-color: #21133b } .ultra-bg-c { stop-color: #2b1d0c }\n  .ultra-star { fill: #67e8f9; opacity: .9 }\n  .decay-0 { fill: #3fb950 } .decay-1 { fill: #6bd443 } .decay-2 { fill: #9be236 } .decay-3 { fill: #d4dd2c }\n  .decay-4 { fill: #f0c419 } .decay-5 { fill: #f7a524 } .decay-6 { fill: #fb8528 } .decay-7 { fill: #ff6838 }\n  .decay-8 { fill: #ff5e4d } .decay-9 { fill: #ff4a3d } .decay-10 { fill: #ff3b30 }\n  .boost-1 { fill: #58a6ff }\n  .streak-1 { fill: #fbbf24 } .streak-2 { fill: #fb923c } .streak-3 { fill: #fb7185 }\n  .streak-4 { fill: #e879f9 } .streak-5 { fill: #c084fc } .streak-6 { fill: #34d399 }\n  .streak-7 { fill: #facc15 } .streak-8 { fill: #2dd4bf } .streak-9 { fill: #67e8f9 }\n  .streak-strip-1 { stroke: #f59e0b } .streak-strip-2 { stroke: #fb923c } .streak-strip-3 { stroke: #fb7185 }\n  .streak-strip-4 { stroke: #e879f9 } .streak-strip-5 { stroke: #a78bfa } .streak-strip-6 { stroke: #34d399 }\n  .streak-strip-7 { stroke: #facc15 } .streak-strip-8, .streak-strip-9 { stroke: url(#boost-rain); stroke-width: 1.4 }\n  .sg-1a { stop-color: #f59e0b } .sg-1b { stop-color: #fde047 }\n  .sg-2a { stop-color: #fb7185 } .sg-2b { stop-color: #fb923c }\n  .sg-3a { stop-color: #e879f9 } .sg-3b { stop-color: #fb7185 }\n  .sg-4a { stop-color: #c084fc } .sg-4b { stop-color: #f472b6 }\n  .sg-5a { stop-color: #818cf8 } .sg-5b { stop-color: #22d3ee }\n  .sg-6a { stop-color: #34d399 } .sg-6b { stop-color: #2dd4bf }\n  .sg-7a { stop-color: #f59e0b } .sg-7b { stop-color: #fde047 }\n  .lines-accent, .lines-r0 { fill: #2dd4bf }\n  .lines-r1 { fill: #ff4d4d } .lines-r2 { fill: #e879f9 } .lines-r3 { fill: #818cf8 }\n  .lines-r4 { fill: #22d3ee } .lines-r5 { fill: #34d399 }\n  .diff-add, .lines-r4 .diff-add { fill: #3fb950 } .diff-del, .lines-r4 .diff-del { fill: #ff7b72 }\n  .lines-r5 .diff-add { fill: #34d399 } .lines-r5 .diff-del { fill: #38bdf8 }\n  .lines-r3 .diff-add { fill: #c084fc } .lines-r3 .diff-del { fill: #fbbf24 }\n  .lines-r2 .diff-add { fill: #fb923c } .lines-r2 .diff-del { fill: #fb7185 }\n  .lines-r1 .diff-add { fill: #f59e0b } .lines-r1 .diff-del { fill: #ff3b30 }\n  .cycle-1-bg { fill: #2c1d06; stroke: #f59e0b } .cycle-1-txt { fill: #fde68a }\n  .cycle-2-bg { fill: #201238; stroke: #a78bfa } .cycle-2-txt { fill: #ddd6fe }\n  .cycle-3-bg { fill: #330c18; stroke: #fb7185 } .cycle-3-txt { fill: #fecdd3 }\n  .cycle-4-bg { fill: #0b1f2e; stroke: url(#cycle-prism); stroke-width: 1.5 } .cycle-4-txt { fill: #67e8f9 }\n}\n";
+@media (prefers-color-scheme: dark) {\n  text { fill: #e6edf3 }\n  .surface { fill: #0d1117; stroke: #30363d }\n  .muted, .key, .xp-meta, .who-muted { fill: #9198a1 }\n  .xp-pct { fill: #f0f6fc }\n  .owner, .board-dot-on { fill: #4493f8 }\n  .board-dot, .track { fill: #30363d }\n  .xp-track { fill: #30363d; stroke: none }\n  .decay-strip, .lines-strip, .tile { fill: #161b22; stroke: #30363d }\n  .tile-div { stroke: #30363d }\n  .date-box { fill: #0d1117; fill-opacity: .68; stroke: #30363d; stroke-width: .75 }\n  .crit-lucky { fill: #facc15 } .crit-mega { fill: #fb923c } .crit-mythic { fill: #f0abfc } .crit-ultra { fill: #67e8f9 }\n  .tile-lucky { stroke: #ca8a04 } .tile-mega { stroke: #ea580c } .tile-mythic { stroke: #d946ef }\n  .tile-ultra { fill: url(#ultra-bg); stroke: url(#ultra-stroke); stroke-width: 1.6 }\n  .ultra-bg-a { stop-color: #0b2239 } .ultra-bg-b { stop-color: #21133b } .ultra-bg-c { stop-color: #2b1d0c }\n  .ultra-star { fill: #67e8f9; opacity: .9 }\n  .decay-0 { fill: #3fb950 } .decay-1 { fill: #6bd443 } .decay-2 { fill: #9be236 } .decay-3 { fill: #d4dd2c }\n  .decay-4 { fill: #f0c419 } .decay-5 { fill: #f7a524 } .decay-6 { fill: #fb8528 } .decay-7 { fill: #ff6838 }\n  .decay-8 { fill: #ff5e4d } .decay-9 { fill: #ff4a3d } .decay-10 { fill: #ff3b30 }\n  .boost-1 { fill: #58a6ff }\n  .streak-1 { fill: #fbbf24 } .streak-2 { fill: #fb923c } .streak-3 { fill: #fb7185 }\n  .streak-4 { fill: #e879f9 } .streak-5 { fill: #c084fc } .streak-6 { fill: #34d399 }\n  .streak-7 { fill: #facc15 } .streak-8 { fill: #2dd4bf } .streak-9 { fill: #67e8f9 }\n  .streak-strip-1 { stroke: #f59e0b } .streak-strip-2 { stroke: #fb923c } .streak-strip-3 { stroke: #fb7185 }\n  .streak-strip-4 { stroke: #e879f9 } .streak-strip-5 { stroke: #a78bfa } .streak-strip-6 { stroke: #34d399 }\n  .streak-strip-7 { stroke: #facc15 } .streak-strip-8, .streak-strip-9 { stroke: url(#boost-rain); stroke-width: 1.4 }\n  .sg-1a { stop-color: #f59e0b } .sg-1b { stop-color: #fde047 }\n  .sg-2a { stop-color: #fb7185 } .sg-2b { stop-color: #fb923c }\n  .sg-3a { stop-color: #e879f9 } .sg-3b { stop-color: #fb7185 }\n  .sg-4a { stop-color: #c084fc } .sg-4b { stop-color: #f472b6 }\n  .sg-5a { stop-color: #818cf8 } .sg-5b { stop-color: #22d3ee }\n  .sg-6a { stop-color: #34d399 } .sg-6b { stop-color: #2dd4bf }\n  .sg-7a { stop-color: #f59e0b } .sg-7b { stop-color: #fde047 }\n  .lines-accent, .lines-r0 { fill: #2dd4bf }\n  .lines-r1 { fill: #ff4d4d } .lines-r2 { fill: #e879f9 } .lines-r3 { fill: #818cf8 }\n  .lines-r4 { fill: #22d3ee } .lines-r5 { fill: #34d399 }\n  .diff-add, .lines-r4 .diff-add { fill: #3fb950 } .diff-del, .lines-r4 .diff-del { fill: #ff7b72 }\n  .lines-r5 .diff-add { fill: #34d399 } .lines-r5 .diff-del { fill: #38bdf8 }\n  .lines-r3 .diff-add { fill: #c084fc } .lines-r3 .diff-del { fill: #fbbf24 }\n  .lines-r2 .diff-add { fill: #fb923c } .lines-r2 .diff-del { fill: #fb7185 }\n  .lines-r1 .diff-add { fill: #f59e0b } .lines-r1 .diff-del { fill: #ff3b30 }\n  .cycle-1-bg { fill: #2c1d06; stroke: #f59e0b } .cycle-1-txt { fill: #fde68a }\n  .cycle-2-bg { fill: #201238; stroke: #a78bfa } .cycle-2-txt { fill: #ddd6fe }\n  .cycle-3-bg { fill: #330c18; stroke: #fb7185 } .cycle-3-txt { fill: #fecdd3 }\n  .cycle-4-bg { fill: #0b1f2e; stroke: url(#cycle-prism); stroke-width: 1.5 } .cycle-4-txt { fill: #67e8f9 }\n}\n";
 
 const PET_X: i32 = 68;
 const PET_Y: i32 = 67;
@@ -209,7 +210,7 @@ fn est_text_px(text: &str, font_px: f64, bold: bool) -> f64 {
     let scale = (font_px / 16.0) * if bold { 1.12 } else { 1.04 };
     text.chars()
         .map(|c| {
-            let w = if matches!(c, 'M' | 'W' | 'm' | 'w') {
+            let w = if matches!(c, 'M' | 'W' | 'm' | 'w' | '@' | '…') {
                 13.0
             } else if c.is_ascii_uppercase() {
                 10.2
@@ -262,7 +263,7 @@ fn fit_text_attrs(text: &str, px: f64, width: f64, bold: bool) -> String {
     if scaled < px - 0.1 {
         let _ = write!(attrs, r#" style="font-size:{}px""#, fmt_g(scaled));
     }
-    if est_text_px(text, scaled, bold) > width - 1.0 {
+    if est_text_px(text, scaled, bold) > width * 0.85 {
         let _ = write!(
             attrs,
             r#" textLength="{}" lengthAdjust="spacingAndGlyphs""#,
@@ -317,7 +318,9 @@ fn line_svg(
 
 fn short_login(text: &str, px: f64, width: f64) -> String {
     let mut chars: Vec<char> = text.chars().collect();
-    while fit_width(&chars.iter().collect::<String>(), px, width).is_some() && chars.len() > 2 {
+    // 1.18x safety margin accommodates wider Linux/DejaVu Sans bold glyphs so `@login` never crowds `+XP`.
+    while est_text_px(&chars.iter().collect::<String>(), px, true) * 1.18 > width && chars.len() > 2
+    {
         chars.truncate(chars.len() - 2);
         chars.push('…');
     }
@@ -1241,10 +1244,10 @@ fn render_visitor(
         }
     });
     let gcls = grade_class(grade);
-    let tint = if gcls.is_empty() {
-        String::new()
+    let login_cls = if gcls.is_empty() {
+        "who who-muted".to_owned()
     } else {
-        format!(r#" class="{gcls}""#)
+        format!("who {gcls}")
     };
     let given = if ranked {
         entry.pure_xp.as_ref().or(entry.xp.as_ref())
@@ -1292,8 +1295,8 @@ fn render_visitor(
     };
     let xp_room = gave_est.clamp(GAVE_W, max_xp_room);
     let gave_used = xp_room.min(gave_est + 4.0);
-    let name_room =
-        (((f64::from(xp_x) - gave_used - f64::from(x + 29) - 8.0) * 0.85) as i32).max(44);
+    let name_x = x + 29;
+    let avail_name_px = (f64::from(xp_x) - gave_used - f64::from(name_x) - 6.0).max(36.0);
     let fit_attr = fit_text_attrs(&gave, 12.0, xp_room, true);
     let tile_cls = if ccls.is_empty() {
         "tile".to_owned()
@@ -1338,12 +1341,21 @@ fn render_visitor(
             BOARD_W - 1
         ));
     }
-    let user_short = short_login(&format!("@{}", entry.login), 12.0, f64::from(name_room));
+    let user_short = short_login(&format!("@{}", entry.login), 12.0, avail_name_px);
+    let name_fit = fit_text_attrs(&user_short, 12.0, avail_name_px, true);
+    let nclip = format!("nclip-{}-{i}", if ranked { "t" } else { "r" });
     parts.push(format!(
-        r#"<text class="muted who" x="{}" y="{}">{lead_mark}<tspan x="{}"{tint}>{}</tspan></text>"#,
+        r#"<defs><clipPath id="{nclip}"><rect x="{name_x}" y="{top}" width="{}" height="25"/></clipPath></defs>"#,
+        fmt_g(avail_name_px)
+    ));
+    parts.push(format!(
+        r#"<text class="muted who" x="{}" y="{}">{lead_mark}</text>"#,
         x + 9,
+        top + 17
+    ));
+    parts.push(format!(
+        r#"<text class="{login_cls}" x="{name_x}" y="{}" clip-path="url(#{nclip})"{name_fit}>{}</text>"#,
         top + 17,
-        x + 29,
         escape_xml(&user_short)
     ));
     parts.push(format!(

@@ -86,6 +86,37 @@ class TestHomePage(BrowserTestCase):
         expect(page.locator("#grade")).to_have_text("Rank unknown")
         self.assertEqual(page.errors, [])
 
+        # 5. Devin Review regression: dated visitor @hinatanguyen with 1.8e437 & 9.999e2999999 XP never overlaps +XP label (even in wide bold fonts)
+        for giant_xp in ("1.8e+437", "9.999e+2999999"):
+            st = pet.hydrate_state({
+                "xp": giant_xp, "feeds": 2, "plays": 1, "last_fed": 1_798_500_000 - 60,
+                "owner": "wikiepeidia", "rank": "A-", "score": 32.7,
+                "decay": -136, "streak": 8, "active_day": pet.utc_day(1_798_500_000),
+                "lines": [4_706_753, 2_173_742],
+                "recent": [["hinatanguyen", "feed", 1_798_500_000, "C", giant_xp, "🍖", 1, 989]],
+            })
+            svg_markup = pet.render(st, 1_798_500_000)
+            gap = page.evaluate(
+                """(svgText) => {
+                    const host = document.createElement("div");
+                    host.style.cssText = "position:fixed;left:0;top:0;width:640px;font-family:'DejaVu Sans',sans-serif";
+                    host.innerHTML = svgText;
+                    document.body.append(host);
+                    const svg = host.querySelector("svg");
+                    svg.querySelectorAll("text").forEach((t) => { t.style.fontFamily = "'DejaVu Sans', 'Liberation Sans', sans-serif"; });
+                    const login = svg.querySelector("text.who.rank-C");
+                    const gave = svg.querySelector("text.gave");
+                    const lr = login.getBoundingClientRect();
+                    const gr = gave.getBoundingClientRect();
+                    const hasClip = Boolean(login.getAttribute("clip-path"));
+                    host.remove();
+                    return { gap: gr.left - lr.right, loginRight: lr.right, gaveLeft: gr.left, hasClip, text: login.textContent };
+                }""",
+                svg_markup,
+            )
+            self.assertTrue(gap["hasClip"], gap)
+            self.assertGreaterEqual(gap["gap"], 2.0, f"Visitor login overlapped +XP at {giant_xp}: {gap}")
+
     def test_owner_board_xss_safety_quota_merge_and_counter_stream(self):
         # Single origin verifies owner board XSS safety, cross-tab quota merge, and two-tab counter stream!
         self.github.published = "all"
