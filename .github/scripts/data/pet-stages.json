@@ -903,6 +903,19 @@
       ]
     },
     {
+      "level": 1032022,
+      "emoji": "🖥️",
+      "name": "hinatanguyen",
+      "icon": "https://avatars.githubusercontent.com/u/177379868?s=128&v=4",
+      "colour": "#ef4444",
+      "moods": [
+        "Full. Ryzen clocks boosted, anime queue ready",
+        "Content. Benchmarking coolers and rewatching episodes",
+        "Hungry. Team Red fan curves ramping up for snacks",
+        "Starving. Thermal-throttling like an old stock cooler"
+      ]
+    },
+    {
       "level": 1292016,
       "emoji": "🔥",
       "icon": "devicon:pytorch/pytorch-original",
@@ -1132,6 +1145,19 @@
         "Content. Reacting to everything with 👀",
         "Hungry. Left one review comment: \"feed me\"",
         "Starving. Usage limit reached, try next week"
+      ]
+    },
+    {
+      "level": 31082020,
+      "emoji": "🎮",
+      "name": "Yii-de",
+      "icon": "https://avatars.githubusercontent.com/u/184117229?s=128&v=4",
+      "colour": "#3b82f6",
+      "moods": [
+        "Full. First-minute seatmates, 32GB DDR4 and Note 8 secured",
+        "Content. Grinding LoL & anime games on donated hardware",
+        "Hungry. Asking for another Windows install guide and snacks",
+        "Starving. Break time's up—back to the iPhone 5 without food"
       ]
     },
     {

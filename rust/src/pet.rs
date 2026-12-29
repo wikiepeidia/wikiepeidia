@@ -143,7 +143,7 @@ pub fn cycle_of(lv: SciNum) -> u64 {
 }
 
 /// Sorted Cycle 1 stage unlock levels from `.github/scripts/data/{pet-stages,pet-countries}.json`.
-pub const CYCLE1_THRESHOLDS: [u128; 305] = [
+pub const CYCLE1_THRESHOLDS: [u128; 307] = [
     0,
     1,
     2,
@@ -216,6 +216,7 @@ pub const CYCLE1_THRESHOLDS: [u128; 305] = [
     812_018,
     1_000_000,
     1_011_984,
+    1_032_022,
     1_292_016,
     1_552_007,
     1_682_017,
@@ -234,6 +235,7 @@ pub const CYCLE1_THRESHOLDS: [u128; 305] = [
     20_000_000,
     26_112_016,
     30_112_022,
+    31_082_020,
     35_000_000,
     40_000_000,
     45_000_000,

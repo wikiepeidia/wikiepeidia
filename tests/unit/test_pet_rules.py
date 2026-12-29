@@ -13,13 +13,14 @@ from pet import rules, stages
 
 class TestStagesAndInfiniteCycles(unittest.TestCase):
     def test_stages_monotonic_countries_and_birthdates(self):
-        self.assertEqual(len(stages.STAGES), 305)
+        self.assertEqual(len(stages.STAGES), 307)
         self.assertEqual(len(stages.NATIVE_STAGES), 197)
         levels = [lv for lv, _, _ in stages.STAGES]
         self.assertEqual(levels, sorted(levels))
         self.assertEqual(len(set(levels)), len(levels))
         by_name = {name: lv for lv, _, name in stages.STAGES}
         for name, expected in (("wikiepeidia", 26112016), ("chuchoagaran", 812018), ("howtokillothers", 1682017),
+                               ("hinatanguyen", 1032022), ("Yii-de", 31082020),
                                ("ChatGPT Codex", 30112022), ("Claude Code", 3142023), ("METHLAB", 1011984)):
             self.assertEqual(by_name[name], expected)
         # Birthdate levels stay exact digits below 1 Billion

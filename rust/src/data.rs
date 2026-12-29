@@ -167,7 +167,7 @@ pub struct EngineData {
     pub first_commit: String,
     /// Copy for Day 1 after a 30+ day record.
     pub day_one_again: String,
-    /// All 305 stages sorted ascending by `level`.
+    /// All 307 stages sorted ascending by `level`.
     pub stages: Vec<StageDef>,
 }
 

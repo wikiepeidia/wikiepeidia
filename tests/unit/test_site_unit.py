@@ -158,7 +158,10 @@ class TestPreviewAndBuild(unittest.TestCase):
             packed_countries = json.loads((data_root / "pet-countries.json").read_text(encoding="utf8"))["stages"]
             self.assertEqual(len(packed_core) + len(packed_countries), len(pet.STAGES))
             for stage in packed_core:
-                self.assertTrue(stage.get("icon", "data:").startswith(("data:", "rank:")), stage["name"])
+                self.assertTrue(
+                    stage.get("icon", "data:").startswith(("data:", "rank:", "https://avatars.githubusercontent.com/")),
+                    stage["name"],
+                )
             for c in packed_countries:
                 self.assertNotIn("icon", c)
 
