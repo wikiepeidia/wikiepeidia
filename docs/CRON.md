@@ -47,3 +47,15 @@ cron-job.org accepts only 5 fields (no seconds, no `?`, `L`, `W`, `@hourly`).
 
 If cron-job.org fires first, the GitHub backup exits in about 3 s via `schedule_gate.py`;
 if cron-job.org is down, the backup runs the job itself.
+
+## AI Quote Free-Quota Optimization (Groq + OpenRouter)
+
+- **Hourly rotation is 100% free** (0 API calls, 0 `/v1/models` curls): keep `ai-quote.yml` hourly (`11 * * * *` on cron-job.org, backup `41 * * * *` on GitHub) so the README meme changes every hour.
+- **Deterministic UTC-hour generation cadence** (`ai_quote.py::generate_stride_hours`) enforces a hard daily API cap based on archive size (`MAX_ARCHIVE = 150`):
+  - `< 20` quotes: every **1h** (up to 24/day — fast bootstrap)
+  - `20–49` quotes: every **2h** (`UTC 00, 02, …, 22` — **12/day**)
+  - `50–99` quotes: every **4h** (`UTC 00, 04, 08, 12, 16, 20` — **6/day**)
+  - `100–149` quotes: every **6h** (`UTC 00, 06, 12, 18` — **4/day**)
+  - `150` quotes (full FIFO): every **8h** (`UTC 00, 08, 16` — **3/day**, refreshing the entire pool every 50 days)
+- **Quota-proportional routing (85% Groq / 15% OpenRouter):** Matches free daily caps (Groq: 100 RPD × 3 models = 300 RPD & 8k TPM/model; OpenRouter `:free`: 50 RPD global) with automatic failover and intra-batch `429`/`401` skipping. At full archive, total usage is **~2.5 Groq calls/day (<1% RPD)** and **~0.5 OpenRouter calls/day (~1% RPD)**.
+- *Optional even lighter cron:* Every stride (`2, 4, 6, 8`) is an even hour, so switching cron-job.org to every 2 hours (`11 */2 * * *`) still hits 100% of generation slots while rotating every 2 hours instead of hourly.

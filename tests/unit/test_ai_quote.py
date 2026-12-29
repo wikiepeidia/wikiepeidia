@@ -325,13 +325,13 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         self.assertIn("github.com", captured["referer"])
         self.assertEqual(captured["body"]["model"], "openrouter/free")
         self.assertEqual(captured["body"]["reasoning"], {"effort": "low"})
-        self.assertGreaterEqual(captured["body"]["max_tokens"], 4096)
+        self.assertEqual(captured["body"]["max_tokens"], aq.OPENROUTER_MAX_TOKENS)
 
     def test_wrong_json_triggers_immediate_failover_then_fallback(self):
         """Wrong JSON from first provider fails over ASAP; if all return wrong JSON -> from_api=False."""
-        class _NoShuffleRng(random.Random):
-            def shuffle(self, x):
-                x.sort(key=lambda item: item[0])
+        class _GroqFirstRng(random.Random):
+            def random(self):
+                return 0.0  # force Groq primary, OpenRouter second
 
         bad_json_resp = _FakeResponse({
             "model": "openai/gpt-oss-120b",
@@ -345,7 +345,7 @@ class TestProviderCallsAndFailover(unittest.TestCase):
         with patch.dict(os.environ, {"GROK_API_KEY": "gsk_1", "OPENROUTER_API_KEY": "sk-or-2"}), \
              patch.object(aq, "urlopen", side_effect=[bad_json_resp, good_openrouter]), \
              contextlib.redirect_stdout(io.StringIO()):
-            quote, author, from_api = aq.fetch_ai_quote(rng=_NoShuffleRng(0))
+            quote, author, from_api = aq.fetch_ai_quote(rng=_GroqFirstRng(0))
         self.assertTrue(from_api)
         self.assertEqual((quote, author), ("{codeblock: 1 + '1'} works", "Qwen 3 Coder"))
 
@@ -375,21 +375,94 @@ class TestProviderCallsAndFailover(unittest.TestCase):
             "choices": [{"message": {"content": '{"quote": "Failover saved my README.", "author": "Qwen 3 Coder"}'}}],
         })
 
-        class _NoShuffleRng(random.Random):
-            def shuffle(self, x):
-                x.sort(key=lambda item: item[0])
+        class _GroqFirstRng(random.Random):
+            def random(self):
+                return 0.0
 
         buf = io.StringIO()
         with patch.dict(os.environ, {"GROK_API_KEY": secret1, "OPENROUTER_API_KEY": secret2}), \
              patch.object(aq, "urlopen", side_effect=[err401, ok_openrouter]), \
              contextlib.redirect_stdout(buf):
-            quote, author, from_api = aq.fetch_ai_quote(rng=_NoShuffleRng(0))
+            quote, author, from_api = aq.fetch_ai_quote(rng=_GroqFirstRng(0))
 
         self.assertTrue(from_api)
         self.assertEqual((quote, author), ("Failover saved my README.", "Qwen 3 Coder"))
         self.assertIn("HTTP 401", buf.getvalue())
         self.assertNotIn(secret1, buf.getvalue())
         self.assertNotIn(secret2, buf.getvalue())
+
+    def test_quota_weighting_lazy_model_discovery_and_exhausted_skip(self):
+        # 1. Provider weighting favors Groq (~85%) over OpenRouter (~15%) matching 300:50 free RPD caps
+        first_providers = []
+        def record_provider(name, url, key, model, extra, hist):
+            first_providers.append(name)
+            return ("Món Bidoof 💀", "Bếp (Gemini)")
+
+        with patch.dict(os.environ, {"GROK_API_KEY": "gsk_1", "OPENROUTER_API_KEY": "sk-or-2"}, clear=True), \
+             patch.object(aq, "call_provider", side_effect=record_provider):
+            for seed in range(1000):
+                aq.fetch_ai_quote(rng=random.Random(seed))
+        groq_share = first_providers.count("groq") / len(first_providers)
+        self.assertAlmostEqual(groq_share, aq.GROQ_PRIMARY_WEIGHT, delta=0.04)
+
+        # 2. Lazy Groq /v1/models discovery only fires when generating (cached across calls, zero calls when rotating)
+        aq._GROQ_LIVE_CACHE.clear()
+        seen_urls = []
+        def fake_discover_open(req, timeout=0):
+            seen_urls.append(req.full_url)
+            if req.full_url == aq.GROQ_MODELS_URL:
+                return _FakeResponse({"data": [{"id": "openai/gpt-oss-20b"}, {"id": "qwen/qwen3.9-32b"}]})
+            return _FakeResponse({
+                "model": "qwen/qwen3.9-32b",
+                "choices": [{"message": {"content": '{"quote": "クウェン3.9 💀", "author": "猫 (クウェン)"}'}}],
+            })
+
+        with patch.dict(os.environ, {"GROK_API_KEY": "gsk_disc", "GROQ_DISCOVER_MODELS": "1"}, clear=True), \
+             patch.object(aq, "GROQ_AVAILABLE", []), \
+             patch.object(aq, "urlopen", side_effect=fake_discover_open):
+            # Rotation-only run (utc_hour=1 on 60-quote archive with stride=4) makes ZERO HTTP requests
+            archive60 = [(f"Câu {i} 💀", f"Bot {i} (M)") for i in range(60)]
+            _, _, src = aq.choose_quote(list(archive60), archive60[0][0], random.Random(0), utc_hour=1)
+            self.assertEqual(src, "rotated")
+            self.assertEqual(seen_urls, [])
+            # Two API calls share ONE cached /v1/models lookup
+            self.assertTrue(aq.fetch_ai_quote(rng=random.Random(0))[2])
+            self.assertTrue(aq.fetch_ai_quote(rng=random.Random(1))[2])
+        self.assertEqual(seen_urls.count(aq.GROQ_MODELS_URL), 1)
+        self.assertEqual(seen_urls.count(aq.GROQ_URL), 2)
+        aq._GROQ_LIVE_CACHE.clear()
+
+        # 3. Intra-batch exhausted tracking skips 429'd OpenRouter and 401'd Groq key on subsequent calls
+        exhausted = set()
+        err429 = HTTPError(aq.OPENROUTER_URL, 429, "Rate Limited", Message(), None)
+        err401 = HTTPError(aq.GROQ_URL, 401, "Unauthorized", Message(), None)
+        calls = []
+        def fake_batch(name, url, key, model, extra, hist):
+            calls.append((name, model))
+            if name == "openrouter":
+                raise err429
+            if model == "openai/gpt-oss-120b":
+                return ("Món 1 💀", "Bếp (M)")
+            raise err401
+
+        class _OrFirstRng(random.Random):
+            def random(self):
+                return 0.99  # try OpenRouter first
+            def sample(self, pop, k):
+                return sorted(pop, key=lambda item: item[0])
+
+        with patch.dict(os.environ, {"GROK_API_KEY": "gsk_1", "OPENROUTER_API_KEY": "sk-or-2"}, clear=True), \
+             patch.object(aq, "call_provider", side_effect=fake_batch), \
+             contextlib.redirect_stdout(io.StringIO()):
+            q1, _, ok1 = aq.fetch_ai_quote(rng=_OrFirstRng(0), exhausted=exhausted)
+            self.assertTrue(ok1)
+            self.assertEqual(q1, "Món 1 💀")
+            self.assertIn(("openrouter", "*"), exhausted)
+            # Second call skips already-429'd OpenRouter completely!
+            calls.clear()
+            _, _, ok2 = aq.fetch_ai_quote(rng=_OrFirstRng(0), exhausted=exhausted)
+            self.assertTrue(ok2)
+            self.assertNotIn("openrouter", [name for name, _ in calls])
 
     def test_all_failure_modes_degrade_safely_without_leaking_secrets(self):
         secret1 = "gsk_never_leak_groq_key"
@@ -474,14 +547,27 @@ class TestBylineAndRotation(unittest.TestCase):
         self.assertIsNone(aq.card_from_svg(b'<svg xmlns="http://www.w3.org/2000/svg"><title>no byline</title></svg>'))
 
     def test_smart_api_budget_and_uniform_random_rotation(self):
-        # Smart adaptive API budget: fills archive quickly (100% < 20, 70% < 50), then tapers as archive grows
+        # Deterministic UTC-hour stride tiers: fast bootstrap (<20), tapering to 3 calls/day at full 150 archive
+        self.assertEqual(aq.generate_stride_hours(0), 1)
+        self.assertEqual(aq.generate_stride_hours(19), 1)
+        self.assertEqual(aq.generate_stride_hours(20), 2)
+        self.assertEqual(aq.generate_stride_hours(50), 4)
+        self.assertEqual(aq.generate_stride_hours(100), 6)
+        self.assertEqual(aq.generate_stride_hours(150), aq.API_STRIDE_FLOOR)
         self.assertEqual(aq.api_generate_chance(0), 1.0)
-        self.assertEqual(aq.api_generate_chance(19), 1.0)
-        self.assertEqual(aq.api_generate_chance(20), 0.70)
-        self.assertEqual(aq.api_generate_chance(50), 0.45)
-        self.assertEqual(aq.api_generate_chance(90), 0.25)
-        self.assertEqual(aq.api_generate_chance(200), aq.API_BUDGET_FLOOR)
-        self.assertLess(aq.api_generate_chance(200), aq.api_generate_chance(30))
+        self.assertEqual(aq.api_generate_chance(20), 0.5)
+        self.assertEqual(aq.api_generate_chance(50), 0.25)
+        self.assertAlmostEqual(aq.api_generate_chance(100), 1.0 / 6.0)
+        self.assertEqual(aq.api_generate_chance(150), aq.API_BUDGET_FLOOR)
+        self.assertLess(aq.api_generate_chance(150), aq.api_generate_chance(30))
+
+        # Verify hard daily caps over all 24 UTC hours via utc_hour gating
+        for size, expected_calls in ((10, 24), (32, 12), (75, 6), (120, 4), (150, 3)):
+            arch = [(f"Archived joke number {n}.", f"Bot {n} (M)") for n in range(size)]
+            with patch.object(aq, "fetch_ai_quote", return_value=("Fresh.", "Fresh (M)", True)) as fetch:
+                srcs = [aq.choose_quote(list(arch), arch[0][0], random.Random(h), utc_hour=h)[2] for h in range(24)]
+            self.assertEqual(srcs.count("new"), expected_calls, f"size={size}")
+            self.assertEqual(fetch.call_count, expected_calls, f"size={size}")
 
         archive = [(f"Archived joke number {n}.", f"Bot {n} (GPT OSS 120B)") for n in range(30)]
         with patch.object(aq, "fetch_ai_quote", return_value=("Fresh joke.", "Fresh (Kimi K3)", True)) as fetch:
@@ -489,12 +575,11 @@ class TestBylineAndRotation(unittest.TestCase):
         self.assertEqual(set(sources), {"new", "rotated"})
         self.assertAlmostEqual(sources.count("new") / len(sources), aq.api_generate_chance(len(archive)), delta=0.03)
         self.assertEqual(fetch.call_count, sources.count("new"))  # API calls only when budget decides to generate
-        # FORCE_NEW_QUOTE=1 overrides smart budgeting on manual dispatch
+        # FORCE_NEW_QUOTE=1 overrides deterministic utc_hour stride on manual dispatch
         with patch.dict(os.environ, {"FORCE_NEW_QUOTE": "1"}), \
              patch.object(aq, "fetch_ai_quote", return_value=("Forced fresh.", "Forced (K3)", True)) as fetch:
-            rng = random.Random(0)
-            rng.random = lambda: 0.99
-            self.assertEqual(aq.choose_quote(list(archive), archive[0][0], rng), ("Forced fresh.", "Forced (K3)", "new"))
+            self.assertEqual(aq.choose_quote(list(archive), archive[0][0], random.Random(0), utc_hour=1),
+                             ("Forced fresh.", "Forced (K3)", "new"))
             fetch.assert_called_once()
         # A rotation never re-shows the card that's up right now, and picks uniformly across ALL archived languages/entries
         mixed_archive = [
@@ -547,14 +632,14 @@ class TestBylineAndRotation(unittest.TestCase):
             self.assertEqual(aq.choose_quote(list(small), None, random.Random(0))[2], "rotated")  # API down: reuse
             self.assertEqual(aq.choose_quote([], None, random.Random(0))[2], "fallback")  # nothing to reuse
 
-    def test_prompt_shows_last_24_but_repeats_are_checked_against_all(self):
+    def test_prompt_shows_last_12_but_repeats_are_checked_against_all(self):
         history = [f"Old joke {n} about a very specific bug." for n in range(100)]
         with patch.dict(os.environ, {"GROQ_API_KEY": "test"}, clear=True), patch.object(
             aq, "call_provider", side_effect=[("Old joke 3 about a very specific bug!", "Copycat (X)"),
                                              ("A brand new idea.", "Original (Y)")]
         ) as provider:
             self.assertEqual(aq.fetch_ai_quote(history=history)[0], "A brand new idea.")
-        self.assertEqual(provider.call_args_list[0].args[5], history[-24:])
+        self.assertEqual(provider.call_args_list[0].args[5], history[-aq.HISTORY_PROMPT_LIMIT:])
 
 
 class TestMainIntegration(unittest.TestCase):
