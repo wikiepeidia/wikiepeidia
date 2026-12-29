@@ -25,10 +25,7 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 _CFG = json.loads((_SCRIPTS / "data" / "quote-config.json").read_text(encoding="utf8"))
 SYSTEM_PROMPT = _CFG["system_prompt"]
 USER_PROMPT = _CFG["user_prompt"]
-CHAOS_THEMES = tuple(_CFG["chaos_themes"])
-TARGET_LANGUAGES = tuple(_CFG["target_languages"])
 FALLBACK_QUOTES = [tuple(q) for q in _CFG["fallback_quotes"]]
-SEED_QUOTES = [tuple(q) for q in _CFG.get("seed_quotes", ())]  # hand-written Pokémon/meme cards mixed into the rotation
 _QUOTE_PAIRS = tuple(tuple(p) for p in _CFG["quote_pairs"])
 
 GROQ_AVAILABLE = os.environ.get("GROQ_AVAILABLE_MODELS", "").split()
@@ -41,9 +38,11 @@ GROQ_MODELS = (
 
 OUTPUT_REF = "refs/remotes/origin/ai-quote-output"
 ARCHIVE_PATH = Path("images/ai-quotes.json")
-MIN_ARCHIVE = 12
-API_BUDGET_TIERS = ((30, 0.50), (80, 0.30), (200, 0.20))
-API_BUDGET_FLOOR = 0.12
+MIN_ARCHIVE = 20
+MAX_ARCHIVE = 150
+MAX_FILL_BATCH = 5
+API_BUDGET_TIERS = ((50, 0.70), (90, 0.45), (140, 0.25))
+API_BUDGET_FLOOR = 0.15
 SVG_NS = "{http://www.w3.org/2000/svg}"
 
 STYLE = """
@@ -62,6 +61,7 @@ text { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sa
 """
 
 _XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
+_CODEBLOCK_RE = re.compile(r"\{codeblock\s*:", re.IGNORECASE)
 _NARROW_CHARS = frozenset("ilI1|.,;:'!` ()[]{}/\\-tfjr")
 _WIDE_CHARS = frozenset("MWmw@%&")
 
@@ -122,7 +122,7 @@ def load_archive():
                     out.append((q, a, {"lang": meta["lang"].strip()}))
                 else:
                     out.append((q, a))
-            return out
+            return out[-MAX_ARCHIVE:]
         except (ValueError, TypeError):
             print("::warning::Quote archive unreadable; rebuilding it from the card history.")
     commits = subprocess.run(["git", "log", "--reverse", "--format=%H", OUTPUT_REF, "--", "images/ai-quote.svg"],
@@ -134,7 +134,7 @@ def load_archive():
         if card and comparable_quote(card[0]) not in seen and card not in FALLBACK_QUOTES:
             seen.add(comparable_quote(card[0]))
             archive.append(card)
-    return archive
+    return archive[-MAX_ARCHIVE:]
 
 
 def api_generate_chance(archive_size):
@@ -148,28 +148,20 @@ def api_generate_chance(archive_size):
     return API_BUDGET_FLOOR
 
 
-def pick_target_language(rng=None):
-    return (rng or random).choice(TARGET_LANGUAGES)
-
-
-def pick_chaos_theme(rng=None):
-    return (rng or random).choice(CHAOS_THEMES)
-
-
-def choose_quote(archive, current=None, rng=None, *, force_new=None, seeds=()):
+def choose_quote(archive, current=None, rng=None, *, force_new=None):
     rng = rng or random
     force = (os.environ.get("FORCE_NEW_QUOTE") == "1") if force_new is None else bool(force_new)
     if force or rng.random() < api_generate_chance(len(archive)):
         quote, author, from_api = fetch_ai_quote(rng, history=[card[0] for card in archive])
         if from_api:
             archive.append((quote, author))
+            if len(archive) > MAX_ARCHIVE:
+                del archive[:-MAX_ARCHIVE]
             return quote, author, "new"
         if not archive:
             return quote, author, "fallback"
     shown = comparable_quote(current or "")
-    known = {comparable_quote(card[0]) for card in archive}
-    extra = [card for card in seeds if comparable_quote(card[0]) not in known]
-    pool = [card for card in [*archive, *extra] if comparable_quote(card[0]) != shown] or archive
+    pool = [card for card in archive if comparable_quote(card[0]) != shown] or archive
     picked = rng.choice(pool)
     return picked[0], picked[1], "rotated"
 
@@ -299,21 +291,22 @@ def _sliced(quote, author, model_name):
 def tokenize_quote(text):
     segments, pos, buf, length = [], 0, [], len(text)
     while pos < length:
-        codeblock = re.match(r"\{codeblock\s*:", text[pos:], re.IGNORECASE)
-        if codeblock:
-            depth, cursor = 1, pos + codeblock.end()
-            while cursor < length and depth > 0:
-                depth += (text[cursor] == "{") - (text[cursor] == "}")
-                cursor += 1
-            if depth == 0:
-                inner = " ".join(text[pos + codeblock.end():cursor - 1].split()).strip()
-                if buf:
-                    segments.append((False, "".join(buf)))
-                    buf.clear()
-                if inner:
-                    segments.append((True, inner))
-                pos = cursor
-                continue
+        if text[pos] == "{":
+            codeblock = _CODEBLOCK_RE.match(text, pos)
+            if codeblock:
+                depth, cursor = 1, codeblock.end()
+                while cursor < length and depth > 0:
+                    depth += (text[cursor] == "{") - (text[cursor] == "}")
+                    cursor += 1
+                if depth == 0:
+                    inner = " ".join(text[codeblock.end():cursor - 1].split()).strip()
+                    if buf:
+                        segments.append((False, "".join(buf)))
+                        buf.clear()
+                    if inner:
+                        segments.append((True, inner))
+                    pos = cursor
+                    continue
         if text[pos] == "`":
             end = text.find("`", pos + 1)
             if end != -1:
@@ -511,15 +504,8 @@ def _wrap_segments(segments, max_chars=66, joins=None, max_px=572.0):
     return lines or [[(False, "")]]
 
 
-def call_provider(name, url, api_key, model, extra_payload=None, history=(), target_language=None, chaos_theme=None):
-    chosen_lang = target_language or pick_target_language()
-    chosen_theme = chaos_theme or pick_chaos_theme()
-    user_content = (
-        f"Target language: {chosen_lang}. Chaos theme: {chosen_theme}.\n"
-        f"Write everything in {chosen_lang} (including your surrealist nickname and transliterated real model name).\n"
-        f"{USER_PROMPT}\n"
-        f"{json.dumps(list(history), ensure_ascii=False)}"
-    )
+def call_provider(name, url, api_key, model, extra_payload=None, history=()):
+    user_content = f"{USER_PROMPT}\n{json.dumps(list(history), ensure_ascii=False)}"
     payload = {
         "model": model,
         "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_content}],
@@ -564,11 +550,9 @@ def fetch_ai_quote(rng=None, history=()):
     if len(candidates) > 1:
         rng.shuffle(candidates)
     candidates += [("groq-fallback", GROQ_URL, groq_key, *model) for model in groq_models[1:]]
-    target_language = pick_target_language(rng)
-    chaos_theme = pick_chaos_theme(rng)
     for name, url, key, model, extra in candidates:
         try:
-            quote, author = call_provider(name, url, key, model, extra, list(history)[-24:], target_language, chaos_theme)
+            quote, author = call_provider(name, url, key, model, extra, list(history)[-24:])
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
@@ -644,11 +628,31 @@ def render_quote_svg(quote, author, output_path=Path("images/ai-quote.svg")):
     return output_path
 
 
+def _fill_batch_count():
+    raw = (os.environ.get("FILL_QUOTES") or "").strip()
+    if not raw:
+        return 1
+    try:
+        return max(1, min(MAX_FILL_BATCH, int(raw)))
+    except ValueError:
+        return 1
+
+
 def main():
     archive = load_archive()
     current = card_from_svg(_git_show("images/ai-quote.svg"))
-    quote, author, source = choose_quote(archive, current and current[0], seeds=SEED_QUOTES)
-    print(f"::notice::AI quote: {source} ({len(archive)} archived).")
+    batch = _fill_batch_count()
+    quote, author, source = choose_quote(archive, current and current[0], force_new=(True if batch > 1 else None))
+    if batch > 1 and source == "new":
+        for _ in range(batch - 1):
+            extra_q, extra_a, from_api = fetch_ai_quote(history=[card[0] for card in archive])
+            if not from_api:
+                break
+            archive.append((extra_q, extra_a))
+            if len(archive) > MAX_ARCHIVE:
+                del archive[:-MAX_ARCHIVE]
+            quote, author = extra_q, extra_a
+    print(f"::notice::AI quote: {source} ({len(archive)} archived, batch={batch}).")
     render_quote_svg(quote, author)
     ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
     ARCHIVE_PATH.write_text(json.dumps(archive, ensure_ascii=False, indent=0) + "\n", encoding="utf8")
