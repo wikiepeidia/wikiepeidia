@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import atexit
 import base64
+import http.client
 import json
 import os
 import shutil
 import subprocess
 import threading
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
@@ -27,12 +30,78 @@ DEFAULT_BIN = RUST_DIR / "target" / "release" / BIN_NAME
 _LOCK = threading.Lock()
 _PROC: subprocess.Popen[str] | None = None
 _BUNDLE_CACHE: str | None = None
-_PACKED_STAGES_CACHE: dict | None = None
+_PACKED_STAGES_CACHE: dict[bool, dict] = {}
+_REMOTE_ICON_HOSTS = ("https://avatars.githubusercontent.com/", "https://github.com/")
+_REMOTE_ICON_MAX_BYTES = 256 * 1024
+_REMOTE_ICON_TIMEOUT = 4
+_REMOTE_ICON_CACHE: dict[str, str] = {}
 
 
-def _resolve_icon_uri(raw: str, devicons: dict[str, str]) -> str:
-    """Resolve a stage icon spec (`devicon:...`, `images/...`, `rank:...`, or `data:...`)."""
+def _sniff_image_mime(data: bytes) -> str | None:
+    """Detect safe raster image MIME type from magic bytes (rejects HTML/SVG/non-image payloads)."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    return None
+
+
+def _fetch_remote_icon(url: str) -> str | None:
+    """Fetch an allowlisted GitHub avatar URL as a `data:` URI, or return None to trigger emoji fallback."""
+    if not url.startswith(_REMOTE_ICON_HOSTS):
+        return None
+    cached = _REMOTE_ICON_CACHE.get(url)
+    if cached:
+        return cached
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "wikiepeidia-pet-card/1.0"})
+        with urllib.request.urlopen(req, timeout=_REMOTE_ICON_TIMEOUT) as resp:
+            final_url = resp.geturl() or ""
+            if not final_url.startswith(_REMOTE_ICON_HOSTS):
+                print(f"::warning::Blocked redirected stage icon URL: {final_url}")
+                return None
+            headers = getattr(resp, "headers", None)
+            content_len_hdr = headers.get("Content-Length") if headers is not None else None
+            expected_len: int | None = None
+            if content_len_hdr is not None and content_len_hdr.strip():
+                expected_len = int(content_len_hdr.strip())
+                if expected_len < 0 or expected_len > _REMOTE_ICON_MAX_BYTES:
+                    print(f"::warning::Stage icon Content-Length invalid or exceeded {_REMOTE_ICON_MAX_BYTES} bytes: {url}")
+                    return None
+            raw = resp.read(_REMOTE_ICON_MAX_BYTES + 1)
+        if len(raw) > _REMOTE_ICON_MAX_BYTES:
+            print(f"::warning::Stage icon exceeded {_REMOTE_ICON_MAX_BYTES} bytes: {url}")
+            return None
+        if expected_len is not None and len(raw) != expected_len:
+            print(f"::warning::Stage icon response truncated ({len(raw)}/{expected_len} bytes): {url}")
+            return None
+        mime = _sniff_image_mime(raw)
+        if not mime:
+            print(f"::warning::Stage icon was not a recognized raster image: {url}")
+            return None
+        uri = f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")
+        _REMOTE_ICON_CACHE[url] = uri
+        return uri
+    except (OSError, ValueError, urllib.error.URLError, http.client.HTTPException) as err:
+        print(f"::warning::Could not fetch remote stage icon {url}; falling back to emoji ({err})")
+        return None
+
+
+def _fetch_remote_enabled() -> bool:
+    return os.environ.get("WIKIEPEIDIA_FETCH_REMOTE_ICONS", "").strip().lower() in ("1", "true", "yes")
+
+
+def _resolve_icon_uri(raw: str, devicons: dict[str, str], fetch_remote: bool = False) -> str:
+    """Resolve a stage icon spec (`devicon:...`, `images/...`, `rank:...`, `data:...`, or GitHub avatar URL)."""
     if not raw or raw.startswith(("data:", "rank:")):
+        return raw
+    if raw.startswith(("http://", "https://")):
+        if fetch_remote and raw.startswith(_REMOTE_ICON_HOSTS):
+            return _fetch_remote_icon(raw) or raw
         return raw
     if raw.startswith("devicon:"):
         svg = devicons.get(raw.split(":", 1)[1], "")
@@ -46,19 +115,21 @@ def _resolve_icon_uri(raw: str, devicons: dict[str, str]) -> str:
     return raw
 
 
-def pack_pet_stages() -> dict:
-    """Return `pet-stages.json` payload with all devicon/local SVG/PNG icons inlined as data URIs."""
-    global _PACKED_STAGES_CACHE
-    if _PACKED_STAGES_CACHE is not None:
-        return _PACKED_STAGES_CACHE
+def pack_pet_stages(fetch_remote: bool | None = None) -> dict:
+    """Return `pet-stages.json` payload with devicon/local/optional-remote icons inlined as data URIs."""
+    use_remote = _fetch_remote_enabled() if fetch_remote is None else bool(fetch_remote)
+    cached = _PACKED_STAGES_CACHE.get(use_remote)
+    if cached is not None:
+        return cached
     dev_raw = json.loads((DATA_DIR / "devicons.json").read_text(encoding="utf8"))
     core_stages = json.loads((DATA_DIR / "pet-stages.json").read_text(encoding="utf8"))["stages"]
     packed = [
-        (stage | {"icon": _resolve_icon_uri(stage["icon"], dev_raw)}) if "icon" in stage else stage
+        (stage | {"icon": _resolve_icon_uri(stage["icon"], dev_raw, fetch_remote=use_remote)}) if "icon" in stage else stage
         for stage in core_stages
     ]
-    _PACKED_STAGES_CACHE = {"license": dev_raw.get("license", ""), "stages": packed}
-    return _PACKED_STAGES_CACHE
+    result = {"license": dev_raw.get("license", ""), "stages": packed}
+    _PACKED_STAGES_CACHE[use_remote] = result
+    return result
 
 
 def build_bundle_json() -> str:

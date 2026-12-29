@@ -47,8 +47,8 @@ pub const BADGE_ONE: u64 = 100;
 pub const BADGE_UNKNOWN_STEP: u64 = 100;
 /// Evolution mastery ratio denominator (`100`).
 pub const EVO_STEP: u64 = 100;
-/// Total number of evolution stages per cycle (`len(STAGES) - 1 = 304`).
-pub const EVO_MAX_STAGES: u64 = 304;
+/// Total number of evolution stages per cycle (`CYCLE1_THRESHOLDS.len() - 1`).
+pub const EVO_MAX_STAGES: u64 = (CYCLE1_THRESHOLDS.len() - 1) as u64;
 /// Exact `(lo, hi)` XP roll bounds per activity (`commits, prs, issues, reviews, stars, followers`).
 pub const ACTIVITY_ROLL: [(u64, u64); 6] = [(1, 2), (2, 8), (2, 5), (2, 5), (5, 15), (10, 30)];
 /// Integer floor midpoint `((lo + hi) // 2)` matching `pet/rules.py::ACTIVITY_XP`.
@@ -143,7 +143,7 @@ pub fn cycle_of(lv: SciNum) -> u64 {
 }
 
 /// Sorted Cycle 1 stage unlock levels from `.github/scripts/data/{pet-stages,pet-countries}.json`.
-pub const CYCLE1_THRESHOLDS: [u128; 305] = [
+pub const CYCLE1_THRESHOLDS: [u128; 307] = [
     0,
     1,
     2,
@@ -216,6 +216,7 @@ pub const CYCLE1_THRESHOLDS: [u128; 305] = [
     812_018,
     1_000_000,
     1_011_984,
+    1_032_022,
     1_292_016,
     1_552_007,
     1_682_017,
@@ -234,6 +235,7 @@ pub const CYCLE1_THRESHOLDS: [u128; 305] = [
     20_000_000,
     26_112_016,
     30_112_022,
+    31_082_020,
     35_000_000,
     40_000_000,
     45_000_000,

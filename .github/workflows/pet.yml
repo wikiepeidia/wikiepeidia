@@ -87,6 +87,8 @@ jobs:
           GH_TOKEN: ${{ secrets.METRICS_TOKEN || github.token }}
           # Optional Neon Postgres archive of paid visits; without it, archiving is skipped.
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Fetch & inline direct GitHub avatar URLs (e.g. Yii-de, hinatanguyen); falls back to emoji if unreachable.
+          WIKIEPEIDIA_FETCH_REMOTE_ICONS: "1"
         run: |
           python3 .github/scripts/pet/cli.py
           mkdir -p publish/images

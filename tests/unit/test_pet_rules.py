@@ -13,13 +13,14 @@ from pet import rules, stages
 
 class TestStagesAndInfiniteCycles(unittest.TestCase):
     def test_stages_monotonic_countries_and_birthdates(self):
-        self.assertEqual(len(stages.STAGES), 305)
+        self.assertEqual(len(stages.STAGES), 307)
         self.assertEqual(len(stages.NATIVE_STAGES), 197)
         levels = [lv for lv, _, _ in stages.STAGES]
         self.assertEqual(levels, sorted(levels))
         self.assertEqual(len(set(levels)), len(levels))
         by_name = {name: lv for lv, _, name in stages.STAGES}
         for name, expected in (("wikiepeidia", 26112016), ("chuchoagaran", 812018), ("howtokillothers", 1682017),
+                               ("hinatanguyen", 1032022), ("Yii-de", 31082020),
                                ("ChatGPT Codex", 30112022), ("Claude Code", 3142023), ("METHLAB", 1011984)):
             self.assertEqual(by_name[name], expected)
         # Birthdate levels stay exact digits below 1 Billion
@@ -54,9 +55,15 @@ class TestMultipliersCritsDecayAndBoost(unittest.TestCase):
         self.assertGreater(rules.stats_multiplier([1000, 10, 5, 5, 50, 20]), Decimal(1))
         self.assertGreater(rules.stats_multiplier([10**1000, 0, 0, 0, 0, 0]), Decimal(100))
 
-        # Evolution mastery caps at EVO_MAX_STAGES so cycles never blow up XP digits
+        # Evolution mastery derives dynamically from stage count (306 evolutions for 307 stages) so late Cycle 1 & Cycle 2+ scale properly
         self.assertGreater(rules.level_bonus(1000), rules.level_bonus(0))
         self.assertEqual(rules.bonus_text(0), "×1.000")
+        self.assertEqual(stages.EVO_MAX_STAGES, 306)
+        self.assertEqual(stages.stage_index(927_000_000_000), 305)  # Tuvalu
+        self.assertEqual(stages.stage_index(950_000_000_000), 306)  # Heat Death of the Universe
+        self.assertEqual(rules.bonus_text(927_000_000_000), "×34.8 Quadrillion")
+        self.assertEqual(rules.bonus_text(950_000_000_000), "×36.6 Quadrillion")
+        self.assertEqual(rules.bonus_text(10**12), "×40.6 Quadrillion")
 
         # GitHub badges tier weighting & formatting
         self.assertEqual(rules.badges_bonus_num({}), rules.BADGE_ONE)

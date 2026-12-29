@@ -28,6 +28,9 @@ jobs:
       - run: pip install pyyaml playwright  # the tests use the runner's own Chrome
       - run: python tests/fast.py --all
       - run: python .github/scripts/tools/build_site.py _site
+        env:
+          # Fetch & inline direct GitHub avatar URLs for _site/data/pet-stages.json; falls back to emoji if unreachable.
+          WIKIEPEIDIA_FETCH_REMOTE_ICONS: "1"
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
