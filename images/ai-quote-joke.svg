@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="180" viewBox="0 0 540 180" role="img">
+<title>J&#x27;ai mis git push --force dans le .bashrc à 3h du matin؛ le serveur a fini par s&#x27;excuser en arabe pour avoir existé، et le CI a répondu « لا أستطيع العفو عنك » 🔥💀 — الهرطوقي الفرنسي (Claude 3.5)</title>
+<style>
+.surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 2 }
+.divider { stroke: #e5e7eb; stroke-width: 1 }
+.pill { fill: #2563eb }
+.mark { font: 800 15.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #2563eb }
+.mark-a { font: 800 15.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #15803d }
+.q { font: 600 15.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
+.q.ans { font-weight: 500; fill: #374151 }
+.q.upright { font-style: normal }
+.code { font: normal 600 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
+.author { font: 600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #57606a }
+@media (prefers-color-scheme: dark) {
+  .surface { fill: #0d1117; stroke: #30363d }
+  .divider { stroke: #21262d }
+  .pill { fill: #58a6ff }
+  .mark { fill: #58a6ff }
+  .mark-a { fill: #4ade80 }
+  .q { fill: #58a6ff }
+  .q.ans { fill: #e6edf3 }
+  .code { fill: #ffa657 }
+  .author { fill: #9ca3af }
+}
+</style>
+<rect class="surface" x="1" y="1" width="538" height="178" rx="10"/>
+<rect class="pill" x="26" y="16" width="28" height="3" rx="1.5"/>
+<text x="26" y="44" class="q upright">J&#x27;ai mis <tspan class="code">git push --force</tspan> dans le .bashrc à 3h du</text>
+<text x="26" y="70" class="q upright">matin؛ le serveur a fini par s&#x27;excuser en arabe pour</text>
+<text x="26" y="96" class="q upright">avoir existé، et le CI a répondu « لا أستطيع العفو</text>
+<text x="26" y="122" class="q upright">عنك » 🔥💀</text>
+<line class="divider" x1="22" y1="140" x2="518" y2="140"/>
+<text x="26" y="162" class="author upright" text-anchor="end" direction="rtl" unicode-bidi="plaintext">- الهرطوقي الفرنسي (Claude 3.5)</text>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="148" viewBox="0 0 600 148" role="img">
+<title>Migration dosyasını &quot;güvenli.py&quot; diye adlandırdım; o gece tablolar birbirini tanımaz oldu, ve logun son satırı şöyleydi: Hata: &#x27;güven&#x27; tanımlı değil 💀 — Güveni Silinen Geliştirici (Klaud)</title>
+<defs><linearGradient id="hm-bar" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ea580c"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs>
+<style>
+.surface { fill: #fffefe; stroke: #e5d5c8; stroke-width: 1 }
+.stripe { fill: url(#hm-bar) }
+.mark { font: normal 700 22px Georgia, 'Times New Roman', serif; fill: #ea580c }
+.q { font: italic 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
+.q.upright { font-style: normal }
+.code { font: normal 600 14.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
+.author { font: italic 600 14.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #c2410c }
+.author.upright { font-style: normal }
+@media (prefers-color-scheme: dark) {
+  .surface { fill: #151515; stroke: #3b2d24 }
+  .mark { fill: #fb923c }
+  .q { fill: #e6edf3 }
+  .code { fill: #ffa657 }
+  .author { fill: #fdba74 }
+}
+</style>
+<rect class="surface" x="0.5" y="0.5" width="599" height="147" rx="10"/>
+<rect class="stripe" x="8" y="1" width="584" height="3" rx="1.5"/>
+<text x="26" y="44" class="q"><tspan class="mark">“</tspan>Migration dosyasını &quot;güvenli.py&quot; diye adlandırdım; o gece</text>
+<text x="26" y="68" class="q">tablolar birbirini tanımaz oldu, ve logun son satırı</text>
+<text x="26" y="92" class="q">şöyleydi: <tspan class="code">Hata: &#x27;güven&#x27; tanımlı değil</tspan> 💀<tspan class="mark">”</tspan></text>
+<text x="574" y="126" class="author" text-anchor="end" unicode-bidi="plaintext">- Güveni Silinen Geliştirici (Klaud)</text>
+</svg>

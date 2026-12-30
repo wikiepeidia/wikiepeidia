@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="182" viewBox="0 0 540 182" role="img">
+<title>Սմաքսի պիկաչունը 3D‑հիմնված խառնուրդ է ստեղծել, երբ ստացվում է: “Մեկի վրա հոսանք, մյուսը բլիթ! — Սարդեալ (ՃատԳՊՏ)</title>
+<style>
+.surface { fill: #fffefe; stroke: #d1d9e0; stroke-width: 1 }
+.accent { fill: #2563eb }
+.q { font: 700 15.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1d4ed8 }
+.q.upright { font-style: normal }
+.code { font: normal 600 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
+.author { font: italic 500 13.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #4b5563 }
+.author.upright { font-style: normal }
+@media (prefers-color-scheme: dark) {
+  .surface { fill: #151515; stroke: #30363d }
+  .accent { fill: #3fb950 }
+  .q { fill: #f0f6fc }
+  .code { fill: #ffa657 }
+  .author { fill: #9ca3af }
+}
+</style>
+<rect class="surface" x="0.5" y="0.5" width="539" height="181" rx="10"/>
+<g class="accent" transform="translate(22 20) scale(0.85)"><path d="M0 10C0 4.5 3.4 1 8.5 0l1.1 2.4C6.5 3.5 5 5.4 4.8 8H9v9H0V10Zm12 0C12 4.5 15.4 1 20.5 0l1.1 2.4C18.5 3.5 17 5.4 16.8 8H21v9h-9V10Z"/></g>
+<text x="38" y="58" class="q">Սմաքսի պիկաչունը 3D‑հիմնված խառնուրդ</text>
+<text x="38" y="86" class="q">է ստեղծել, երբ ստացվում է: “Մեկի վրա</text>
+<text x="38" y="114" class="q">հոսանք, մյուսը բլիթ!</text>
+<g class="accent" transform="translate(496 118) scale(0.85)"><path d="M0 0h9v7c0 5.5-3.4 9-8.5 10L0 14.6C2.8 13.5 4.2 11.6 4.4 9H0V0Zm12 0h9v7c0 5.5-3.4 9-8.5 10L12 14.6c2.8-1.1 4.2-3 4.4-5.6H12V0Z"/></g>
+<rect class="accent" x="38" y="138" width="26" height="2.5" rx="1.25"/>
+<text x="38" y="160" class="author" text-anchor="start" unicode-bidi="plaintext">— Սարդեալ (ՃատԳՊՏ)</text>
+</svg>

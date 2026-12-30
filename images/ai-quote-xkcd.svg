@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="302" viewBox="0 0 520 302" role="img">
+<title>ฉันเปลี่ยน config production เป็น DEBUG=1 แล้วเครื่องเริ่มส่งทุก request เป็น “บรรเลงเพลงท้องถิ่น” จนท้ายที่สุด log พิมพ์ ข้อผิดพลาด: ไม่มีที่ว่างสำหรับเสียงกระซิบ 🎤💀 — ศิลปินซอฟต์แวร์ (ChatGPT-พญา)</title>
+<style>
+.surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
+.panel { fill: #ffffff; stroke: #18181b; stroke-width: 2 }
+.paper { fill: #ffffff; stroke: #18181b; stroke-width: 2 }
+.ink { stroke: #18181b; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; fill: none }
+.ink-thin { stroke: #18181b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; fill: none }
+.ink-fill { fill: #18181b }
+.accent { fill: #ef4444; stroke: #18181b; stroke-width: 1.6 }
+.spark { stroke: #eab308; stroke-width: 2; stroke-linecap: round; fill: none }
+.q { font: 600 14.5px 'Comic Neue', 'Comic Sans MS', 'Chalkboard SE', 'Segoe Print', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #18181b }
+.q.upright { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; font-style: normal }
+.code { font: normal 600 13.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
+.author { font: 600 12.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #52525b }
+@media (prefers-color-scheme: dark) {
+  .surface { fill: #0d1117; stroke: #30363d }
+  .panel { fill: #131922; stroke: #e6edf3 }
+  .paper { fill: #131922; stroke: #30363d }
+  .ink, .ink-thin { stroke: #e6edf3 }
+  .ink-fill { fill: #e6edf3 }
+  .accent { fill: #f87171; stroke: #e6edf3 }
+  .spark { stroke: #facc15 }
+  .q { fill: #f0f6fc }
+  .code { fill: #ffa657 }
+  .author { fill: #9ca3af }
+}
+</style>
+<rect class="surface" x="0.5" y="0.5" width="519" height="301" rx="10"/>
+<rect class="panel" x="20" y="18" width="480" height="136" rx="2"/>
+<g transform="translate(20 18)">
+      <line class="ink-thin" x1="16" y1="118" x2="464" y2="118"/>
+      <path class="ink" d="M170 84 L322 84 M180 84 L180 118 M312 84 L312 118"/>
+      <rect class="ink" x="242" y="42" width="52" height="34" rx="2"/>
+      <path class="ink" d="M268 76 L268 84 M256 84 L280 84"/>
+      <path class="ink-thin" d="M250 54 L276 54 M250 62 L284 62"/>
+      <path class="ink" d="M254 42 C254 32 260 28 264 34 L274 34 C278 28 284 32 284 42 Z"/>
+      <path class="ink-thin" d="M284 38 C294 34 294 24 288 24"/>
+      <circle class="ink" cx="152" cy="56" r="11"/>
+      <path class="ink" d="M152 67 L158 92 L182 94 L182 118 M156 76 L194 78 L216 82"/>
+      <path class="ink-thin" d="M138 92 L162 92 L150 118"/>
+      <path class="spark" d="M298 46 L308 40 M302 56 L312 56"/>
+    </g>
+<text x="24" y="182" class="q upright">ฉันเปลี่ยน config production เป็น <tspan class="code">DEBUG=1</tspan></text>
+<text x="24" y="208" class="q upright">แล้วเครื่องเริ่มส่งทุก request เป็น</text>
+<text x="24" y="234" class="q upright">“บรรเลงเพลงท้องถิ่น” จนท้ายที่สุด log พิมพ์</text>
+<text x="24" y="260" class="q upright"><tspan class="code">ข้อผิดพลาด: ไม่มีที่ว่างสำหรับเสียงกระซิบ</tspan> 🎤💀</text>
+<text x="496" y="284" class="author upright" text-anchor="end" unicode-bidi="plaintext">— ศิลปินซอฟต์แวร์ (ChatGPT-พญา)</text>
+</svg>

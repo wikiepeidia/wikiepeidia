@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="210" viewBox="0 0 640 210" role="img">
+<title>Αγόρασα ένα Πικάτσε οικόδια του ψυγείου που φώναζε σε γοτθικά, μαθαίνοντας ψαλμωδίες για τον πυρήνα ζάνταξ. Τότε το μαγείρεμα εξήγησε ότι ο καφές είναι πιο θολός από τα μάτια του νιυό, άρα ο κόσμος έχει τελειώσει με ζωγλο. 💀☕ — ΣπασμένοςΠοπώ (Γκάρμπιτζ‑Αι‑Σι)</title>
+<style>
+.surface { fill: #fffefe; stroke: #d1d9e0; stroke-width: 1 }
+.bracket { fill: #24292f }
+.q { font: 500 15.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1d4ed8 }
+.q.upright { font-style: normal }
+.code { font: normal 600 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
+.author { font: 700 12.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328; letter-spacing: .04em }
+@media (prefers-color-scheme: dark) {
+  .surface { fill: #151515; stroke: #30363d }
+  .bracket { fill: #c9d1d9 }
+  .q { fill: #e6edf3 }
+  .code { fill: #ffa657 }
+  .author { fill: #9ca3af }
+}
+</style>
+<rect class="surface" x="0.5" y="0.5" width="639" height="209" rx="10"/>
+<path class="bracket" d="M16 14h26v10H26v162h16v10H16V14Z"/>
+<path class="bracket" d="M598 14h26v182h-26v-10h16V24h-16V14Z"/>
+<text x="56" y="52" class="q">Αγόρασα ένα Πικάτσε οικόδια του ψυγείου που φώναζε σε</text>
+<text x="56" y="76" class="q">γοτθικά, μαθαίνοντας ψαλμωδίες για τον πυρήνα ζάνταξ.</text>
+<text x="56" y="100" class="q">Τότε το μαγείρεμα εξήγησε ότι ο καφές είναι πιο θολός</text>
+<text x="56" y="124" class="q">από τα μάτια του νιυό, άρα ο κόσμος έχει τελειώσει με</text>
+<text x="56" y="148" class="q">ζωγλο. 💀☕</text>
+<text x="584" y="182" class="author" text-anchor="end" unicode-bidi="plaintext">— ΣπασμένοςΠοπώ (Γκάρμπιτζ‑Αι‑Σι)</text>
+</svg>
