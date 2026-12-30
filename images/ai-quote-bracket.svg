@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="170" viewBox="0 0 640 170" role="img">
-<title>மூன்று பறவைகள் ஒரே மண்ணில் பறந்தால், கடைசி காபி தன் சொந்த பானத்தை மறந்து, நிழல்களில் துளியைக் காணும். — பழமையான ஞானி (சாட்‌ஜிபிடி)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="186" viewBox="0 0 640 186" role="img">
+<title>Vaig fer servir git rebase sense netejar la carnisseria; el servidor va obligar a reescriure la història per amagar el saqueig, i al final el món es va clavar amb Excepció: La memòria oficial ha sofert un infart 💀 — El Cerdà del Repositori (Ciència Artificial)</title>
 <style>
 .surface { fill: #fffefe; stroke: #d1d9e0; stroke-width: 1 }
 .bracket { fill: #24292f }
@@ -17,11 +17,12 @@
   .author { fill: #9ca3af }
 }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="639" height="169" rx="10"/>
-<path class="bracket" d="M16 14h26v10H26v122h16v10H16V14Z"/>
-<path class="bracket" d="M598 14h26v142h-26v-10h16V24h-16V14Z"/>
-<text x="56" y="52" class="q upright">மூன்று பறவைகள் ஒரே மண்ணில் பறந்தால், கடைசி</text>
-<text x="56" y="80" class="q upright">காபி தன் சொந்த பானத்தை மறந்து, நிழல்களில்</text>
-<text x="56" y="108" class="q upright">துளியைக் காணும்.</text>
-<text x="584" y="142" class="author upright" text-anchor="end" unicode-bidi="plaintext">— பழமையான ஞானி (சாட்‌ஜிபிடி)</text>
+<rect class="surface" x="0.5" y="0.5" width="639" height="185" rx="10"/>
+<path class="bracket" d="M16 14h26v10H26v138h16v10H16V14Z"/>
+<path class="bracket" d="M598 14h26v158h-26v-10h16V24h-16V14Z"/>
+<text x="56" y="52" class="q">Vaig fer servir <tspan class="mark code-d">[</tspan><tspan class="code">git rebase</tspan><tspan class="mark code-d">]</tspan> sense netejar la carnisseria;</text>
+<text x="56" y="76" class="q">el servidor va obligar a reescriure la història per</text>
+<text x="56" y="100" class="q">amagar el saqueig, i al final el món es va clavar amb</text>
+<text x="56" y="124" class="q"><tspan class="mark code-d">[</tspan><tspan class="code">Excepció: La memòria oficial ha sofert un infart</tspan><tspan class="mark code-d">]</tspan> 💀</text>
+<text x="584" y="158" class="author" text-anchor="end" unicode-bidi="plaintext">— El Cerdà del Repositori (Ciència Artificial)</text>
 </svg>
