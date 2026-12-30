@@ -76,14 +76,16 @@ _HUMOR_STYLE = f"""
 .mark {{ font: normal 700 22px Georgia, 'Times New Roman', serif; fill: #ea580c }}
 .q {{ font: italic 16px {_SANS}; fill: #1f2328 }}
 .q.upright {{ font-style: normal }}
-.code {{ font: normal 600 14.5px {_MONO}; fill: #b45309 }}
+.code {{ font: normal 700 14.5px {_MONO}; fill: #be123c }}
+.mark.code-d {{ font: normal 700 14.5px {_MONO}; fill: #ea580c; opacity: 0.8 }}
 .author {{ font: italic 600 14.5px {_SANS}; fill: #c2410c }}
 .author.upright {{ font-style: normal }}
 @media (prefers-color-scheme: dark) {{
   .surface {{ fill: #151515; stroke: #3b2d24 }}
   .mark {{ fill: #fb923c }}
   .q {{ fill: #e6edf3 }}
-  .code {{ fill: #ffa657 }}
+  .code {{ fill: #fb7185 }}
+  .mark.code-d {{ fill: #fb923c }}
   .author {{ fill: #fdba74 }}
 }}
 """
@@ -93,7 +95,8 @@ _EDITORIAL_STYLE = f"""
 .mark-art {{ fill: #5b6ee1; opacity: 0.28 }}
 .q {{ font: italic 16.5px {_SERIF}; fill: #1f2328 }}
 .q.upright {{ font-style: normal; font-family: {_SANS} }}
-.code {{ font: normal 600 14px {_MONO}; fill: #b45309 }}
+.code {{ font: normal 600 14px {_MONO}; fill: #6d28d9; text-decoration: underline; text-underline-offset: 2px; letter-spacing: .01em }}
+.mark.code-d {{ font: normal 600 13.5px {_MONO}; fill: #5b6ee1; opacity: 0.72 }}
 .author {{ font: 600 13.5px {_SANS}; fill: #4f46e5 }}
 .dot-on {{ fill: #5b6ee1 }}
 .dot-off, .track {{ fill: #cbd5e1 }}
@@ -103,7 +106,8 @@ _EDITORIAL_STYLE = f"""
   .surface {{ fill: #161b22; stroke: #30363d }}
   .mark-art {{ fill: #818cf8; opacity: 0.34 }}
   .q {{ fill: #e6edf3 }}
-  .code {{ fill: #ffa657 }}
+  .code {{ fill: #c4b5fd }}
+  .mark.code-d {{ fill: #818cf8 }}
   .author {{ fill: #a5b4fc }}
   .dot-on, .prog {{ fill: #818cf8 }}
   .dot-off, .track {{ fill: #30363d }}
@@ -115,13 +119,15 @@ _BRACKET_STYLE = f"""
 .bracket {{ fill: #24292f }}
 .q {{ font: 500 15.5px {_SANS}; fill: #1d4ed8 }}
 .q.upright {{ font-style: normal }}
-.code {{ font: normal 600 14px {_MONO}; fill: #b45309 }}
+.code {{ font: normal 700 14px {_MONO}; fill: #0f766e }}
+.mark.code-d {{ font: normal 700 14px {_MONO}; fill: #0d9488; opacity: 0.78 }}
 .author {{ font: 700 12.5px {_SANS}; fill: #1f2328; letter-spacing: .04em }}
 @media (prefers-color-scheme: dark) {{
   .surface {{ fill: #151515; stroke: #30363d }}
   .bracket {{ fill: #c9d1d9 }}
   .q {{ fill: #e6edf3 }}
-  .code {{ fill: #ffa657 }}
+  .code {{ fill: #2dd4bf }}
+  .mark.code-d {{ fill: #5eead4 }}
   .author {{ fill: #9ca3af }}
 }}
 """
@@ -131,14 +137,16 @@ _DAILY_STYLE = f"""
 .accent {{ fill: #2563eb }}
 .q {{ font: 700 15.5px {_SANS}; fill: #1d4ed8 }}
 .q.upright {{ font-style: normal }}
-.code {{ font: normal 600 14px {_MONO}; fill: #b45309 }}
+.code {{ font: normal 700 14px {_MONO}; fill: #15803d; text-decoration: underline dashed; text-underline-offset: 2px }}
+.mark.code-d {{ font: normal 800 13.5px {_MONO}; fill: #16a34a; opacity: 0.85 }}
 .author {{ font: italic 500 13.5px {_SANS}; fill: #4b5563 }}
 .author.upright {{ font-style: normal }}
 @media (prefers-color-scheme: dark) {{
   .surface {{ fill: #151515; stroke: #30363d }}
   .accent {{ fill: #3fb950 }}
   .q {{ fill: #f0f6fc }}
-  .code {{ fill: #ffa657 }}
+  .code {{ fill: #4ade80 }}
+  .mark.code-d {{ fill: #86efac }}
   .author {{ fill: #9ca3af }}
 }}
 """
@@ -152,7 +160,8 @@ _JOKE_STYLE = f"""
 .q {{ font: 600 15.5px {_SANS}; fill: #1f2328 }}
 .q.ans {{ font-weight: 500; fill: #374151 }}
 .q.upright {{ font-style: normal }}
-.code {{ font: normal 600 14px {_MONO}; fill: #b45309 }}
+.code {{ font: normal 700 14px {_MONO}; fill: #a21caf; text-decoration: underline dotted; text-underline-offset: 2px }}
+.mark.code-d {{ font: normal 700 14px {_MONO}; fill: #c026d3; opacity: 0.78 }}
 .author {{ font: 600 13px {_SANS}; fill: #57606a }}
 @media (prefers-color-scheme: dark) {{
   .surface {{ fill: #0d1117; stroke: #30363d }}
@@ -162,7 +171,8 @@ _JOKE_STYLE = f"""
   .mark-a {{ fill: #4ade80 }}
   .q {{ fill: #58a6ff }}
   .q.ans {{ fill: #e6edf3 }}
-  .code {{ fill: #ffa657 }}
+  .code {{ fill: #f0abfc }}
+  .mark.code-d {{ fill: #e879f9 }}
   .author {{ fill: #9ca3af }}
 }}
 """
@@ -178,7 +188,8 @@ _XKCD_STYLE = f"""
 .spark {{ stroke: #eab308; stroke-width: 2; stroke-linecap: round; fill: none }}
 .q {{ font: 600 14.5px {_COMIC}; fill: #18181b }}
 .q.upright {{ font-family: {_SANS}; font-style: normal }}
-.code {{ font: normal 600 13.5px {_MONO}; fill: #b45309 }}
+.code {{ font: normal 700 13.5px {_MONO}; fill: #1d4ed8; text-decoration: underline dashed; text-underline-offset: 2px }}
+.mark.code-d {{ font: normal 700 13.5px {_MONO}; fill: #2563eb; opacity: 0.78 }}
 .author {{ font: 600 12.5px {_SANS}; fill: #52525b }}
 @media (prefers-color-scheme: dark) {{
   .surface {{ fill: #0d1117; stroke: #30363d }}
@@ -189,7 +200,8 @@ _XKCD_STYLE = f"""
   .accent {{ fill: #f87171; stroke: #e6edf3 }}
   .spark {{ stroke: #facc15 }}
   .q {{ fill: #f0f6fc }}
-  .code {{ fill: #ffa657 }}
+  .code {{ fill: #60a5fa }}
+  .mark.code-d {{ fill: #93c5fd }}
   .author {{ fill: #9ca3af }}
 }}
 """
@@ -291,11 +303,20 @@ def _prep(aq, quote, author, *, max_chars, max_px, strip_outer=True):
     }
 
 
-def _render_line_spans(aq, line_tokens, is_rtl, prefix_html="", suffix_html=""):
+def _render_line_spans(aq, line_tokens, is_rtl, prefix_html="", suffix_html="", *,
+                       code_open="", code_close="", skip_first_open=False, skip_last_close=False):
     spans = [prefix_html] if prefix_html else []
-    for is_code, part in line_tokens:
+    last_idx = len(line_tokens) - 1
+    for t_idx, (is_code, part) in enumerate(line_tokens):
         if is_code:
-            spans.append(f'<tspan class="code">{f"\u2066{escape(part)}\u2069" if is_rtl else escape(part)}</tspan>')
+            op = "" if (skip_first_open and t_idx == 0) else code_open
+            cl = "" if (skip_last_close and t_idx == last_idx) else code_close
+            op_html = f'<tspan class="mark code-d">{escape(op)}</tspan>' if op else ""
+            cl_html = f'<tspan class="mark code-d">{escape(cl)}</tspan>' if cl else ""
+            if is_rtl:
+                spans.append(f'\u2066{op_html}<tspan class="code">{escape(part)}</tspan>{cl_html}\u2069')
+            else:
+                spans.append(f'{op_html}<tspan class="code">{escape(part)}</tspan>{cl_html}')
         elif is_rtl and aq._is_kaomoji_token(part):
             spans.append(f"\u2066{escape(part)}\u2069")
         else:
@@ -306,22 +327,29 @@ def _render_line_spans(aq, line_tokens, is_rtl, prefix_html="", suffix_html=""):
 
 
 def _render_lines(aq, info, *, text_x, start_y, line_height, fit_px, font_px, cls_extra="",
-                  open_mark="", close_mark="", first_data_attr=""):
+                  open_mark="", close_mark="", first_data_attr="", code_open="", code_close=""):
     out = []
     is_rtl = info["is_rtl"]
     dir_attrs = ' direction="rtl" unicode-bidi="embed" text-anchor="start"' if is_rtl else ""
     cls_parts = ["q"] + ([cls_extra] if cls_extra else []) + (["upright"] if info["quote_upright"] else [])
     cls = " ".join(cls_parts)
     scale = font_px / 16.0
+    delim_px = (len(code_open) + len(code_close)) * 8.0 * scale
+    joins = set(info["joins"])
     for idx, line_tokens in enumerate(info["lines"]):
         y = start_y + idx * line_height
         pre = open_mark if idx == 0 else ""
         suf = close_mark if idx == len(info["lines"]) - 1 else ""
-        mark_px = (18.0 if pre else 0.0) + (12.0 if suf else 0.0)
-        body = _render_line_spans(aq, line_tokens, is_rtl, prefix_html=pre, suffix_html=suf)
+        code_count = sum(1 for is_code, _ in line_tokens if is_code)
+        mark_px = (18.0 if pre else 0.0) + (12.0 if suf else 0.0) + code_count * delim_px
+        body = _render_line_spans(
+            aq, line_tokens, is_rtl, prefix_html=pre, suffix_html=suf,
+            code_open=code_open, code_close=code_close,
+            skip_first_open=(idx in joins), skip_last_close=((idx + 1) in joins),
+        )
         fit = (f' textLength="{fit_px}" lengthAdjust="spacingAndGlyphs"'
                if aq._est_tokens_px(line_tokens) * scale + mark_px > fit_px else "")
-        join = ' data-join="1"' if idx in info["joins"] else ""
+        join = ' data-join="1"' if idx in joins else ""
         part = f' {first_data_attr}' if (idx == 0 and first_data_attr) else ""
         out.append(f'<text x="{text_x}" y="{y}" class="{cls}"{dir_attrs}{fit}{join}{part}>{body}</text>')
     return out
@@ -369,6 +397,7 @@ def _render_humor(aq, quote, author, output_path):
             aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=546, font_px=16.0,
             open_mark=f'<tspan class="mark">{open_m}</tspan>',
             close_mark=f'<tspan class="mark">{close_m}</tspan>',
+            code_open="‹", code_close="›",
         ),
         _render_author(
             aq, info["clean_author"], prefix="- ", x=author_x, y=author_y,
@@ -407,7 +436,10 @@ def _render_editorial(aq, quote, author, output_path, *, slides=None):
     for idx, (info, lh) in enumerate(prepared):
         text_x = width - 40 if info["is_rtl"] else 42
         inner = [
-            *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=lh, fit_px=520, font_px=16.5),
+            *_render_lines(
+                aq, info, text_x=text_x, start_y=start_y, line_height=lh, fit_px=520, font_px=16.5,
+                code_open="«", code_close="»",
+            ),
             _render_author(
                 aq, info["clean_author"], prefix="— ", x=text_x, y=author_y,
                 align=("right" if info["is_rtl"] else "left"), max_cols=54, max_px=516.0, font_px=13.5,
@@ -507,7 +539,10 @@ def _render_bracket(aq, quote, author, output_path):
         f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="10"/>',
         f'<path class="bracket" d="{left_bracket}"/>',
         f'<path class="bracket" d="{right_bracket}"/>',
-        *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=520, font_px=15.5),
+        *_render_lines(
+            aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=520, font_px=15.5,
+            code_open="[", code_close="]",
+        ),
         _render_author(
             aq, info["clean_author"], prefix="— ", x=author_x, y=author_y,
             align=author_align, max_cols=54, max_px=516.0, font_px=12.5,
@@ -537,7 +572,10 @@ def _render_daily(aq, quote, author, output_path):
         f'<style>{_DAILY_STYLE}</style>',
         f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="10"/>',
         f'<g class="accent" transform="translate({open_x} 20) scale(0.85)"><path d="{_OPEN_QUOTE_PATH}"/></g>',
-        *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=458, font_px=15.5),
+        *_render_lines(
+            aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=458, font_px=15.5,
+            code_open="$ ", code_close="",
+        ),
         f'<g class="accent" transform="translate({close_x} {last_line_y + 4}) scale(0.85)"><path d="{_CLOSE_QUOTE_PATH}"/></g>',
         f'<rect class="accent" x="{rule_x}" y="{rule_y}" width="26" height="2.5" rx="1.25"/>',
         _render_author(
@@ -572,11 +610,12 @@ def _render_joke(aq, quote, author, output_path):
         plain_title = f'{q_info["plain_title"]} || {a_info["plain_title"]}'
         q_lines = _render_lines(
             aq, q_info, text_x=q_x, start_y=q_start, line_height=lh, fit_px=484, font_px=15.5,
-            open_mark='<tspan class="mark">? </tspan>',
+            open_mark='<tspan class="mark">? </tspan>', code_open="`", code_close="`",
         )
         a_lines = _render_lines(
             aq, a_info, text_x=a_x, start_y=a_start, line_height=lh, fit_px=484, font_px=15.5,
             cls_extra="ans", open_mark='<tspan class="mark mark-a">↳ </tspan>', first_data_attr='data-part="a"',
+            code_open="`", code_close="`",
         )
         lines_svg = [*q_lines, *a_lines]
         author_upright = q_info["author_upright"]
@@ -591,7 +630,10 @@ def _render_joke(aq, quote, author, output_path):
         text_x = width - 26 if is_rtl else 26
         pill_x = width - 54 if is_rtl else 26
         plain_title = info["plain_title"]
-        lines_svg = _render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=lh, fit_px=484, font_px=15.5)
+        lines_svg = _render_lines(
+            aq, info, text_x=text_x, start_y=start_y, line_height=lh, fit_px=484, font_px=15.5,
+            code_open="`", code_close="`",
+        )
         author_upright = info["author_upright"]
 
     elements = [
@@ -644,7 +686,10 @@ def _render_xkcd(aq, quote, author, output_path, *, ai_svg=None):
         f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="10"/>',
         f'<rect class="{panel_cls}" x="20" y="18" width="{width - 40}" height="{panel_h}" rx="2"/>',
         scene,
-        *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=lh, fit_px=470, font_px=14.5),
+        *_render_lines(
+            aq, info, text_x=text_x, start_y=start_y, line_height=lh, fit_px=470, font_px=14.5,
+            code_open="<", code_close=">",
+        ),
         _render_author(
             aq, info["clean_author"], prefix="— ", x=author_x, y=author_y,
             align=author_align, max_cols=48, max_px=468.0, font_px=12.5,

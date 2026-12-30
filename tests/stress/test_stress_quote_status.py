@@ -518,6 +518,26 @@ class TestAllCardStylesAndQAOutliersStress(unittest.TestCase):
             self.assertEqual(len({aq.comparable_quote(q) for q, _ in fb_slides}), 5)
             self.assertTrue(all(aq.split_qa_quote(q) is None for q, _ in fb_slides))
 
+            # Every one of the 7 self-hosted quote cards has its own distinct light & dark `.code` color!
+            import re
+            light_code_colors, dark_code_colors = set(), set()
+            for style in ("classic", *(s for s, _ in aq.EXTRA_QUOTE_CARDS)):
+                p_style = Path(tmp) / f"cb_{style}.svg"
+                aq.render_styled_quote_svg(aq, "Lỗi {codeblock: cháy_mạch(404)} 🔥", "Bot", style, p_style)
+                body = p_style.read_text(encoding="utf8")
+                before_dark, after_dark = body.split("prefers-color-scheme: dark", 1)
+                ml = re.search(r"\.code\s*\{[^}]*fill:\s*(#[0-9a-fA-F]{6})", before_dark)
+                md = re.search(r"\.code\s*\{[^}]*fill:\s*(#[0-9a-fA-F]{6})", after_dark)
+                self.assertIsNotNone(ml, style)
+                self.assertIsNotNone(md, style)
+                light_code_colors.add(ml.group(1).lower())
+                dark_code_colors.add(md.group(1).lower())
+                # Decorative code delimiters (class="mark code-d") must NEVER leak into card_from_svg()!
+                rec = aq.card_from_svg(p_style.read_bytes())
+                self.assertEqual(aq.comparable_quote(rec[0]), aq.comparable_quote("Lỗi {codeblock: cháy_mạch(404)} 🔥"))
+            self.assertEqual(len(light_code_colors), 7)
+            self.assertEqual(len(dark_code_colors), 7)
+
 
 class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
     def test_500_simulated_hourly_runs_profile_balance_and_no_duplicates(self):
