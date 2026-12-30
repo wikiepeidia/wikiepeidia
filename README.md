@@ -102,7 +102,8 @@ Here are some ideas to get you started
 </picture>
 </td></tr>
 <tr><td colspan="2" align="center">
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/daily-log.svg" alt="GitHub Daily Log — 3-hour deltas for README rank, virtual pet, WakaTime, milestones, and multilingual AI reaction" />
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/daily-log.svg" alt="GitHub Daily Log — 3-hour deltas for README rank, virtual pet, WakaTime, milestones, and Average Comment wall" /><br>
+<a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=log%3A+comment&amp;body=Write+your+comment+about+today%27s+GitHub+Daily+Log+here%3A%0A%0A"><img src="images/metrics/btn-daily-comment.svg" alt="Comment on Daily Log (opens a log: comment issue)" width="320" height="44" /></a>
 </td></tr>
 </table>
 

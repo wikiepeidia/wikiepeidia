@@ -1,0 +1,103 @@
+name: Daily Log Comment
+
+# Lets any GitHub visitor (or workflow_dispatch) leave a short comment on today's GitHub Daily Log card
+# by opening an issue titled "log: comment" (or "log: <your message>"). Updates images/daily-log.svg &
+# images/daily-log.json on metrics-output (sharing the profile-metrics concurrency queue), replies, and closes.
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      comment:
+        description: "Comment to display in today's GitHub Daily Log Average Comment wall"
+        required: true
+        type: string
+      author:
+        description: "Optional GitHub handle override (defaults to workflow actor)"
+        required: false
+        type: string
+        default: ""
+
+# Non-log issues get isolated skip groups so they never bump queued metrics/comment updates.
+concurrency:
+  group: >-
+    ${{ github.event_name == 'issues'
+        && !startsWith(github.event.issue.title, 'log:')
+        && !startsWith(github.event.issue.title, 'Log:')
+        && !startsWith(github.event.issue.title, 'LOG:')
+        && !startsWith(github.event.issue.title, 'daily:')
+        && !startsWith(github.event.issue.title, 'Daily:')
+        && format('daily-log-skip-{0}', github.run_id)
+        || 'profile-metrics' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  comment:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.event.issue.title, 'log:') ||
+      startsWith(github.event.issue.title, 'Log:') ||
+      startsWith(github.event.issue.title, 'LOG:') ||
+      startsWith(github.event.issue.title, 'daily:') ||
+      startsWith(github.event.issue.title, 'Daily:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Append visitor comment and re-render daily-log.svg
+        id: log
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_USER: ${{ github.event.issue.user.login }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          DISPATCH_COMMENT: ${{ inputs.comment }}
+          DISPATCH_AUTHOR: ${{ inputs.author || github.actor }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            python3 .github/scripts/tools/daily_log.py --add-comment \
+              --user "$DISPATCH_AUTHOR" \
+              --body "$DISPATCH_COMMENT"
+          else
+            python3 .github/scripts/tools/daily_log.py --add-comment \
+              --user "$ISSUE_USER" \
+              --title "$ISSUE_TITLE" \
+              --body "$ISSUE_BODY" \
+              --issue "$ISSUE_NUMBER"
+          fi
+          if [ -f images/daily-log.svg ] && [ -f images/daily-log.json ]; then
+            mkdir -p publish/images
+            cp images/daily-log.svg images/daily-log.json publish/images/
+          fi
+
+      - name: Publish updated Daily Log card
+        if: steps.log.outputs.added == 'true'
+        uses: crazy-max/ghaction-github-pages@v5.1.0
+        with:
+          target_branch: metrics-output
+          build_dir: publish
+          keep_files: true
+          keep_history: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Reply to and close comment issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE: ${{ github.event.issue.number }}
+          ADDED: ${{ steps.log.outputs.added }}
+          REPLY_MSG: ${{ steps.log.outputs.reply }}
+        run: |
+          if [ "$ADDED" = "true" ]; then
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "💬 ${REPLY_MSG} Check the **Average Comment** section on the profile README!"
+          else
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "⚠️ ${REPLY_MSG}"
+          fi
+          gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY"

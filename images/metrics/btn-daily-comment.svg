@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="44" viewBox="0 0 320 44" role="img" aria-labelledby="t d">
+  <title id="t">Comment on Daily Log — open a GitHub issue to appear on the card</title>
+  <desc id="d">Click to open a log: comment issue and post a short note onto today's GitHub Daily Log Average Comment wall</desc>
+  <style>
+    .bg { fill: #fffdf9; stroke: #124999; stroke-width: 1.5 }
+    .icon-box { fill: #e8f0fc }
+    .icon { fill: #124999 }
+    .lbl { font: 700 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #191815; letter-spacing: .01em }
+    .tag-bg { fill: #124999 }
+    .tag-txt { font: 700 10px ui-monospace, 'Cascadia Code', Consolas, monospace; fill: #ffffff; letter-spacing: .04em }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #11161f; stroke: #7cb4ff }
+      .icon-box { fill: #17273b }
+      .icon { fill: #7cb4ff }
+      .lbl { fill: #f0f6fc }
+      .tag-bg { fill: #1f4b8f }
+      .tag-txt { fill: #f0f6fc }
+    }
+  </style>
+  <rect class="bg" x="1" y="1" width="318" height="42" rx="10"/>
+  <rect class="icon-box" x="10" y="9" width="26" height="26" rx="7"/>
+  <g transform="translate(15 15)">
+    <path class="icon" d="M2 2.5A1.5 1.5 0 0 1 3.5 1h9A1.5 1.5 0 0 1 14 2.5v6A1.5 1.5 0 0 1 12.5 10H6.6L3.4 12.7A.5.5 0 0 1 2.6 12.3V10H3.5A1.5 1.5 0 0 1 2 8.5v-6Z"/>
+  </g>
+  <text class="lbl" x="46" y="26.5">Comment on Daily Log</text>
+  <rect class="tag-bg" x="220" y="12" width="88" height="20" rx="10"/>
+  <text class="tag-txt" x="264" y="25.5" text-anchor="middle">log: comment</text>
+</svg>

@@ -205,18 +205,18 @@ def profile_rank(owner):
     return date.fromisoformat(user["createdAt"][:10]), core.readme_rank(*counts), counts
 
 
-def daily_history(owner, joined, today):
+def daily_history(owner, joined, today, *, stats_out=None):
     query = """query($login:String!, $from:DateTime!, $to:DateTime!) {
       user(login:$login) { contributionsCollection(from:$from, to:$to) {
         commits:commitContributionsByRepository(maxRepositories:100){repository{id name visibility}}
         issues:issueContributionsByRepository(maxRepositories:100){repository{id name visibility}}
         prs:pullRequestContributionsByRepository(maxRepositories:100){repository{id name visibility}}
-        reviews:pullRequestReviewContributionsByRepository(maxRepositories:100){repository{id name visibility}}
+        reviews:pullRequestReviewContributionsByRepository(maxRepositories:100){repository{id name visibility} contributions{totalCount}}
         created:repositoryContributions(first:100){nodes{repository{id name visibility}} pageInfo{hasNextPage}}
         contributionCalendar { weeks { contributionDays { date contributionCount } } }
       } }
     }"""
-    history, repositories, capped = {}, {}, False
+    history, repositories, capped, public_reviews = {}, {}, False, 0
     for year in range(joined.year, today.year + 1):
         start, end = max(joined, date(year, 1, 1)), min(today, date(year, 12, 31))
         user = graphql_user(owner, query, f"from={start}T00:00:00Z", f"to={end}T23:59:59Z")
@@ -225,6 +225,10 @@ def daily_history(owner, joined, today):
             raise RuntimeError(f"GitHub user {owner!r} returned no contribution data for {year}.")
         groups = [collection[key] for key in ("commits", "issues", "prs", "reviews")]
         capped |= any(len(group) == 100 for group in groups) or collection["created"]["pageInfo"]["hasNextPage"]
+        for item in collection["reviews"]:
+            repo = item.get("repository") if isinstance(item, dict) else None
+            if repo and repo.get("visibility") == "PUBLIC":
+                public_reviews += int((item.get("contributions") or {}).get("totalCount") or 0)
         for group in [*groups, collection["created"]["nodes"]]:
             repositories.update((item["repository"]["id"], item["repository"]["name"]) for item in group
                                 if item["repository"] and item["repository"]["visibility"] == "PUBLIC")
@@ -233,23 +237,28 @@ def daily_history(owner, joined, today):
                 when = date.fromisoformat(day["date"])
                 if start <= when <= end:
                     history[when] = day["contributionCount"]
+    if isinstance(stats_out, dict):
+        stats_out["public_reviews"] = None if capped else public_reviews
     return history, f"{len(repositories)}{'+' if capped else ''}", {name.casefold() for name in repositories.values()}
 
 
-def public_activity_counts(owner, *, stars=0, followers=0):
-    """Fetch strictly public-repo commit/PR/issue/review totals so daily-log.json never leaks private repo activity."""
+def public_activity_counts(owner, *, stars=0, followers=0, public_reviews=None):
+    """Fetch strictly public-repo commit/PR/issue totals; return None (never 0) on errors or incomplete_results."""
     def _search_total(endpoint):
         try:
             res = gh(endpoint, attempts=2)
-            return max(0, int(res.get("total_count") or 0)) if isinstance(res, dict) else 0
+            if not isinstance(res, dict) or res.get("incomplete_results"):
+                return None
+            total = res.get("total_count")
+            return max(0, int(total)) if isinstance(total, int) and not isinstance(total, bool) else None
         except Exception:
-            return 0
+            return None
 
     return (
         _search_total(f"search/commits?q=author:{owner}+is:public&per_page=1"),
         _search_total(f"search/issues?q=author:{owner}+is:pr+is:public&per_page=1"),
         _search_total(f"search/issues?q=author:{owner}+is:issue+is:public&per_page=1"),
-        _search_total(f"search/issues?q=reviewed-by:{owner}+is:pr+is:public&per_page=1"),
+        (max(0, int(public_reviews)) if isinstance(public_reviews, int) and not isinstance(public_reviews, bool) else None),
         max(0, int(stars or 0)),
         max(0, int(followers or 0)),
     )
@@ -260,7 +269,12 @@ def main():
     now_local = datetime.now(timezone(timedelta(hours=7)))
     today = now_local.date()
     joined, rank, counts = profile_rank(owner)
-    history, repo_count, public_repos = daily_history(owner, joined, today)
+    hist_stats = {}
+    try:
+        history, repo_count, public_repos = daily_history(owner, joined, today, stats_out=hist_stats)
+    except TypeError:
+        # Support test mocks that patch daily_history with the legacy 3-arg signature.
+        history, repo_count, public_repos = daily_history(owner, joined, today)
     rank_card.render_rank_streak(history, joined, today, rank, counts)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
@@ -283,6 +297,7 @@ def main():
         owner,
         stars=(counts[4] if len(counts) > 4 else 0),
         followers=(counts[5] if len(counts) > 5 else 0),
+        public_reviews=hist_stats.get("public_reviews"),
     )
     snap_out = Path("images/.metrics-snapshot.json")
     snap_out.parent.mkdir(parents=True, exist_ok=True)
