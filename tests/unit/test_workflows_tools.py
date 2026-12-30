@@ -266,7 +266,7 @@ class TestTools(unittest.TestCase):
         self.assertEqual(healthy["errors"], [])
         self.assertTrue(all(healthy["subsystems"].values()))
 
-        # Silent AI failure (even while all SVGs exist & are fresh) + stale metrics + failed pet workflow -> RED ALERT
+        # Silent AI failure (even while all SVGs exist & are fresh) + stale metrics + failed pet & CI workflows -> LAVA ALERT
         bad_status = json.dumps({"last_api_ok": False, "consecutive_api_failures": 2}).encode()
         broken = status_card.collect_health(
             readme, wf_text,
@@ -274,22 +274,41 @@ class TestTools(unittest.TestCase):
             age_branch=lambda b: 9 * 3600 if b == "metrics-output" else 60,
             ai_status_raw=bad_status,
             ai_archive_raw=ok_arch,
-            workflow_conclusions={"pet.yml": "failure", "snake.yml": "success"},
+            workflow_conclusions={"pet.yml": "failure", "snake.yml": "success", "pages.yml": "failure", "image-check.yml": "failure"},
         )
         self.assertFalse(broken["ok"])
         self.assertFalse(broken["subsystems"]["ai"])
         self.assertFalse(broken["subsystems"]["metrics"])
         self.assertFalse(broken["subsystems"]["pet"])
         self.assertTrue(broken["subsystems"]["pacman"])
+        self.assertFalse(broken["subsystems"]["ci"])
         self.assertTrue(any("AI API generation failed (2x)" in e for e in broken["errors"]))
         self.assertTrue(any("metrics-output: last updated 9h ago" in e for e in broken["errors"]))
         self.assertTrue(any("pet.yml: last run failure" in e for e in broken["errors"]))
+        self.assertTrue(any("pages.yml: last run failure" in e for e in broken["errors"]))
+        self.assertFalse(any("image-check.yml" in e for e in broken["errors"]))
+
+        # Single-call batch workflow extraction handles pages.yml, CodeQL, generators, skips image-check.yml,
+        # and ignores fork/PR runs targeting `main` (Devin PR #105 #1).
+        extracted = status_card.extract_workflow_conclusions([
+            {"id": 12, "path": ".github/workflows/pages.yml", "event": "pull_request", "head_branch": "main",
+             "head_repository": {"full_name": "forker/wikiepeidia"}, "conclusion": "success"},
+            {"id": 11, "path": ".github/workflows/pages.yml", "event": "push", "head_branch": "main",
+             "head_repository": {"full_name": "forker/wikiepeidia"}, "conclusion": "success"},
+            {"id": 10, "path": ".github/workflows/image-check.yml", "event": "push", "head_branch": "main", "conclusion": "failure"},
+            {"id": 9, "path": ".github/workflows/pages.yml", "event": "push", "head_branch": "main",
+             "head_repository": {"full_name": "wikiepeidia/wikiepeidia"}, "conclusion": "failure"},
+            {"id": 8, "path": "dynamic/github-code-scanning/codeql", "event": "dynamic", "head_branch": "main", "conclusion": "success"},
+            {"id": 7, "path": ".github/workflows/metrics.yml", "event": "schedule", "head_branch": "main", "conclusion": "success"},
+            {"id": 6, "path": "dynamic/dependabot/dependabot-updates", "event": "dynamic", "head_branch": "main", "conclusion": "failure"},
+        ], repo="wikiepeidia/wikiepeidia")
+        self.assertEqual(extracted, {"pages.yml": "failure", "codeql": "success", "metrics.yml": "success"})
 
         with tempfile.TemporaryDirectory() as tmp:
             g_path = status_card.render_status_svg(healthy, "Thảo nguyên xanh <ok> 🌿", "Mèo (Song Tử)", Path(tmp) / "ok.svg")
             g_text = g_path.read_text(encoding="utf8")
             ET.fromstring(g_text)
-            for token in ("SYSTEMS ONLINE", "sun-rays", "moon-body", "stars", "hill1", "blade", "prefers-color-scheme: dark", "prefers-reduced-motion: reduce"):
+            for token in ("SYSTEMS ONLINE", "CI ✓", "sun-rays", "moon-body", "stars", "hill1", "blade", "prefers-color-scheme: dark", "prefers-reduced-motion: reduce"):
                 self.assertIn(token, g_text)
             # Reduced-motion media query MUST follow prefers-color-scheme: dark so .star/.firefly animations stop in dark mode!
             self.assertGreater(g_text.index("prefers-reduced-motion: reduce"), g_text.index("prefers-color-scheme: dark"))
@@ -303,14 +322,14 @@ class TestTools(unittest.TestCase):
             )
             r_text = r_path.read_text(encoding="utf8")
             ET.fromstring(r_text)
-            for token in ("LAVA ALERT · 3/4 DOWN", "lava-front", "ember", "beacon", "AI ✗", "STATS ✗", "PET ✗", "PACMAN ✓", "ERR:"):
+            for token in ("LAVA ALERT · 4/5 DOWN", "lava-front", "ember", "beacon", "AI ✗", "STATS ✗", "PET ✗", "PACMAN ✓", "CI ✗", "ERR:"):
                 self.assertIn(token, r_text)
             self.assertNotIn("<script>", r_text)
 
             hell_health = {
                 "ok": False,
-                "subsystems": {"ai": False, "metrics": False, "pet": False, "pacman": False},
-                "errors": ["ai-quote: failed", "metrics: failed", "pet: failed", "snake: timed_out"],
+                "subsystems": {"ai": False, "metrics": False, "pet": False, "pacman": False, "ci": False},
+                "errors": ["ai-quote: failed", "metrics: failed", "pet: failed", "snake: timed_out", "pages.yml: failure"],
             }
             h_path = status_card.render_status_svg(
                 hell_health,
@@ -320,7 +339,7 @@ class TestTools(unittest.TestCase):
             )
             h_text = h_path.read_text(encoding="utf8")
             ET.fromstring(h_text)
-            for token in ("LITERAL HELL · 4/4 DOWN", "eclipse-ring", "flame-back", "flame-core", "trident", "AI ✗", "STATS ✗", "PET ✗", "PACMAN ✗"):
+            for token in ("LITERAL HELL · 5/5 DOWN", "eclipse-ring", "flame-back", "flame-core", "trident", "AI ✗", "STATS ✗", "PET ✗", "PACMAN ✗", "CI ✗"):
                 self.assertIn(token, h_text)
 
     def test_repository_stats_compute_and_main(self):
@@ -348,6 +367,23 @@ class TestTools(unittest.TestCase):
         for ev in ("workflow_dispatch", "push", ""):
             self.assertTrue(sg.should_run_workflow("metrics-output", 7200, event_name=ev,
                                                    run_fn=lambda *a, **k: self.fail("should not call git")))
+        # Post-CI workflow_run gating: always alert on failure, always run after Rank preview page, skip healthy generator noise, run on recovery!
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="skipped", run_fn=lambda *a, **k: self.fail("skip")))
+            self.assertTrue(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="failure", run_fn=lambda *a, **k: self.fail("fail")))
+            self.assertTrue(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Rank preview page", workflow_conclusion="success", run_fn=lambda *a, **k: self.fail("ci")))
+            self.assertFalse(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="success", run_fn=lambda cmd, **k: proc(0, '{"ok": true}' if "status.json" in " ".join(cmd) else '{"last_api_ok": true, "consecutive_api_failures": 0}' if "ai-quote-status.json" in " ".join(cmd) else "")))
+            self.assertTrue(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="success", run_fn=lambda cmd, **k: proc(0, '{"ok": false}' if "status.json" in " ".join(cmd) else '{"last_api_ok": true, "consecutive_api_failures": 0}' if "ai-quote-status.json" in " ".join(cmd) else "")))
+            # Devin PR #105 #2: silent AI quote API failure (workflow exited success via archive rotation) triggers immediate check!
+            self.assertTrue(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="success", run_fn=lambda cmd, **k: proc(0, '{"last_api_ok": false, "consecutive_api_failures": 1}' if "ai-quote-status.json" in " ".join(cmd) else '{"ok": true}' if "status.json" in " ".join(cmd) else "")))
+        # Verify image-check.yml wires workflow_run after Rank preview page & generator workflows on main (excluding PR runs)
+        ic_wf = _load_workflow("image-check.yml")
+        wf_run = ic_wf["on"]["workflow_run"]
+        self.assertIn("Rank preview page", wf_run["workflows"])
+        self.assertEqual(wf_run["branches"], ["main"])
+        self.assertEqual(wf_run["types"], ["completed"])
+        self.assertIn("rust/**", ic_wf["on"]["push"]["paths"])
+        self.assertIn("pull_request", ic_wf["jobs"]["check"]["if"])
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertFalse(sg.should_run_workflow("metrics-output", 7200, event_name="schedule", now=1_700_003_600,
                                                     run_fn=lambda c, **k: proc(0, "1700000000\n") if "log" in c else proc(0)))
