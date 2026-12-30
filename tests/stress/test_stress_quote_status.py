@@ -283,6 +283,53 @@ class TestAiSvgSlopDarkLightAndSecurityStress(unittest.TestCase):
             if el.tag in qc._SVG_SAFE_SHAPES:
                 self.assertGreater(float(el.attrib.get("stroke-width", "0")), 0.0)
 
+        # 6. Devin #1/#2/#3 (round 2):
+        # (a) Isolated <g opacity="0.35"> containing opaque yellow face + black eyes -> eyes stay dark inside group,
+        #     while a later outside line over the composited 0.35 group gets bright chalk #dbe4ee!
+        grp_op_svg = qc.sanitize_ai_svg(
+            '<g><g opacity="0.35">'
+            '<circle cx="100" cy="70" r="30" fill="#facc15" stroke="#18181b"/>'
+            '<circle cx="92" cy="64" r="3"/>'
+            '<circle cx="108" cy="64" r="3"/>'
+            '</g>'
+            '<line x1="88" y1="82" x2="112" y2="82" stroke="#18181b" stroke-width="2"/></g>'
+        )
+        g_themed, g_css = qc._theme_ai_svg_for_dark_mode(grp_op_svg)
+        g_map = _extract_cls_colors(g_css)
+        g_root = ET.fromstring(g_themed)
+        for el in g_root.iter("circle"):
+            if el.attrib["r"] == "3":
+                fcol = next((g_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("af")), None)
+                self.assertEqual(fcol, "#18181b")  # inside isolated group -> dark on opaque yellow!
+        for el in g_root.iter("line"):
+            scol = next((g_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("as")), None)
+            self.assertEqual(scol, "#dbe4ee")  # outside translucent group -> bright on dim composited yellow!
+
+        # (b) Closed quadratic <path> yellow face + 2 black circle eyes -> eyes stay dark #18181b!
+        qface_svg = qc.sanitize_ai_svg(
+            '<g><path d="M100 30 Q140 30 140 70 Q140 110 100 110 Q60 110 60 70 Q60 30 100 30 Z" fill="#facc15" stroke="#18181b"/>'
+            '<circle cx="88" cy="65" r="3"/>'
+            '<circle cx="112" cy="65" r="3"/></g>'
+        )
+        qf_themed, qf_css = qc._theme_ai_svg_for_dark_mode(qface_svg)
+        qf_map = _extract_cls_colors(qf_css)
+        for el in ET.fromstring(qf_themed).iter("circle"):
+            fcol = next((qf_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("af")), None)
+            self.assertEqual(fcol, "#18181b")
+
+        # (c) Smooth T/S Bezier M30 60 Q50 75 70 45 T110 45 whose reflected control point is y=15 but actual curve stays
+        #     inside yellow rect (20,20..120,100) (apex y=30) -> stroke stays dark #18181b!
+        bez_svg = qc.sanitize_ai_svg(
+            '<g><rect x="20" y="20" width="100" height="80" fill="#facc15" stroke="#18181b"/>'
+            '<path d="M30 60 Q50 75 70 45 T110 45" fill="none" stroke="#18181b" stroke-width="2"/>'
+            '<circle cx="50" cy="50" r="2"/></g>'
+        )
+        bez_themed, bez_css = qc._theme_ai_svg_for_dark_mode(bez_svg)
+        bez_map = _extract_cls_colors(bez_css)
+        for el in ET.fromstring(bez_themed).iter("path"):
+            scol = next((bez_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("as")), None)
+            self.assertEqual(scol, "#18181b")
+
         # 3. Pathological bombs: XXE, 100KB string, 200 shapes, depth 20, ReDoS transform
         for bomb in (
             "<!DOCTYPE a [<!ENTITY x 'boom'>]><g><circle cx='1' cy='1' r='1'/></g>",
