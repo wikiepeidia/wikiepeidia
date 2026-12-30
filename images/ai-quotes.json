@@ -261,5 +261,13 @@
 [
 "เจย์กิอิฟังซูบูตรีกงูชนะ หัวใจยัดอิเล็กตรอนช็อกไฟ! 🎉",
 "กรีซู (โมเดล-แอนิซ่าจิ๋ว)"
+],
+[
+"宇宙のトースターが逆さまに踊り、ミツバチはコードを飲み込んだ。",
+"スケッチ太郎 (モデレツェプト)",
+{
+"profile": "xkcd_slop",
+"svg": "<g><rect x=\"10\" y=\"8\" width=\"460\" height=\"120\" fill=\"#ffffff\" stroke=\"#18181b\" stroke-width=\"2\" /><circle cx=\"80\" cy=\"60\" r=\"20\" fill=\"none\" stroke=\"#ef4444\" stroke-width=\"3\" /><line x1=\"80\" y1=\"80\" x2=\"80\" y2=\"100\" stroke=\"#ef4444\" stroke-width=\"3\" /><line x1=\"80\" y1=\"90\" x2=\"70\" y2=\"95\" stroke=\"#ef4444\" stroke-width=\"3\" /><line x1=\"80\" y1=\"90\" x2=\"90\" y2=\"95\" stroke=\"#ef4444\" stroke-width=\"3\" /><line x1=\"80\" y1=\"100\" x2=\"70\" y2=\"115\" stroke=\"#ef4444\" stroke-width=\"3\" /><line x1=\"80\" y1=\"100\" x2=\"90\" y2=\"115\" stroke=\"#ef4444\" stroke-width=\"3\" /><ellipse cx=\"200\" cy=\"60\" rx=\"30\" ry=\"15\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"3\" /><line x1=\"200\" y1=\"75\" x2=\"200\" y2=\"95\" stroke=\"#2563eb\" stroke-width=\"3\" /><line x1=\"200\" y1=\"85\" x2=\"190\" y2=\"90\" stroke=\"#2563eb\" stroke-width=\"3\" /><line x1=\"200\" y1=\"85\" x2=\"210\" y2=\"90\" stroke=\"#2563eb\" stroke-width=\"3\" /><polygon points=\"300,70 310,50 330,55 340,40 350,55 370,50 380,70 360,80 380,90 350,85 340,100 330,85 310,90\" fill=\"none\" stroke=\"#eab308\" stroke-width=\"2\" /><line x1=\"300\" y1=\"70\" x2=\"300\" y2=\"100\" stroke=\"#eab308\" stroke-width=\"2\" /><line x1=\"380\" y1=\"70\" x2=\"380\" y2=\"100\" stroke=\"#eab308\" stroke-width=\"2\" /><rect x=\"420\" y=\"50\" width=\"30\" height=\"30\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"3\" /><line x1=\"435\" y1=\"80\" x2=\"435\" y2=\"100\" stroke=\"#16a34a\" stroke-width=\"3\" /><line x1=\"435\" y1=\"90\" x2=\"425\" y2=\"95\" stroke=\"#16a34a\" stroke-width=\"3\" /><line x1=\"435\" y1=\"90\" x2=\"445\" y2=\"95\" stroke=\"#16a34a\" stroke-width=\"3\" /></g>"
+}
 ]
 ]
