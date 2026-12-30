@@ -1091,6 +1091,12 @@ class TestMainIntegration(unittest.TestCase):
         for (style, _), got in zip(aq.EXTRA_QUOTE_CARDS, fb_picked):
             self.assertEqual(got, aq.STYLE_FALLBACKS[style])
 
+        # Malformed qa_antijoke (missing '||') or xkcd_slop (missing SVG) re-tags to a text profile instead of orphaning
+        self.assertNotIn(aq._effective_profile([], "qa_antijoke", "Câu thường không có dấu tách", False, random.Random(0)), ("qa_antijoke", "xkcd_slop"))
+        self.assertNotIn(aq._effective_profile([], "xkcd_slop", "Câu chữ không có hình vẽ", False, random.Random(0)), ("qa_antijoke", "xkcd_slop"))
+        self.assertEqual(aq._effective_profile([], "qa_antijoke", "Hỏi? || Đáp!", False, random.Random(0)), "qa_antijoke")
+        self.assertEqual(aq._effective_profile([], "xkcd_slop", "Có hình", True, random.Random(0)), "xkcd_slop")
+
         # Strict 7-profile isolation: EVERY card gets ONLY its own dedicated profile (zero cross-profile mixing!)
         typed_archive = [
             ("Tại sao chuột máy tính bỏ chạy? || Vì thấy mèo ngủ trên nguồn điện 💀", "Thánh Đùa (K)", {"profile": "qa_antijoke"}),

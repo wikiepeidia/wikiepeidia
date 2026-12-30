@@ -266,6 +266,13 @@ def pick_prompt_profile(archive, rng=None, *, exclude=()):
     return rng.choice([name for name, score in scores.items() if score == lowest])
 
 
+def _effective_profile(archive, profile, quote, has_svg, rng=None):
+    """Ensure a profile tag matches the quote's actual format so malformed Q&A/SVG outputs never orphan."""
+    if not profile:
+        return None
+    if (profile == "qa_antijoke" and not _is_qa_quote(quote)) or (profile == "xkcd_slop" and not has_svg):
+        return pick_prompt_profile(archive, rng, exclude={"qa_antijoke", "xkcd_slop"}) or STYLE_PROFILES.get("classic")
+    return profile
 def needs_profile_bootstrap(archive):
     """Return True while any of the 7 card profiles still lacks minimum quotes (1 each, 5 for editorial)."""
     if not PROMPT_PROFILES:
@@ -322,8 +329,10 @@ def choose_quote(
         if status_out is not None:
             status_out["api_ok"] = bool(from_api)
         if from_api:
-            meta = {"profile": active_profile} if active_profile else None
-            if svg_box and svg_box.get("svg"):
+            has_svg = bool(svg_box and svg_box.get("svg"))
+            stored_profile = _effective_profile(archive, active_profile, quote, has_svg, rng)
+            meta = {"profile": stored_profile} if stored_profile else None
+            if has_svg:
                 meta = dict(meta or {}, svg=svg_box["svg"])
             archive.append((quote, author, meta) if meta else (quote, author))
             if len(archive) > MAX_ARCHIVE:
@@ -957,7 +966,13 @@ def _is_qa_quote(text):
 def _is_other_profile(card, want_prof):
     """True when `card` belongs to a different active card's dedicated profile (never steal cross-profile)."""
     prof = _card_profile(card)
-    return bool(want_prof and prof and prof in PROMPT_PROFILES and prof != want_prof)
+    if not (want_prof and prof and prof in PROMPT_PROFILES and prof != want_prof):
+        return False
+    if prof == "qa_antijoke" and not _is_qa_quote(card[0]):
+        return False
+    if prof == "xkcd_slop" and not _card_svg(card):
+        return False
+    return True
 
 
 def pick_classic_entry(archive, current=None, pinned_keys=(), rng=None, *, classic_fresh=None):
@@ -1207,8 +1222,10 @@ def main():
                 status_trace["api_attempted"] = True
                 status_trace["api_ok"] = False
                 break
-            meta = {"profile": extra_profile} if extra_profile else None
-            if svg_box and svg_box.get("svg"):
+            has_svg = bool(svg_box and svg_box.get("svg"))
+            stored_profile = _effective_profile(archive, extra_profile, extra_q, has_svg)
+            meta = {"profile": stored_profile} if stored_profile else None
+            if has_svg:
                 meta = dict(meta or {}, svg=svg_box["svg"])
             entry = (extra_q, extra_a, meta) if meta else (extra_q, extra_a)
             archive.append(entry)
