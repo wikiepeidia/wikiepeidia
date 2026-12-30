@@ -43,11 +43,15 @@ WORKFLOW_SUBSYSTEM = {
     "pet.yml": "pet",
     "snake.yml": "pacman",
 }
+CI_WORKFLOWS = ("pages.yml", "codeql")
+IGNORED_WORKFLOWS = frozenset({"image-check.yml", "db-check.yml"})
+_CODEQL_PATH = "dynamic/github-code-scanning/codeql"
 SUBSYSTEM_LABELS = (
     ("ai", "AI"),
     ("metrics", "STATS"),
     ("pet", "PET"),
     ("pacman", "PACMAN"),
+    ("ci", "CI"),
 )
 _SUBSYSTEM_LABEL_MAP = dict(SUBSYSTEM_LABELS)
 _NON_SIGNAL_CONCLUSIONS = frozenset({"skipped", "cancelled", "neutral", ""})
@@ -58,35 +62,35 @@ _WAKATIME_ERROR_MARKERS = (
     "Waiting for recorded coding activity.",
 )
 
-# Built-in multilingual memes celebrating all 4 systems running smoothly in the Sun/Moon meadow.
+# Built-in multilingual memes celebrating all 5 systems (AI, STATS, PET, PACMAN, CI) running smoothly in the Sun/Moon meadow.
 HEALTHY_SYSTEM_QUOTES = (
     (
-        "Cả cánh đồng cỏ xanh mướt, bốn dây chuyền tự động chạy êm ru như mèo ngủ trưa trên vỏ máy tính 🌿🐱",
-        "Người Gác Thảo Nguyên (Hệ Thống Ổn Định)",
+        "Cả cánh đồng cỏ xanh mướt, năm dây chuyền AI, Thống Kê, Thú Cưng, Pac-Man và CI chạy êm ru như mèo ngủ trưa 🌿🐱",
+        "Người Gác Thảo Nguyên (5/5 Ổn Định)",
     ),
     (
-        "草原の風がそよぎ、すべてのカード生成機とピカチュウが昼寝しながら完璧に稼働中です 🌿⚡",
-        "草原の番人 (正常稼働)",
+        "草原の風がそよぎ、テストもビルドもカード生成機もピカチュウも仲良く昼寝しながら全５系統が完璧稼働中です 🌿⚡",
+        "草原の番人 (全5系統正常)",
     ),
     (
-        "푸른 초원 위로 자동화 파이프라인 네 개가 연기 하나 없이 평화롭게 순항 중입니다 🌿✨",
+        "푸른 초원 위로 자동화 파이프라인과 메인 CI 테스트 다섯 개가 연기 하나 없이 평화롭게 순항 중입니다 🌿✨",
         "초원 감시자 (전 시스템 정상)",
     ),
     (
-        "На зеленому лузі всі сервери муркочуть тихіше за кота, жодна картка не згоріла за ніч 🌿🐉",
-        "Вартовий Лугу (Усе Працює)",
+        "На зеленому лузі всі п'ять конвеєрів і тести CI муркочуть тихіше за кота, жодна картка не згоріла за ніч 🌿🐉",
+        "Вартовий Лугу (5/5 Працює)",
     ),
     (
-        "Los cuatro engranajes giran en la pradera serena mientras el ventilador por fin descansa en paz 🌿🌙",
+        "Los cinco engranajes y las pruebas de CI giran en la pradera serena mientras el ventilador descansa en paz 🌿🌙",
         "Guardián del Prado (Sistema Verde)",
     ),
     (
-        "في المرج الأخضر تعمل كل البطاقات الآلية بسلاسة تامة والقطة نائمة فوق الخادم بسلام 🌿🐱",
+        "في المرج الأخضر تعمل كل الأنظمة الخمسة واختبارات البناء بسلاسة تامة والقطة نائمة فوق الخادم بسلام 🌿🐱",
         "راعي المرج (كل الأنظمة سليمة)",
     ),
     (
-        "青青草原微风吹拂，四条自动化流水线绿灯全亮，显卡今天终于不用烤肉了 🌿🖥️",
-        "草原巡检猫 (全线绿灯)",
+        "青青草原微风吹拂，五条自动化流水线连同主分支测试全线绿灯，显卡今天终于不用烤肉了 🌿🖥️",
+        "草原巡检猫 (5/5 全绿)",
     ),
 )
 
@@ -122,35 +126,35 @@ ERROR_CHAOS_QUOTES = (
     ),
 )
 
-# Built-in multilingual + Vietnamese LITERAL HELL memes for total 4/4 apocalypse (AI + STATS + PET + PACMAN all down!).
+# Built-in multilingual + Vietnamese LITERAL HELL memes for total 5/5 apocalypse (AI + STATS + PET + PACMAN + CI all down!).
 HELL_APOCALYPSE_QUOTES = (
     (
-        "Cả bốn hệ thống AI, Thống Kê, Thú Cưng và Pac-Man đồng loạt rớt xuống địa ngục tầng thứ chín, còn mỗi dòng chữ này sống sót 🔥💀",
-        "Chúa Tể Địa Ngục (Sập Toàn Tập 4/4)",
+        "Cả năm hệ thống AI, Thống Kê, Thú Cưng, Pac-Man và CI đồng loạt rớt xuống địa ngục tầng thứ chín, còn mỗi dòng chữ này sống sót 🔥💀",
+        "Chúa Tể Địa Ngục (Sập Toàn Tập 5/5)",
     ),
     (
-        "Máy chủ bốc hơi cả bốn hướng, địa ngục mở cổng đón luôn cả đống workflow nên thẻ dự phòng này phải cầm đinh ba gánh kèo 🔱🔥",
-        "Trực Ban Âm Phủ (Mất Sạch 4/4)",
+        "Máy chủ bốc hơi cả năm hướng, CI đỏ rực còn địa ngục mở cổng đón luôn cả đống workflow nên thẻ dự phòng phải cầm đinh ba gánh kèo 🔱🔥",
+        "Trực Ban Âm Phủ (Mất Sạch 5/5)",
     ),
     (
-        "全４システム同時崩壊！AIも統計もペットもパックマンも仲良く地獄の業火へダイブしました 🔥💀",
-        "冥界サーバー管理人 (完全壊滅 4/4)",
+        "全５システム同時崩壊！AIも統計もペットもパックマンもCIも仲良く地獄の業火へダイブしました 🔥💀",
+        "冥界サーバー管理人 (完全壊滅 5/5)",
     ),
     (
-        "전 시스템 4/4 완전 멸망! 파이프라인 네 개가 사이좋게 지옥 불구덩이에서 바비큐 파티를 열었습니다 🔥💀",
+        "전 시스템 5/5 완전 멸망! 파이프라인과 메인 CI 다섯 개가 사이좋게 지옥 불구덩이에서 바비큐 파티를 열었습니다 🔥💀",
         "지옥 관제탑 (전면 마비)",
     ),
     (
-        "¡Apocalipsis total 4/4! Cayeron la IA, las estadísticas, la mascota y Pac-Man directo al abismo infernal 🔥🔱",
+        "¡Apocalipsis total 5/5! Cayeron la IA, estadísticas, mascota, Pac-Man y CI directo al abismo infernal 🔥🔱",
         "Guardián del Inframundo (Caída Total)",
     ),
     (
-        "انهيار شامل أربعة من أربعة! سقطت كل الأنظمة معًا في الجحيم الحرفي ولم يبقَ سوى هذا الإنذار يصرخ وسط اللهب 🔥💀",
+        "انهيار شامل خمسة من خمسة! سقطت كل الأنظمة والاختبارات معًا في الجحيم الحرفي ولم يبقَ سوى هذا الإنذار يصرخ وسط اللهب 🔥💀",
         "حارس الهاوية (انهيار كلي)",
     ),
     (
-        "四大系统全军覆没！AI、统计、电子宠物和吃豆人手拉手跳进地狱熔炉，机房彻底升天 🔥💀",
-        "地狱值班员 (4/4 全灭)",
+        "五大系统全军覆没！AI、统计、电子宠物、吃豆人和主分支CI手拉手跳进地狱熔炉，机房彻底升天 🔥💀",
+        "地狱值班员 (5/5 全灭)",
     ),
 )
 
@@ -325,8 +329,48 @@ def _parse_iso_utc(raw):
         return None
 
 
+def _workflow_subsystem(wf_name):
+    """Map a workflow key (`pages.yml`, `codeql`, `metrics.yml`, etc.) to its status subsystem (None if ignored)."""
+    key = str(wf_name or "").strip()
+    if not key or key in IGNORED_WORKFLOWS:
+        return None
+    if key in WORKFLOW_SUBSYSTEM:
+        return WORKFLOW_SUBSYSTEM[key]
+    if key in CI_WORKFLOWS or key.endswith((".yml", ".yaml")):
+        return "ci"
+    return None
+
+
+def _normalize_workflow_key(path):
+    """Normalize a GitHub Actions run `path` into a short monitored key, or None if not monitored."""
+    raw = str(path or "").strip()
+    if raw == _CODEQL_PATH:
+        return "codeql"
+    if raw.startswith(".github/workflows/"):
+        name = Path(raw).name
+        return None if name in IGNORED_WORKFLOWS else name
+    return None
+
+
+def extract_workflow_conclusions(runs, *, is_gate_only=None):
+    """Group main-branch completed workflow runs (from a single API page) into `{wf_key: latest_conclusion}`."""
+    grouped = {}
+    for run in runs or ():
+        if not isinstance(run, dict):
+            continue
+        key = _normalize_workflow_key(run.get("path"))
+        if key:
+            grouped.setdefault(key, []).append(run)
+    out = {}
+    for key, wf_runs in grouped.items():
+        concl = pick_latest_meaningful_conclusion(wf_runs, is_gate_only=is_gate_only)
+        if concl:
+            out[key] = concl
+    return out
+
+
 def failure_combo_info(subsystems):
-    """Return `(combo_key, failed_labels, working_labels, failed_count)` for the 4 subsystems."""
+    """Return `(combo_key, failed_labels, working_labels, failed_count)` for all monitored subsystems."""
     subs = subsystems or {}
     failed_keys = [k for k, _ in SUBSYSTEM_LABELS if not subs.get(k, True)]
     failed_labels = [_SUBSYSTEM_LABEL_MAP[k] for k in failed_keys]
@@ -335,7 +379,7 @@ def failure_combo_info(subsystems):
 
 
 def status_theme(health):
-    """Return `'grass'` (0 down), `'hell'` (4/4 down), or `'lava'` (1-3 down)."""
+    """Return `'grass'` (0 down), `'hell'` (all 5/5 down), or `'lava'` (1-4 down)."""
     if health.get("ok"):
         return "grass"
     _, _, _, failed_count = failure_combo_info(health.get("subsystems"))
@@ -440,10 +484,11 @@ def collect_health(
             errors.append("ai-quote-output: ai-quote-status.json invalid")
 
     for wf_name, conclusion in sorted((workflow_conclusions or {}).items()):
+        sub = _workflow_subsystem(wf_name)
+        if sub is None:
+            continue
         if conclusion in ("failure", "timed_out"):
-            sub = WORKFLOW_SUBSYSTEM.get(wf_name)
-            if sub:
-                subsystems[sub] = False
+            subsystems[sub] = False
             errors.append(f"{wf_name}: last run {conclusion}")
 
     return {
@@ -640,11 +685,11 @@ def pick_status_quote(health, pool_doc=None, *, prev_quote="", fresh_quote=None,
 
 def _render_chips(subsystems, *, error_mode, width):
     chips = []
-    x = width - 18
+    x = width - 16
     for key, label in reversed(SUBSYSTEM_LABELS):
         ok = bool(subsystems.get(key, True))
         txt = f"{label} {'✓' if ok else '✗'}"
-        w = max(48, len(txt) * 7 + 14)
+        w = max(42, int(round(len(txt) * 6.4 + 12)))
         x -= w
         if error_mode:
             bg_cls = "chip-ok-bg" if ok else "chip-bad-bg"
@@ -655,7 +700,7 @@ def _render_chips(subsystems, *, error_mode, width):
             f'<rect class="{bg_cls}" x="{x}" y="14" width="{w}" height="18" rx="9"/>'
             f'<text class="{txt_cls}" x="{x + w / 2:.1f}" y="26.5" text-anchor="middle">{escape(txt)}</text>'
         )
-        x -= 6
+        x -= 5
     return "".join(reversed(chips))
 
 
@@ -714,6 +759,7 @@ def render_status_svg(health, quote, author, output_path=SVG_PATH):
     clean_quote = aq._safe_slice(aq._strip_quotes(quote) or default_pool[0][0], 220)
     clean_author = aq._safe_slice(aq._strip_quotes(author) or default_pool[0][1], 80)
 
+    total_subs = len(SUBSYSTEM_LABELS)
     if theme == "grass":
         lines_svg, plain_title, is_rtl, end_y = _render_quote_lines(
             clean_quote, width=width, text_x=32, start_y=70, max_chars=60, max_px=540.0, fit_px=568,
@@ -821,7 +867,7 @@ def render_status_svg(health, quote, author, output_path=SVG_PATH):
         )
         elements = [
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
-            f'<title>Volcanic lava system alert ({failed_count}/4 down): {escape(diag_summary)} — {escape(plain_title)} — {escape(clean_author)}</title>',
+            f'<title>Volcanic lava system alert ({failed_count}/{total_subs} down): {escape(diag_summary)} — {escape(plain_title)} — {escape(clean_author)}</title>',
             '<defs>'
             '<linearGradient id="lava-sky-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff7ed"/><stop offset="68%" stop-color="#ffedd5"/><stop offset="100%" stop-color="#fdba74"/></linearGradient>'
             '<linearGradient id="lava-sky-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#120604"/><stop offset="62%" stop-color="#260b05"/><stop offset="100%" stop-color="#5c1909"/></linearGradient>'
@@ -842,7 +888,7 @@ def render_status_svg(health, quote, author, output_path=SVG_PATH):
             '</g>',
             '<circle class="beacon" cx="21" cy="23" r="4"/>',
             flame_icon,
-            f'<text class="hdr" x="48" y="27">LAVA ALERT · {failed_count}/4 DOWN</text>',
+            f'<text class="hdr" x="48" y="27">LAVA ALERT · {failed_count}/{total_subs} DOWN</text>',
             _render_chips(subsystems, error_mode=True, width=width),
             f'<rect class="panel" x="18" y="46" width="{width - 36}" height="{panel_h}" rx="8"/>',
             *lines_svg,
@@ -890,7 +936,7 @@ def render_status_svg(health, quote, author, output_path=SVG_PATH):
         )
         elements = [
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
-            f'<title>LITERAL HELL — ALL 4/4 SYSTEMS DOWN: {escape(diag_summary)} — {escape(plain_title)} — {escape(clean_author)}</title>',
+            f'<title>LITERAL HELL — ALL {total_subs}/{total_subs} SYSTEMS DOWN: {escape(diag_summary)} — {escape(plain_title)} — {escape(clean_author)}</title>',
             '<defs>'
             '<linearGradient id="hell-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#070103"/><stop offset="48%" stop-color="#1e0308"/><stop offset="82%" stop-color="#450a0a"/><stop offset="100%" stop-color="#7f1d1d"/></linearGradient>'
             f'<clipPath id="hl-clip"><rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="12"/></clipPath>'
@@ -909,7 +955,7 @@ def render_status_svg(health, quote, author, output_path=SVG_PATH):
             '</g>',
             '<circle class="beacon" cx="21" cy="23" r="4"/>',
             trident_icon,
-            '<text class="hdr" x="48" y="27">LITERAL HELL · 4/4 DOWN</text>',
+            f'<text class="hdr" x="48" y="27">LITERAL HELL · {total_subs}/{total_subs} DOWN</text>',
             _render_chips(subsystems, error_mode=True, width=width),
             f'<rect class="panel" x="18" y="46" width="{width - 36}" height="{panel_h}" rx="8"/>',
             *lines_svg,
@@ -980,10 +1026,9 @@ def pick_latest_meaningful_conclusion(runs, *, is_gate_only=None):
 
 
 def _fetch_workflow_conclusions(repo):
-    """Best-effort check of latest meaningful completed main-branch run for generator workflows."""
+    """Fetch latest meaningful completed `main` runs across generator & CI workflows (1 primary API call)."""
     if not repo or not (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")):
         return {}
-    out = {}
 
     def _check_gate_only(run):
         run_id = (run or {}).get("id")
@@ -1000,9 +1045,28 @@ def _fetch_workflow_conclusions(repo):
         except ValueError:
             return False
 
-    for wf_name in WORKFLOW_SUBSYSTEM:
+    out = {}
+    # Single batch API call catches every recently active workflow on `main` (generators + pages.yml + CodeQL + custom CI).
+    batch = subprocess.run(
+        ["gh", "api", f"repos/{repo}/actions/runs?branch=main&status=completed&per_page=100"],
+        capture_output=True, text=True,
+    )
+    if batch.returncode == 0 and batch.stdout.strip():
+        try:
+            payload = json.loads(batch.stdout)
+            out = extract_workflow_conclusions(
+                (payload.get("workflow_runs") or []) if isinstance(payload, dict) else [],
+                is_gate_only=_check_gate_only,
+            )
+        except ValueError:
+            out = {}
+
+    # Targeted fallback ONLY for tracked workflows that had zero runs in the newest 100 main-branch runs.
+    for wf_name in (*WORKFLOW_SUBSYSTEM, "pages.yml"):
+        if wf_name in out:
+            continue
         proc = subprocess.run(
-            ["gh", "api", f"repos/{repo}/actions/workflows/{wf_name}/runs?branch=main&status=completed&per_page=30"],
+            ["gh", "api", f"repos/{repo}/actions/workflows/{wf_name}/runs?branch=main&status=completed&per_page=15"],
             capture_output=True, text=True,
         )
         if proc.returncode != 0 or not proc.stdout.strip():
@@ -1017,6 +1081,30 @@ def _fetch_workflow_conclusions(repo):
         )
         if concl:
             out[wf_name] = concl
+
+    if "codeql" not in out:
+        wfs = subprocess.run(["gh", "api", f"repos/{repo}/actions/workflows?per_page=50"], capture_output=True, text=True)
+        if wfs.returncode == 0 and wfs.stdout.strip():
+            try:
+                wf_list = (json.loads(wfs.stdout) or {}).get("workflows") or []
+            except ValueError:
+                wf_list = []
+            cql_id = next((w.get("id") for w in wf_list if isinstance(w, dict) and w.get("path") == _CODEQL_PATH), None)
+            if cql_id:
+                cp = subprocess.run(
+                    ["gh", "api", f"repos/{repo}/actions/workflows/{cql_id}/runs?branch=main&status=completed&per_page=10"],
+                    capture_output=True, text=True,
+                )
+                if cp.returncode == 0 and cp.stdout.strip():
+                    try:
+                        c_payload = json.loads(cp.stdout)
+                        concl = pick_latest_meaningful_conclusion(
+                            (c_payload.get("workflow_runs") or []) if isinstance(c_payload, dict) else [],
+                        )
+                        if concl:
+                            out["codeql"] = concl
+                    except ValueError:
+                        pass
     return out
 
 

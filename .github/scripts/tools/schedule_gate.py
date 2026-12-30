@@ -1,9 +1,13 @@
-"""Skip GitHub Actions backup `schedule` runs when an output branch was recently updated."""
+"""Skip GitHub Actions backup `schedule` runs when an output branch was recently updated,
+and gate post-CI `workflow_run` checks so healthy scheduled generators don't spam status commits."""
 
+import json
 import os
 import subprocess
 import sys
 import time
+
+ALWAYS_POST_CI_WORKFLOWS = frozenset({"Rank preview page"})
 
 
 def last_branch_commit_ts(branch, run_fn=subprocess.run):
@@ -19,8 +23,49 @@ def last_branch_commit_ts(branch, run_fn=subprocess.run):
         return None
 
 
-def should_run_workflow(branch, min_age_seconds, event_name=None, now=None, run_fn=subprocess.run):
+def branch_status_is_healthy(branch, run_fn=subprocess.run):
+    """Return True iff `origin/<branch>:images/status.json` exists and reports `ok: true`."""
+    fetch = run_fn(["git", "fetch", "--depth=1", "origin", branch], capture_output=True, text=True)
+    if fetch.returncode != 0:
+        return False
+    show = run_fn(["git", "show", "FETCH_HEAD:images/status.json"], capture_output=True, text=True)
+    if show.returncode != 0 or not show.stdout.strip():
+        return False
+    try:
+        doc = json.loads(show.stdout)
+        return isinstance(doc, dict) and doc.get("ok") is True
+    except ValueError:
+        return False
+
+
+def should_run_workflow(
+    branch,
+    min_age_seconds,
+    event_name=None,
+    now=None,
+    run_fn=subprocess.run,
+    *,
+    workflow_name=None,
+    workflow_conclusion=None,
+):
     event = event_name if event_name is not None else os.environ.get("GITHUB_EVENT_NAME", "")
+    if event == "workflow_run":
+        wf_name = (os.environ.get("WORKFLOW_RUN_NAME", "") if workflow_name is None else str(workflow_name)).strip()
+        concl = (os.environ.get("WORKFLOW_RUN_CONCLUSION", "") if workflow_conclusion is None else str(workflow_conclusion)).strip().lower()
+        if concl in ("skipped", "cancelled"):
+            print(f"::notice::Skipping post-CI check: {wf_name or 'workflow'} ended with {concl}.")
+            return False
+        if concl in ("failure", "timed_out"):
+            print(f"::notice::Running immediate post-CI alert: {wf_name or 'workflow'} ended with {concl}.")
+            return True
+        if wf_name in ALWAYS_POST_CI_WORKFLOWS:
+            print(f"::notice::Running post-CI check right after {wf_name} ({concl or 'completed'}).")
+            return True
+        if branch_status_is_healthy(branch, run_fn=run_fn):
+            print(f"::notice::Skipping post-CI check: {wf_name or 'workflow'} succeeded and {branch} is already healthy.")
+            return False
+        print(f"::notice::Running post-CI recovery check: {wf_name or 'workflow'} succeeded while {branch} had an active error.")
+        return True
     if event != "schedule":
         return True
     last_ts = last_branch_commit_ts(branch, run_fn=run_fn)

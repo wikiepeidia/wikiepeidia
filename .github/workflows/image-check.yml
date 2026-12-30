@@ -1,13 +1,24 @@
 name: Check README images
 
 # Checks every README output branch (freshness, valid SVG, soft WakaTime/Rank/Overview error markers),
-# AI quote generation telemetry, pet state, and latest non-skipped workflow runs, then publishes an animated
-# Sun/Moon Meadow (healthy), Volcanic Lava (1-3 down, combo-aware AI roast when AI is alive), or
-# Literal Hell (4/4 down) status quote card to status-output.
+# AI quote generation telemetry, pet state, and latest completed `main` CI + generator workflow runs
+# (including Rank preview page tests/WASM/Pages deploy and CodeQL), then publishes an animated
+# Sun/Moon Meadow (5/5 healthy), Volcanic Lava (1-4 down, combo-aware AI roast when AI is alive),
+# or Literal Hell (5/5 down) status quote card to status-output.
 on:
   schedule:
     # Runs 10-14 min right after metrics (2:53/3:23, 8:53/9:23, ...) + pet + snake windows finish (30 min after cron-job.org 07 3,9,15,21)
     - cron: "37 3,9,15,21 * * *"
+  workflow_run:
+    # Fires right AFTER main-branch CI & generator workflows finish (zero pre-CI race; instant failure alert & recovery!)
+    workflows:
+      - "Rank preview page"
+      - "Generate GitHub profile metrics"
+      - "README pet"
+      - "Generate pacman animation"
+      - "Generate AI quote"
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       force_new_status_quote:
@@ -25,10 +36,10 @@ on:
       - .github/scripts/quote/**
       - .github/scripts/data/quote-config.json
       - .github/workflows/image-check.yml
-      - rust/**
 
 concurrency:
   group: image-check
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -36,13 +47,20 @@ permissions:
 
 jobs:
   check:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion != 'skipped' &&
+       github.event.workflow_run.conclusion != 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
 
-      - name: Skip backup schedule if status-output is still fresh
+      - name: Skip backup schedule or healthy no-op post-CI triggers
         id: gate
+        env:
+          WORKFLOW_RUN_NAME: ${{ github.event.workflow_run.name }}
+          WORKFLOW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: python3 .github/scripts/tools/schedule_gate.py status-output 18000
 
       - name: Check README integrity and render animated status quote card

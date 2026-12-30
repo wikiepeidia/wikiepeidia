@@ -668,6 +668,9 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
             ("pet_workflow_failed", {}, {}, ok_status, ok_arch, ok_pet, {"pet.yml": "failure"}, "pet"),
             ("pacman_branch_stale", {}, {"output": 40 * 3600}, ok_status, ok_arch, ok_pet, {}, "pacman"),
             ("snake_workflow_timeout", {}, {}, ok_status, ok_arch, ok_pet, {"snake.yml": "timed_out"}, "pacman"),
+            ("ci_pages_workflow_failed", {}, {}, ok_status, ok_arch, ok_pet, {"pages.yml": "failure"}, "ci"),
+            ("ci_codeql_failed", {}, {}, ok_status, ok_arch, ok_pet, {"codeql": "failure"}, "ci"),
+            ("ci_custom_workflow_timeout", {}, {}, ok_status, ok_arch, ok_pet, {"extra-ci.yml": "timed_out"}, "ci"),
         ]
         for label, file_overrides, age_overrides, st_raw, arch_raw, pet_raw, wf_concl, bad_sub in failure_scenarios:
             with self.subTest(scenario=label):
@@ -765,24 +768,25 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
         self.assertIsNotNone(sc.maybe_refresh_healthy_pool(pool_doc, day2, fetch_fn=fake_status_fetch))
         self.assertEqual(len(calls), 2)
 
-        # 2. All 16 subsystem combinations (AI, STATS, PET, PACMAN)
+        # 2. All 32 subsystem combinations (2^5: AI, STATS, PET, PACMAN, CI)
         with tempfile.TemporaryDirectory() as tmp_s:
-            for mask in range(16):
+            for mask in range(32):
                 subs = {
                     "ai": bool(mask & 1),
                     "metrics": bool(mask & 2),
                     "pet": bool(mask & 4),
                     "pacman": bool(mask & 8),
+                    "ci": bool(mask & 16),
                 }
                 failed_n = sum(1 for v in subs.values() if not v)
                 h_state = {"ok": failed_n == 0, "subsystems": subs, "errors": [f"err-{mask}"]}
-                expected_theme = "grass" if failed_n == 0 else ("hell" if failed_n == 4 else "lava")
+                expected_theme = "grass" if failed_n == 0 else ("hell" if failed_n == 5 else "lava")
                 self.assertEqual(sc.status_theme(h_state), expected_theme)
 
                 before_calls = len(calls)
                 fresh = sc.maybe_generate_combo_error_meme(pool_doc, h_state, now + timedelta(hours=mask * 5), fetch_fn=fake_status_fetch)
-                if failed_n in (1, 2, 3) and subs["ai"]:
-                    # Non-AI partial outage -> MUST prompt AI with the EXACT failed vs working labels!
+                if 1 <= failed_n <= 4 and subs["ai"]:
+                    # Non-AI partial outage (incl. CI-only failure!) -> MUST prompt AI with the EXACT failed vs working labels!
                     self.assertIsNotNone(fresh)
                     self.assertEqual(len(calls), before_calls + 1)
                     p_kind, uv = calls[-1]
@@ -795,7 +799,7 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
                             self.assertIn(lbl, uv["failed"])
                             self.assertNotIn(lbl, uv["working"])
                 else:
-                    # Healthy (0/4) OR AI itself down (incl. 4/4 Literal Hell) -> ZERO combo-error AI calls!
+                    # Healthy (0/5) OR AI itself down (incl. 5/5 Literal Hell) -> ZERO combo-error AI calls!
                     self.assertIsNone(fresh)
                     self.assertEqual(len(calls), before_calls)
 
@@ -806,17 +810,19 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
                 if expected_theme == "grass":
                     self.assertIn("moon-body", svg_body)
                     self.assertIn("sun-rays", svg_body)
+                    self.assertIn("CI ✓", svg_body)
                 elif expected_theme == "lava":
-                    self.assertIn(f"LAVA ALERT · {failed_n}/4 DOWN", svg_body)
+                    self.assertIn(f"LAVA ALERT · {failed_n}/5 DOWN", svg_body)
                 else:
-                    self.assertIn("LITERAL HELL · 4/4 DOWN", svg_body)
+                    self.assertIn("LITERAL HELL · 5/5 DOWN", svg_body)
                     self.assertIn("flame-core", svg_body)
+                    self.assertIn("CI ✗", svg_body)
 
         # 3. Active outage cadence: same combo skips within 4h, regenerates after 4h, immediately regenerates on combo change,
         # and rejects duplicate combo roasts without advancing last_error_gen_utc!
         t0 = datetime(2027, 2, 1, 0, 0, tzinfo=timezone.utc)
-        st_mp = {"ok": False, "subsystems": {"ai": True, "metrics": False, "pet": False, "pacman": True}, "errors": ["waka+pet"]}
-        st_mpp = {"ok": False, "subsystems": {"ai": True, "metrics": False, "pet": False, "pacman": False}, "errors": ["waka+pet+pac"]}
+        st_mp = {"ok": False, "subsystems": {"ai": True, "metrics": False, "pet": False, "pacman": True, "ci": True}, "errors": ["waka+pet"]}
+        st_mpp = {"ok": False, "subsystems": {"ai": True, "metrics": False, "pet": False, "pacman": False, "ci": False}, "errors": ["waka+pet+pac+ci"]}
         fresh1 = sc.maybe_generate_combo_error_meme(pool_doc, st_mp, t0, fetch_fn=fake_status_fetch)
         self.assertIsNotNone(fresh1)
         self.assertIsNone(sc.maybe_generate_combo_error_meme(pool_doc, st_mp, t0 + timedelta(hours=2), fetch_fn=fake_status_fetch))
@@ -831,10 +837,10 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
         ))
         self.assertEqual(pool_doc["last_error_gen_utc"], prev_e_stamp)
 
-        # 4. Fallback pools when AI is down: 1-3 down -> ERROR_CHAOS + VN FALLBACK; 4/4 down -> HELL_APOCALYPSE + VN FALLBACK
+        # 4. Fallback pools when AI is down: 1-4 down -> ERROR_CHAOS + VN FALLBACK; 5/5 down -> HELL_APOCALYPSE + VN FALLBACK
         rng = random.Random(7)
-        ai_down = {"ok": False, "subsystems": {"ai": False, "metrics": True, "pet": True, "pacman": True}, "errors": ["ai down"]}
-        hell_down = {"ok": False, "subsystems": {"ai": False, "metrics": False, "pet": False, "pacman": False}, "errors": ["all down"]}
+        ai_down = {"ok": False, "subsystems": {"ai": False, "metrics": True, "pet": True, "pacman": True, "ci": True}, "errors": ["ai down"]}
+        hell_down = {"ok": False, "subsystems": {"ai": False, "metrics": False, "pet": False, "pacman": False, "ci": False}, "errors": ["all down"]}
         ai_down_set = {sc.pick_status_quote(ai_down, pool_doc, rng=rng)[0] for _ in range(200)}
         self.assertTrue(any(q in ai_down_set for q, _ in sc.ERROR_CHAOS_QUOTES))
         self.assertTrue(any(q in ai_down_set for q, _ in aq.FALLBACK_QUOTES if aq.split_qa_quote(q) is None))

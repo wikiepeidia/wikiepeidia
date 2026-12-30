@@ -21,7 +21,7 @@ from rendered Markdown. Use **Schedule -> Custom** (the minute/hour pickers) and
 | `snake.yml` | `47` | `1 13` | every |
 | `image-check.yml` | `07` | `3 9 15 21` | every |
 
-`image-check.yml` now publishes the live 3-world System Health Status Card (`status-output/images/status-quote.svg`) at the top of `## Quotes` (and generates live Volcanic Lava combo roasts while a non-AI outage persists), so triggering it on `cron-job.org` at `03:07/09:07/15:07/21:07` (10–14 min right after `metrics` finishes at `02:53/08:53/14:53/20:53`, and 30 min ahead of GitHub's `37 3,9,15,21` backup which follows `metrics`'s `23 3,9,15,21` backup!) catches failures within minutes!
+`image-check.yml` now publishes the live 3-world 5-subsystem System Health Status Card (`status-output/images/status-quote.svg` monitoring `AI`, `STATS`, `PET`, `PACMAN`, and `main`-branch `CI`: `pages.yml` tests/WASM/Pages + CodeQL) at the top of `## Quotes` (and generates live Volcanic Lava combo roasts while a non-AI outage persists). In addition to `cron-job.org` at `03:07/09:07/15:07/21:07` (and GitHub's `37 3,9,15,21` backup), `image-check.yml` also listens to `workflow_run` (`completed` on `main`) so it runs **immediately after** `Rank preview page` CI finishes or any generator fails/recovers, while `schedule_gate.py` skips redundant healthy scheduled-generator triggers in ~2s!
 
 ## If you do want the Crontab box: TYPE it, never paste it
 
