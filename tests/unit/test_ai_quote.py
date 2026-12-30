@@ -709,6 +709,9 @@ class TestMainIntegration(unittest.TestCase):
                 svg_path = Path("images/ai-quote.svg")
                 self.assertTrue(svg_path.exists())
                 _parse_svg(svg_path)
+                for _, extra_path in aq.EXTRA_QUOTE_CARDS:
+                    self.assertTrue(extra_path.exists(), f"Missing rendered card {extra_path}")
+                    _parse_svg(extra_path)
                 svg_text = svg_path.read_text(encoding="utf8")
                 self.assertIn("404 Sleep Not Found", svg_text)
                 self.assertIn("- I am an AI - GPT OSS 120B", svg_text)
@@ -795,6 +798,56 @@ class TestMainIntegration(unittest.TestCase):
                         self.assertEqual(aq.card_from_svg(raw)[1], auth)
             finally:
                 os.chdir(cwd)
+
+    def test_extra_card_styles_non_english_fallbacks_and_distinct_picking(self):
+        # All fallbacks are non-English (no raw English fallback phrases) and >= 5 distinct cards
+        self.assertGreaterEqual(len(aq.FALLBACK_QUOTES), len(aq.EXTRA_QUOTE_CARDS) + 1)
+        for q, a in aq.FALLBACK_QUOTES:
+            self.assertNotIn("Rate limit reached", q)
+            self.assertNotIn("Sometimes the fallback", q)
+            self.assertTrue(any(ord(ch) > 127 for ch in q), f"Fallback should be non-English: {q}")
+            self.assertTrue(a.strip())
+
+        # pick_extra_quotes avoids primary, sibling collisions, and previous per-slot quotes
+        archive = [(f"Món mì số {i} 💀", f"Bếp {i} (Song Tử)") for i in range(10)]
+        prev = [archive[1][0], archive[2][0], archive[3][0], archive[4][0]]
+        picked = aq.pick_extra_quotes(archive, archive[0][0], previous=prev, rng=random.Random(7))
+        self.assertEqual(len(picked), len(aq.EXTRA_QUOTE_CARDS))
+        keys = [aq.comparable_quote(q) for q, _ in picked]
+        self.assertEqual(len(set(keys)), len(picked))
+        self.assertNotIn(aq.comparable_quote(archive[0][0]), keys)
+        for slot_idx, (q, _) in enumerate(picked):
+            self.assertNotEqual(q, prev[slot_idx])
+
+        # Empty/tiny archive fills remaining slots cleanly with distinct non-English fallbacks
+        tiny_picked = aq.pick_extra_quotes([], aq.FALLBACK_QUOTES[0][0], rng=random.Random(3))
+        self.assertEqual(len(tiny_picked), len(aq.EXTRA_QUOTE_CARDS))
+        tiny_keys = [aq.comparable_quote(q) for q, _ in tiny_picked]
+        self.assertEqual(len(set(tiny_keys)), len(tiny_picked))
+        self.assertNotIn(aq.comparable_quote(aq.FALLBACK_QUOTES[0][0]), tiny_keys)
+
+        # Every style renders valid light/dark XML, handles RTL + codeblock + XSS + Tamil, and round-trips via card_from_svg
+        samples = [
+            *aq.FALLBACK_QUOTES[:4],
+            ("حذفت سطراً فاندلع {codeblock: خطأ < 1 & 2} ¯\\_(ツ)_/¯ 🔥", "المبرمج (جيميني)"),
+            ("Cắm nhầm dây nguồn <script>alert(1)</script> làm máy bay cất cánh 💀", "المبرمج RTL"),
+            ("நான் பீன்ஸை ஆமைச் சாம்பலாக வறுத்து சூப் முட்டி பிழை வந்தது 🦎", "அதிர்ஹரசு (கணினி)"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            for style, _ in (("classic", Path("classic.svg")), *aq.EXTRA_QUOTE_CARDS):
+                for idx, (q, a) in enumerate(samples):
+                    with self.subTest(style=style, idx=idx):
+                        out = Path(tmp) / f"{style}_{idx}.svg"
+                        aq.render_styled_quote_svg(aq, q, a, style, out)
+                        raw = out.read_bytes()
+                        _parse_svg(out)
+                        text = raw.decode("utf8")
+                        self.assertIn("prefers-color-scheme: dark", text)
+                        self.assertNotIn("<script>", text)
+                        recovered = aq.card_from_svg(raw)
+                        self.assertEqual(recovered, (q, a))
+            with self.assertRaises(ValueError):
+                aq.render_styled_quote_svg(aq, "x", "y", "unknown-style", Path(tmp) / "bad.svg")
 
 
 if __name__ == "__main__":

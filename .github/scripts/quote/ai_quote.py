@@ -20,6 +20,8 @@ _SCRIPTS = Path(__file__).resolve().parents[1]
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
+from quote.cards import EXTRA_QUOTE_CARDS, render_styled_quote_svg  # noqa: E402
+
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -91,7 +93,7 @@ def card_from_svg(svg_bytes):
     lines, shown = [], ""
     for text in root.iter(f"{SVG_NS}text"):
         if "author" in (text.get("class") or "").split():
-            shown = "".join(text.itertext()).strip().removeprefix("- ").rstrip("…")
+            shown = "".join(text.itertext()).strip().removeprefix("- ").removeprefix("— ").rstrip("…")
             continue
         parts = [text.text or ""]
         for span in text:
@@ -735,9 +737,38 @@ def _fill_batch_count():
         return 1
 
 
+def pick_extra_quotes(archive, primary_quote, count=len(EXTRA_QUOTE_CARDS), previous=None, rng=None):
+    """Pick `count` distinct non-repeating `(quote, author)` pairs for the sibling UI cards."""
+    rng = rng or random
+    used = {comparable_quote(primary_quote or "")}
+    prev_keys = [comparable_quote(q or "") for q in (previous or ())]
+    pool = [(card[0], card[1]) for card in (archive or ())]
+    fallbacks = list(FALLBACK_QUOTES)
+    picked = []
+    for idx in range(count):
+        prev_key = prev_keys[idx] if idx < len(prev_keys) else ""
+        candidates = [c for c in pool if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
+        if not candidates:
+            candidates = [c for c in pool if comparable_quote(c[0]) not in used]
+        if not candidates:
+            candidates = [c for c in fallbacks if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
+        if not candidates:
+            candidates = [c for c in fallbacks if comparable_quote(c[0]) not in used]
+        if not candidates:
+            candidates = pool or fallbacks
+        choice = rng.choice(candidates)
+        picked.append((choice[0], choice[1]))
+        used.add(comparable_quote(choice[0]))
+    return picked
+
+
 def main():
     archive = load_archive()
     current = card_from_svg(_git_show("images/ai-quote.svg"))
+    prev_extras = [
+        (card[0] if (card := card_from_svg(_git_show(path.as_posix()))) else "")
+        for _, path in EXTRA_QUOTE_CARDS
+    ]
     batch = _fill_batch_count()
     now_utc = datetime.now(timezone.utc)
     last_gen_utc = _last_generated_utc()
@@ -764,6 +795,10 @@ def main():
     stride = generate_stride_hours(len(archive))
     print(f"::notice::AI quote: {source} ({len(archive)} archived, stride={stride}h, utc={now_utc.hour:02d}h, batch={batch}).")
     render_quote_svg(quote, author)
+    extras = pick_extra_quotes(archive, quote, count=len(EXTRA_QUOTE_CARDS), previous=prev_extras)
+    this_mod = sys.modules[__name__]
+    for (style, path), (eq, ea) in zip(EXTRA_QUOTE_CARDS, extras):
+        render_styled_quote_svg(this_mod, eq, ea, style, path)
     ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
     ARCHIVE_PATH.write_text(json.dumps(archive, ensure_ascii=False, indent=0) + "\n", encoding="utf8")
     if os.environ.get("GITHUB_OUTPUT"):

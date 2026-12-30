@@ -1,0 +1,309 @@
+"""Additional self-hosted SVG quote card UIs mimicking popular README quote widgets."""
+
+from html import escape
+from pathlib import Path
+
+EXTRA_QUOTE_CARDS = (
+    ("editorial", Path("images/ai-quote-editorial.svg")),
+    ("bracket", Path("images/ai-quote-bracket.svg")),
+    ("daily", Path("images/ai-quote-daily.svg")),
+    ("joke", Path("images/ai-quote-joke.svg")),
+)
+
+_SANS = (
+    "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', "
+    "'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, "
+    "'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', "
+    "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', "
+    "'Apple Symbols', 'Noto Sans Symbols 2', sans-serif"
+)
+_SERIF = f"Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Times New Roman', {_SANS}"
+_MONO = "ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace"
+
+_EDITORIAL_STYLE = f"""
+.surface {{ fill: #f6f8fa; stroke: #d1d9e0; stroke-width: 1 }}
+.mark-art {{ fill: #5b6ee1; opacity: 0.28 }}
+.q {{ font: italic 16.5px {_SERIF}; fill: #1f2328 }}
+.q.upright {{ font-style: normal; font-family: {_SANS} }}
+.code {{ font: normal 600 14px {_MONO}; fill: #b45309 }}
+.author {{ font: 600 13.5px {_SANS}; fill: #4f46e5 }}
+.dot-on {{ fill: #5b6ee1 }}
+.dot-off, .track {{ fill: #cbd5e1 }}
+@media (prefers-color-scheme: dark) {{
+  .surface {{ fill: #161b22; stroke: #30363d }}
+  .mark-art {{ fill: #818cf8; opacity: 0.34 }}
+  .q {{ fill: #e6edf3 }}
+  .code {{ fill: #ffa657 }}
+  .author {{ fill: #a5b4fc }}
+  .dot-on {{ fill: #818cf8 }}
+  .dot-off, .track {{ fill: #30363d }}
+}}
+"""
+
+_BRACKET_STYLE = f"""
+.surface {{ fill: #fffefe; stroke: #d1d9e0; stroke-width: 1 }}
+.bracket {{ fill: #24292f }}
+.q {{ font: 500 15.5px {_SANS}; fill: #1d4ed8 }}
+.q.upright {{ font-style: normal }}
+.code {{ font: normal 600 14px {_MONO}; fill: #b45309 }}
+.author {{ font: 700 12.5px {_SANS}; fill: #1f2328; letter-spacing: .04em }}
+@media (prefers-color-scheme: dark) {{
+  .surface {{ fill: #151515; stroke: #30363d }}
+  .bracket {{ fill: #c9d1d9 }}
+  .q {{ fill: #e6edf3 }}
+  .code {{ fill: #ffa657 }}
+  .author {{ fill: #9ca3af }}
+}}
+"""
+
+_DAILY_STYLE = f"""
+.surface {{ fill: #fffefe; stroke: #d1d9e0; stroke-width: 1 }}
+.accent {{ fill: #2563eb }}
+.q {{ font: 700 15.5px {_SANS}; fill: #1d4ed8 }}
+.q.upright {{ font-style: normal }}
+.code {{ font: normal 600 14px {_MONO}; fill: #b45309 }}
+.author {{ font: italic 500 13.5px {_SANS}; fill: #4b5563 }}
+.author.upright {{ font-style: normal }}
+@media (prefers-color-scheme: dark) {{
+  .surface {{ fill: #151515; stroke: #30363d }}
+  .accent {{ fill: #3fb950 }}
+  .q {{ fill: #f0f6fc }}
+  .code {{ fill: #ffa657 }}
+  .author {{ fill: #9ca3af }}
+}}
+"""
+
+_JOKE_STYLE = f"""
+.surface {{ fill: #ffffff; stroke: #d1d9e0; stroke-width: 2 }}
+.divider {{ stroke: #e5e7eb; stroke-width: 1 }}
+.pill {{ fill: #2563eb }}
+.q {{ font: 600 15.5px {_SANS}; fill: #1f2328 }}
+.q.upright {{ font-style: normal }}
+.code {{ font: normal 600 14px {_MONO}; fill: #b45309 }}
+.author {{ font: 600 13.5px {_SANS}; fill: #57606a }}
+@media (prefers-color-scheme: dark) {{
+  .surface {{ fill: #0d1117; stroke: #30363d }}
+  .divider {{ stroke: #21262d }}
+  .pill {{ fill: #58a6ff }}
+  .q {{ fill: #58a6ff }}
+  .code {{ fill: #ffa657 }}
+  .author {{ fill: #e6edf3 }}
+}}
+"""
+
+# Crisp geometric quote-mark paths (24x18 viewBox origin) so layout never depends on font glyph metrics.
+_OPEN_QUOTE_PATH = "M0 10C0 4.5 3.4 1 8.5 0l1.1 2.4C6.5 3.5 5 5.4 4.8 8H9v9H0V10Zm12 0C12 4.5 15.4 1 20.5 0l1.1 2.4C18.5 3.5 17 5.4 16.8 8H21v9h-9V10Z"
+_CLOSE_QUOTE_PATH = "M0 0h9v7c0 5.5-3.4 9-8.5 10L0 14.6C2.8 13.5 4.2 11.6 4.4 9H0V0Zm12 0h9v7c0 5.5-3.4 9-8.5 10L12 14.6c2.8-1.1 4.2-3 4.4-5.6H12V0Z"
+
+
+def _prep(aq, quote, author, *, max_chars, max_px):
+    clean_quote = aq._safe_slice(aq._strip_quotes(quote) or aq.FALLBACK_QUOTES[0][0], 260)
+    clean_author = aq._safe_slice(aq._strip_quotes(author) or aq.FALLBACK_QUOTES[0][1], 100)
+    segments = aq.tokenize_quote(clean_quote)
+    plain_title = "".join(val for _, val in segments)
+    prose_only = "".join(val for is_code, val in segments if not is_code)
+    is_rtl = aq._is_rtl_text(prose_only)
+    quote_upright = aq._needs_upright_font(prose_only)
+    author_upright = aq._needs_upright_font(clean_author)
+    joins = []
+    lines = aq._wrap_segments(segments, max_chars=max_chars, joins=joins, max_px=max_px)
+    tall = aq._has_tall_script(plain_title)
+    return {
+        "clean_author": clean_author,
+        "plain_title": plain_title,
+        "is_rtl": is_rtl,
+        "quote_upright": quote_upright,
+        "author_upright": author_upright,
+        "joins": joins,
+        "lines": lines,
+        "tall": tall,
+    }
+
+
+def _render_lines(aq, info, *, text_x, start_y, line_height, fit_px, font_px):
+    out = []
+    is_rtl = info["is_rtl"]
+    dir_attrs = ' direction="rtl" unicode-bidi="embed" text-anchor="start"' if is_rtl else ""
+    cls = "q upright" if info["quote_upright"] else "q"
+    scale = font_px / 16.0
+    for idx, line_tokens in enumerate(info["lines"]):
+        y, spans = start_y + idx * line_height, []
+        for is_code, part in line_tokens:
+            if is_code:
+                spans.append(f'<tspan class="code">{f"\u2066{escape(part)}\u2069" if is_rtl else escape(part)}</tspan>')
+            elif is_rtl and aq._is_kaomoji_token(part):
+                spans.append(f"\u2066{escape(part)}\u2069")
+            else:
+                spans.append(escape(part))
+        fit = (f' textLength="{fit_px}" lengthAdjust="spacingAndGlyphs"'
+               if aq._est_tokens_px(line_tokens) * scale > fit_px else "")
+        join = ' data-join="1"' if idx in info["joins"] else ""
+        out.append(f'<text x="{text_x}" y="{y}" class="{cls}"{dir_attrs}{fit}{join}>{"".join(spans)}</text>')
+    return out
+
+
+def _render_author(aq, clean_author, *, prefix, x, y, align, max_cols, max_px, font_px, upright):
+    author_line = aq._truncate_width(f"{prefix}{clean_author}", max_cols, max_px=max_px, font_px=font_px)
+    author_rtl = aq._is_rtl_text(clean_author)
+    anchor = ("end" if author_rtl else "start") if align == "left" else ("start" if author_rtl else "end")
+    cls = "author upright" if upright else "author"
+    author_dir = ' direction="rtl" unicode-bidi="plaintext"' if author_rtl else ' unicode-bidi="plaintext"'
+    fit = (f' textLength="{int(max_px)}" lengthAdjust="spacingAndGlyphs"'
+           if aq._est_line_px(author_line, font_px) > max_px else "")
+    return (f'<text x="{x}" y="{y}" class="{cls}" text-anchor="{anchor}"'
+            f'{author_dir}{fit}>{escape(author_line)}</text>')
+
+
+def _write_svg(elements, output_path):
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(("\n".join(elements) + "\n").encode("utf8"))
+    return output_path
+
+
+def _render_editorial(aq, quote, author, output_path):
+    width = 600
+    info = _prep(aq, quote, author, max_chars=56, max_px=496.0)
+    line_height = 28 if info["tall"] else 26 if (info["is_rtl"] or info["quote_upright"]) else 24
+    start_y = 56
+    author_y = start_y + (len(info["lines"]) - 1) * line_height + 28
+    dots_y = author_y + 24
+    height = dots_y + 18
+    bar_x = width - 22 if info["is_rtl"] else 18
+    mark_x = width - 64 if info["is_rtl"] else 38
+    text_x = width - 40 if info["is_rtl"] else 42
+    dots_start = width - 104 if info["is_rtl"] else 42
+    track_x = 42 if info["is_rtl"] else width - 154
+    dots = "".join(
+        f'<circle cx="{dots_start + i * 12}" cy="{dots_y}" r="3" class="{"dot-on" if i == 0 else "dot-off"}"/>'
+        for i in range(5)
+    )
+    elements = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
+        f'<title>{escape(info["plain_title"])} — {escape(info["clean_author"])}</title>',
+        '<defs><linearGradient id="ed-bar" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0%" stop-color="#5b6ee1"/><stop offset="100%" stop-color="#a2aeeb"/>'
+        '</linearGradient></defs>',
+        f'<style>{_EDITORIAL_STYLE}</style>',
+        f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="12"/>',
+        f'<rect x="{bar_x}" y="18" width="4" height="{height - 36}" rx="2" fill="url(#ed-bar)"/>',
+        f'<g class="mark-art" transform="translate({mark_x} 16) scale(1.05)"><path d="{_OPEN_QUOTE_PATH}"/></g>',
+        *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=520, font_px=16.5),
+        _render_author(
+            aq, info["clean_author"], prefix="— ", x=text_x, y=author_y,
+            align=("right" if info["is_rtl"] else "left"), max_cols=54, max_px=516.0, font_px=13.5,
+            upright=info["author_upright"],
+        ),
+        dots,
+        f'<rect class="track" x="{track_x}" y="{dots_y - 1.5}" width="112" height="3" rx="1.5"/>',
+        "</svg>",
+    ]
+    return _write_svg(elements, output_path)
+
+
+def _render_bracket(aq, quote, author, output_path):
+    width = 640
+    info = _prep(aq, quote, author, max_chars=56, max_px=496.0)
+    line_height = 28 if info["tall"] else 26 if (info["is_rtl"] or info["quote_upright"]) else 24
+    start_y = 52
+    author_y = start_y + (len(info["lines"]) - 1) * line_height + 34
+    height = max(136, author_y + 28)
+    bh = height - 28
+    left_bracket = f"M16 14h26v10H26v{bh - 20}h16v10H16V14Z"
+    right_bracket = f"M{width - 42} 14h26v{bh}h-26v-10h16V24h-16V14Z"
+    text_x = width - 56 if info["is_rtl"] else 56
+    author_x, author_align = (56, "left") if info["is_rtl"] else (width - 56, "right")
+    elements = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
+        f'<title>{escape(info["plain_title"])} — {escape(info["clean_author"])}</title>',
+        f'<style>{_BRACKET_STYLE}</style>',
+        f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="10"/>',
+        f'<path class="bracket" d="{left_bracket}"/>',
+        f'<path class="bracket" d="{right_bracket}"/>',
+        *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=520, font_px=15.5),
+        _render_author(
+            aq, info["clean_author"], prefix="— ", x=author_x, y=author_y,
+            align=author_align, max_cols=54, max_px=516.0, font_px=12.5,
+            upright=info["author_upright"],
+        ),
+        "</svg>",
+    ]
+    return _write_svg(elements, output_path)
+
+
+def _render_daily(aq, quote, author, output_path):
+    width = 540
+    info = _prep(aq, quote, author, max_chars=48, max_px=432.0)
+    line_height = 28 if info["tall"] else 26 if (info["is_rtl"] or info["quote_upright"]) else 24
+    start_y = 58
+    last_line_y = start_y + (len(info["lines"]) - 1) * line_height
+    rule_y = last_line_y + 24
+    author_y = rule_y + 22
+    height = author_y + 22
+    text_x = width - 38 if info["is_rtl"] else 38
+    open_x = width - 48 if info["is_rtl"] else 22
+    close_x = 22 if info["is_rtl"] else width - 44
+    rule_x = width - 64 if info["is_rtl"] else 38
+    elements = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
+        f'<title>{escape(info["plain_title"])} — {escape(info["clean_author"])}</title>',
+        f'<style>{_DAILY_STYLE}</style>',
+        f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="10"/>',
+        f'<g class="accent" transform="translate({open_x} 20) scale(0.85)"><path d="{_OPEN_QUOTE_PATH}"/></g>',
+        *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=458, font_px=15.5),
+        f'<g class="accent" transform="translate({close_x} {last_line_y + 4}) scale(0.85)"><path d="{_CLOSE_QUOTE_PATH}"/></g>',
+        f'<rect class="accent" x="{rule_x}" y="{rule_y}" width="26" height="2.5" rx="1.25"/>',
+        _render_author(
+            aq, info["clean_author"], prefix="— ", x=text_x, y=author_y,
+            align=("right" if info["is_rtl"] else "left"), max_cols=48, max_px=454.0, font_px=13.5,
+            upright=info["author_upright"],
+        ),
+        "</svg>",
+    ]
+    return _write_svg(elements, output_path)
+
+
+def _render_joke(aq, quote, author, output_path):
+    width = 540
+    info = _prep(aq, quote, author, max_chars=52, max_px=462.0)
+    line_height = 28 if info["tall"] else 26 if (info["is_rtl"] or info["quote_upright"]) else 24
+    start_y = 44
+    div_y = start_y + (len(info["lines"]) - 1) * line_height + 18
+    author_y = div_y + 24
+    height = author_y + 18
+    text_x = width - 26 if info["is_rtl"] else 26
+    pill_x = width - 54 if info["is_rtl"] else 26
+    elements = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
+        f'<title>{escape(info["plain_title"])} — {escape(info["clean_author"])}</title>',
+        f'<style>{_JOKE_STYLE}</style>',
+        f'<rect class="surface" x="1" y="1" width="{width - 2}" height="{height - 2}" rx="10"/>',
+        f'<rect class="pill" x="{pill_x}" y="16" width="28" height="3" rx="1.5"/>',
+        *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=484, font_px=15.5),
+        f'<line class="divider" x1="22" y1="{div_y}" x2="{width - 22}" y2="{div_y}"/>',
+        _render_author(
+            aq, info["clean_author"], prefix="- ", x=text_x, y=author_y,
+            align=("right" if info["is_rtl"] else "left"), max_cols=50, max_px=480.0, font_px=13.5,
+            upright=info["author_upright"],
+        ),
+        "</svg>",
+    ]
+    return _write_svg(elements, output_path)
+
+
+_RENDERERS = {
+    "editorial": _render_editorial,
+    "bracket": _render_bracket,
+    "daily": _render_daily,
+    "joke": _render_joke,
+}
+
+
+def render_styled_quote_svg(aq, quote, author, style, output_path):
+    """Render `(quote, author)` into one of the self-hosted quote card UI styles."""
+    if style == "classic":
+        return aq.render_quote_svg(quote, author, output_path)
+    renderer = _RENDERERS.get(style)
+    if renderer is None:
+        raise ValueError(f"Unknown quote card style: {style!r}")
+    return renderer(aq, quote, author, output_path)
