@@ -1,28 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="540" height="198" viewBox="0 0 540 198" role="img">
-<title>Migration dosyasını &quot;güvenli.py&quot; diye adlandırdım; o gece tablolar birbirini tanımaz oldu, ve logun son satırı şöyleydi: Hata: &#x27;güven&#x27; tanımlı değil 💀 — Güveni Silinen Geliştirici (Klaud)</title>
+<title>Hei al pipeline a sudo apagar_tot; el servidor va morir en silenci, el registre va cridar Disc ple, i la pantalla final va dir: &quot;Moi, tranquil·litat absoluta.&quot; 💀 — Màrtir dels Ports (Claude)</title>
 <style>
 .surface { fill: #fffefe; stroke: #d1d9e0; stroke-width: 1 }
 .accent { fill: #2563eb }
 .q { font: 700 15.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1d4ed8 }
 .q.upright { font-style: normal }
-.code { font: normal 600 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
+.code { font: normal 700 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #15803d; text-decoration: underline dashed; text-underline-offset: 2px }
+.mark.code-d { font: normal 800 13.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #16a34a; opacity: 0.85 }
 .author { font: italic 500 13.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #4b5563 }
 .author.upright { font-style: normal }
 @media (prefers-color-scheme: dark) {
   .surface { fill: #151515; stroke: #30363d }
   .accent { fill: #3fb950 }
   .q { fill: #f0f6fc }
-  .code { fill: #ffa657 }
+  .code { fill: #4ade80 }
+  .mark.code-d { fill: #86efac }
   .author { fill: #9ca3af }
 }
 </style>
 <rect class="surface" x="0.5" y="0.5" width="539" height="197" rx="10"/>
 <g class="accent" transform="translate(22 20) scale(0.85)"><path d="M0 10C0 4.5 3.4 1 8.5 0l1.1 2.4C6.5 3.5 5 5.4 4.8 8H9v9H0V10Zm12 0C12 4.5 15.4 1 20.5 0l1.1 2.4C18.5 3.5 17 5.4 16.8 8H21v9h-9V10Z"/></g>
-<text x="38" y="58" class="q">Migration dosyasını &quot;güvenli.py&quot; diye</text>
-<text x="38" y="82" class="q">adlandırdım; o gece tablolar birbirini tanımaz</text>
-<text x="38" y="106" class="q">oldu, ve logun son satırı şöyleydi:</text>
-<text x="38" y="130" class="q"><tspan class="code">Hata: &#x27;güven&#x27; tanımlı değil</tspan> 💀</text>
+<text x="38" y="58" class="q">Hei al pipeline a <tspan class="mark code-d">$ </tspan><tspan class="code">sudo apagar_tot</tspan>; el servidor</text>
+<text x="38" y="82" class="q">va morir en silenci, el registre va cridar</text>
+<text x="38" y="106" class="q"><tspan class="mark code-d">$ </tspan><tspan class="code">Disc ple</tspan>, i la pantalla final va dir: &quot;Moi,</text>
+<text x="38" y="130" class="q">tranquil·litat absoluta.&quot; 💀</text>
 <g class="accent" transform="translate(496 134) scale(0.85)"><path d="M0 0h9v7c0 5.5-3.4 9-8.5 10L0 14.6C2.8 13.5 4.2 11.6 4.4 9H0V0Zm12 0h9v7c0 5.5-3.4 9-8.5 10L12 14.6c2.8-1.1 4.2-3 4.4-5.6H12V0Z"/></g>
 <rect class="accent" x="38" y="154" width="26" height="2.5" rx="1.25"/>
-<text x="38" y="176" class="author" text-anchor="start" unicode-bidi="plaintext">— Güveni Silinen Geliştirici (Klaud)</text>
+<text x="38" y="176" class="author" text-anchor="start" unicode-bidi="plaintext">— Màrtir dels Ports (Claude)</text>
 </svg>

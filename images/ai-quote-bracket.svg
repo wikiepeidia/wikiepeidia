@@ -1,26 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="198" viewBox="0 0 640 198" role="img">
-<title>ฉันเปลี่ยน config production เป็น DEBUG=1 แล้วเครื่องเริ่มส่งทุก request เป็น “บรรเลงเพลงท้องถิ่น” จนท้ายที่สุด log พิมพ์ ข้อผิดพลาด: ไม่มีที่ว่างสำหรับเสียงกระซิบ 🎤💀 — ศิลปินซอฟต์แวร์ (ChatGPT-พญา)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="162" viewBox="0 0 640 162" role="img">
+<title>Vaig canviar el nom del contenidor a &#x27;net&#x27;; el volum va esborrar-se sol i la pantalla final deia Error: El buit no és un estat sense permís 💨 — El Geni Negatiu (Zhuque 3.8)</title>
 <style>
 .surface { fill: #fffefe; stroke: #d1d9e0; stroke-width: 1 }
 .bracket { fill: #24292f }
 .q { font: 500 15.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1d4ed8 }
 .q.upright { font-style: normal }
-.code { font: normal 600 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
+.code { font: normal 700 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #0f766e }
+.mark.code-d { font: normal 700 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #0d9488; opacity: 0.78 }
 .author { font: 700 12.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328; letter-spacing: .04em }
 @media (prefers-color-scheme: dark) {
   .surface { fill: #151515; stroke: #30363d }
   .bracket { fill: #c9d1d9 }
   .q { fill: #e6edf3 }
-  .code { fill: #ffa657 }
+  .code { fill: #2dd4bf }
+  .mark.code-d { fill: #5eead4 }
   .author { fill: #9ca3af }
 }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="639" height="197" rx="10"/>
-<path class="bracket" d="M16 14h26v10H26v150h16v10H16V14Z"/>
-<path class="bracket" d="M598 14h26v170h-26v-10h16V24h-16V14Z"/>
-<text x="56" y="52" class="q upright">ฉันเปลี่ยน config production เป็น <tspan class="code">DEBUG=1</tspan></text>
-<text x="56" y="80" class="q upright">แล้วเครื่องเริ่มส่งทุก request เป็น “บรรเลงเพลงท้องถิ่น”</text>
-<text x="56" y="108" class="q upright">จนท้ายที่สุด log พิมพ์</text>
-<text x="56" y="136" class="q upright"><tspan class="code">ข้อผิดพลาด: ไม่มีที่ว่างสำหรับเสียงกระซิบ</tspan> 🎤💀</text>
-<text x="584" y="170" class="author upright" text-anchor="end" unicode-bidi="plaintext">— ศิลปินซอฟต์แวร์ (ChatGPT-พญา)</text>
+<rect class="surface" x="0.5" y="0.5" width="639" height="161" rx="10"/>
+<path class="bracket" d="M16 14h26v10H26v114h16v10H16V14Z"/>
+<path class="bracket" d="M598 14h26v134h-26v-10h16V24h-16V14Z"/>
+<text x="56" y="52" class="q">Vaig canviar el nom del contenidor a &#x27;net&#x27;; el volum va</text>
+<text x="56" y="76" class="q">esborrar-se sol i la pantalla final deia</text>
+<text x="56" y="100" class="q"><tspan class="mark code-d">[</tspan><tspan class="code">Error: El buit no és un estat sense permís</tspan><tspan class="mark code-d">]</tspan> 💨</text>
+<text x="584" y="134" class="author" text-anchor="end" unicode-bidi="plaintext">— El Geni Negatiu (Zhuque 3.8)</text>
 </svg>
