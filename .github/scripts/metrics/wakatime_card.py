@@ -450,18 +450,19 @@ def waka_breakdown(body, y, stats, recent_tokens=None, public_repos=frozenset())
     return y
 
 
-def render_wakatime(public_repos=frozenset()):
+def render_wakatime(public_repos=frozenset(), *, now=None):
     title, theme = "WakaTime · all time", WAKA_THEMES["standby"]
     body = waka_banner("WAKATIME", "All-time coding", theme=theme)
     token = (os.environ.get("WAKATIME_TOKEN") or "").strip()
     y = 118
+    snapshot = {"today_seconds": None}
     if not token:
         body.append(core.label(16, y, "Waiting for WakaTime access.", "meta"))
     else:
         api_status = {}
         lifetime = waka_optional("all_time_since_today", token, {}, api_status)
         stats = waka_optional("stats/all_time", token, {}, api_status)
-        now = datetime.now(timezone(timedelta(hours=7)))
+        now = now if now is not None else datetime.now(timezone(timedelta(hours=7)))
         today = now.date()
         start = today - timedelta(days=6)
         days = waka_optional(f"summaries?start={start}&end={today}&timezone=Asia%2FHo_Chi_Minh", token, [], api_status)
@@ -514,4 +515,10 @@ def render_wakatime(public_repos=frozenset()):
                 y += 24
         y = waka_today_gauge(body, y, days, today, now)
         y = waka_breakdown(body, y, stats, recent_tokens, public_repos)
+        # Hidden-roast snapshot tracks WakaTime coding TIME ONLY (today's summary entry, zero line/prompt leaks).
+        today_entry = next((d for d in days if str((d.get("range") or {}).get("date") or "")[:10] == str(today)), None)
+        if today_entry is not None:
+            today_sec = _clean_waka_seconds((today_entry.get("grand_total") or {}).get("total_seconds"), cap_day=True)
+            snapshot = {"today_seconds": int(today_sec)}
     core.save("metrics-wakatime.svg", title, body, y + 20, theme["gradient"])
+    return snapshot

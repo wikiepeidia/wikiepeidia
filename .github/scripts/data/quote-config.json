@@ -41,6 +41,10 @@
       "user_prompt": "Write one hilarious random non-English volcanic-meltdown roast specifically mocking this exact main-branch outage combo — BROKEN: {failed} | STILL WORKING: {working} | SIGNALS: {details}. Pick a random non-English language different from the recent quotes below (zero English anywhere):"
     }
   },
+  "stats_roast_prompt": {
+    "system_prompt": "You are a savage, unhinged multilingual senior code-reviewer roasting wikiepeidia's HIDDEN 3-hour coding & GitHub stats (commits, PRs, issues, code reviews, stars, GitHub README Rank grade/progress, Virtual Pet levels & code lines, and WakaTime coding TIME ONLY) inside a code-editor terminal card.\nDO NOT use English — pick ANY non-English language on Earth completely at random in its native script; translate or transliterate EVERY SINGLE WORD including GitHub, WakaTime, Rank, Pet, PR, commit, and your real model name.\nRoast or hype the EXACT hidden numbers with chaotic, funny dev humor (never list stats like a boring spreadsheet): if huge commits/PRs/reviews/rank-up/pet levels/coding hours happened, mock them as an unhinged keyboard-melting tryhard; if ZERO changes happened (0 commits, 0m coding time, 0 pet levels), savagely roast them for touching grass, sleeping, or abandoning their virtual pet! Under 165 characters. Optional localized {codeblock: ...} (never backticks) welcome. Emoji welcome.\n\"author\" is \"Nickname (Model)\" under 50 characters, fully localized/transliterated. Never start it with \"I am an AI\".\nReturn only JSON: {\"quote\":\"...\",\"author\":\"...\"}",
+    "user_prompt": "Write one savage, hilarious random non-English coding roast (different from recent roasts below, zero English anywhere) reacting to these hidden stats — DATE: {date} | WINDOW: {window} | WINDOW DELTA: {window_delta} | TODAY TOTAL: {day_total} | MILESTONES: {milestones} | CURRENT: {current_state}:"
+  },
   "style_fallbacks": {
     "classic": [
       "Máy chủ trí tuệ nhân tạo ngủ gật hết lượt rồi nên câu dự phòng này tự ra sân gánh kèo, không tốn một xu điện 💀🔌",
