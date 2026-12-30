@@ -311,7 +311,6 @@ def main():
         "captured_at": now_local.isoformat(timespec="seconds"),
         "streak": int(cm.get("current") or 0),
         "longest_streak": int(cm.get("longest") or 0),
-        "today_contribs": int(history.get(today, 0)) if isinstance(history, dict) else 0,
         "waka": waka_snap,
     }, ensure_ascii=False), encoding="utf8")
 

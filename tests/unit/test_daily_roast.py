@@ -131,15 +131,18 @@ class TestDailyRoast(unittest.TestCase):
         self.assertEqual(doc["last"]["commits"], prev_commits)
         self.assertEqual(doc["last"]["prs"], prev_prs)
 
-        # WakaTime render_wakatime returns strictly TIME ONLY (`{"today_seconds": ...}`)!
+        # WakaTime render_wakatime returns strictly TIME ONLY (`today_seconds` + `yesterday_seconds`)!
         fake_now = datetime(2026, 12, 30, 15, 0, tzinfo=dr.TZ_VN)
-        days_payload = [{"range": {"date": "2026-12-30"}, "grand_total": {"total_seconds": 3600, "ai_additions": 99999}}]
+        days_payload = [
+            {"range": {"date": "2026-12-29"}, "grand_total": {"total_seconds": 5400, "ai_additions": 777}},
+            {"range": {"date": "2026-12-30"}, "grand_total": {"total_seconds": 3600, "ai_additions": 99999}},
+        ]
         with patch.dict("os.environ", {"WAKATIME_TOKEN": "waka_test"}), \
              patch.object(wc, "waka_optional", side_effect=lambda ep, t, d, s=None: days_payload if ep.startswith("summaries") else {"total_seconds": 999999}), \
              patch.object(wc, "wakatime_archive", None), \
              patch.object(wc.core, "save"):
             w_snap = wc.render_wakatime(frozenset(), now=fake_now)
-        self.assertEqual(w_snap, {"today_seconds": 3600})
+        self.assertEqual(w_snap, {"today_seconds": 3600, "yesterday_seconds": 5400})
 
         # Individual public review submissions counted via daily_history() (0 extra API calls)
         fake_hist = {
@@ -174,6 +177,8 @@ class TestDailyRoast(unittest.TestCase):
             saved = json.loads((Path(tmp_m) / "roast.json").read_text(encoding="utf8"))
             self.assertEqual(saved["date"], "2026-12-30")
             self.assertEqual(saved["last_ts"], "2026-12-30T23:59:00+07:00")
+            self.assertNotIn("today_contribs", saved["last"])
+            self.assertNotIn("today_contribs", saved["day_start"])
             self.assertFalse(snap_file.exists())
 
     def test_rtl_xss_and_30_day_rollover_stress(self):
@@ -248,6 +253,73 @@ class TestDailyRoast(unittest.TestCase):
         self.assertIsNone(doc["last"]["waka_today_sec"])
         self.assertEqual(doc["last_window_delta"]["waka_sec"], 0)
         self.assertEqual(doc["last"]["pet_lines"], 50100)
+
+    def test_midnight_waka_recovery_streak_deltas_and_no_private_today_contribs(self):
+        # 1. Legacy persisted today_contribs is scrubbed on load & never emitted by build_snapshot.
+        legacy = dr.load_roast_state(json.dumps({
+            "date": "2026-12-30",
+            "day_start": {"commits": 20, "today_contribs": 99},
+            "last": {"commits": 20, "today_contribs": 99},
+        }))
+        self.assertNotIn("today_contribs", legacy["day_start"])
+        self.assertNotIn("today_contribs", legacy["last"])
+
+        briefs = []
+
+        def capture_ai(brief, hist):
+            briefs.append(dict(brief))
+            return (f"Roast {len(briefs)}", "Bot")
+
+        # 2. Cross-midnight rollover: 21:53 (20 commits, 1h waka) -> 22:30 (+1 commit, +30m waka) -> 00:53 (0m today, 1h30m yesterday)
+        t_eve = datetime(2026, 12, 30, 21, 53, tzinfo=dr.TZ_VN)
+        t_mid = datetime(2026, 12, 31, 0, 53, tzinfo=dr.TZ_VN)
+        t_am = datetime(2026, 12, 31, 3, 53, tzinfo=dr.TZ_VN)
+
+        s_eve = dr.build_snapshot(
+            ("A-", 34.0), (20, 2, 1, 3, 5, 1), None, t_eve.date(),
+            waka={"today_seconds": 3600, "yesterday_seconds": 1200},
+            streak_info={"streak": 7, "longest_streak": 20},
+        )
+        self.assertNotIn("today_contribs", s_eve)
+        doc = dr.load_roast_state(None)
+        dr.update_roast_state(doc, s_eve, t_eve, fetch_fn=capture_ai)
+
+        s_mid = dr.build_snapshot(
+            ("A-", 34.0), (21, 2, 1, 3, 5, 1), None, t_mid.date(),
+            waka={"today_seconds": 0, "yesterday_seconds": 5400},
+            streak_info={"streak": 7, "longest_streak": 20},
+        )
+        dr.update_roast_state(doc, s_mid, t_mid, fetch_fn=capture_ai)
+        self.assertFalse(doc["idle"])
+        self.assertEqual(briefs[-1]["window"], "2026-12-30 21:53 -> 2026-12-31 00:53")
+        self.assertEqual(doc["last_window_delta"]["commits"], 1)
+        self.assertEqual(doc["last_window_delta"]["waka_sec"], 1800)  # +30m pre-midnight WakaTime recovered!
+        self.assertIn("+1 commits", briefs[-1]["window_delta"])
+        self.assertIn("WakaTime +30m coding time", briefs[-1]["window_delta"])
+        # Yesterday's 22:30 commit does NOT bleed into Dec 31's day_start / TODAY TOTAL!
+        self.assertEqual(doc["day_start"]["commits"], 21)
+
+        # 3. Streak broken (7d -> 0d) with 0 commit/waka changes is NOT classified as idle/ZERO CHANGES!
+        s_break = dr.build_snapshot(
+            ("A-", 34.0), (21, 2, 1, 3, 5, 1), None, t_am.date(),
+            waka={"today_seconds": 0, "yesterday_seconds": 5400},
+            streak_info={"streak": 0, "longest_streak": 20},
+        )
+        dr.update_roast_state(doc, s_break, t_am, fetch_fn=capture_ai)
+        self.assertFalse(doc["idle"])
+        self.assertEqual(doc["last_window_delta"]["streak"], -7)
+        self.assertIn("GitHub streak BROKEN (7d->0d)", briefs[-1]["window_delta"])
+        self.assertIn("STREAK BROKEN 7d->0d", doc["milestones"])
+        self.assertNotIn("ZERO CHANGES", briefs[-1]["window_delta"])
+
+        # 4. Streak extended without beating longest_streak (3d -> 4d, longest=20) is also active!
+        s_ext_prev = dict(s_break, streak=3)
+        s_ext_cur = dict(s_break, streak=4)
+        ext_delta = dr.compute_delta(s_ext_cur, s_ext_prev)
+        self.assertEqual(ext_delta["streak"], 1)
+        self.assertFalse(dr.is_zero_delta(ext_delta))
+        ext_brief = dr._brief_for_ai("2026-12-31", "06:53 -> 09:53", ext_delta, ext_delta, [], s_ext_cur)
+        self.assertIn("+1d GitHub streak", ext_brief["window_delta"])
 
 
 if __name__ == "__main__":

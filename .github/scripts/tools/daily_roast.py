@@ -216,25 +216,25 @@ def build_snapshot(rank, counts, history, today, waka=None, pet_state=None, *, s
         c_list.append(None)
     commits, prs, issues, reviews, stars, followers = (_opt_int(v) for v in c_list[:6])
 
-    cur_streak = longest_streak = today_contribs = 0
+    cur_streak = longest_streak = 0
     if isinstance(streak_info, dict):
         cur_streak = _safe_int(streak_info.get("streak"))
         longest_streak = _safe_int(streak_info.get("longest_streak"))
-        today_contribs = _safe_int(streak_info.get("today_contribs"))
     elif isinstance(history, dict) and today is not None:
         try:
             start_day = min((d for d in history if hasattr(d, "isoformat")), default=today)
             cm = core.contribution_metrics(history, start_day, today)
             cur_streak = _safe_int(cm.get("current"))
             longest_streak = _safe_int(cm.get("longest"))
-            today_contribs = _safe_int(history.get(today, 0))
         except Exception:
-            today_contribs = _safe_int(history.get(today, 0))
+            pass
 
-    # WakaTime: strictly coding TIME ONLY (no lines, no AI prompts). None when WakaTime API/token unavailable.
+    # WakaTime: strictly coding TIME ONLY (today + yesterday totals, zero line/prompt leaks). None when unavailable.
     wk = waka if isinstance(waka, dict) else {}
     raw_waka_sec = _opt_int(wk.get("today_seconds"))
     waka_today_sec = max(0, raw_waka_sec) if raw_waka_sec is not None else None
+    raw_waka_yest = _opt_int(wk.get("yesterday_seconds"))
+    waka_yesterday_sec = max(0, raw_waka_yest) if raw_waka_yest is not None else None
 
     pet_lv = None
     pet_stage = None
@@ -271,7 +271,6 @@ def build_snapshot(rank, counts, history, today, waka=None, pet_state=None, *, s
         "followers": followers,
         "streak": cur_streak,
         "longest_streak": longest_streak,
-        "today_contribs": today_contribs,
         "pet_level": bignum.to_text(pet_lv) if pet_lv is not None else None,
         "pet_stage": pet_stage,
         "pet_cycle": pet_cycle,
@@ -280,6 +279,7 @@ def build_snapshot(rank, counts, history, today, waka=None, pet_state=None, *, s
         "pet_visits": pet_visits,
         "pet_streak": pet_streak,
         "waka_today_sec": waka_today_sec,
+        "waka_yesterday_sec": waka_yesterday_sec,
     }
 
 
@@ -295,7 +295,7 @@ def _carry_forward_missing(snapshot, prior, *, carry_waka=True):
     return merged
 
 
-def compute_delta(cur, prev, *, same_day=True):
+def compute_delta(cur, prev, *, same_day=True, pre_midnight_waka=0):
     """Compute hidden deltas between two snapshots (0 for any unavailable None counter)."""
     cur_grade, prev_grade = cur.get("rank_grade", "?"), prev.get("rank_grade", "?")
     if cur_grade == prev_grade:
@@ -313,11 +313,17 @@ def compute_delta(cur, prev, *, same_day=True):
     pet_visits_delta = max(0, _opt_diff(cur.get("pet_visits"), prev.get("pet_visits")))
 
     waka_cur = _opt_int(cur.get("waka_today_sec"))
-    waka_prev = _opt_int(prev.get("waka_today_sec")) if same_day else 0
-    if waka_cur is None or (same_day and waka_prev is None):
-        waka_sec_delta = 0
+    if same_day:
+        waka_prev = _opt_int(prev.get("waka_today_sec"))
+        if waka_cur is None or waka_prev is None:
+            waka_sec_delta = 0
+        else:
+            waka_sec_delta = max(0, max(0, waka_cur) - max(0, waka_prev))
     else:
-        waka_sec_delta = max(0, max(0, waka_cur) - max(0, waka_prev or 0))
+        waka_sec_delta = max(0, _safe_int(pre_midnight_waka)) + (max(0, waka_cur) if waka_cur is not None else 0)
+
+    streak_from = _safe_int(prev.get("streak"))
+    streak_to = _safe_int(cur.get("streak"))
 
     return {
         "rank_from": prev_grade,
@@ -329,6 +335,9 @@ def compute_delta(cur, prev, *, same_day=True):
         "reviews": _opt_diff(cur.get("reviews"), prev.get("reviews")),
         "stars": _opt_diff(cur.get("stars"), prev.get("stars")),
         "followers": _opt_diff(cur.get("followers"), prev.get("followers")),
+        "streak": streak_to - streak_from,
+        "streak_from": streak_from,
+        "streak_to": streak_to,
         "pet_level": bignum.to_text(pet_lv_delta),
         "pet_lines": pet_lines_delta,
         "pet_visits": pet_visits_delta,
@@ -343,7 +352,7 @@ def is_zero_delta(delta):
         return False
     if (bignum.parse(delta.get("pet_level"), allow_zero=True) or 0) > 0:
         return False
-    for key in ("commits", "prs", "issues", "reviews", "stars", "followers", "pet_lines", "pet_visits", "waka_sec"):
+    for key in ("commits", "prs", "issues", "reviews", "stars", "followers", "streak", "pet_lines", "pet_visits", "waka_sec"):
         if _safe_int(delta.get(key)) != 0:
             return False
     return True
@@ -374,6 +383,8 @@ def detect_milestones(cur, prev, day_totals, existing=()):
 
     if _safe_int(cur.get("streak")) > _safe_int(prev.get("longest_streak")) and _safe_int(cur.get("streak")) >= 2:
         add(f"NEW STREAK RECORD {cur['streak']}d")
+    elif _safe_int(prev.get("streak")) >= 2 and _safe_int(cur.get("streak")) == 0:
+        add(f"STREAK BROKEN {prev['streak']}d->0d")
 
     prev_h = _safe_int(prev.get("waka_today_sec")) // 3600
     cur_h = _safe_int(cur.get("waka_today_sec")) // 3600
@@ -417,6 +428,9 @@ def load_roast_state(raw=None):
         for k in ("date", "day_start", "last", "last_ts", "last_window_start", "last_window_delta", "roast", "idle"):
             if k in parsed:
                 out[k] = parsed[k]
+        for snap_key in ("day_start", "last"):
+            if isinstance(out.get(snap_key), dict):
+                out[snap_key] = {k: v for k, v in out[snap_key].items() if k != "today_contribs"}
         if isinstance(parsed.get("milestones"), list):
             out["milestones"] = [str(m) for m in parsed["milestones"] if isinstance(m, str) and m.strip()][:12]
         if isinstance(parsed.get("history"), list):
@@ -435,16 +449,21 @@ def _parse_iso(raw):
         return None
 
 
-def _brief_for_ai(date_str, window_label, win_delta, day_delta, milestones, snapshot):
+def _brief_for_ai(date_str, window_label, win_delta, day_delta, milestones, snapshot, *, rolled_over=False, has_prior=False):
     """Build the secret behind-the-scenes stat briefing fed to the AI roaster."""
-    def fmt_d(d):
+    def fmt_d(d, empty_msg):
         if is_zero_delta(d):
-            return "ZERO CHANGES (0 commits, 0 PRs, 0 issues, 0 reviews, 0 pet levels, 0m coding time — total AFK / slacker mode)"
+            return empty_msg
         parts = []
         if d.get("rank_from") != d.get("rank_to"):
             parts.append(f"Rank {d['rank_from']}->{d['rank_to']}")
         if abs(float(d.get("rank_pct") or 0.0)) >= 0.05:
             parts.append(f"Rank progress {float(d['rank_pct']):+.1f}%")
+        sd = _safe_int(d.get("streak"))
+        if sd < 0 and _safe_int(d.get("streak_to")) == 0 and _safe_int(d.get("streak_from")) > 0:
+            parts.append(f"GitHub streak BROKEN ({_safe_int(d['streak_from'])}d->0d)")
+        elif sd:
+            parts.append(f"{sd:+d}d GitHub streak")
         lv = bignum.parse(d.get("pet_level"), allow_zero=True) or 0
         if lv:
             parts.append(f"Pet +{stages.level_number(lv)} lv")
@@ -460,11 +479,18 @@ def _brief_for_ai(date_str, window_label, win_delta, day_delta, milestones, snap
             parts.append(f"WakaTime +{_fmt_duration(d['waka_sec'])} coding time")
         return ", ".join(parts) or "tiny activity"
 
+    win_empty = "ZERO CHANGES (0 commits, 0 PRs, 0 issues, 0 reviews, 0 streak changes, 0 pet levels, 0m coding time — total AFK / slacker mode)"
+    day_empty = (
+        f"new day started at 00:00 (0m WakaTime since midnight; overnight activity since last check is in WINDOW DELTA)"
+        if (rolled_over and has_prior)
+        else "ZERO CHANGES today so far (0 commits, 0 PRs, 0 issues, 0 reviews, 0m coding time)"
+    )
+
     return {
         "date": date_str,
         "window": window_label,
-        "window_delta": fmt_d(win_delta),
-        "day_total": fmt_d(day_delta),
+        "window_delta": fmt_d(win_delta, win_empty),
+        "day_total": fmt_d(day_delta, day_empty),
         "milestones": "; ".join(milestones) if milestones else "none yet",
         "current_state": (
             f"Rank {snapshot.get('rank_grade')} ({snapshot.get('rank_pct', 0):.1f}%), "
@@ -531,17 +557,36 @@ def update_roast_state(doc, snapshot, now_local, *, fetch_fn=None, rng=None):
 
     prev_date = doc.get("date")
     prior_last = doc.get("last") if isinstance(doc.get("last"), dict) else None
+    last_dt = _parse_iso(doc.get("last_ts"))
     rolled_over = (prev_date != today_str)
     eff_snap = _carry_forward_missing(snapshot, prior_last, carry_waka=(not rolled_over))
 
+    pre_midnight_waka = 0
     if rolled_over:
-        baseline = dict(prior_last) if prior_last else dict(eff_snap)
         doc["date"] = today_str
-        doc["day_start"] = baseline
+        # Start the new day's cumulative baseline at the first post-midnight snapshot so late-evening
+        # pre-midnight commits stay in the rollover window delta instead of bleeding into all of today's totals.
+        doc["day_start"] = dict(eff_snap)
         doc["milestones"] = []
-        prev_for_window = baseline
-        start_hm = "00:00" if prior_last else now_hm
+        prev_for_window = dict(prior_last) if prior_last else dict(eff_snap)
         same_day_prev = False if prior_last else True
+        if prior_last:
+            yesterday_str = (now_local.date() - timedelta(days=1)).isoformat()
+            if prev_date == yesterday_str:
+                cur_yest = _opt_int(eff_snap.get("waka_yesterday_sec"))
+                prev_today = _opt_int(prior_last.get("waka_today_sec"))
+                if cur_yest is not None and prev_today is not None:
+                    pre_midnight_waka = max(0, cur_yest - prev_today)
+            if last_dt is not None:
+                prev_local = last_dt.astimezone(TZ_VN)
+                start_hm = prev_local.strftime("%H:%M")
+                window_label = f"{prev_local.strftime('%Y-%m-%d %H:%M')} -> {today_str} {now_hm}"
+            else:
+                start_hm = prev_date or "prev"
+                window_label = f"{start_hm} -> {today_str} {now_hm}"
+        else:
+            start_hm = now_hm
+            window_label = f"{now_hm} -> {now_hm}"
     else:
         if not isinstance(doc.get("day_start"), dict):
             doc["day_start"] = dict(prior_last or eff_snap)
@@ -550,24 +595,22 @@ def update_roast_state(doc, snapshot, now_local, *, fetch_fn=None, rng=None):
                 if doc["day_start"].get(k) is None and eff_snap.get(k) is not None:
                     doc["day_start"][k] = eff_snap[k]
         prev_for_window = prior_last or doc["day_start"]
-        last_dt = _parse_iso(doc.get("last_ts"))
         start_hm = last_dt.astimezone(TZ_VN).strftime("%H:%M") if last_dt else now_hm
+        window_label = f"{start_hm} -> {now_hm}"
         same_day_prev = True
 
-    last_dt = _parse_iso(doc.get("last_ts"))
     elapsed_sec = (now_local - last_dt.astimezone(TZ_VN)).total_seconds() if last_dt else None
     rapid_rerun = (not rolled_over and elapsed_sec is not None and 0 <= elapsed_sec < MERGE_WINDOW_SECONDS)
 
-    win_delta = compute_delta(eff_snap, prev_for_window, same_day=same_day_prev)
-    day_delta = compute_delta(eff_snap, doc["day_start"], same_day=(not prior_last and rolled_over))
-    day_delta["waka_sec"] = max(day_delta["waka_sec"], _safe_int(eff_snap.get("waka_today_sec")))
+    win_delta = compute_delta(eff_snap, prev_for_window, same_day=same_day_prev, pre_midnight_waka=pre_midnight_waka)
+    day_delta = compute_delta(eff_snap, doc["day_start"], same_day=False)
+    day_delta["waka_sec"] = max(0, _safe_int(eff_snap.get("waka_today_sec")))
 
     milestone_prev = prev_for_window if same_day_prev else {**prev_for_window, "waka_today_sec": 0}
     new_milestones = detect_milestones(eff_snap, milestone_prev, day_delta, existing=doc.get("milestones"))
     if new_milestones:
         doc["milestones"] = (list(doc.get("milestones") or ()) + new_milestones)[-12:]
 
-    window_label = f"{start_hm} -> {now_hm}"
     idle_win = is_zero_delta(win_delta)
     reuse = (
         rapid_rerun
@@ -577,7 +620,10 @@ def update_roast_state(doc, snapshot, now_local, *, fetch_fn=None, rng=None):
         and len(doc["roast"]) == 2
     )
     if not reuse:
-        brief = _brief_for_ai(today_str, window_label, win_delta, day_delta, doc["milestones"], eff_snap)
+        brief = _brief_for_ai(
+            today_str, window_label, win_delta, day_delta, doc["milestones"], eff_snap,
+            rolled_over=rolled_over, has_prior=(prior_last is not None),
+        )
         fetcher = fetch_fn or (lambda sv, hist: _fetch_roast(sv, hist, rng=rng))
         got = fetcher(brief, doc.get("history") or ())
         if got and got[0]:
@@ -789,7 +835,6 @@ def main(argv=None, snapshot_path=Path("images/.metrics-snapshot.json")):
         streak_info={
             "streak": data.get("streak", 0),
             "longest_streak": data.get("longest_streak", 0),
-            "today_contribs": data.get("today_contribs", 0),
         },
         now_local=now_local,
     )
