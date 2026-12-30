@@ -647,10 +647,10 @@ def update_roast_state(doc, snapshot, now_local, *, fetch_fn=None, rng=None):
 
 
 def _fmt_display_date(raw):
-    """Format ISO `YYYY-MM-DD` as `DD/MM/YYYY` for the IDE card stamp."""
+    """Format ISO `YYYY-MM-DD` as `DD-MM-YYYY` for the IDE card stamp."""
     text = str(raw or "").strip()
     try:
-        return datetime.strptime(text[:10], "%Y-%m-%d").strftime("%d/%m/%Y")
+        return datetime.strptime(text[:10], "%Y-%m-%d").strftime("%d-%m-%Y")
     except ValueError:
         return text
 
@@ -726,7 +726,7 @@ def render_roast_svg(doc, output_path=SVG_PATH):
 
     elements = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
-        f'<title>Code Stats Roast ({escape(display_date)} {escape(hm_str)} +07) — {escape(plain_title)} — {escape(clean_a)}</title>',
+        f'<title>Code Stats Roast ({escape(display_date)} {escape(hm_str)}) — {escape(plain_title)} — {escape(clean_a)}</title>',
         f'<defs><clipPath id="rs-clip"><rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="10"/></clipPath></defs>',
         f'<style>{_ROAST_CARD_STYLE}</style>',
         f'<rect class="card" x="0.75" y="0.75" width="{width - 1.5}" height="{height - 1.5}" rx="10"/>',
@@ -752,7 +752,7 @@ def render_roast_svg(doc, output_path=SVG_PATH):
         '</g>',
         '<text class="tab-name" x="93" y="24.5">roast.log</text>',
         '<text class="branch" x="190" y="23">git:main</text>',
-        f'<text class="stamp" x="{width - 16}" y="23" text-anchor="end">{escape(display_date)} · {escape(hm_str)} +07</text>',
+        f'<text class="stamp" x="{width - 16}" y="23" text-anchor="end">{escape(display_date)} {escape(hm_str)}</text>',
         # Code gutter line numbers + syntax-highlighted command line + font-metric-safe blinking cursor
         *gutter_nums,
         f'<text x="{code_x}" y="{cmd_y}">'
@@ -767,7 +767,7 @@ def render_roast_svg(doc, output_path=SVG_PATH):
         # Bottom IDE statusbar
         f'<circle class="{mode_dot_cls}" cx="18" cy="{body_bottom + 13}" r="3.5"/>',
         f'<text class="sb-txt" x="28" y="{body_bottom + 16.5}">{escape(mode_lbl)}</text>',
-        f'<text class="sb-hint" x="{width - 16}" y="{body_bottom + 16.5}" text-anchor="end">hidden stats · ~3h diff · resets 00:00 +07</text>',
+        f'<text class="sb-hint" x="{width - 16}" y="{body_bottom + 16.5}" text-anchor="end">hidden stats · ~3h diff · resets 00:00</text>',
         "</svg>",
     ]
     output_path = Path(output_path)
