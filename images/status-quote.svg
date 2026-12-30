@@ -1,79 +1,87 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="196" viewBox="0 0 640 196" role="img">
-<title>Volcanic lava system alert (1/5 down): metrics-output/images/daily-roast.svg: missing — Tất cả mô hình đều đình công không báo trước, chỉ còn câu dự phòng này chạy với không đồng chi phí 🐉💤 — Viện Hàn Lâm Dự Phòng (Tắt Mạng)</title>
-<defs><linearGradient id="lava-sky-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff7ed"/><stop offset="68%" stop-color="#ffedd5"/><stop offset="100%" stop-color="#fdba74"/></linearGradient><linearGradient id="lava-sky-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#120604"/><stop offset="62%" stop-color="#260b05"/><stop offset="100%" stop-color="#5c1909"/></linearGradient><linearGradient id="magma-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb923c"/><stop offset="55%" stop-color="#ea580c"/><stop offset="100%" stop-color="#b91c1c"/></linearGradient><linearGradient id="magma-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f97316"/><stop offset="55%" stop-color="#dc2626"/><stop offset="100%" stop-color="#7f1d1d"/></linearGradient><clipPath id="lv-clip"><rect x="1" y="1" width="638" height="194" rx="12"/></clipPath></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="184" viewBox="0 0 640 184" role="img">
+<title>All systems healthy — पिकाचु कंफ्यूज़ हो गया, पर CI ग्रीन में हँस रहा है, पेट पिकनिक पर, AI ने कॉफी ढूंढ ली, और पैकमैन ने रूट्स पर बिस्किट खा लिए 🌿🐾💻 — तारक (स्मृति)</title>
+<defs><linearGradient id="sky-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="65%" stop-color="#ecfdf5"/><stop offset="100%" stop-color="#bbf7d0"/></linearGradient><linearGradient id="sky-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#050b18"/><stop offset="60%" stop-color="#0a1a2a"/><stop offset="100%" stop-color="#0d2b20"/></linearGradient><clipPath id="st-clip"><rect x="1" y="1" width="638" height="182" rx="12"/></clipPath></defs>
 <style>
-.card { fill: url(#lava-sky-l); stroke: #ea580c; stroke-width: 1.8 }
-.panel { fill: #ffffff; fill-opacity: 0.93; stroke: #fb923c; stroke-width: 1 }
-.peak { fill: #9a3412; opacity: 0.34 }
-.peak2 { fill: #7c2d12; opacity: 0.45 }
-.lava-back { fill: #dc2626; opacity: 0.82; animation: flow 9s ease-in-out infinite alternate }
-.lava-front { fill: url(#magma-l); animation: flow2 6.5s ease-in-out infinite alternate }
-.lava-vein { stroke: #fef08a; stroke-width: 1.6; stroke-linecap: round; fill: none; opacity: 0.78; animation: flow2 6.5s ease-in-out infinite alternate }
-.bubble { fill: #fde047; stroke: #ea580c; stroke-width: 1; animation: pop 2.8s ease-in-out infinite }
-.ember { fill: #f97316; animation: rise 3.6s ease-out infinite }
-.icon-flame-outer { fill: #ea580c }
-.icon-flame-inner { fill: #fde047 }
-.beacon { fill: #ea580c; animation: pulse 1.2s ease-in-out infinite }
-.hdr { font: 800 11px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #9a3412; letter-spacing: .06em }
-.chip-ok-bg { fill: #dcfce7; stroke: #86efac; stroke-width: 1 }
-.chip-ok-txt { font: 700 9.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #166534 }
-.chip-bad-bg { fill: #dc2626; stroke: #991b1b; stroke-width: 1 }
-.chip-bad-txt { font: 800 9.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #ffffff }
-.q { font: 700 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', sans-serif; fill: #431407 }
+.card { fill: url(#sky-l); stroke: #86efac; stroke-width: 1.5 }
+.glass { fill: #ffffff; fill-opacity: 0.90; stroke: #bbf7d0; stroke-width: 1 }
+.cloud { fill: #ffffff; fill-opacity: 0.88; animation: drift 18s ease-in-out infinite alternate }
+.cloud2 { fill: #ffffff; fill-opacity: 0.72; animation: drift 24s ease-in-out -7s infinite alternate }
+.sun-halo { fill: #fde047; opacity: 0.28 }
+.sun { fill: #facc15; opacity: 0.95 }
+.sun-rays { stroke: #eab308; stroke-width: 1.6; stroke-linecap: round; opacity: 0.75; transform-box: fill-box; transform-origin: center; animation: sunspin 28s linear infinite }
+.moon, .stars { opacity: 0 }
+.hill1 { fill: #86efac }
+.hill2 { fill: #4ade80 }
+.hill3 { fill: #22c55e }
+.blade { stroke: #15803d; stroke-width: 1.9; stroke-linecap: round; fill: none; transform-box: fill-box; transform-origin: bottom center; animation: sway 3.4s ease-in-out infinite alternate }
+.blade2 { animation-delay: -1.5s; stroke: #166534 }
+.flower { fill: #fb7185 }
+.flower2 { fill: #facc15 }
+.firefly { opacity: 0 }
+.dot { fill: #16a34a; animation: pulse 2.2s ease-in-out infinite }
+.hdr { font: 800 11px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #14532d; letter-spacing: .06em }
+.chip-bg { fill: #dcfce7; stroke: #86efac; stroke-width: 1 }
+.chip-txt { font: 700 9.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #166534 }
+.q { font: italic 15.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', sans-serif; fill: #14281d }
 .q.upright { font-style: normal }
-.code { font: normal 600 13.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #9a3412 }
-.author { font: 600 12.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', sans-serif; fill: #c2410c }
-.diag-bg { fill: #ffedd5; stroke: #fdba74; stroke-width: 1 }
-.diag-txt { font: 700 10.5px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #9a3412 }
-@keyframes flow { 0% { transform: translateX(-14px) } 100% { transform: translateX(14px) } }
-@keyframes flow2 { 0% { transform: translateX(12px) } 100% { transform: translateX(-12px) } }
-@keyframes pop { 0%, 100% { opacity: 0.25; transform: translateY(2px) } 50% { opacity: 0.95; transform: translateY(-4px) } }
-@keyframes rise { 0% { opacity: 0; transform: translateY(6px) } 25% { opacity: 0.95 } 100% { opacity: 0; transform: translateY(-28px) } }
-@keyframes pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.35 } }
+.code { font: normal 600 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #b45309 }
+.author { font: 600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', sans-serif; fill: #15803d }
+@keyframes drift { 0% { transform: translateX(-10px) } 100% { transform: translateX(18px) } }
+@keyframes sunspin { 0% { transform: rotate(0deg) } 100% { transform: rotate(360deg) } }
+@keyframes sway { 0% { transform: rotate(-6deg) } 100% { transform: rotate(7deg) } }
+@keyframes pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.42 } }
+@keyframes twinkle { 0%, 100% { opacity: 0.30 } 50% { opacity: 1 } }
+@keyframes glow { 0%, 100% { opacity: 0.16; transform: translateY(0) } 50% { opacity: 0.95; transform: translateY(-6px) } }
 @media (prefers-color-scheme: dark) {
-  .card { fill: url(#lava-sky-d); stroke: #f97316 }
-  .panel { fill: #160805; fill-opacity: 0.90; stroke: #c2410c }
-  .peak { fill: #290d07; opacity: 0.92 }
-  .peak2 { fill: #3f1309; opacity: 0.95 }
-  .lava-back { fill: #b91c1c; opacity: 0.90 }
-  .lava-front { fill: url(#magma-d) }
-  .lava-vein { stroke: #fde047; opacity: 0.9 }
-  .bubble { fill: #fef08a; stroke: #f97316 }
-  .ember { fill: #fdba74 }
-  .icon-flame-outer { fill: #fb923c }
-  .icon-flame-inner { fill: #fef08a }
-  .beacon { fill: #fb923c }
-  .hdr { fill: #fdba74 }
-  .chip-ok-bg { fill: #0d2a1b; stroke: #238636 }
-  .chip-ok-txt { fill: #86efac }
-  .chip-bad-bg { fill: #b91c1c; stroke: #fb923c }
-  .chip-bad-txt { fill: #ffffff }
-  .q { fill: #fff7ed }
-  .code { fill: #fde047 }
-  .author { fill: #fdba74 }
-  .diag-bg { fill: #2b0f07; stroke: #c2410c }
-  .diag-txt { fill: #fed7aa }
+  .card { fill: url(#sky-d); stroke: #238636 }
+  .glass { fill: #0a1218; fill-opacity: 0.86; stroke: #1e4d38 }
+  .cloud, .cloud2, .sun, .sun-halo, .sun-rays { opacity: 0 }
+  .moon { opacity: 1 }
+  .moon-halo { fill: #fef08a; opacity: 0.16 }
+  .moon-body { fill: #fef3c7 }
+  .stars { opacity: 1 }
+  .star { fill: #e2e8f0; animation: twinkle 3.2s ease-in-out infinite }
+  .star-warm { fill: #fde68a }
+  .hill1 { fill: #0c3322 }
+  .hill2 { fill: #10452d }
+  .hill3 { fill: #155736 }
+  .blade { stroke: #4ade80 }
+  .blade2 { stroke: #22c55e }
+  .flower { fill: #fda4af; opacity: 0.72 }
+  .flower2 { fill: #fde047; opacity: 0.78 }
+  .firefly { fill: #bef264; animation: glow 3.4s ease-in-out infinite }
+  .dot { fill: #4ade80 }
+  .hdr { fill: #86efac }
+  .chip-bg { fill: #0d2a1b; stroke: #238636 }
+  .chip-txt { fill: #86efac }
+  .q { fill: #e6edf3 }
+  .code { fill: #ffa657 }
+  .author { fill: #86efac }
 }
-@media (prefers-reduced-motion: reduce) { .lava-back, .lava-front, .lava-vein, .bubble, .ember, .beacon { animation: none } }
+@media (prefers-reduced-motion: reduce) { .cloud, .cloud2, .sun-rays, .blade, .blade2, .dot, .star, .firefly { animation: none } }
 </style>
-<rect class="card" x="1" y="1" width="638" height="194" rx="12"/>
-<g clip-path="url(#lv-clip)">
-<polygon class="peak" points="-10,196 68,158 148,196 230,152 324,196 420,160 520,196 596,154 660,196"/>
-<polygon class="peak2" points="30,196 118,164 214,196 360,162 472,196 560,163 650,196"/>
-<path class="lava-back" d="M-24 178 Q60 167 144 177 T312 176 T480 178 T664 174 L664 196 L-24 196 Z"/>
-<path class="lava-front" d="M-24 184 Q74 174 166 183 T354 182 T540 184 T664 180 L664 196 L-24 196 Z"/>
-<path class="lava-vein" d="M18 190 Q88 185 152 190 M244 191 Q322 185 404 190 M484 190 Q548 186 614 191"/>
-<circle class="bubble" cx="124" cy="189" r="3.2" style="animation-delay:0.0s"/><circle class="bubble" cx="326" cy="189" r="3.8" style="animation-delay:0.9s"/><circle class="bubble" cx="508" cy="189" r="2.9" style="animation-delay:1.8s"/>
-<circle class="ember" cx="72" cy="182" r="2.0" style="animation-delay:0.00s"/><circle class="ember" cx="168" cy="182" r="1.7" style="animation-delay:0.55s"/><circle class="ember" cx="264" cy="182" r="2.3" style="animation-delay:1.10s"/><circle class="ember" cx="356" cy="182" r="1.8" style="animation-delay:1.65s"/><circle class="ember" cx="452" cy="182" r="2.1" style="animation-delay:2.20s"/><circle class="ember" cx="558" cy="182" r="1.7" style="animation-delay:2.75s"/>
+<rect class="card" x="0.75" y="0.75" width="638.5" height="182.5" rx="12"/>
+<g clip-path="url(#st-clip)">
+<circle class="sun-halo" cx="258" cy="24" r="18"/>
+<g class="sun-rays"><line x1="258" y1="6" x2="258" y2="10"/><line x1="258" y1="38" x2="258" y2="42"/><line x1="240" y1="24" x2="244" y2="24"/><line x1="272" y1="24" x2="276" y2="24"/><line x1="245.3" y1="11.3" x2="248.1" y2="14.1"/><line x1="267.9" y1="33.9" x2="270.7" y2="36.7"/><line x1="270.7" y1="11.3" x2="267.9" y2="14.1"/><line x1="248.1" y1="33.9" x2="245.3" y2="36.7"/></g>
+<circle class="sun" cx="258" cy="24" r="11"/>
+<g class="cloud"><ellipse cx="204" cy="26" rx="22" ry="8"/><ellipse cx="218" cy="23" rx="14" ry="7"/></g>
+<g class="cloud2"><ellipse cx="316" cy="22" rx="20" ry="6.5"/><ellipse cx="330" cy="20" rx="12" ry="5.5"/></g>
+<g class="stars"><path class="star star-warm" d="M214 14 L215.4 17.6 L219 19 L215.4 20.4 L214 24 L212.6 20.4 L209 19 L212.6 17.6 Z" style="animation-delay:0.2s"/><path class="star" d="M312 16 L313 18.6 L315.6 19.6 L313 20.6 L312 23.2 L311 20.6 L308.4 19.6 L311 18.6 Z" style="animation-delay:1.5s"/><circle class="star" cx="184" cy="18" r="1.3" style="animation-delay:0.8s"/><circle class="star" cx="234" cy="31" r="1.1" style="animation-delay:2.1s"/><circle class="star star-warm" cx="290" cy="14" r="1.4" style="animation-delay:0.5s"/><circle class="star" cx="338" cy="29" r="1.2" style="animation-delay:1.9s"/><circle class="star" cx="166" cy="30" r="1.0" style="animation-delay:1.1s"/></g>
+<g class="moon"><circle class="moon-halo" cx="258" cy="24" r="16"/><path class="moon-body" d="M263.5 13.5 A11.5 11.5 0 1 0 267.2 33.2 A9.2 9.2 0 1 1 263.5 13.5 Z"/></g>
+<path class="hill1" d="M0 160 Q160 136 330 154 T640 150 L640 184 L0 184 Z"/>
+<path class="hill2" d="M0 168 Q200 146 420 164 T640 160 L640 184 L0 184 Z"/>
+<path class="hill3" d="M0 172 Q180 162 360 174 T640 170 L640 184 L0 184 Z"/>
+<g transform="translate(38 182)"><g class="blade"><path d="M0 0 Q-5 -10 -8 -18 M0 0 Q1 -12 2 -22 M0 0 Q6 -9 9 -16"/></g></g><g transform="translate(96 182)"><g class="blade blade2"><path d="M0 0 Q-5 -10 -8 -18 M0 0 Q1 -12 2 -22 M0 0 Q6 -9 9 -16"/></g></g><g transform="translate(168 182)"><g class="blade"><path d="M0 0 Q-5 -10 -8 -18 M0 0 Q1 -12 2 -22 M0 0 Q6 -9 9 -16"/></g></g><g transform="translate(242 182)"><g class="blade blade2"><path d="M0 0 Q-5 -10 -8 -18 M0 0 Q1 -12 2 -22 M0 0 Q6 -9 9 -16"/></g></g><g transform="translate(318 182)"><g class="blade"><path d="M0 0 Q-5 -10 -8 -18 M0 0 Q1 -12 2 -22 M0 0 Q6 -9 9 -16"/></g></g><g transform="translate(394 182)"><g class="blade blade2"><path d="M0 0 Q-5 -10 -8 -18 M0 0 Q1 -12 2 -22 M0 0 Q6 -9 9 -16"/></g></g><g transform="translate(470 182)"><g class="blade"><path d="M0 0 Q-5 -10 -8 -18 M0 0 Q1 -12 2 -22 M0 0 Q6 -9 9 -16"/></g></g><g transform="translate(546 182)"><g class="blade blade2"><path d="M0 0 Q-5 -10 -8 -18 M0 0 Q1 -12 2 -22 M0 0 Q6 -9 9 -16"/></g></g><g transform="translate(608 182)"><g class="blade"><path d="M0 0 Q-5 -10 -8 -18 M0 0 Q1 -12 2 -22 M0 0 Q6 -9 9 -16"/></g></g>
+<circle class="flower" cx="92" cy="172" r="2.6"/><circle class="flower2" cx="274" cy="174" r="2.6"/><circle class="flower" cx="468" cy="171" r="2.6"/><circle class="flower2" cx="566" cy="174" r="2.6"/>
+<circle class="firefly" cx="190" cy="28" r="2.2" style="animation-delay:0.0s"/><circle class="firefly" cx="296" cy="33" r="2.2" style="animation-delay:0.7s"/><circle class="firefly" cx="344" cy="24" r="2.2" style="animation-delay:1.4s"/><circle class="firefly" cx="132" cy="156" r="2.2" style="animation-delay:2.1s"/><circle class="firefly" cx="350" cy="154" r="2.2" style="animation-delay:2.8s"/><circle class="firefly" cx="528" cy="155" r="2.2" style="animation-delay:0.5s"/>
 </g>
-<circle class="beacon" cx="21" cy="23" r="4"/>
-<g transform="translate(30 14)"><path class="icon-flame-outer" d="M7 1 C10.5 5 13 8.2 13 11.4 A6 6 0 0 1 1 11.4 C1 8.8 2.8 6.4 4.4 4.8 C4.3 6.8 5.4 7.8 6.3 7.4 C5.4 5.2 6.0 2.8 7 1 Z"/><path class="icon-flame-inner" d="M7 7.4 C8.8 9.2 9.6 10.6 9.6 12.1 A2.6 2.6 0 0 1 4.4 12.1 C4.4 10.7 5.5 9.2 7 7.4 Z"/></g>
-<text class="hdr" x="48" y="27">LAVA ALERT · 1/5 DOWN</text>
-<rect class="chip-ok-bg" x="356" y="14" width="42" height="18" rx="9"/><text class="chip-ok-txt" x="377.0" y="26.5" text-anchor="middle">AI ✓</text><rect class="chip-bad-bg" x="403" y="14" width="57" height="18" rx="9"/><text class="chip-bad-txt" x="431.5" y="26.5" text-anchor="middle">STATS ✗</text><rect class="chip-ok-bg" x="465" y="14" width="44" height="18" rx="9"/><text class="chip-ok-txt" x="487.0" y="26.5" text-anchor="middle">PET ✓</text><rect class="chip-ok-bg" x="514" y="14" width="63" height="18" rx="9"/><text class="chip-ok-txt" x="545.5" y="26.5" text-anchor="middle">PACMAN ✓</text><rect class="chip-ok-bg" x="582" y="14" width="42" height="18" rx="9"/><text class="chip-ok-txt" x="603.0" y="26.5" text-anchor="middle">CI ✓</text>
-<rect class="panel" x="18" y="46" width="604" height="82" rx="8"/>
-<text x="32" y="72" class="q">Tất cả mô hình đều đình công không báo trước, chỉ còn câu dự</text>
-<text x="32" y="94" class="q">phòng này chạy với không đồng chi phí 🐉💤</text>
-<text x="608" y="116" class="author" text-anchor="end" unicode-bidi="plaintext">— Viện Hàn Lâm Dự Phòng (Tắt Mạng)</text>
-<rect class="diag-bg" x="18" y="137" width="604" height="22" rx="6"/>
-<text class="diag-txt" x="28" y="151.5">ERR: metrics-output/images/daily-roast.svg: missing</text>
+<circle class="dot" cx="24" cy="23" r="4.5"/>
+<text class="hdr" x="35" y="27">SYSTEMS ONLINE</text>
+<rect class="chip-bg" x="356" y="14" width="42" height="18" rx="9"/><text class="chip-txt" x="377.0" y="26.5" text-anchor="middle">AI ✓</text><rect class="chip-bg" x="403" y="14" width="57" height="18" rx="9"/><text class="chip-txt" x="431.5" y="26.5" text-anchor="middle">STATS ✓</text><rect class="chip-bg" x="465" y="14" width="44" height="18" rx="9"/><text class="chip-txt" x="487.0" y="26.5" text-anchor="middle">PET ✓</text><rect class="chip-bg" x="514" y="14" width="63" height="18" rx="9"/><text class="chip-txt" x="545.5" y="26.5" text-anchor="middle">PACMAN ✓</text><rect class="chip-bg" x="582" y="14" width="42" height="18" rx="9"/><text class="chip-txt" x="603.0" y="26.5" text-anchor="middle">CI ✓</text>
+<rect class="glass" x="18" y="44" width="604" height="116" rx="8"/>
+<text x="32" y="70" class="q upright">पिकाचु कंफ्यूज़ हो गया, पर CI ग्रीन में हँस रहा है, पेट पिकनिक</text>
+<text x="32" y="96" class="q upright">पर, AI ने कॉफी ढूंढ ली, और पैकमैन ने रूट्स पर बिस्किट खा लिए</text>
+<text x="32" y="122" class="q upright">🌿🐾💻</text>
+<text x="608" y="146" class="author" text-anchor="end" unicode-bidi="plaintext">— तारक (स्मृति)</text>
 </svg>
