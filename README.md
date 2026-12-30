@@ -23,6 +23,33 @@ Here are some ideas to get you started
 
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote.svg" alt="Daily AI-generated programming quote" />
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://dev-humor.vercel.app/api?type=horizontal&amp;theme=dark" />
+  <img alt="Developer humor quote" src="https://dev-humor.vercel.app/api?type=horizontal&amp;theme=light" />
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://dougieboat-quotes.vercel.app/api/quote?theme=dark" />
+  <img alt="Rotating developer and AI quotes" src="https://dougieboat-quotes.vercel.app/api/quote?theme=light" />
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-quotes-bay.vercel.app/quote?theme=dark&amp;layout=socrates" />
+  <img alt="CS and philosophy quote" src="https://github-readme-quotes-bay.vercel.app/quote?theme=light&amp;layout=socrates" />
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://readme-jokes.vercel.app/api?bgColor=%230d1117&amp;borderColor=%2330363d&amp;qColor=%2358a6ff&amp;aColor=%23e6edf3&amp;textColor=%23e6edf3&amp;codeColor=%23ffa657" />
+  <img alt="Random programming joke" width="500" src="https://readme-jokes.vercel.app/api?bgColor=%23ffffff&amp;borderColor=%23d1d9e0&amp;qColor=%231f2328&amp;aColor=%2357606a&amp;textColor=%231f2328&amp;codeColor=%23b45309" />
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://readme-daily-quotes.vercel.app/api?theme=dark" />
+  <img alt="Daily builder quote" src="https://readme-daily-quotes.vercel.app/api?theme=light" />
+</picture>
+
+<img src="https://xkcd-api.ridvanaltun.vercel.app/api/comics/latest?img=true" alt="Latest XKCD comic strip" />
+
 ## Pet
 
 <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood, recent visitors and top 10 visits" width="640" /></a>
