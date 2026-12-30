@@ -1,9 +1,9 @@
 {
-  "utc": "2026-12-30T06:11:14Z",
-  "source": "new",
+  "utc": "2026-12-30T06:26:41Z",
+  "source": "rotated",
   "archive_size": 54,
   "stride_hours": 1,
-  "api_attempted": true,
+  "api_attempted": false,
   "last_api_ok": true,
   "consecutive_api_failures": 0,
   "last_api_ok_utc": "2026-12-30T06:11:14Z"

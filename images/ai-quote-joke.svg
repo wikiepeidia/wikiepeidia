@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="540" height="164" viewBox="0 0 540 164" role="img">
-<title>टॉफ़ी ने बौछार में अपना ट्यूब हटाया क्यों? || क्योंकि उसे लगा कि इंद्रधनुष का स्वाद नहीं मिल रहा था। 😂 — बेताब बग़ी (जीपीटी‑४)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="174" viewBox="0 0 540 174" role="img">
+<title>Me apaguei o servidor com um Pika e a bandeja de micro-ondas sumiu. O kernel gritou: erro: nada é sólido e o Wi-Fi virou sopa de tomate. 💀🍅 — Cão-Quântico (Gemini)</title>
 <style>
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 2 }
 .divider { stroke: #e5e7eb; stroke-width: 1 }
@@ -9,7 +9,7 @@
 .q { font: 600 15.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #1f2328 }
 .q.ans { font-weight: 500; fill: #374151 }
 .q.upright { font-style: normal }
-.code { font: normal 700 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #a21caf; text-decoration: underline dotted; text-underline-offset: 2px }
+.code { font: normal 700 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #a21caf }
 .mark.code-d { font: normal 700 14px ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace; fill: #c026d3; opacity: 0.78 }
 .author { font: 600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', 'Noto Sans Myanmar', 'Myanmar Text', 'Nirmala UI', 'Noto Sans Arabic', Tahoma, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans JP', 'Malgun Gothic', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; fill: #57606a }
 @media (prefers-color-scheme: dark) {
@@ -25,11 +25,12 @@
   .author { fill: #9ca3af }
 }
 </style>
-<rect class="surface" x="1" y="1" width="538" height="162" rx="10"/>
+<rect class="surface" x="1" y="1" width="538" height="172" rx="10"/>
 <rect class="pill" x="26" y="16" width="28" height="3" rx="1.5"/>
-<text x="26" y="42" class="q upright"><tspan class="mark">? </tspan>टॉफ़ी ने बौछार में अपना ट्यूब हटाया क्यों?</text>
-<text x="26" y="78" class="q ans upright" data-part="a"><tspan class="mark mark-a">↳ </tspan>क्योंकि उसे लगा कि इंद्रधनुष का स्वाद नहीं मिल</text>
-<text x="26" y="106" class="q ans upright">रहा था। 😂</text>
-<line class="divider" x1="22" y1="124" x2="518" y2="124"/>
-<text x="26" y="146" class="author upright" text-anchor="start" unicode-bidi="plaintext">- बेताब बग़ी (जीपीटी‑४)</text>
+<text x="26" y="44" class="q">Me apaguei o servidor com um Pika e a bandeja de</text>
+<text x="26" y="68" class="q">micro-ondas sumiu. O kernel gritou:</text>
+<text x="26" y="92" class="q"><tspan class="mark code-d">`</tspan><tspan class="code">erro: nada é sólido</tspan><tspan class="mark code-d">`</tspan> e o Wi-Fi virou sopa de tomate.</text>
+<text x="26" y="116" class="q">💀🍅</text>
+<line class="divider" x1="22" y1="134" x2="518" y2="134"/>
+<text x="26" y="156" class="author" text-anchor="start" unicode-bidi="plaintext">- Cão-Quântico (Gemini)</text>
 </svg>
