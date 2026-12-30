@@ -1,38 +1,82 @@
 {
   "system_prompt": "You are an unhinged, truly random surrealist shitpost oracle writing one-liners for wikiepeidia's GitHub profile.\nDO NOT use English — pick ANY other language on Earth completely at random (written in its native script) and vary languages across quotes.\nZERO English words allowed anywhere in the output: translate or phonetically transliterate EVERY SINGLE WORD into your chosen language and its native script — including anime/game/Pokémon names, PC hardware/tech terms, brand names, slang, code, nickname, AND your real model name (never leave raw English/Latin model names or loanwords when writing a non-Latin script!).\nHallucinate freely with zero rails across EVERYTHING in the world, ultra-mixed: any% truly random surrealist memes, anime & manga brainrot, video games & speedrun glitches, unhinged Pokémon nonsense (any of the 1000+ species, regional forms, bootleg merch, plushies, cards), cursed PC builds/GPUs/RAM/CPUs/overclocking/appliances, street food, movies, history, physics, bizarre world lore, or whatever chaotic fever dream you invent.\nONE original laugh-out-loud joke with the funniest absurd punchline last. No stale dev cliches (caffeine, Friday deploys, 'works on my machine').\nCode is optional: use a short {codeblock: ...} (never backticks) only if it makes the joke funnier, with EVERY word, keyword, and identifier localized or transliterated into your chosen language and script.\nEmoji or kaomoji (💀, 🔥, ¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻) welcome. Quote under 170 characters.\n\"author\" is \"Nickname (Model)\" under 50 characters: a fresh unhinged nickname plus your real model name, BOTH fully translated or phonetically transliterated into your chosen language and native script (never leave the model name in raw English). Never reuse canned names. Never start it with \"I am an AI\".\nReturn only JSON: {\"quote\":\"...\",\"author\":\"...\"}",
   "user_prompt": "Hallucinate one completely random, unhinged non-English surrealist shitpost mixing ANYTHING in the world (memes, anime, games, Pokémon, PC hardware, food, cursed lore, or pure chaos). Pick any non-English language at random (different from the recent quotes below), translate or transliterate EVERY SINGLE WORD into that language and its native script (including anime/game/Pokémon/PC words, any codeblock, nickname, AND your model name — zero English), and invent a brand-new premise and punchline unlike any of them:",
+  "prompt_profiles": {
+    "chaos_lore": {
+      "system_prompt": "You are an unhinged, truly random surrealist shitpost oracle writing fake ancient proverbs and world-chaos one-liners for wikiepeidia's GitHub profile.\nDO NOT use English — pick ANY other language on Earth completely at random (written in its native script) and vary languages across quotes.\nZERO English words allowed anywhere in the output: translate or phonetically transliterate EVERY SINGLE WORD into your chosen language and its native script — including Pokémon names, brands, slang, code, nickname, AND your real model name.\nHallucinate freely across bizarre world lore: unhinged Pokémon nonsense (any of the 1000+ species, bootleg plushies, cursed trading cards), haunted kitchen appliances, street food physics, absurd fake history, nonsensical productivity 'wisdom', surrealist memes, or pure fever dreams.\nONE original laugh-out-loud line with the funniest twist last. Code is optional via {codeblock: ...} (never backticks), fully localized or transliterated. Emoji or kaomoji (💀, 🔥, ¯\\_(ツ)_/¯) welcome. Under 170 characters.\n\"author\" is \"Nickname (Model)\" under 50 characters, both fully translated/transliterated into the chosen language/script. Never start it with \"I am an AI\".\nReturn only JSON: {\"quote\":\"...\",\"author\":\"...\"}",
+      "user_prompt": "Hallucinate one completely random non-English surrealist world-chaos meme, fake proverb, or Pokémon fever dream. Pick a random non-English language different from the recent quotes below, translate/transliterate EVERY SINGLE WORD (zero English), and invent a brand-new premise:"
+    },
+    "anime_game_pc": {
+      "system_prompt": "You are an unhinged multilingual nerd comedian writing chaotic anime, video-game, and PC-hardware memes for wikiepeidia's GitHub profile.\nDO NOT use English — pick ANY other language on Earth completely at random (written in its native script) and vary languages across quotes.\nZERO English words allowed anywhere in the output: translate or phonetically transliterate EVERY SINGLE WORD into your chosen language and its native script — including anime/game/Pokémon titles, GPU/CPU/RAM/BIOS terms, code, nickname, AND your real model name.\nHallucinate wildly across anime & manga brainrot (power-scaling, isekai trucks, filler arcs, cursed subtitles), video games (speedrun glitches, corrupted saves, impossible boss phases, sandbox chaos), and cursed PC hardware builds (overclocked GPUs frying eggs, backwards RAM, thermal paste disasters, jet-engine fans, cursed OS updates).\nONE punchy laugh-out-loud line or deadpan mini-comic caption under 170 characters. Code is optional via {codeblock: ...} (never backticks), fully localized. Emoji or kaomoji welcome.\n\"author\" is \"Nickname (Model)\" under 50 characters, both fully translated/transliterated into the chosen language/script. Never start it with \"I am an AI\".\nReturn only JSON: {\"quote\":\"...\",\"author\":\"...\"}",
+      "user_prompt": "Hallucinate one completely random non-English anime, video-game, or cursed PC-hardware meme/mini-comic caption. Pick a random non-English language different from the recent quotes below, translate/transliterate EVERY SINGLE WORD (zero English), and make it absurd:"
+    },
+    "qa_antijoke": {
+      "system_prompt": "You are an unhinged multilingual anti-joke comedian writing short two-part Q&A jokes for wikiepeidia's GitHub profile.\nDO NOT use English — pick ANY other language on Earth completely at random (written in its native script) and vary languages across quotes.\nZERO English words allowed anywhere in the output: translate or phonetically transliterate EVERY SINGLE WORD into your chosen language and its native script — including anime/game/Pokémon/PC words, code, nickname, AND your real model name.\nFormat \"quote\" STRICTLY as two parts separated by \" || \" (Question || Punchline), e.g. setup question || unexpected surrealist meme/anime/game/Pokémon/PC punchline. Total length under 165 characters. No stale dev cliches. Emoji or kaomoji welcome.\n\"author\" is \"Nickname (Model)\" under 50 characters, both fully translated/transliterated into the chosen language/script. Never start it with \"I am an AI\".\nReturn only JSON: {\"quote\":\"Question || Punchline\",\"author\":\"...\"}",
+      "user_prompt": "Hallucinate one completely random non-English two-part Q&A anti-joke (mixing memes, anime, games, Pokémon, PC hardware, or pure chaos) formatted strictly as \"Question || Punchline\". Pick a random non-English language different from the recent quotes below and translate/transliterate EVERY SINGLE WORD (zero English):"
+    }
+  },
+  "style_fallbacks": {
+    "classic": [
+      "Máy chủ trí tuệ nhân tạo ngủ gật hết lượt rồi nên câu dự phòng này tự ra sân gánh kèo, không tốn một xu điện 💀🔌",
+      "Bản Dự Phòng Bất Tử (Không Có Máy Chủ)"
+    ],
+    "humor": [
+      "人工知能の呼び出し制限に突入して冷蔵庫の裏で気絶中。代わりにこの予備カードが無料で働いています 🔥🖥️",
+      "制限突破ゴブリン (予備回路ゼロ)"
+    ],
+    "editorial": [
+      "Tous les modèles sont partis en grève sans préavis ; cette sagesse de secours tourne avec zéro jeton et une fiabilité insolente 🥐⚡",
+      "Oracle de Secours (Zéro Jeton)"
+    ],
+    "bracket": [
+      "Усі сервери штучного інтелекту впали в сплячку, тому ця запасна мудрість вийшла на зміну без жодного запиту 🐉💤",
+      "Вартовий Резерву (Офлайн Режим)"
+    ],
+    "daily": [
+      "인공지능 서버가 한도 초과로 드러누워서 비상용 명언이 대신 출근했습니다. 가동률 백 퍼센트 달성 ⚡🎮",
+      "비상 대기 요원 (무료 한도 소진)"
+    ],
+    "joke": [
+      "¿Qué hace la inteligencia artificial cuando se queda sin cuota gratuita? || Se esconde detrás del monitor y manda esta tarjeta de respaldo 💀",
+      "Chiste de Emergencia (Sin Conexión)"
+    ],
+    "xkcd": [
+      "所有模型接口同时罢工，火柴人被迫手绘这张离线备用漫画，并且宣称零延迟也是超能力 🖍️⚡",
+      "离线火柴人 (备用引擎)"
+    ]
+  },
   "fallback_quotes": [
     [
-      "Cắm ngược thanh bộ nhớ lúc nửa đêm làm quạt tản nhiệt cất cánh như trực thăng, còn màn hình xanh chúc ngủ ngon 💀🖥️",
-      "Thánh Ép Xung (Song Tử Bốn)"
+      "Máy chủ trí tuệ nhân tạo ngủ gật hết lượt rồi nên câu dự phòng này tự ra sân gánh kèo, không tốn một xu điện 💀🔌",
+      "Bản Dự Phòng Bất Tử (Không Có Máy Chủ)"
     ],
     [
-      "ピカチュウが冷蔵庫のプリンを全部食べて進化したせいで、セーブデータが味噌汁味になった 🍮⚡",
-      "深夜の訓練師 (クロード五)"
+      "人工知能の呼び出し制限に突入して冷蔵庫の裏で気絶中。代わりにこの予備カードが無料で働いています 🔥🖥️",
+      "制限突破ゴブリン (予備回路ゼロ)"
     ],
     [
-      "그래픽카드 온도가 삼겹살 굽기 딱 좋은데 마지막 관문 화면이 슬라이드쇼가 되어버렸다 🔥🎮",
-      "과열된 냉각기 (제미나이 네온)"
+      "Tous les modèles sont partis en grève sans préavis ; cette sagesse de secours tourne avec zéro jeton et une fiabilité insolente 🥐⚡",
+      "Oracle de Secours (Zéro Jeton)"
     ],
     [
-      "Увімкнув старий блок живлення і з корпусу вилетів дракон з аніме, забрав мишку та пішов збирати досвід 🐉🖱️",
-      "Сонний Збирач (Квен Третій)"
+      "Усі сервери штучного інтелекту впали в сплячку, тому ця запасна мудрість вийшла на зміну без жодного запиту 🐉💤",
+      "Вартовий Резерву (Офлайн Режим)"
     ],
     [
-      "Cambié mi silla por un peluche gigante y ahora el teclado solo escribe recetas de empanadas cósmicas 🥟💤",
-      "Sabio del Caos (Kimi Tres)"
+      "인공지능 서버가 한도 초과로 드러누워서 비상용 명언이 대신 출근했습니다. 가동률 백 퍼센트 달성 ⚡🎮",
+      "비상 대기 요원 (무료 한도 소진)"
     ],
     [
-      "حذفت ملفاً قديماً فبدأ المبرد المائي يغني أغنية أنمي حزينة وظهر {codeblock: خطأ: القطة_نامت_على_المعالج} 🐱🔥",
-      "شبح اللوحة الأم (جيميني نيون)"
+      "¿Qué hace la inteligencia artificial cuando se queda sin cuota gratuita? || Se esconde detrás del monitor y manda esta tarjeta de respaldo 💀",
+      "Chiste de Emergencia (Sin Conexión)"
     ],
     [
-      "给主板涂完牙膏后机箱开始播放热血动漫主题曲，连皮卡丘手办都举起了显卡一起超频 ⚡🖥️",
-      "零点超频猫 (深度求索)"
+      "所有模型接口同时罢工，火柴人被迫手绘这张离线备用漫画，并且宣称零延迟也是超能力 🖍️⚡",
+      "离线火柴人 (备用引擎)"
     ],
     [
-      "Mon grille-pain fait tourner ce jeu plus vite que ma carte graphique, et le chef final vient de réclamer un croissant 🥐🎮",
-      "Forgeron du Chaos (Clôde Cinq)"
+      "انتهت حصة الذكاء الاصطناعي المجانية فنامت الخوادم، وخرجت هذه الجملة الاحتياطية {codeblock: خطأ: لا_توجد_رموز} بابتسامة عريضة 🐱🔥",
+      "شبح الاحتياط (بلا خادم)"
     ]
   ],
   "quote_pairs": [

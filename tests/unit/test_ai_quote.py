@@ -716,8 +716,10 @@ class TestMainIntegration(unittest.TestCase):
                 self.assertIn("404 Sleep Not Found", svg_text)
                 self.assertIn("- I am an AI - GPT OSS 120B", svg_text)
                 self.assertEqual(gh_out.read_text(encoding="utf8").split(), ["from_api=true", "publish=true"])
-                self.assertEqual(json.loads(Path("images/ai-quotes.json").read_text(encoding="utf8")),
-                                 [["404 Sleep Not Found", "I am an AI - GPT OSS 120B"]])
+                saved_one = json.loads(Path("images/ai-quotes.json").read_text(encoding="utf8"))
+                self.assertEqual(len(saved_one), 1)
+                self.assertEqual(saved_one[0][:2], ["404 Sleep Not Found", "I am an AI - GPT OSS 120B"])
+                self.assertIn(saved_one[0][2]["profile"], aq.PROMPT_PROFILES)
 
                 gh_out.write_text("", encoding="utf8")
                 with patch.dict(os.environ, {"GITHUB_OUTPUT": str(gh_out)}), \
@@ -800,41 +802,100 @@ class TestMainIntegration(unittest.TestCase):
                 os.chdir(cwd)
 
     def test_extra_card_styles_non_english_fallbacks_and_distinct_picking(self):
-        # All fallbacks are non-English (no raw English fallback phrases) and >= 5 distinct cards
-        self.assertGreaterEqual(len(aq.FALLBACK_QUOTES), len(aq.EXTRA_QUOTE_CARDS) + 1)
+        # All fallbacks + per-style fallbacks are strictly non-English and cover all 7 card styles
+        all_styles = ("classic", *(s for s, _ in aq.EXTRA_QUOTE_CARDS))
+        self.assertGreaterEqual(len(aq.FALLBACK_QUOTES), len(all_styles))
+        for style in all_styles:
+            self.assertIn(style, aq.STYLE_FALLBACKS)
+            fq, fa = aq.STYLE_FALLBACKS[style]
+            self.assertTrue(any(ord(ch) > 127 for ch in fq), f"Style fallback should be non-English: {style}")
+            self.assertTrue(fa.strip())
+        self.assertIn("||", aq.STYLE_FALLBACKS["joke"][0])
         for q, a in aq.FALLBACK_QUOTES:
             self.assertNotIn("Rate limit reached", q)
             self.assertNotIn("Sometimes the fallback", q)
             self.assertTrue(any(ord(ch) > 127 for ch in q), f"Fallback should be non-English: {q}")
             self.assertTrue(a.strip())
 
-        # pick_extra_quotes avoids primary, sibling collisions, and previous per-slot quotes
-        archive = [(f"Món mì số {i} 💀", f"Bếp {i} (Song Tử)") for i in range(10)]
-        prev = [archive[1][0], archive[2][0], archive[3][0], archive[4][0]]
-        picked = aq.pick_extra_quotes(archive, archive[0][0], previous=prev, rng=random.Random(7))
-        self.assertEqual(len(picked), len(aq.EXTRA_QUOTE_CARDS))
-        keys = [aq.comparable_quote(q) for q, _ in picked]
-        self.assertEqual(len(set(keys)), len(picked))
-        self.assertNotIn(aq.comparable_quote(archive[0][0]), keys)
-        for slot_idx, (q, _) in enumerate(picked):
-            self.assertNotEqual(q, prev[slot_idx])
+        # 3 specialized prompt profiles stay balanced via pick_prompt_profile and forward custom prompts
+        self.assertEqual(set(aq.PROMPT_PROFILES), {"chaos_lore", "anime_game_pc", "qa_antijoke"})
+        skewed = [
+            ("Câu 1 💀", "B1", {"profile": "chaos_lore"}),
+            ("Câu 2 🔥", "B2", {"profile": "chaos_lore"}),
+            ("Câu 3 ⚡", "B3", {"profile": "anime_game_pc"}),
+        ]
+        self.assertEqual(aq.pick_prompt_profile(skewed, random.Random(0)), "qa_antijoke")
+        seen_prompts = {}
+        def fake_prof_call(name, url, key, model, extra, hist, *, system_prompt=None, user_prompt=None):
+            seen_prompts["sys"] = system_prompt
+            seen_prompts["usr"] = user_prompt
+            return ("Tại sao card đồ họa khóc? || Vì thiếu keo tản nhiệt 💀", "Bác Thợ (Song Tử)")
+        with patch.dict(os.environ, {"GROK_API_KEY": "gsk_prof"}, clear=True), \
+             patch.object(aq, "call_provider", side_effect=fake_prof_call):
+            pq, pa, pok = aq.fetch_ai_quote(rng=random.Random(0), profile="qa_antijoke")
+        self.assertTrue(pok)
+        self.assertIn("||", pq)
+        self.assertEqual(seen_prompts["sys"], aq.PROMPT_PROFILES["qa_antijoke"]["system_prompt"])
+        self.assertEqual(seen_prompts["usr"], aq.PROMPT_PROFILES["qa_antijoke"]["user_prompt"])
 
-        # Empty/tiny archive fills remaining slots cleanly with distinct non-English fallbacks
-        tiny_picked = aq.pick_extra_quotes([], aq.FALLBACK_QUOTES[0][0], rng=random.Random(3))
-        self.assertEqual(len(tiny_picked), len(aq.EXTRA_QUOTE_CARDS))
-        tiny_keys = [aq.comparable_quote(q) for q, _ in tiny_picked]
-        self.assertEqual(len(set(tiny_keys)), len(tiny_picked))
-        self.assertNotIn(aq.comparable_quote(aq.FALLBACK_QUOTES[0][0]), tiny_keys)
+        # load_archive accepts both lang and profile metadata dicts
+        raw_meta = json.dumps([
+            ["Câu 1 💀", "B1", {"profile": "anime_game_pc"}],
+            ["Câu 2 🔥", "B2", {"lang": "Japanese", "profile": "chaos_lore"}],
+        ]).encode("utf8")
+        with patch.object(aq, "_git_show", return_value=raw_meta):
+            loaded_meta = aq.load_archive()
+        self.assertEqual(loaded_meta[0][2], {"profile": "anime_game_pc"})
+        self.assertEqual(loaded_meta[1][2], {"lang": "Japanese", "profile": "chaos_lore"})
 
-        # Every style renders valid light/dark XML, handles RTL + codeblock + XSS + Tamil, and round-trips via card_from_svg
+        # Devin PR #102 regression: 3-quote archive rotation must use an unused non-prev fallback instead of repeating B
+        small3 = [("Câu A 💀", "Bot A"), ("Câu B 🔥", "Bot B"), ("Câu C ⚡", "Bot C")]
+        picked3 = aq.pick_extra_quotes(
+            small3, primary_quote="Câu A 💀", count=2, previous=["Câu A 💀", "Câu B 🔥"],
+            styles=["editorial", "bracket"], rng=random.Random(0),
+        )
+        self.assertEqual(picked3[0][0], "Câu C ⚡")
+        self.assertNotEqual(picked3[1][0], "Câu B 🔥")
+        self.assertEqual(picked3[1], aq.STYLE_FALLBACKS["bracket"])
+
+        # force_fallback=True gives every card its own style-matched non-English AI-down fallback
+        fb_picked = aq.pick_extra_quotes(
+            [], aq.STYLE_FALLBACKS["classic"][0],
+            styles=[s for s, _ in aq.EXTRA_QUOTE_CARDS], force_fallback=True, rng=random.Random(1),
+        )
+        for (style, _), got in zip(aq.EXTRA_QUOTE_CARDS, fb_picked):
+            self.assertEqual(got, aq.STYLE_FALLBACKS[style])
+
+        # Profile routing: Q&A '||' quotes go to joke card and never leak onto non-joke cards when non-QA quotes exist
+        typed_archive = [
+            ("Tại sao chuột máy tính bỏ chạy? || Vì thấy mèo ngủ trên nguồn điện 💀", "Thánh Đùa (K)", {"profile": "qa_antijoke"}),
+            ("Goku quên lưu bài tập trước khi tắt nguồn 🔥", "Chiến Binh (G)", {"profile": "anime_game_pc"}),
+            ("Nồi cơm điện bỗng phát nhạc mở màn phim hoạt hình 🍚", "Đầu Bếp (C)", {"profile": "chaos_lore"}),
+            ("Cắm nhầm dây màn hình vào lò vi sóng 🖥️", "Kỹ Sư (Q)", {"profile": "anime_game_pc"}),
+            ("Bidoof mua lại cổ phần tiệm trà sữa 🧋", "Chủ Tịch (M)", {"profile": "chaos_lore"}),
+            ("Quạt tản nhiệt quay nhanh tới mức bay khỏi bàn 🌀", "Phi Công (G)", {"profile": "anime_game_pc"}),
+            ("Bánh mì kẹp thẻ bài hiếm bị sét đánh 🥖⚡", "Sưu Tầm (C)", {"profile": "chaos_lore"}),
+            ("Cài lại hệ điều hành lúc ba giờ sáng 🌙", "Cú Đêm (K)", {"profile": "chaos_lore"}),
+        ]
+        routed = aq.pick_extra_quotes(typed_archive, typed_archive[-1][0], rng=random.Random(5))
+        routed_by_style = dict(zip((s for s, _ in aq.EXTRA_QUOTE_CARDS), routed))
+        self.assertIn("||", routed_by_style["joke"][0])
+        for s, (rq, _) in routed_by_style.items():
+            if s != "joke":
+                self.assertNotIn("||", rq, f"Non-joke style {s} should avoid raw Q&A '||' quote")
+
+        # Every style renders valid light/dark XML, handles Q&A + RTL + codeblock + XSS + Tamil + 4 xkcd scenes, and round-trips
         samples = [
             *aq.FALLBACK_QUOTES[:4],
+            aq.STYLE_FALLBACKS["joke"],
+            aq.STYLE_FALLBACKS["xkcd"],
             ("حذفت سطراً فاندلع {codeblock: خطأ < 1 & 2} ¯\\_(ツ)_/¯ 🔥", "المبرمج (جيميني)"),
+            ("لماذا هرب الحاسوب؟ || لأنه رأى قطة تنام على اللوحة الأم 🐱", "فكاهي (جيميني)"),
             ("Cắm nhầm dây nguồn <script>alert(1)</script> làm máy bay cất cánh 💀", "المبرمج RTL"),
             ("நான் பீன்ஸை ஆமைச் சாம்பலாக வறுத்து சூப் முட்டி பிழை வந்தது 🦎", "அதிர்ஹரசு (கணினி)"),
         ]
         with tempfile.TemporaryDirectory() as tmp:
-            for style, _ in (("classic", Path("classic.svg")), *aq.EXTRA_QUOTE_CARDS):
+            for style in all_styles:
                 for idx, (q, a) in enumerate(samples):
                     with self.subTest(style=style, idx=idx):
                         out = Path(tmp) / f"{style}_{idx}.svg"
@@ -844,6 +905,8 @@ class TestMainIntegration(unittest.TestCase):
                         text = raw.decode("utf8")
                         self.assertIn("prefers-color-scheme: dark", text)
                         self.assertNotIn("<script>", text)
+                        if style == "joke" and "||" in q:
+                            self.assertIn('data-part="a"', text)
                         recovered = aq.card_from_svg(raw)
                         self.assertEqual(recovered, (q, a))
             with self.assertRaises(ValueError):

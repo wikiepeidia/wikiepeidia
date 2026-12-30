@@ -20,7 +20,7 @@ _SCRIPTS = Path(__file__).resolve().parents[1]
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
-from quote.cards import EXTRA_QUOTE_CARDS, render_styled_quote_svg  # noqa: E402
+from quote.cards import EXTRA_QUOTE_CARDS, STYLE_PROFILES, render_styled_quote_svg  # noqa: E402
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models"
@@ -32,6 +32,8 @@ GROQ_PRIMARY_WEIGHT = 0.85  # proportional to free daily caps: Groq ~300 RPD (3x
 _CFG = json.loads((_SCRIPTS / "data" / "quote-config.json").read_text(encoding="utf8"))
 SYSTEM_PROMPT = _CFG["system_prompt"]
 USER_PROMPT = _CFG["user_prompt"]
+PROMPT_PROFILES = dict(_CFG.get("prompt_profiles") or {})
+STYLE_FALLBACKS = {k: tuple(v) for k, v in (_CFG.get("style_fallbacks") or {}).items()}
 FALLBACK_QUOTES = [tuple(q) for q in _CFG["fallback_quotes"]]
 _QUOTE_PAIRS = tuple(tuple(p) for p in _CFG["quote_pairs"])
 
@@ -97,13 +99,17 @@ def card_from_svg(svg_bytes):
             continue
         parts = [text.text or ""]
         for span in text:
-            if span.get("class") == "code":
+            span_cls = (span.get("class") or "").split()
+            if "code" in span_cls:
                 parts.append("{codeblock: " + (span.text or "") + "}")
-            elif span.get("class") != "mark":
+            elif "mark" not in span_cls:
                 parts.append(span.text or "")
             parts.append(span.tail or "")
         line = "".join(parts).strip()
-        if text.get("data-join") and lines:
+        if text.get("data-part") == "a" and lines:
+            lines.append("||")
+            lines.append(line)
+        elif text.get("data-join") and lines:
             if lines[-1].endswith("}") and line.startswith("{codeblock: "):
                 lines[-1], line = lines[-1][:-1], line[len("{codeblock: "):]
             lines[-1] += line
@@ -128,9 +134,16 @@ def load_archive():
                 q, a = str(item[0]), _byline(str(item[1]), "")
                 if len(item) == 3:
                     meta = item[2]
-                    if not isinstance(meta, dict) or not isinstance(meta.get("lang"), str) or not meta["lang"].strip():
+                    if not isinstance(meta, dict):
                         raise ValueError("Invalid archive metadata")
-                    out.append((q, a, {"lang": meta["lang"].strip()}))
+                    clean_meta = {
+                        k: meta[k].strip()
+                        for k in ("lang", "profile")
+                        if isinstance(meta.get(k), str) and meta[k].strip()
+                    }
+                    if not clean_meta:
+                        raise ValueError("Invalid archive metadata")
+                    out.append((q, a, clean_meta))
                 else:
                     out.append((q, a))
             return out[-MAX_ARCHIVE:]
@@ -180,9 +193,24 @@ def api_generate_chance(archive_size):
     return 1.0 / generate_stride_hours(archive_size)
 
 
+def pick_prompt_profile(archive, rng=None):
+    """Pick the least-represented prompt profile so all comedy buckets stay balanced."""
+    if not PROMPT_PROFILES:
+        return None
+    rng = rng or random
+    counts = {name: 0 for name in PROMPT_PROFILES}
+    for card in archive or ():
+        if len(card) >= 3 and isinstance(card[2], dict):
+            prof = card[2].get("profile")
+            if prof in counts:
+                counts[prof] += 1
+    lowest = min(counts.values())
+    return rng.choice([name for name, count in counts.items() if count == lowest])
+
+
 def choose_quote(
     archive, current=None, rng=None, *, force_new=None, utc_hour=None,
-    now_utc=None, last_gen_utc=None, exhausted=None,
+    now_utc=None, last_gen_utc=None, exhausted=None, profile=None,
 ):
     rng = rng or random
     force = (os.environ.get("FORCE_NEW_QUOTE") == "1") if force_new is None else bool(force_new)
@@ -199,11 +227,12 @@ def choose_quote(
     else:
         want_new = rng.random() < api_generate_chance(len(archive))
     if want_new:
-        quote, author, from_api = fetch_ai_quote(
-            rng, history=[card[0] for card in archive], exhausted=exhausted
-        )
+        fetch_kwargs = {"history": [card[0] for card in archive], "exhausted": exhausted}
+        if profile is not None:
+            fetch_kwargs["profile"] = profile
+        quote, author, from_api = fetch_ai_quote(rng, **fetch_kwargs)
         if from_api:
-            archive.append((quote, author))
+            archive.append((quote, author, {"profile": profile}) if profile else (quote, author))
             if len(archive) > MAX_ARCHIVE:
                 del archive[:-MAX_ARCHIVE]
             return quote, author, "new"
@@ -553,11 +582,13 @@ def _wrap_segments(segments, max_chars=66, joins=None, max_px=572.0):
     return lines or [[(False, "")]]
 
 
-def call_provider(name, url, api_key, model, extra_payload=None, history=()):
-    user_content = f"{USER_PROMPT}\n{json.dumps(list(history), ensure_ascii=False)}"
+def call_provider(name, url, api_key, model, extra_payload=None, history=(), *, system_prompt=None, user_prompt=None):
+    sys_p = SYSTEM_PROMPT if system_prompt is None else system_prompt
+    usr_p = USER_PROMPT if user_prompt is None else user_prompt
+    user_content = f"{usr_p}\n{json.dumps(list(history), ensure_ascii=False)}"
     payload = {
         "model": model,
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_content}],
+        "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": user_content}],
         "temperature": 1.0,
     }
     if extra_payload:
@@ -614,9 +645,10 @@ def _resolve_groq_models(groq_key):
     return [m for m in configured if not available or m[0] in available]
 
 
-def fetch_ai_quote(rng=None, history=(), *, exhausted=None):
+def fetch_ai_quote(rng=None, history=(), *, exhausted=None, profile=None):
     rng = rng or random
     skip = exhausted if exhausted is not None else set()
+    prof_cfg = PROMPT_PROFILES.get(profile) if profile else None
     candidates = []
     groq_key = (os.environ.get("GROK_API_KEY") or os.environ.get("GROQ_API_KEY") or "").strip()
     openrouter_key = (os.environ.get("OPENROUTER_API_KEY") or "").strip()
@@ -646,7 +678,13 @@ def fetch_ai_quote(rng=None, history=(), *, exhausted=None):
         if (provider_group, "*") in skip or (provider_group, model) in skip:
             continue
         try:
-            quote, author = call_provider(name, url, key, model, extra, prompt_history)
+            if prof_cfg:
+                quote, author = call_provider(
+                    name, url, key, model, extra, prompt_history,
+                    system_prompt=prof_cfg["system_prompt"], user_prompt=prof_cfg["user_prompt"],
+                )
+            else:
+                quote, author = call_provider(name, url, key, model, extra, prompt_history)
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
@@ -737,26 +775,73 @@ def _fill_batch_count():
         return 1
 
 
-def pick_extra_quotes(archive, primary_quote, count=len(EXTRA_QUOTE_CARDS), previous=None, rng=None):
+def _card_profile(card):
+    return card[2].get("profile") if len(card) >= 3 and isinstance(card[2], dict) else None
+
+
+def _style_fallback_candidates(style):
+    preferred = [STYLE_FALLBACKS[style]] if style in STYLE_FALLBACKS else []
+    rest = [fb for fb in FALLBACK_QUOTES if fb not in preferred]
+    return preferred + rest
+
+
+def _is_qa_quote(text):
+    parts = [p.strip() for p in str(text or "").split("||", 1)]
+    return len(parts) == 2 and bool(parts[0]) and bool(parts[1])
+
+
+def pick_extra_quotes(
+    archive, primary_quote, count=len(EXTRA_QUOTE_CARDS), previous=None, rng=None,
+    *, styles=None, force_fallback=False,
+):
     """Pick `count` distinct non-repeating `(quote, author)` pairs for the sibling UI cards."""
     rng = rng or random
+    slot_styles = list(styles) if styles is not None else [s for s, _ in EXTRA_QUOTE_CARDS[:count]]
+    while len(slot_styles) < count:
+        slot_styles.append("classic")
     used = {comparable_quote(primary_quote or "")}
     prev_keys = [comparable_quote(q or "") for q in (previous or ())]
-    pool = [(card[0], card[1]) for card in (archive or ())]
-    fallbacks = list(FALLBACK_QUOTES)
+    pool = list(archive or ())
     picked = []
     for idx in range(count):
+        style = slot_styles[idx]
         prev_key = prev_keys[idx] if idx < len(prev_keys) else ""
-        candidates = [c for c in pool if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
-        if not candidates:
-            candidates = [c for c in pool if comparable_quote(c[0]) not in used]
-        if not candidates:
-            candidates = [c for c in fallbacks if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
-        if not candidates:
-            candidates = [c for c in fallbacks if comparable_quote(c[0]) not in used]
-        if not candidates:
-            candidates = pool or fallbacks
-        choice = rng.choice(candidates)
+        want_prof = STYLE_PROFILES.get(style)
+        is_joke = style == "joke"
+        style_fbs = _style_fallback_candidates(style)
+        if force_fallback:
+            candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
+            if not candidates:
+                candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used] or style_fbs
+            choice = candidates[0] if candidates[0] == STYLE_FALLBACKS.get(style) else rng.choice(candidates)
+        else:
+            # 1. Unused, not-previous archive entry matching this card's comedy profile (Q&A '||' routed to joke).
+            candidates = [
+                c for c in pool
+                if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                and ((is_joke and (_card_profile(c) == want_prof or _is_qa_quote(c[0])))
+                     or (not is_joke and not _is_qa_quote(c[0]) and _card_profile(c) == want_prof))
+            ]
+            # 2. Any unused, not-previous archive entry compatible with this card's format.
+            if not candidates:
+                candidates = [
+                    c for c in pool
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    and (is_joke or not _is_qa_quote(c[0]))
+                ]
+            if not candidates:
+                candidates = [c for c in pool if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
+            # 3. Unused, not-previous style fallback before ever repeating a card's previous quote (Devin PR #102).
+            if not candidates:
+                candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
+            # 4. Remaining unused archive or fallback entries.
+            if not candidates:
+                candidates = [c for c in pool if comparable_quote(c[0]) not in used]
+            if not candidates:
+                candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used]
+            if not candidates:
+                candidates = pool or style_fbs
+            choice = candidates[0] if (candidates and candidates[0] == STYLE_FALLBACKS.get(style) and candidates[0] not in pool) else rng.choice(candidates)
         picked.append((choice[0], choice[1]))
         used.add(comparable_quote(choice[0]))
     return picked
@@ -773,6 +858,7 @@ def main():
     now_utc = datetime.now(timezone.utc)
     last_gen_utc = _last_generated_utc()
     exhausted = set()
+    primary_profile = pick_prompt_profile(archive)
     quote, author, source = choose_quote(
         archive,
         current and current[0],
@@ -780,22 +866,38 @@ def main():
         now_utc=now_utc,
         last_gen_utc=last_gen_utc,
         exhausted=exhausted,
+        profile=primary_profile,
     )
     if batch > 1 and source == "new":
         for _ in range(batch - 1):
+            extra_profile = pick_prompt_profile(archive)
             extra_q, extra_a, from_api = fetch_ai_quote(
-                history=[card[0] for card in archive], exhausted=exhausted
+                history=[card[0] for card in archive], exhausted=exhausted, profile=extra_profile,
             )
             if not from_api:
                 break
-            archive.append((extra_q, extra_a))
+            archive.append((extra_q, extra_a, {"profile": extra_profile}) if extra_profile else (extra_q, extra_a))
             if len(archive) > MAX_ARCHIVE:
                 del archive[:-MAX_ARCHIVE]
             quote, author = extra_q, extra_a
+    if source == "fallback" and "classic" in STYLE_FALLBACKS and _is_qa_quote(quote):
+        quote, author = STYLE_FALLBACKS["classic"]
+    elif _is_qa_quote(quote) and archive:
+        # Keep Q&A '||' jokes for ai-quote-joke.svg rather than showing raw '||' on classic ai-quote.svg.
+        shown_key = comparable_quote((current and current[0]) or "")
+        non_qa = [c for c in archive if not _is_qa_quote(c[0]) and comparable_quote(c[0]) != shown_key] or [
+            c for c in archive if not _is_qa_quote(c[0])
+        ]
+        if non_qa:
+            alt = random.choice(non_qa)
+            quote, author = alt[0], alt[1]
     stride = generate_stride_hours(len(archive))
     print(f"::notice::AI quote: {source} ({len(archive)} archived, stride={stride}h, utc={now_utc.hour:02d}h, batch={batch}).")
     render_quote_svg(quote, author)
-    extras = pick_extra_quotes(archive, quote, count=len(EXTRA_QUOTE_CARDS), previous=prev_extras)
+    extras = pick_extra_quotes(
+        archive, quote, count=len(EXTRA_QUOTE_CARDS), previous=prev_extras,
+        styles=[s for s, _ in EXTRA_QUOTE_CARDS], force_fallback=(source == "fallback"),
+    )
     this_mod = sys.modules[__name__]
     for (style, path), (eq, ea) in zip(EXTRA_QUOTE_CARDS, extras):
         render_styled_quote_svg(this_mod, eq, ea, style, path)

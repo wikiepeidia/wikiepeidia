@@ -1,14 +1,26 @@
-"""Additional self-hosted SVG quote card UIs mimicking popular README quote widgets."""
+"""Additional self-hosted SVG quote card UIs mimicking popular README quote, joke, and comic widgets."""
 
 from html import escape
 from pathlib import Path
 
 EXTRA_QUOTE_CARDS = (
-    ("editorial", Path("images/ai-quote-editorial.svg")),
-    ("bracket", Path("images/ai-quote-bracket.svg")),
-    ("daily", Path("images/ai-quote-daily.svg")),
     ("joke", Path("images/ai-quote-joke.svg")),
+    ("humor", Path("images/ai-quote-humor.svg")),
+    ("bracket", Path("images/ai-quote-bracket.svg")),
+    ("editorial", Path("images/ai-quote-editorial.svg")),
+    ("daily", Path("images/ai-quote-daily.svg")),
+    ("xkcd", Path("images/ai-quote-xkcd.svg")),
 )
+
+STYLE_PROFILES = {
+    "classic": "chaos_lore",
+    "bracket": "chaos_lore",
+    "daily": "chaos_lore",
+    "humor": "anime_game_pc",
+    "editorial": "anime_game_pc",
+    "xkcd": "anime_game_pc",
+    "joke": "qa_antijoke",
+}
 
 _SANS = (
     "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', "
@@ -18,7 +30,26 @@ _SANS = (
     "'Apple Symbols', 'Noto Sans Symbols 2', sans-serif"
 )
 _SERIF = f"Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Times New Roman', {_SANS}"
+_COMIC = f"'Comic Neue', 'Comic Sans MS', 'Chalkboard SE', 'Segoe Print', {_SANS}"
 _MONO = "ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace"
+
+_HUMOR_STYLE = f"""
+.surface {{ fill: #fffefe; stroke: #e5d5c8; stroke-width: 1 }}
+.stripe {{ fill: url(#hm-bar) }}
+.mark {{ font: normal 700 22px Georgia, 'Times New Roman', serif; fill: #ea580c }}
+.q {{ font: italic 16px {_SANS}; fill: #1f2328 }}
+.q.upright {{ font-style: normal }}
+.code {{ font: normal 600 14.5px {_MONO}; fill: #b45309 }}
+.author {{ font: italic 600 14.5px {_SANS}; fill: #c2410c }}
+.author.upright {{ font-style: normal }}
+@media (prefers-color-scheme: dark) {{
+  .surface {{ fill: #151515; stroke: #3b2d24 }}
+  .mark {{ fill: #fb923c }}
+  .q {{ fill: #e6edf3 }}
+  .code {{ fill: #ffa657 }}
+  .author {{ fill: #fdba74 }}
+}}
+"""
 
 _EDITORIAL_STYLE = f"""
 .surface {{ fill: #f6f8fa; stroke: #d1d9e0; stroke-width: 1 }}
@@ -29,13 +60,16 @@ _EDITORIAL_STYLE = f"""
 .author {{ font: 600 13.5px {_SANS}; fill: #4f46e5 }}
 .dot-on {{ fill: #5b6ee1 }}
 .dot-off, .track {{ fill: #cbd5e1 }}
+.prog {{ fill: #5b6ee1; transform-box: fill-box; transform-origin: left center; animation: ed-prog 8s linear infinite }}
+@keyframes ed-prog {{ 0% {{ transform: scaleX(0.08) }} 100% {{ transform: scaleX(1) }} }}
+@media (prefers-reduced-motion: reduce) {{ .prog {{ animation: none }} }}
 @media (prefers-color-scheme: dark) {{
   .surface {{ fill: #161b22; stroke: #30363d }}
   .mark-art {{ fill: #818cf8; opacity: 0.34 }}
   .q {{ fill: #e6edf3 }}
   .code {{ fill: #ffa657 }}
   .author {{ fill: #a5b4fc }}
-  .dot-on {{ fill: #818cf8 }}
+  .dot-on, .prog {{ fill: #818cf8 }}
   .dot-off, .track {{ fill: #30363d }}
 }}
 """
@@ -77,23 +111,120 @@ _JOKE_STYLE = f"""
 .surface {{ fill: #ffffff; stroke: #d1d9e0; stroke-width: 2 }}
 .divider {{ stroke: #e5e7eb; stroke-width: 1 }}
 .pill {{ fill: #2563eb }}
+.mark {{ font: 800 15.5px {_SANS}; fill: #2563eb }}
+.mark-a {{ font: 800 15.5px {_SANS}; fill: #15803d }}
 .q {{ font: 600 15.5px {_SANS}; fill: #1f2328 }}
+.q.ans {{ font-weight: 500; fill: #374151 }}
 .q.upright {{ font-style: normal }}
 .code {{ font: normal 600 14px {_MONO}; fill: #b45309 }}
-.author {{ font: 600 13.5px {_SANS}; fill: #57606a }}
+.author {{ font: 600 13px {_SANS}; fill: #57606a }}
 @media (prefers-color-scheme: dark) {{
   .surface {{ fill: #0d1117; stroke: #30363d }}
   .divider {{ stroke: #21262d }}
   .pill {{ fill: #58a6ff }}
+  .mark {{ fill: #58a6ff }}
+  .mark-a {{ fill: #4ade80 }}
   .q {{ fill: #58a6ff }}
+  .q.ans {{ fill: #e6edf3 }}
   .code {{ fill: #ffa657 }}
-  .author {{ fill: #e6edf3 }}
+  .author {{ fill: #9ca3af }}
 }}
 """
 
-# Crisp geometric quote-mark paths (24x18 viewBox origin) so layout never depends on font glyph metrics.
+_XKCD_STYLE = f"""
+.surface {{ fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }}
+.panel {{ fill: #ffffff; stroke: #18181b; stroke-width: 2 }}
+.ink {{ stroke: #18181b; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; fill: none }}
+.ink-thin {{ stroke: #18181b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; fill: none }}
+.ink-fill {{ fill: #18181b }}
+.accent {{ fill: #ef4444; stroke: #18181b; stroke-width: 1.6 }}
+.spark {{ stroke: #eab308; stroke-width: 2; stroke-linecap: round; fill: none }}
+.q {{ font: 600 14.5px {_COMIC}; fill: #18181b }}
+.q.upright {{ font-family: {_SANS}; font-style: normal }}
+.code {{ font: normal 600 13.5px {_MONO}; fill: #b45309 }}
+.author {{ font: 600 12.5px {_SANS}; fill: #52525b }}
+@media (prefers-color-scheme: dark) {{
+  .surface {{ fill: #0d1117; stroke: #30363d }}
+  .panel {{ fill: #131922; stroke: #e6edf3 }}
+  .ink, .ink-thin {{ stroke: #e6edf3 }}
+  .ink-fill {{ fill: #e6edf3 }}
+  .accent {{ fill: #f87171; stroke: #e6edf3 }}
+  .spark {{ stroke: #facc15 }}
+  .q {{ fill: #f0f6fc }}
+  .code {{ fill: #ffa657 }}
+  .author {{ fill: #9ca3af }}
+}}
+"""
+
 _OPEN_QUOTE_PATH = "M0 10C0 4.5 3.4 1 8.5 0l1.1 2.4C6.5 3.5 5 5.4 4.8 8H9v9H0V10Zm12 0C12 4.5 15.4 1 20.5 0l1.1 2.4C18.5 3.5 17 5.4 16.8 8H21v9h-9V10Z"
 _CLOSE_QUOTE_PATH = "M0 0h9v7c0 5.5-3.4 9-8.5 10L0 14.6C2.8 13.5 4.2 11.6 4.4 9H0V0Zm12 0h9v7c0 5.5-3.4 9-8.5 10L12 14.6c2.8-1.1 4.2-3 4.4-5.6H12V0Z"
+
+# Four hand-drawn-vibe stick-figure mini-comic scenes inside a 480x136 comic panel (origin 20,18).
+_XKCD_SCENES = (
+    # 0: Stick figure panicking next to a smoking PC tower + sparks
+    """<g transform="translate(20 18)">
+      <line class="ink-thin" x1="16" y1="118" x2="464" y2="118"/>
+      <circle class="ink" cx="152" cy="54" r="11"/>
+      <path class="ink" d="M152 65 L150 94 M151 74 L132 58 M151 74 L176 62 M150 94 L138 118 M150 94 L164 118"/>
+      <path class="ink-thin" d="M168 38 L174 30 M176 42 L184 38"/>
+      <rect class="ink" x="280" y="54" width="54" height="64" rx="2"/>
+      <line class="ink-thin" x1="288" y1="68" x2="326" y2="68"/>
+      <line class="ink-thin" x1="288" y1="76" x2="326" y2="76"/>
+      <circle class="accent" cx="322" cy="104" r="4"/>
+      <path class="ink-thin" d="M292 50 C286 38 302 36 296 24 C292 16 308 14 304 6"/>
+      <path class="ink-thin" d="M312 48 C318 36 306 32 316 20 C324 12 316 8 324 4"/>
+      <path class="spark" d="M342 46 L352 38 L348 50 L360 44"/>
+      <path class="spark" d="M266 44 L256 36 L262 48 L250 44"/>
+    </g>""",
+    # 1: Two stick figures debating beside a mysterious Poké-orb on a pedestal
+    """<g transform="translate(20 18)">
+      <line class="ink-thin" x1="16" y1="118" x2="464" y2="118"/>
+      <circle class="ink" cx="122" cy="54" r="11"/>
+      <path class="ink" d="M122 65 L122 94 M122 75 L104 86 M122 75 L150 68 M122 94 L110 118 M122 94 L134 118"/>
+      <rect class="ink" x="218" y="84" width="44" height="34"/>
+      <circle class="ink" cx="240" cy="64" r="19"/>
+      <path class="accent" d="M221 64 A19 19 0 0 1 259 64 Z"/>
+      <line class="ink" x1="221" y1="64" x2="259" y2="64"/>
+      <circle class="panel" cx="240" cy="64" r="5"/>
+      <circle class="ink-fill" cx="240" cy="64" r="2"/>
+      <path class="spark" d="M240 38 L240 28 M216 44 L208 38 M264 44 L272 38"/>
+      <circle class="ink" cx="356" cy="54" r="11"/>
+      <path class="ink" d="M356 65 L356 94 M356 75 L330 66 M356 75 L372 86 M356 94 L344 118 M356 94 L368 118"/>
+    </g>""",
+    # 2: Stick figure at desk with glowing monitor & cat perched on top
+    """<g transform="translate(20 18)">
+      <line class="ink-thin" x1="16" y1="118" x2="464" y2="118"/>
+      <path class="ink" d="M170 84 L322 84 M180 84 L180 118 M312 84 L312 118"/>
+      <rect class="ink" x="242" y="42" width="52" height="34" rx="2"/>
+      <path class="ink" d="M268 76 L268 84 M256 84 L280 84"/>
+      <path class="ink-thin" d="M250 54 L276 54 M250 62 L284 62"/>
+      <path class="ink" d="M254 42 C254 32 260 28 264 34 L274 34 C278 28 284 32 284 42 Z"/>
+      <path class="ink-thin" d="M284 38 C294 34 294 24 288 24"/>
+      <circle class="ink" cx="152" cy="56" r="11"/>
+      <path class="ink" d="M152 67 L158 92 L182 94 L182 118 M156 76 L194 78 L216 82"/>
+      <path class="ink-thin" d="M138 92 L162 92 L150 118"/>
+      <path class="spark" d="M298 46 L308 40 M302 56 L312 56"/>
+    </g>""",
+    # 3: Stick figure with oversized wrench facing a wobbling server stack
+    """<g transform="translate(20 18)">
+      <line class="ink-thin" x1="16" y1="118" x2="464" y2="118"/>
+      <circle class="ink" cx="144" cy="56" r="11"/>
+      <path class="ink" d="M144 67 L144 95 M144 77 L126 88 M144 77 L174 70 M144 95 L132 118 M144 95 L156 118"/>
+      <path class="ink" d="M170 72 L206 54 M202 48 C210 46 214 54 208 60"/>
+      <g transform="rotate(-4 310 118)">
+        <rect class="ink" x="276" y="88" width="68" height="28" rx="2"/>
+        <rect class="ink" x="280" y="58" width="64" height="28" rx="2"/>
+        <rect class="ink" x="274" y="28" width="68" height="28" rx="2"/>
+        <circle class="accent" cx="288" cy="42" r="3"/>
+        <circle class="accent" cx="294" cy="72" r="3"/>
+        <circle class="ink-fill" cx="288" cy="102" r="2.5"/>
+        <line class="ink-thin" x1="302" y1="42" x2="332" y2="42"/>
+        <line class="ink-thin" x1="306" y1="72" x2="334" y2="72"/>
+        <line class="ink-thin" x1="302" y1="102" x2="334" y2="102"/>
+      </g>
+      <path class="ink-thin" d="M256 34 C252 44 252 54 256 64 M358 32 C362 42 362 52 358 62"/>
+    </g>""",
+)
 
 
 def _prep(aq, quote, author, *, max_chars, max_px):
@@ -109,6 +240,7 @@ def _prep(aq, quote, author, *, max_chars, max_px):
     lines = aq._wrap_segments(segments, max_chars=max_chars, joins=joins, max_px=max_px)
     tall = aq._has_tall_script(plain_title)
     return {
+        "clean_quote": clean_quote,
         "clean_author": clean_author,
         "plain_title": plain_title,
         "is_rtl": is_rtl,
@@ -120,25 +252,39 @@ def _prep(aq, quote, author, *, max_chars, max_px):
     }
 
 
-def _render_lines(aq, info, *, text_x, start_y, line_height, fit_px, font_px):
+def _render_line_spans(aq, line_tokens, is_rtl, prefix_html="", suffix_html=""):
+    spans = [prefix_html] if prefix_html else []
+    for is_code, part in line_tokens:
+        if is_code:
+            spans.append(f'<tspan class="code">{f"\u2066{escape(part)}\u2069" if is_rtl else escape(part)}</tspan>')
+        elif is_rtl and aq._is_kaomoji_token(part):
+            spans.append(f"\u2066{escape(part)}\u2069")
+        else:
+            spans.append(escape(part))
+    if suffix_html:
+        spans.append(suffix_html)
+    return "".join(spans)
+
+
+def _render_lines(aq, info, *, text_x, start_y, line_height, fit_px, font_px, cls_extra="",
+                  open_mark="", close_mark="", first_data_attr=""):
     out = []
     is_rtl = info["is_rtl"]
     dir_attrs = ' direction="rtl" unicode-bidi="embed" text-anchor="start"' if is_rtl else ""
-    cls = "q upright" if info["quote_upright"] else "q"
+    cls_parts = ["q"] + ([cls_extra] if cls_extra else []) + (["upright"] if info["quote_upright"] else [])
+    cls = " ".join(cls_parts)
     scale = font_px / 16.0
     for idx, line_tokens in enumerate(info["lines"]):
-        y, spans = start_y + idx * line_height, []
-        for is_code, part in line_tokens:
-            if is_code:
-                spans.append(f'<tspan class="code">{f"\u2066{escape(part)}\u2069" if is_rtl else escape(part)}</tspan>')
-            elif is_rtl and aq._is_kaomoji_token(part):
-                spans.append(f"\u2066{escape(part)}\u2069")
-            else:
-                spans.append(escape(part))
+        y = start_y + idx * line_height
+        pre = open_mark if idx == 0 else ""
+        suf = close_mark if idx == len(info["lines"]) - 1 else ""
+        mark_px = (18.0 if pre else 0.0) + (12.0 if suf else 0.0)
+        body = _render_line_spans(aq, line_tokens, is_rtl, prefix_html=pre, suffix_html=suf)
         fit = (f' textLength="{fit_px}" lengthAdjust="spacingAndGlyphs"'
-               if aq._est_tokens_px(line_tokens) * scale > fit_px else "")
+               if aq._est_tokens_px(line_tokens) * scale + mark_px > fit_px else "")
         join = ' data-join="1"' if idx in info["joins"] else ""
-        out.append(f'<text x="{text_x}" y="{y}" class="{cls}"{dir_attrs}{fit}{join}>{"".join(spans)}</text>')
+        part = f' {first_data_attr}' if (idx == 0 and first_data_attr) else ""
+        out.append(f'<text x="{text_x}" y="{y}" class="{cls}"{dir_attrs}{fit}{join}{part}>{body}</text>')
     return out
 
 
@@ -159,6 +305,40 @@ def _write_svg(elements, output_path):
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(("\n".join(elements) + "\n").encode("utf8"))
     return output_path
+
+
+def _render_humor(aq, quote, author, output_path):
+    width = 600
+    info = _prep(aq, quote, author, max_chars=60, max_px=524.0)
+    line_height = 28 if info["tall"] else 26 if (info["is_rtl"] or info["quote_upright"]) else 24
+    start_y = 44
+    author_y = start_y + (len(info["lines"]) - 1) * line_height + 34
+    height = author_y + 22
+    text_x = width - 26 if info["is_rtl"] else 26
+    open_m, close_m = ("”", "“") if info["is_rtl"] else ("“", "”")
+    author_x, author_align = (26, "left") if info["is_rtl"] else (width - 26, "right")
+    elements = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
+        f'<title>{escape(info["plain_title"])} — {escape(info["clean_author"])}</title>',
+        '<defs><linearGradient id="hm-bar" x1="0" y1="0" x2="1" y2="0">'
+        '<stop offset="0%" stop-color="#ea580c"/><stop offset="100%" stop-color="#f59e0b"/>'
+        '</linearGradient></defs>',
+        f'<style>{_HUMOR_STYLE}</style>',
+        f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="10"/>',
+        f'<rect class="stripe" x="8" y="1" width="{width - 16}" height="3" rx="1.5"/>',
+        *_render_lines(
+            aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=546, font_px=16.0,
+            open_mark=f'<tspan class="mark">{open_m}</tspan>',
+            close_mark=f'<tspan class="mark">{close_m}</tspan>',
+        ),
+        _render_author(
+            aq, info["clean_author"], prefix="- ", x=author_x, y=author_y,
+            align=author_align, max_cols=54, max_px=540.0, font_px=14.5,
+            upright=info["author_upright"],
+        ),
+        "</svg>",
+    ]
+    return _write_svg(elements, output_path)
 
 
 def _render_editorial(aq, quote, author, output_path):
@@ -196,6 +376,7 @@ def _render_editorial(aq, quote, author, output_path):
         ),
         dots,
         f'<rect class="track" x="{track_x}" y="{dots_y - 1.5}" width="112" height="3" rx="1.5"/>',
+        f'<rect class="prog" x="{track_x}" y="{dots_y - 1.5}" width="112" height="3" rx="1.5"/>',
         "</svg>",
     ]
     return _write_svg(elements, output_path)
@@ -265,25 +446,88 @@ def _render_daily(aq, quote, author, output_path):
 
 def _render_joke(aq, quote, author, output_path):
     width = 540
-    info = _prep(aq, quote, author, max_chars=52, max_px=462.0)
-    line_height = 28 if info["tall"] else 26 if (info["is_rtl"] or info["quote_upright"]) else 24
-    start_y = 44
-    div_y = start_y + (len(info["lines"]) - 1) * line_height + 18
-    author_y = div_y + 24
-    height = author_y + 18
-    text_x = width - 26 if info["is_rtl"] else 26
-    pill_x = width - 54 if info["is_rtl"] else 26
+    clean_quote = aq._safe_slice(aq._strip_quotes(quote) or aq.FALLBACK_QUOTES[0][0], 260)
+    clean_author = aq._safe_slice(aq._strip_quotes(author) or aq.FALLBACK_QUOTES[0][1], 100)
+    qa_parts = [p.strip() for p in clean_quote.split("||", 1)]
+    if len(qa_parts) == 2 and qa_parts[0] and qa_parts[1]:
+        q_info = _prep(aq, qa_parts[0], clean_author, max_chars=48, max_px=438.0)
+        a_info = _prep(aq, qa_parts[1], clean_author, max_chars=48, max_px=438.0)
+        is_rtl = q_info["is_rtl"]
+        lh = 28 if (q_info["tall"] or a_info["tall"]) else 26 if (q_info["is_rtl"] or a_info["is_rtl"] or q_info["quote_upright"] or a_info["quote_upright"]) else 24
+        q_start = 42
+        a_start = q_start + (len(q_info["lines"]) - 1) * lh + lh + 8
+        div_y = a_start + (len(a_info["lines"]) - 1) * lh + 18
+        author_y = div_y + 22
+        height = author_y + 18
+        q_x = width - 26 if q_info["is_rtl"] else 26
+        a_x = width - 26 if a_info["is_rtl"] else 26
+        text_x = q_x
+        pill_x = width - 54 if is_rtl else 26
+        plain_title = f'{q_info["plain_title"]} || {a_info["plain_title"]}'
+        q_lines = _render_lines(
+            aq, q_info, text_x=q_x, start_y=q_start, line_height=lh, fit_px=484, font_px=15.5,
+            open_mark='<tspan class="mark">? </tspan>',
+        )
+        a_lines = _render_lines(
+            aq, a_info, text_x=a_x, start_y=a_start, line_height=lh, fit_px=484, font_px=15.5,
+            cls_extra="ans", open_mark='<tspan class="mark mark-a">↳ </tspan>', first_data_attr='data-part="a"',
+        )
+        lines_svg = [*q_lines, *a_lines]
+        author_upright = q_info["author_upright"]
+    else:
+        info = _prep(aq, clean_quote, clean_author, max_chars=52, max_px=462.0)
+        is_rtl = info["is_rtl"]
+        lh = 28 if info["tall"] else 26 if (is_rtl or info["quote_upright"]) else 24
+        start_y = 44
+        div_y = start_y + (len(info["lines"]) - 1) * lh + 18
+        author_y = div_y + 22
+        height = author_y + 18
+        text_x = width - 26 if is_rtl else 26
+        pill_x = width - 54 if is_rtl else 26
+        plain_title = info["plain_title"]
+        lines_svg = _render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=lh, fit_px=484, font_px=15.5)
+        author_upright = info["author_upright"]
+
     elements = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
-        f'<title>{escape(info["plain_title"])} — {escape(info["clean_author"])}</title>',
+        f'<title>{escape(plain_title)} — {escape(clean_author)}</title>',
         f'<style>{_JOKE_STYLE}</style>',
         f'<rect class="surface" x="1" y="1" width="{width - 2}" height="{height - 2}" rx="10"/>',
         f'<rect class="pill" x="{pill_x}" y="16" width="28" height="3" rx="1.5"/>',
-        *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=484, font_px=15.5),
+        *lines_svg,
         f'<line class="divider" x1="22" y1="{div_y}" x2="{width - 22}" y2="{div_y}"/>',
         _render_author(
-            aq, info["clean_author"], prefix="- ", x=text_x, y=author_y,
-            align=("right" if info["is_rtl"] else "left"), max_cols=50, max_px=480.0, font_px=13.5,
+            aq, clean_author, prefix="- ", x=text_x, y=author_y,
+            align=("right" if is_rtl else "left"), max_cols=50, max_px=480.0, font_px=13.0,
+            upright=author_upright,
+        ),
+        "</svg>",
+    ]
+    return _write_svg(elements, output_path)
+
+
+def _render_xkcd(aq, quote, author, output_path):
+    width = 520
+    info = _prep(aq, quote, author, max_chars=52, max_px=452.0)
+    lh = 26 if info["tall"] else 24 if (info["is_rtl"] or info["quote_upright"]) else 22
+    panel_h = 136
+    start_y = 18 + panel_h + 28
+    author_y = start_y + (len(info["lines"]) - 1) * lh + 24
+    height = author_y + 18
+    text_x = width - 24 if info["is_rtl"] else 24
+    author_x, author_align = (24, "left") if info["is_rtl"] else (width - 24, "right")
+    scene = _XKCD_SCENES[sum(map(ord, info["clean_quote"])) % len(_XKCD_SCENES)]
+    elements = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
+        f'<title>{escape(info["plain_title"])} — {escape(info["clean_author"])}</title>',
+        f'<style>{_XKCD_STYLE}</style>',
+        f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="10"/>',
+        f'<rect class="panel" x="20" y="18" width="{width - 40}" height="{panel_h}" rx="2"/>',
+        scene,
+        *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=lh, fit_px=470, font_px=14.5),
+        _render_author(
+            aq, info["clean_author"], prefix="— ", x=author_x, y=author_y,
+            align=author_align, max_cols=48, max_px=468.0, font_px=12.5,
             upright=info["author_upright"],
         ),
         "</svg>",
@@ -292,10 +536,12 @@ def _render_joke(aq, quote, author, output_path):
 
 
 _RENDERERS = {
+    "humor": _render_humor,
     "editorial": _render_editorial,
     "bracket": _render_bracket,
     "daily": _render_daily,
     "joke": _render_joke,
+    "xkcd": _render_xkcd,
 }
 
 
