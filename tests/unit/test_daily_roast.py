@@ -82,15 +82,15 @@ class TestDailyRoast(unittest.TestCase):
         self.assertIn("RANK UP A-->A", " | ".join(doc["milestones"]))
         self.assertIn("CODED 2h+ TODAY", " | ".join(doc["milestones"]))
 
-        # Render coding-IDE SVG and verify clean code-editor chrome + DD-MM-YYYY 24h stamp (no +07) + ZERO raw stat tables/chips!
+        # Render coding-IDE SVG and verify clean code-editor chrome + DD-MM-YYYY 24h stamp + clean Ln statusbar (no +07 / hidden-stats text)!
         with tempfile.TemporaryDirectory() as tmp:
             svg_p = dr.render_roast_svg(doc, Path(tmp) / "roast.svg")
             txt = svg_p.read_text(encoding="utf8")
             ET.fromstring(txt)
-            for token in ("roast.log", "git:main", "30-12-2026 12:00", "resets 00:00</text>", "git review", "--roast", "@wikiepeidia", "LIVE CODE ROAST",
+            for token in ("roast.log", "git:main", "30-12-2026 12:00", "UTF-8 · LF</text>", "git review", "--roast", "@wikiepeidia", "LIVE CODE ROAST",
                           "prefers-color-scheme: dark", "prefers-reduced-motion: reduce"):
                 self.assertIn(token, txt)
-            for forbidden in ("+07", "WINDOW (UTC+7)", "PET LV ", "WAKA ", "RANK PROGRESS"):
+            for forbidden in ("+07", "hidden stats", "~3h diff", "resets 00:00", "WINDOW (UTC+7)", "PET LV ", "WAKA ", "RANK PROGRESS"):
                 self.assertNotIn(forbidden, txt)
 
             # Live-observed mixed CJK + long English/numeric word must NEVER split mid-word (e.g. "149.3O" / "ctogintillion")!
@@ -112,13 +112,18 @@ class TestDailyRoast(unittest.TestCase):
             self.assertIn("WakaTime", jp_body)
             self.assertIn("4h49m", jp_body)
 
-        # Idle 3h window -> triggers AFK roast; rapid rerun 15m later reuses it (0 wasted AI calls!)
+        # Idle 3h window -> triggers AFK roast; rapid rerun 15m later AND consecutive AFK run 3h later reuse it (saves free AI quota!)
         dr.update_roast_state(doc, s3, t3, fetch_fn=fake_ai, rng=random.Random(3))
         self.assertTrue(doc["idle"])
         self.assertEqual(len(ai_briefs), 3)
         self.assertIn("ZERO CHANGES", ai_briefs[-1]["window_delta"])
         dr.update_roast_state(doc, s3, t3_fast, fetch_fn=fake_ai, rng=random.Random(4))
         self.assertEqual(len(ai_briefs), 3)
+        dr.update_roast_state(doc, s3, t3 + timedelta(hours=3), fetch_fn=fake_ai, rng=random.Random(4))
+        self.assertEqual(len(ai_briefs), 3)
+        # After 6h consecutive AFK cooldown expires -> generates fresh AFK roast!
+        dr.update_roast_state(doc, s3, t3 + timedelta(hours=6), fetch_fn=fake_ai, rng=random.Random(4))
+        self.assertEqual(len(ai_briefs), 4)
 
         # Midnight rollover: resets milestones, keeps prior closing baseline, awards 2h+ coding milestone cleanly!
         s_next = dict(s2, commits=3127, waka_today_sec=7500)
@@ -205,11 +210,12 @@ class TestDailyRoast(unittest.TestCase):
         rng = random.Random(2026)
         start = datetime(2027, 1, 1, 0, 0, tzinfo=dr.TZ_VN)
         commits = 100
+        seen_briefs = []
         with tempfile.TemporaryDirectory() as tmp:
-            for step in range(240):
+            for step in range(360):  # 45 days × 8 runs/day -> tests 24h, 7d, 30d horizons AND bounded JSON cap!
                 now = start + timedelta(hours=step * 3)
                 if step % 3 != 0:
-                    commits += rng.randint(0, 5)
+                    commits += rng.randint(1, 4)
                 snap = dr.build_snapshot(
                     ("A-", max(25.1, 35.0 - step * 0.02)),
                     (commits, 10 + step // 20, 5 + step // 40, 20 + step // 10, 10, 3),
@@ -217,8 +223,22 @@ class TestDailyRoast(unittest.TestCase):
                     waka={"today_seconds": (now.hour * 400) if step % 2 else 0},
                     pet_state={"xp": str(10 ** 12 + step * 10 ** 10), "lines": [1000 + step * 25, 0], "feeds": 1, "plays": 1},
                 )
-                dr.update_roast_state(doc, snap, now, fetch_fn=lambda b, h: None, rng=rng)
-            self.assertLess(len(json.dumps(doc)), 10_000)
+                dr.update_roast_state(
+                    doc, snap, now,
+                    fetch_fn=lambda b, h: (seen_briefs.append(dict(b)), (f"Roast {len(seen_briefs)}", "Bot"))[1],
+                    rng=rng,
+                )
+            self.assertLessEqual(len(doc["hourly_ring"]), dr.MAX_HOURLY_RING)
+            self.assertLessEqual(len(doc["daily_history"]), dr.MAX_DAILY_HISTORY)
+            self.assertLess(len(json.dumps(doc)), 25_000)
+            # Final brief at day 45 has true 24h, 7d, AND 30d comparative diffs populated!
+            last_b = seen_briefs[-1]
+            self.assertIn("(24h)", last_b["delta_24h"])
+            self.assertIn("(7d)", last_b["delta_7d"])
+            self.assertIn("(30d)", last_b["delta_30d"])
+            self.assertIn("commits", last_b["delta_7d"])
+            self.assertIn("commits", last_b["delta_30d"])
+            self.assertIn("WakaTime", last_b["delta_30d"])
 
             doc["roast"] = ["لماذا صفر تغييرات؟ <script>alert(1)</script> {codeblock: خطأ < 2} 💀", "<Bot> (جيميني)"]
             out_svg = dr.render_roast_svg(doc, Path(tmp) / "rtl_xss.svg")

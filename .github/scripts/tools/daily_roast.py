@@ -27,6 +27,9 @@ TZ_VN = timezone(timedelta(hours=7))
 SVG_PATH = Path("images/daily-roast.svg")
 JSON_PATH = Path("images/roast-state.json")
 MERGE_WINDOW_SECONDS = 45 * 60
+IDLE_COOLDOWN_SECONDS = 330 * 60  # skip redundant back-to-back AFK roasts within 5.5h to save free AI quota
+MAX_HOURLY_RING = 12              # ~36h of 3h checkpoints for true rolling 24h comparisons
+MAX_DAILY_HISTORY = 35            # 35 days of closing snapshots for true 7d & 30d comparisons
 
 _RANK_ORDER = [grade for _, grade in reversed(core.RANK_LEVELS)]
 _RANK_INDEX = {grade: idx for idx, grade in enumerate(_RANK_ORDER)}
@@ -34,6 +37,11 @@ _WAKA_MILESTONE_HOURS = (2, 4, 8, 12)
 _LINE_MILESTONE_STEPS = (1_000, 10_000, 50_000)
 _COUNT_KEYS = ("commits", "prs", "issues", "reviews", "stars", "followers")
 _PET_KEYS = ("pet_level", "pet_stage", "pet_cycle", "pet_stage_idx", "pet_lines", "pet_visits", "pet_streak")
+_HISTORY_KEYS = (
+    "rank_grade", "rank_pct", "commits", "prs", "issues", "reviews",
+    "stars", "followers", "streak", "pet_level", "pet_lines", "pet_visits",
+    "waka_today_sec",
+)
 
 _SANS = (
     "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', "
@@ -405,6 +413,13 @@ def detect_milestones(cur, prev, day_totals, existing=()):
     return found
 
 
+def _slim_snap(snap):
+    """Extract a compact public-only snapshot for bounded 24h/7d/30d history storage."""
+    if not isinstance(snap, dict):
+        return {}
+    return {k: snap[k] for k in _HISTORY_KEYS if k in snap}
+
+
 def load_roast_state(raw=None):
     empty = {
         "date": None,
@@ -417,6 +432,8 @@ def load_roast_state(raw=None):
         "roast": None,
         "idle": True,
         "history": [],
+        "hourly_ring": [],
+        "daily_history": {},
     }
     if not raw:
         return empty
@@ -435,6 +452,19 @@ def load_roast_state(raw=None):
             out["milestones"] = [str(m) for m in parsed["milestones"] if isinstance(m, str) and m.strip()][:12]
         if isinstance(parsed.get("history"), list):
             out["history"] = [str(h) for h in parsed["history"] if isinstance(h, str) and h.strip()][-12:]
+        if isinstance(parsed.get("hourly_ring"), list):
+            ring = []
+            for entry in parsed["hourly_ring"]:
+                if isinstance(entry, dict) and isinstance(entry.get("ts"), str) and isinstance(entry.get("snap"), dict):
+                    ring.append({"ts": entry["ts"], "snap": _slim_snap(entry["snap"])})
+            out["hourly_ring"] = ring[-MAX_HOURLY_RING:]
+        if isinstance(parsed.get("daily_history"), dict):
+            hist = {}
+            for d_key in sorted(k for k in parsed["daily_history"] if isinstance(k, str) and len(k) == 10)[-MAX_DAILY_HISTORY:]:
+                val = parsed["daily_history"][d_key]
+                if isinstance(val, dict):
+                    hist[d_key] = _slim_snap(val)
+            out["daily_history"] = hist
         return out
     except (ValueError, TypeError):
         return empty
@@ -449,9 +479,108 @@ def _parse_iso(raw):
         return None
 
 
-def _brief_for_ai(date_str, window_label, win_delta, day_delta, milestones, snapshot, *, rolled_over=False, has_prior=False):
-    """Build the secret behind-the-scenes stat briefing fed to the AI roaster."""
+def _parse_date(raw):
+    if not isinstance(raw, str) or len(raw) < 10:
+        return None
+    try:
+        return datetime.strptime(raw[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _compute_horizon_deltas(eff_snap, now_local, hourly_ring, daily_history, day_start):
+    """Compute true rolling 24h, 7d (weekly), and 30d (monthly) diffs from bounded local history (0 API calls)."""
+    today_date = now_local.date()
+    today_str = today_date.isoformat()
+    yesterday_str = (today_date - timedelta(days=1)).isoformat()
+
+    # 1. Rolling 24h diff: pick checkpoint closest to 24h ago (preferring 12h..36h old; else oldest checkpoint).
+    best_24h = None
+    best_24h_err = None
+    oldest_ring = None
+    for entry in hourly_ring or ():
+        dt = _parse_iso(entry.get("ts"))
+        snap = entry.get("snap")
+        if dt is None or not isinstance(snap, dict):
+            continue
+        age_sec = (now_local - dt.astimezone(TZ_VN)).total_seconds()
+        if age_sec < 30 * 60:
+            continue
+        if oldest_ring is None or dt < oldest_ring[0]:
+            oldest_ring = (dt, age_sec, snap)
+        if 12 * 3600 <= age_sec <= 36 * 3600:
+            err = abs(age_sec - 24 * 3600)
+            if best_24h_err is None or err < best_24h_err:
+                best_24h_err = err
+                best_24h = (dt, age_sec, snap)
+    chosen_24h = best_24h or oldest_ring
+    if chosen_24h is not None:
+        b_dt, b_age_sec, b_snap = chosen_24h
+        b_date_str = b_dt.astimezone(TZ_VN).strftime("%Y-%m-%d")
+        pre_waka = 0
+        if b_date_str == yesterday_str:
+            yest_final = _opt_int(eff_snap.get("waka_yesterday_sec"))
+            if yest_final is None and isinstance(daily_history.get(yesterday_str), dict):
+                yest_final = _opt_int(daily_history[yesterday_str].get("waka_today_sec"))
+            b_waka = _opt_int(b_snap.get("waka_today_sec"))
+            if yest_final is not None and b_waka is not None:
+                pre_waka = max(0, yest_final - b_waka)
+        delta_24h = compute_delta(eff_snap, b_snap, same_day=(b_date_str == today_str), pre_midnight_waka=pre_waka)
+        label_24h = "24h" if b_age_sec >= 18 * 3600 else f"{max(1, round(b_age_sec / 3600))}h"
+    else:
+        delta_24h = compute_delta(eff_snap, day_start or eff_snap, same_day=False)
+        delta_24h["waka_sec"] = max(0, _safe_int(eff_snap.get("waka_today_sec")))
+        label_24h = "today"
+
+    def _sum_waka_days(num_days):
+        cutoff = today_date - timedelta(days=num_days - 1)
+        total = max(0, _safe_int(eff_snap.get("waka_today_sec")))
+        for d_key, d_snap in (daily_history or {}).items():
+            d_obj = _parse_date(d_key)
+            if d_obj is not None and cutoff <= d_obj < today_date and isinstance(d_snap, dict):
+                total += max(0, _safe_int(d_snap.get("waka_today_sec")))
+        return total
+
+    prior_days = []
+    for d_key, d_snap in (daily_history or {}).items():
+        d_obj = _parse_date(d_key)
+        if d_obj is not None and d_obj < today_date and isinstance(d_snap, dict):
+            prior_days.append(((today_date - d_obj).days, d_key, d_snap))
+    prior_days.sort(key=lambda item: item[0])
+
+    # 2. Weekly (7d) diff: once >= 1 prior day exists, compare against snapshot closest to 7d ago (within 1..10d).
+    delta_7d, label_7d = None, None
+    week_cands = [item for item in prior_days if 1 <= item[0] <= 10]
+    if week_cands:
+        span_7, _, snap_7 = min(week_cands, key=lambda item: (abs(item[0] - 7), -item[0]))
+        delta_7d = compute_delta(eff_snap, snap_7, same_day=False)
+        delta_7d["waka_sec"] = _sum_waka_days(min(7, span_7 + 1))
+        label_7d = "7d" if span_7 >= 6 else f"{span_7}d"
+
+    # 3. Monthly (30d) diff: once history spans >= 8 days, compare against snapshot closest to 30d ago.
+    delta_30d, label_30d = None, None
+    month_cands = [item for item in prior_days if item[0] >= 8]
+    if month_cands:
+        span_30, _, snap_30 = min(month_cands, key=lambda item: (abs(item[0] - 30), -item[0]))
+        delta_30d = compute_delta(eff_snap, snap_30, same_day=False)
+        delta_30d["waka_sec"] = _sum_waka_days(min(30, span_30 + 1))
+        label_30d = "30d" if span_30 >= 25 else f"{span_30}d"
+
+    return {
+        "delta_24h": delta_24h, "label_24h": label_24h,
+        "delta_7d": delta_7d, "label_7d": label_7d,
+        "delta_30d": delta_30d, "label_30d": label_30d,
+    }
+
+
+def _brief_for_ai(
+    date_str, window_label, win_delta, day_delta, milestones, snapshot,
+    *, rolled_over=False, has_prior=False, horizons=None,
+):
+    """Build the secret behind-the-scenes multi-horizon stat briefing (3h / 24h / 7d / 30d) fed to the AI roaster."""
     def fmt_d(d, empty_msg):
+        if d is None:
+            return empty_msg
         if is_zero_delta(d):
             return empty_msg
         parts = []
@@ -479,11 +608,28 @@ def _brief_for_ai(date_str, window_label, win_delta, day_delta, milestones, snap
             parts.append(f"WakaTime +{_fmt_duration(d['waka_sec'])} coding time")
         return ", ".join(parts) or "tiny activity"
 
-    win_empty = "ZERO CHANGES (0 commits, 0 PRs, 0 issues, 0 reviews, 0 streak changes, 0 pet levels, 0m coding time — total AFK / slacker mode)"
+    h = horizons or {}
+    d24, l24 = h.get("delta_24h"), h.get("label_24h") or "24h"
+    d7, l7 = h.get("delta_7d"), h.get("label_7d")
+    d30, l30 = h.get("delta_30d"), h.get("label_30d")
+
+    win_empty = "ZERO CHANGES in this ~3h window (0 commits, 0 PRs, 0 issues, 0 reviews, 0 streak changes, 0 pet levels, 0m coding time)"
     day_empty = (
-        f"new day started at 00:00 (0m WakaTime since midnight; overnight activity since last check is in WINDOW DELTA)"
+        "new day started at 00:00 (0m WakaTime since midnight; overnight activity is in WINDOW DELTA)"
         if (rolled_over and has_prior)
-        else "ZERO CHANGES today so far (0 commits, 0 PRs, 0 issues, 0 reviews, 0m coding time)"
+        else "ZERO CHANGES today so far (0 commits, 0 PRs, 0m coding time)"
+    )
+    h24_text = (
+        f"({l24}) {fmt_d(d24, 'ZERO CHANGES in the last 24h (0 commits, 0 PRs, 0 pet levels, 0m coding time — full AFK day!)')}"
+        if d24 is not None else fmt_d(day_delta, day_empty)
+    )
+    h7_text = (
+        f"({l7}) {fmt_d(d7, f'ZERO CHANGES over the last {l7} — total ghost town!')}"
+        if d7 is not None else "building 7d history (<2d stored)"
+    )
+    h30_text = (
+        f"({l30}) {fmt_d(d30, f'ZERO CHANGES over the last {l30} — retired from coding!')}"
+        if d30 is not None else "building 30d history (<8d stored)"
     )
 
     return {
@@ -491,6 +637,9 @@ def _brief_for_ai(date_str, window_label, win_delta, day_delta, milestones, snap
         "window": window_label,
         "window_delta": fmt_d(win_delta, win_empty),
         "day_total": fmt_d(day_delta, day_empty),
+        "delta_24h": h24_text,
+        "delta_7d": h7_text,
+        "delta_30d": h30_text,
         "milestones": "; ".join(milestones) if milestones else "none yet",
         "current_state": (
             f"Rank {snapshot.get('rank_grade')} ({snapshot.get('rank_pct', 0):.1f}%), "
@@ -599,12 +748,24 @@ def update_roast_state(doc, snapshot, now_local, *, fetch_fn=None, rng=None):
         window_label = f"{start_hm} -> {now_hm}"
         same_day_prev = True
 
+    hourly_ring = list(doc.get("hourly_ring") or ())
+    daily_history = dict(doc.get("daily_history") or {})
+    if rolled_over and prior_last and prev_date and len(str(prev_date)) == 10:
+        prev_entry = _slim_snap(prior_last)
+        yesterday_str = (now_local.date() - timedelta(days=1)).isoformat()
+        if prev_date == yesterday_str:
+            cur_yest = _opt_int(eff_snap.get("waka_yesterday_sec"))
+            if cur_yest is not None:
+                prev_entry["waka_today_sec"] = max(_safe_int(prev_entry.get("waka_today_sec")), cur_yest)
+        daily_history[prev_date] = prev_entry
+
     elapsed_sec = (now_local - last_dt.astimezone(TZ_VN)).total_seconds() if last_dt else None
     rapid_rerun = (not rolled_over and elapsed_sec is not None and 0 <= elapsed_sec < MERGE_WINDOW_SECONDS)
 
     win_delta = compute_delta(eff_snap, prev_for_window, same_day=same_day_prev, pre_midnight_waka=pre_midnight_waka)
     day_delta = compute_delta(eff_snap, doc["day_start"], same_day=False)
     day_delta["waka_sec"] = max(0, _safe_int(eff_snap.get("waka_today_sec")))
+    horizons = _compute_horizon_deltas(eff_snap, now_local, hourly_ring, daily_history, doc["day_start"])
 
     milestone_prev = prev_for_window if same_day_prev else {**prev_for_window, "waka_today_sec": 0}
     new_milestones = detect_milestones(eff_snap, milestone_prev, day_delta, existing=doc.get("milestones"))
@@ -612,8 +773,18 @@ def update_roast_state(doc, snapshot, now_local, *, fetch_fn=None, rng=None):
         doc["milestones"] = (list(doc.get("milestones") or ()) + new_milestones)[-12:]
 
     idle_win = is_zero_delta(win_delta)
+    # Save free AI quota during extended overnight/AFK stretches: reuse consecutive identical AFK roasts for 5.5h,
+    # while ALWAYS generating immediately on any active change, Active->AFK transition, milestone, or new day.
+    consecutive_idle_skip = (
+        not rolled_over
+        and idle_win
+        and not new_milestones
+        and bool(doc.get("idle"))
+        and elapsed_sec is not None
+        and 0 <= elapsed_sec < IDLE_COOLDOWN_SECONDS
+    )
     reuse = (
-        rapid_rerun
+        (rapid_rerun or consecutive_idle_skip)
         and not new_milestones
         and idle_win
         and isinstance(doc.get("roast"), list)
@@ -622,7 +793,7 @@ def update_roast_state(doc, snapshot, now_local, *, fetch_fn=None, rng=None):
     if not reuse:
         brief = _brief_for_ai(
             today_str, window_label, win_delta, day_delta, doc["milestones"], eff_snap,
-            rolled_over=rolled_over, has_prior=(prior_last is not None),
+            rolled_over=rolled_over, has_prior=(prior_last is not None), horizons=horizons,
         )
         fetcher = fetch_fn or (lambda sv, hist: _fetch_roast(sv, hist, rng=rng))
         got = fetcher(brief, doc.get("history") or ())
@@ -636,6 +807,18 @@ def update_roast_state(doc, snapshot, now_local, *, fetch_fn=None, rng=None):
             fresh_fb = [c for c in fb_pool if aq.comparable_quote(c[0]) != aq.comparable_quote(prev_q)] or list(fb_pool)
             picked = rng.choice(fresh_fb)
             doc["roast"] = [picked[0], picked[1]]
+
+    # Update bounded rolling 24h ring (~36h max) and 35-day daily closing history (zero unbounded JSON growth).
+    ring_item = {"ts": now_iso, "snap": _slim_snap(eff_snap)}
+    if rapid_rerun and hourly_ring:
+        hourly_ring[-1] = ring_item
+    else:
+        hourly_ring.append(ring_item)
+    doc["hourly_ring"] = hourly_ring[-MAX_HOURLY_RING:]
+
+    daily_history[today_str] = _slim_snap(eff_snap)
+    keep_days = sorted(daily_history.keys())[-MAX_DAILY_HISTORY:]
+    doc["daily_history"] = {k: daily_history[k] for k in keep_days}
 
     doc["last"] = eff_snap
     if not reuse:
@@ -722,7 +905,8 @@ def render_roast_svg(doc, output_path=SVG_PATH):
     auth_dir = ' direction="rtl" unicode-bidi="plaintext"' if auth_rtl else ' unicode-bidi="plaintext"'
 
     mode_dot_cls = "sb-mode-afk" if idle else "sb-mode-ok"
-    mode_lbl = "UTF-8 · AFK DETECTOR" if idle else "UTF-8 · LIVE CODE ROAST"
+    mode_lbl = "AFK DETECTOR" if idle else "LIVE CODE ROAST"
+    total_lines = len(lines) + 2
 
     elements = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
@@ -767,7 +951,7 @@ def render_roast_svg(doc, output_path=SVG_PATH):
         # Bottom IDE statusbar
         f'<circle class="{mode_dot_cls}" cx="18" cy="{body_bottom + 13}" r="3.5"/>',
         f'<text class="sb-txt" x="28" y="{body_bottom + 16.5}">{escape(mode_lbl)}</text>',
-        f'<text class="sb-hint" x="{width - 16}" y="{body_bottom + 16.5}" text-anchor="end">hidden stats · ~3h diff · resets 00:00</text>',
+        f'<text class="sb-hint" x="{width - 16}" y="{body_bottom + 16.5}" text-anchor="end">Ln {total_lines} · UTF-8 · LF</text>',
         "</svg>",
     ]
     output_path = Path(output_path)
