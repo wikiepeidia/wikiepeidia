@@ -525,6 +525,7 @@ class TestAllCardStylesAndQAOutliersStress(unittest.TestCase):
                 p_style = Path(tmp) / f"cb_{style}.svg"
                 aq.render_styled_quote_svg(aq, "Lỗi {codeblock: cháy_mạch(404)} 🔥", "Bot", style, p_style)
                 body = p_style.read_text(encoding="utf8")
+                self.assertNotIn("underline", body, f"Codeblock underline makes text hard to read on {style}")
                 before_dark, after_dark = body.split("prefers-color-scheme: dark", 1)
                 ml = re.search(r"\.code\s*\{[^}]*fill:\s*(#[0-9a-fA-F]{6})", before_dark)
                 md = re.search(r"\.code\s*\{[^}]*fill:\s*(#[0-9a-fA-F]{6})", after_dark)

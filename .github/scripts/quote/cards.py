@@ -98,7 +98,7 @@ _EDITORIAL_STYLE = f"""
 .mark-art {{ fill: #5b6ee1; opacity: 0.28 }}
 .q {{ font: italic 16.5px {_SERIF}; fill: #1f2328 }}
 .q.upright {{ font-style: normal; font-family: {_SANS} }}
-.code {{ font: normal 600 14px {_MONO}; fill: #6d28d9; text-decoration: underline; text-underline-offset: 2px; letter-spacing: .01em }}
+.code {{ font: normal 600 14px {_MONO}; fill: #6d28d9; letter-spacing: .01em }}
 .mark.code-d {{ font: normal 600 13.5px {_MONO}; fill: #5b6ee1; opacity: 0.72 }}
 .author {{ font: 600 13.5px {_SANS}; fill: #4f46e5 }}
 .dot-on {{ fill: #5b6ee1 }}
@@ -140,7 +140,7 @@ _DAILY_STYLE = f"""
 .accent {{ fill: #2563eb }}
 .q {{ font: 700 15.5px {_SANS}; fill: #1d4ed8 }}
 .q.upright {{ font-style: normal }}
-.code {{ font: normal 700 14px {_MONO}; fill: #15803d; text-decoration: underline dashed; text-underline-offset: 2px }}
+.code {{ font: normal 700 14px {_MONO}; fill: #15803d }}
 .mark.code-d {{ font: normal 800 13.5px {_MONO}; fill: #16a34a; opacity: 0.85 }}
 .author {{ font: italic 500 13.5px {_SANS}; fill: #4b5563 }}
 .author.upright {{ font-style: normal }}
@@ -163,7 +163,7 @@ _JOKE_STYLE = f"""
 .q {{ font: 600 15.5px {_SANS}; fill: #1f2328 }}
 .q.ans {{ font-weight: 500; fill: #374151 }}
 .q.upright {{ font-style: normal }}
-.code {{ font: normal 700 14px {_MONO}; fill: #a21caf; text-decoration: underline dotted; text-underline-offset: 2px }}
+.code {{ font: normal 700 14px {_MONO}; fill: #a21caf }}
 .mark.code-d {{ font: normal 700 14px {_MONO}; fill: #c026d3; opacity: 0.78 }}
 .author {{ font: 600 13px {_SANS}; fill: #57606a }}
 @media (prefers-color-scheme: dark) {{
@@ -191,7 +191,7 @@ _XKCD_STYLE = f"""
 .spark {{ stroke: #eab308; stroke-width: 2; stroke-linecap: round; fill: none }}
 .q {{ font: 600 14.5px {_COMIC}; fill: #18181b }}
 .q.upright {{ font-family: {_SANS}; font-style: normal }}
-.code {{ font: normal 700 13.5px {_MONO}; fill: #1d4ed8; text-decoration: underline dashed; text-underline-offset: 2px }}
+.code {{ font: normal 700 13.5px {_MONO}; fill: #1d4ed8 }}
 .mark.code-d {{ font: normal 700 13.5px {_MONO}; fill: #2563eb; opacity: 0.78 }}
 .author {{ font: 600 12.5px {_SANS}; fill: #52525b }}
 @media (prefers-color-scheme: dark) {{
@@ -344,7 +344,8 @@ def _render_lines(aq, info, *, text_x, start_y, line_height, fit_px, font_px, cl
         pre = open_mark if idx == 0 else ""
         suf = close_mark if idx == len(info["lines"]) - 1 else ""
         code_count = sum(1 for is_code, _ in line_tokens if is_code)
-        mark_px = (18.0 if pre else 0.0) + (12.0 if suf else 0.0) + code_count * delim_px
+        pre_px = 38.0 if (pre and ("Q:" in pre or "A:" in pre)) else (18.0 if pre else 0.0)
+        mark_px = pre_px + (12.0 if suf else 0.0) + code_count * delim_px
         body = _render_line_spans(
             aq, line_tokens, is_rtl, prefix_html=pre, suffix_html=suf,
             code_open=code_open, code_close=code_close,
@@ -597,8 +598,8 @@ def _render_joke(aq, quote, author, output_path):
     clean_author = aq._safe_slice(aq._strip_quotes(author) or aq.FALLBACK_QUOTES[0][1], 100)
     qa_parts = aq.split_qa_quote(clean_quote)
     if qa_parts is not None:
-        q_info = _prep(aq, qa_parts[0], clean_author, max_chars=48, max_px=438.0, strip_outer=False)
-        a_info = _prep(aq, qa_parts[1], clean_author, max_chars=48, max_px=438.0, strip_outer=False)
+        q_info = _prep(aq, qa_parts[0], clean_author, max_chars=46, max_px=418.0, strip_outer=False)
+        a_info = _prep(aq, qa_parts[1], clean_author, max_chars=46, max_px=418.0, strip_outer=False)
         is_rtl = q_info["is_rtl"]
         lh = 28 if (q_info["tall"] or a_info["tall"]) else 26 if (q_info["is_rtl"] or a_info["is_rtl"] or q_info["quote_upright"] or a_info["quote_upright"]) else 24
         q_start = 42
@@ -613,11 +614,11 @@ def _render_joke(aq, quote, author, output_path):
         plain_title = f'{q_info["plain_title"]} || {a_info["plain_title"]}'
         q_lines = _render_lines(
             aq, q_info, text_x=q_x, start_y=q_start, line_height=lh, fit_px=484, font_px=15.5,
-            open_mark='<tspan class="mark">? </tspan>', code_open="`", code_close="`",
+            open_mark='<tspan class="mark">? Q: </tspan>', code_open="`", code_close="`",
         )
         a_lines = _render_lines(
             aq, a_info, text_x=a_x, start_y=a_start, line_height=lh, fit_px=484, font_px=15.5,
-            cls_extra="ans", open_mark='<tspan class="mark mark-a">↳ </tspan>', first_data_attr='data-part="a"',
+            cls_extra="ans", open_mark='<tspan class="mark mark-a">↳ A: </tspan>', first_data_attr='data-part="a"',
             code_open="`", code_close="`",
         )
         lines_svg = [*q_lines, *a_lines]
