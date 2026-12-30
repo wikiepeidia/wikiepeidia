@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="520" height="248" viewBox="0 0 520 248" role="img">
-<title>宇宙のトースターが逆さまに踊り、ミツバチはコードを飲み込んだ。 — スケッチ太郎 (モデレツェプト)</title>
-<defs><clipPath id="xkcd-clip"><rect x="21" y="19" width="478" height="134" rx="1"/></clipPath></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="356" viewBox="0 0 520 356" role="img">
+<title>Ich setzte CACHE_SIZE=unendlich; der Cache wuchs so schnell, dass das System plötzlich nach einem Parkplatz fragte und mit Laufzeitfehler: Speicherüberlauf – unendliche Schleife abstürzte, weil es keinen freien Speicher mehr fand 🤯 — Speicherfresser (吉皮提)</title>
 <style>
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
 .panel { fill: #ffffff; stroke: #18181b; stroke-width: 2 }
@@ -28,12 +27,29 @@
   .mark.code-d { fill: #93c5fd }
   .author { fill: #9ca3af }
 }
-@media (prefers-color-scheme: dark) { .af0 { fill: #1e2736 } .as0 { stroke: #dbe4ee } .as1 { stroke: #f58c8c } .as2 { stroke: #86a8f4 } .as3 { stroke: #fadb78 } .as4 { stroke: #79eda4 } }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="519" height="247" rx="10"/>
-<rect class="paper" x="20" y="18" width="480" height="136" rx="2"/>
-<g clip-path="url(#xkcd-clip)"><g transform="translate(20 18)"><g><rect x="10" y="8" width="460" height="120" fill="#ffffff" stroke="#18181b" stroke-width="2" class="as0 af0" /><circle cx="80" cy="60" r="20" fill="none" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="80" x2="80" y2="100" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="90" x2="70" y2="95" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="90" x2="90" y2="95" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="100" x2="70" y2="115" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="100" x2="90" y2="115" stroke="#ef4444" stroke-width="3" class="as1" /><ellipse cx="200" cy="60" rx="30" ry="15" fill="none" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="75" x2="200" y2="95" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="85" x2="190" y2="90" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="85" x2="210" y2="90" stroke="#2563eb" stroke-width="3" class="as2" /><polygon points="300,70 310,50 330,55 340,40 350,55 370,50 380,70 360,80 380,90 350,85 340,100 330,85 310,90" fill="none" stroke="#eab308" stroke-width="2" class="as3" /><line x1="300" y1="70" x2="300" y2="100" stroke="#eab308" stroke-width="2" class="as3" /><line x1="380" y1="70" x2="380" y2="100" stroke="#eab308" stroke-width="2" class="as3" /><rect x="420" y="50" width="30" height="30" fill="none" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="80" x2="435" y2="100" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="90" x2="425" y2="95" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="90" x2="445" y2="95" stroke="#16a34a" stroke-width="3" class="as4" /></g></g></g>
-<text x="24" y="182" class="q upright">宇宙のトースターが逆さまに踊り、ミツバチはコードを飲</text>
-<text x="24" y="206" class="q upright" data-join="1">み込んだ。</text>
-<text x="496" y="230" class="author upright" text-anchor="end" unicode-bidi="plaintext">— スケッチ太郎 (モデレツェプト)</text>
+<rect class="surface" x="0.5" y="0.5" width="519" height="355" rx="10"/>
+<rect class="panel" x="20" y="18" width="480" height="136" rx="2"/>
+<g transform="translate(20 18)">
+      <line class="ink-thin" x1="16" y1="118" x2="464" y2="118"/>
+      <circle class="ink" cx="122" cy="54" r="11"/>
+      <path class="ink" d="M122 65 L122 94 M122 75 L104 86 M122 75 L150 68 M122 94 L110 118 M122 94 L134 118"/>
+      <rect class="ink" x="218" y="84" width="44" height="34"/>
+      <circle class="ink" cx="240" cy="64" r="19"/>
+      <path class="accent" d="M221 64 A19 19 0 0 1 259 64 Z"/>
+      <line class="ink" x1="221" y1="64" x2="259" y2="64"/>
+      <circle class="panel" cx="240" cy="64" r="5"/>
+      <circle class="ink-fill" cx="240" cy="64" r="2"/>
+      <path class="spark" d="M240 38 L240 28 M216 44 L208 38 M264 44 L272 38"/>
+      <circle class="ink" cx="356" cy="54" r="11"/>
+      <path class="ink" d="M356 65 L356 94 M356 75 L330 66 M356 75 L372 86 M356 94 L344 118 M356 94 L368 118"/>
+    </g>
+<text x="24" y="182" class="q">Ich setzte CACHE_SIZE=unendlich; der Cache wuchs so</text>
+<text x="24" y="204" class="q">schnell, dass das System plötzlich nach einem</text>
+<text x="24" y="226" class="q">Parkplatz fragte und mit</text>
+<text x="24" y="248" class="q"><tspan class="mark code-d">&lt;</tspan><tspan class="code">Laufzeitfehler: Speicherüberlauf – unendliche Schlei</tspan></text>
+<text x="24" y="270" class="q" data-join="1"><tspan class="code">fe</tspan><tspan class="mark code-d">&gt;</tspan></text>
+<text x="24" y="292" class="q">abstürzte, weil es keinen freien Speicher mehr fand</text>
+<text x="24" y="314" class="q">🤯</text>
+<text x="496" y="338" class="author upright" text-anchor="end" unicode-bidi="plaintext">— Speicherfresser (吉皮提)</text>
 </svg>
