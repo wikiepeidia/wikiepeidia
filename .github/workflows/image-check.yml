@@ -1,7 +1,7 @@
 name: Check README images
 
-# Every card's own workflow only fails its own run when GitHub rejects the deploy (issue #46).
-# This one looks at what the README actually shows: each image is there, is an SVG, and was updated recently.
+# Checks every README output branch (freshness + valid SVG), AI quote generation health, and workflow conclusions,
+# then publishes an animated Grass-Field (healthy) or Red-Alert (error) status quote card to status-output.
 on:
   schedule:
     # Runs right after metrics (0/3/6/...) + pet (1/7/13/19) + snake (2/14) backup windows complete
@@ -12,13 +12,17 @@ on:
     paths:
       - README.md
       - .github/scripts/tools/image_check.py
+      - .github/scripts/tools/status_card.py
+      - .github/scripts/quote/**
+      - .github/scripts/data/quote-config.json
       - .github/workflows/image-check.yml
 
 concurrency:
   group: image-check
 
 permissions:
-  contents: read
+  contents: write
+  actions: read
 
 jobs:
   check:
@@ -26,5 +30,31 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - name: Check the README's images and how fresh they are
-        run: python3 .github/scripts/tools/image_check.py
+
+      - name: Skip backup schedule if status-output is still fresh
+        id: gate
+        run: python3 .github/scripts/tools/schedule_gate.py status-output 18000
+
+      - name: Check README integrity and render animated status quote card
+        id: status
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 .github/scripts/tools/status_card.py
+          mkdir -p publish/images
+          cp images/status-quote.svg images/status.json publish/images/
+
+      - name: Publish status quote card
+        if: steps.gate.outputs.should_run == 'true'
+        uses: crazy-max/ghaction-github-pages@v5.1.0
+        with:
+          target_branch: status-output
+          build_dir: publish
+          keep_history: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fail workflow if any integrity error was detected
+        if: steps.gate.outputs.should_run == 'true' && steps.status.outputs.has_error == 'true'
+        run: exit 1

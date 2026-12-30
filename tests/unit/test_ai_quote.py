@@ -887,13 +887,103 @@ class TestMainIntegration(unittest.TestCase):
             self.assertNotIn(forbidden, cleaned)
         self.assertIn('transform="translate(10, 5)"', cleaned)
 
-        # Devin PR #102 #3: '||' inside {codeblock: ...} must NOT split a Q&A quote
+        # Devin PR #102 #3 & #4: '||' inside {codeblock: ...} or backticks (even unbalanced `{`) stays intact
         code_qa = "¿Por qué falla {codeblock: falso || cierto}? || Porque la luna se ríe."
         self.assertEqual(
             aq.split_qa_quote(code_qa),
             ("¿Por qué falla {codeblock: falso || cierto}?", "Porque la luna se ríe."),
         )
         self.assertIsNone(aq.split_qa_quote("Solo {codeblock: falso || cierto} aquí"))
+        brace_qa = "Pourquoi écrire `{` ? || Parce que le serveur aime le suspense 💀"
+        self.assertEqual(
+            aq.split_qa_quote(brace_qa),
+            ("Pourquoi écrire `{` ?", "Parce que le serveur aime le suspense 💀"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            bp = aq.render_styled_quote_svg(aq, brace_qa, "Bot (K)", "joke", Path(tmp) / "brace.svg")
+            bt = bp.read_text(encoding="utf8")
+            _parse_svg(bp)
+            self.assertIn('<tspan class="code">{</tspan>', bt)
+            self.assertNotIn("{codeblock:", bt)
+
+        # CodeQL linear transform check: adversarial backtracking input strips bad transform fast without hanging
+        cleaned_tx = aq.sanitize_ai_svg(
+            '<g><circle cx="1" cy="1" r="1"/><circle cx="2" cy="2" r="1"/>'
+            '<rect x="1" y="1" width="5" height="5" transform="scale(' + '\t\t)scale(' * 80 + '"/></g>'
+        )
+        self.assertIsNotNone(cleaned_tx)
+        self.assertNotIn("transform", cleaned_tx)
+
+        # Devin PR #102 🔴 #1: xkcd_slop failing SVG across providers falls back in-run to a text profile instead of stalling
+        stall_arch = [
+            ("Câu 1 💀", "B1", {"profile": "chaos_lore"}),
+            ("Câu 2 🔥", "B2", {"profile": "anime_game_pc"}),
+            ("Hỏi? || Đáp ⚡", "B3", {"profile": "qa_antijoke"}),
+        ]
+        seen_profiles = []
+        def fake_stall_fetch(rng=None, history=(), *, exhausted=None, profile=None, svg_out=None):
+            seen_profiles.append(profile)
+            if profile == "xkcd_slop":
+                return (*aq.FALLBACK_QUOTES[0], False)
+            return ("Câu chữ dự bị sống sót 🔥", "Bot Chữ (K)", True)
+        st_trace = {}
+        with patch.object(aq, "fetch_ai_quote", side_effect=fake_stall_fetch):
+            cq, ca, csrc = aq.choose_quote(stall_arch, None, random.Random(0), force_new=True, profile="xkcd_slop", status_out=st_trace)
+        self.assertEqual(csrc, "new")
+        self.assertEqual(seen_profiles[0], "xkcd_slop")
+        self.assertNotEqual(seen_profiles[1], "xkcd_slop")
+        self.assertEqual(stall_arch[-1][2]["profile"], seen_profiles[1])
+        self.assertTrue(st_trace["api_attempted"] and st_trace["api_ok"])
+
+        # Devin PR #102 #2 & #3: rotation reserves AI comic BEFORE text cards, and 1-entry fresh comic never duplicates onto classic
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                # 1-entry archive whose sole fresh item is an AI-drawn comic
+                def fake_sole_comic(rng=None, history=(), *, exhausted=None, profile=None, svg_out=None):
+                    if svg_out is not None:
+                        svg_out["svg"] = good_ai_svg
+                    return ("Con rồng mở tiệm sửa máy tính 🐉", "Họa Sĩ (K)", True)
+                with patch.object(aq, "load_archive", return_value=[]), \
+                     patch.object(aq, "pick_prompt_profile", return_value="xkcd_slop"), \
+                     patch.object(aq, "fetch_ai_quote", side_effect=fake_sole_comic), \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    aq.main()
+                self.assertEqual(aq.card_from_svg(Path("images/ai-quote-xkcd.svg").read_bytes())[0], "Con rồng mở tiệm sửa máy tính 🐉")
+                self.assertEqual(aq.card_from_svg(Path("images/ai-quote.svg").read_bytes()), aq.STYLE_FALLBACKS["classic"])
+                saved_sole = json.loads(Path("images/ai-quotes.json").read_text(encoding="utf8"))
+                self.assertEqual(len(saved_sole), 1)
+
+                # Rotation with 2 comics A (shown last time) & B + text quotes: B must go to xkcd, not stolen by text cards
+                rot_arch = [
+                    ("Truyện A 🖍️", "Họa Sĩ A", {"profile": "xkcd_slop", "svg": good_ai_svg}),
+                    ("Truyện B 🖍️", "Họa Sĩ B", {"profile": "xkcd_slop", "svg": good_ai_svg}),
+                    *[(f"Câu chữ {i} 💀", f"Bot {i}", {"profile": "chaos_lore"}) for i in range(60)],
+                ]
+                prev_a_svg = aq.render_styled_quote_svg(aq, "Truyện A 🖍️", "Họa Sĩ A", "xkcd", Path(tmp) / "prev_a.svg", ai_svg=good_ai_svg).read_bytes()
+                prev_st = json.dumps({"last_api_ok": False, "consecutive_api_failures": 2}).encode()
+                def fake_rot_show(path, commit=aq.OUTPUT_REF):
+                    if path == "images/ai-quote-xkcd.svg":
+                        return prev_a_svg
+                    if path == "images/ai-quote-status.json":
+                        return prev_st
+                    return None
+                with patch.object(aq, "_git_show", side_effect=fake_rot_show), \
+                     patch.object(aq, "load_archive", return_value=list(rot_arch)), \
+                     patch.object(aq, "_last_generated_utc", return_value=datetime.now(timezone.utc)), \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    aq.main()
+                xkcd_rot = Path("images/ai-quote-xkcd.svg").read_bytes()
+                self.assertEqual(aq.card_from_svg(xkcd_rot)[0], "Truyện B 🖍️")
+                self.assertIn('clip-path="url(#xkcd-clip)"', xkcd_rot.decode("utf8"))
+                # Rotation-only run preserves previous consecutive_api_failures so status_card.py catches silent outages
+                st_out = json.loads(Path("images/ai-quote-status.json").read_text(encoding="utf8"))
+                self.assertFalse(st_out["api_attempted"])
+                self.assertFalse(st_out["last_api_ok"])
+                self.assertEqual(st_out["consecutive_api_failures"], 2)
+            finally:
+                os.chdir(cwd)
 
         # load_archive accepts lang, profile, and sanitized svg metadata dicts (dropping malicious svg)
         raw_meta = json.dumps([

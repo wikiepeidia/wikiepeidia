@@ -48,6 +48,7 @@ GROQ_MODELS = (
 
 OUTPUT_REF = "refs/remotes/origin/ai-quote-output"
 ARCHIVE_PATH = Path("images/ai-quotes.json")
+STATUS_PATH = Path("images/ai-quote-status.json")
 MIN_ARCHIVE = 20
 MAX_ARCHIVE = 150
 MAX_FILL_BATCH = 5
@@ -197,12 +198,13 @@ def api_generate_chance(archive_size):
     return 1.0 / generate_stride_hours(archive_size)
 
 
-def pick_prompt_profile(archive, rng=None):
+def pick_prompt_profile(archive, rng=None, *, exclude=()):
     """Pick the least-represented prompt profile so all comedy buckets stay balanced."""
-    if not PROMPT_PROFILES:
+    names = [name for name in PROMPT_PROFILES if name not in exclude]
+    if not names:
         return None
     rng = rng or random
-    counts = {name: 0 for name in PROMPT_PROFILES}
+    counts = {name: 0 for name in names}
     for card in archive or ():
         if len(card) >= 3 and isinstance(card[2], dict):
             prof = card[2].get("profile")
@@ -214,7 +216,7 @@ def pick_prompt_profile(archive, rng=None):
 
 def choose_quote(
     archive, current=None, rng=None, *, force_new=None, utc_hour=None,
-    now_utc=None, last_gen_utc=None, exhausted=None, profile=None,
+    now_utc=None, last_gen_utc=None, exhausted=None, profile=None, status_out=None,
 ):
     rng = rng or random
     force = (os.environ.get("FORCE_NEW_QUOTE") == "1") if force_new is None else bool(force_new)
@@ -230,17 +232,31 @@ def choose_quote(
         want_new = (int(utc_hour) % stride == 0)
     else:
         want_new = rng.random() < api_generate_chance(len(archive))
+    if status_out is not None:
+        status_out["api_attempted"] = bool(want_new)
     if want_new:
         fetch_kwargs = {"history": [card[0] for card in archive], "exhausted": exhausted}
         svg_box = None
-        if profile is not None:
-            fetch_kwargs["profile"] = profile
-            if profile == "xkcd_slop":
+        active_profile = profile
+        if active_profile is not None:
+            fetch_kwargs["profile"] = active_profile
+            if active_profile == "xkcd_slop":
                 svg_box = {}
                 fetch_kwargs["svg_out"] = svg_box
         quote, author, from_api = fetch_ai_quote(rng, **fetch_kwargs)
+        # If xkcd_slop failed only because no provider returned a valid SVG, try a text profile so text quotes never stall (Devin PR #102).
+        if not from_api and active_profile == "xkcd_slop":
+            text_profile = pick_prompt_profile(archive, rng, exclude={"xkcd_slop"})
+            if text_profile:
+                svg_box = None
+                active_profile = text_profile
+                quote, author, from_api = fetch_ai_quote(
+                    rng, history=[card[0] for card in archive], exhausted=exhausted, profile=text_profile,
+                )
+        if status_out is not None:
+            status_out["api_ok"] = bool(from_api)
         if from_api:
-            meta = {"profile": profile} if profile else None
+            meta = {"profile": active_profile} if active_profile else None
             if svg_box and svg_box.get("svg"):
                 meta = dict(meta or {}, svg=svg_box["svg"])
             archive.append((quote, author, meta) if meta else (quote, author))
@@ -605,25 +621,32 @@ def _wrap_segments(segments, max_chars=66, joins=None, max_px=572.0):
 
 
 def split_qa_quote(text):
-    """Split `Question || Punchline` only outside `{codeblock: ...}` and backtick code spans."""
+    """Split `Question || Punchline` only outside `{codeblock: ...}` and backtick code spans, preserving raw delimiters."""
     raw = str(text or "")
     if "||" not in raw:
         return None
-    left, right, split_done = [], [], False
-    for is_code, val in tokenize_quote(raw):
-        if is_code:
-            (right if split_done else left).append(f"{{codeblock: {val}}}")
-        elif not split_done and "||" in val:
-            a, b = val.split("||", 1)
-            left.append(a)
-            right.append(b)
-            split_done = True
-        else:
-            (right if split_done else left).append(val)
-    if not split_done:
-        return None
-    q_part, a_part = "".join(left).strip(), "".join(right).strip()
-    return (q_part, a_part) if (q_part and a_part) else None
+    pos, length = 0, len(raw)
+    while pos < length:
+        if raw[pos] == "{":
+            cb = _CODEBLOCK_RE.match(raw, pos)
+            if cb:
+                depth, cursor = 1, cb.end()
+                while cursor < length and depth > 0:
+                    depth += (raw[cursor] == "{") - (raw[cursor] == "}")
+                    cursor += 1
+                if depth == 0:
+                    pos = cursor
+                    continue
+        if raw[pos] == "`":
+            end = raw.find("`", pos + 1)
+            if end != -1:
+                pos = end + 1
+                continue
+        if raw.startswith("||", pos):
+            left, right = raw[:pos].strip(), raw[pos + 2:].strip()
+            return (left, right) if (left and right) else None
+        pos += 1
+    return None
 
 
 def call_provider(
@@ -911,9 +934,16 @@ def pick_extra_entries(
                 candidates = [
                     c for c in pool
                     if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
-                    and not _is_qa_quote(c[0]) and _card_profile(c) == want_prof
+                    and not _is_qa_quote(c[0]) and not _card_svg(c) and _card_profile(c) == want_prof
                 ]
-            # 2. Any unused, not-previous format-compatible archive entry (never fake an AI-down fallback on a healthy archive).
+            # 2. Any unused, not-previous format-compatible archive entry (prefer non-SVG for text cards).
+            if not candidates:
+                candidates = [
+                    c for c in pool
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    and (is_joke or not _is_qa_quote(c[0]))
+                    and (is_xkcd or not _card_svg(c))
+                ]
             if not candidates:
                 candidates = [
                     c for c in pool
@@ -952,8 +982,20 @@ def pick_extra_quotes(
     ]
 
 
+def _load_prev_status():
+    raw = _git_show(STATUS_PATH.as_posix())
+    if not raw:
+        return {}
+    try:
+        obj = json.loads(raw)
+        return obj if isinstance(obj, dict) else {}
+    except ValueError:
+        return {}
+
+
 def main():
     archive = load_archive()
+    prev_status = _load_prev_status()
     current = card_from_svg(_git_show("images/ai-quote.svg"))
     prev_extras = [
         (card[0] if (card := card_from_svg(_git_show(path.as_posix()))) else "")
@@ -964,6 +1006,7 @@ def main():
     last_gen_utc = _last_generated_utc()
     exhausted = set()
     fresh_entries = []
+    status_trace = {}
     primary_profile = pick_prompt_profile(archive)
     quote, author, source = choose_quote(
         archive,
@@ -973,6 +1016,7 @@ def main():
         last_gen_utc=last_gen_utc,
         exhausted=exhausted,
         profile=primary_profile,
+        status_out=status_trace,
     )
     if source == "new" and archive:
         fresh_entries.append(archive[-1])
@@ -1004,12 +1048,30 @@ def main():
         elif "xkcd" not in pinned and _card_svg(entry):
             pinned["xkcd"] = entry
 
+    # Reserve an eligible AI-drawn comic for xkcd BEFORE classic/text cards can steal its caption (Devin PR #102).
+    if "xkcd" not in pinned and source != "fallback" and archive:
+        xkcd_idx = next((i for i, (s, _) in enumerate(EXTRA_QUOTE_CARDS) if s == "xkcd"), None)
+        prev_xkcd = comparable_quote(prev_extras[xkcd_idx]) if xkcd_idx is not None else ""
+        used_pinned = {comparable_quote(c[0]) for c in pinned.values()}
+        comic_pool = [
+            c for c in archive
+            if _card_svg(c) and not _is_qa_quote(c[0])
+            and comparable_quote(c[0]) not in used_pinned
+            and comparable_quote(c[0]) != prev_xkcd
+        ]
+        if comic_pool:
+            pinned["xkcd"] = random.choice(comic_pool)
+
     pinned_keys = {comparable_quote(c[0]) for c in pinned.values()}
     if source == "fallback" and "classic" in STYLE_FALLBACKS and _is_qa_quote(quote):
         quote, author = STYLE_FALLBACKS["classic"]
     elif archive and (_is_qa_quote(quote) or comparable_quote(quote) in pinned_keys):
         shown_key = comparable_quote((current and current[0]) or "")
         non_special = [
+            c for c in archive
+            if not _is_qa_quote(c[0]) and not _card_svg(c) and comparable_quote(c[0]) not in pinned_keys
+            and comparable_quote(c[0]) != shown_key
+        ] or [
             c for c in archive
             if not _is_qa_quote(c[0]) and comparable_quote(c[0]) not in pinned_keys
             and comparable_quote(c[0]) != shown_key
@@ -1020,6 +1082,9 @@ def main():
         if non_special:
             alt = random.choice(non_special)
             quote, author = alt[0], alt[1]
+        elif "classic" in STYLE_FALLBACKS:
+            # 1-entry archive whose sole entry is pinned to joke/xkcd: avoid duplicating it onto ai-quote.svg (Devin PR #102).
+            quote, author = STYLE_FALLBACKS["classic"]
 
     stride = generate_stride_hours(len(archive))
     print(f"::notice::AI quote: {source} ({len(archive)} archived, stride={stride}h, utc={now_utc.hour:02d}h, batch={batch}).")
@@ -1034,6 +1099,24 @@ def main():
         render_styled_quote_svg(this_mod, eq, ea, style, path, ai_svg=esvg)
     ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
     ARCHIVE_PATH.write_text(json.dumps(archive, ensure_ascii=False, indent=0) + "\n", encoding="utf8")
+
+    # Persist lightweight generation health telemetry so status_card.py catches silent AI API failures even when rotating.
+    api_attempted = bool(status_trace.get("api_attempted"))
+    api_ok = bool(status_trace.get("api_ok")) if api_attempted else prev_status.get("last_api_ok", True)
+    prev_fails = int(prev_status.get("consecutive_api_failures") or 0) if str(prev_status.get("consecutive_api_failures", "0")).isdigit() else 0
+    consecutive_fails = (0 if api_ok else prev_fails + 1) if api_attempted else prev_fails
+    status_doc = {
+        "utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": source,
+        "archive_size": len(archive),
+        "stride_hours": stride,
+        "api_attempted": api_attempted,
+        "last_api_ok": bool(api_ok),
+        "consecutive_api_failures": consecutive_fails,
+        "last_api_ok_utc": (now_utc.strftime("%Y-%m-%dT%H:%M:%SZ") if (api_attempted and api_ok) else prev_status.get("last_api_ok_utc")),
+    }
+    STATUS_PATH.write_text(json.dumps(status_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
             print(f"from_api={'true' if source == 'new' else 'false'}", file=output)

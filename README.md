@@ -50,6 +50,8 @@ Here are some ideas to get you started
 
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-xkcd.svg" alt="Daily AI-generated multilingual stick-figure mini-comic" />
 
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/status-output/images/status-quote.svg" alt="Live system health status quote card (grass meadow when healthy, red alert when an error occurs)" />
+
 ## Pet
 
 <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood, recent visitors and top 10 visits" width="640" /></a>

@@ -11,15 +11,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 IMAGE = re.compile(r"https://raw\.githubusercontent\.com/wikiepeidia/wikiepeidia/([\w.-]+)/([^\s\"'?)]+)")
 GATE = re.compile(r"schedule_gate\.py ([\w.-]+) (\d+)")
+IGNORED_BRANCHES = frozenset({"status-output"})
 MIN_LIMIT = 3 * 3600
 
 
-def images(readme):
-    return sorted(set(IMAGE.findall(readme)))
+def images(readme, *, include_status=False):
+    found = IMAGE.findall(readme)
+    if include_status:
+        return sorted(set(found))
+    return sorted({(b, p) for b, p in found if b not in IGNORED_BRANCHES})
 
 
 def limits(workflows):
-    return {branch: max(3 * int(seconds), MIN_LIMIT) for branch, seconds in GATE.findall(workflows)}
+    return {
+        branch: max(3 * int(seconds), MIN_LIMIT)
+        for branch, seconds in GATE.findall(workflows)
+        if branch not in IGNORED_BRANCHES
+    }
 
 
 def problems(found, allowed, read, age):

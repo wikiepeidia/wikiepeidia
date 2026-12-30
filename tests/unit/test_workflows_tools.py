@@ -17,7 +17,7 @@ from unittest.mock import patch
 import yaml
 
 from tests.helpers import REPO_ROOT, SCRIPTS_DIR, WORKFLOWS_DIR
-from tools import db_check, image_check, repository_stats as rs, schedule_gate as sg
+from tools import db_check, image_check, repository_stats as rs, schedule_gate as sg, status_card
 
 README_PATH = REPO_ROOT / "README.md"
 SVG_MIN = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
@@ -71,7 +71,7 @@ class TestWorkflowsAndReadme(unittest.TestCase):
                             self.assertIn(ref_id, step_ids)
                         if "ghaction-github-pages" in str(step.get("uses")):
                             deploys[step["with"]["target_branch"]] = step["with"].get("keep_history")
-        self.assertEqual(set(deploys), {"metrics-output", "ai-quote-output", "pet-output", "output"})
+        self.assertEqual(set(deploys), {"metrics-output", "ai-quote-output", "pet-output", "output", "status-output"})
         self.assertEqual({b for b, kept in deploys.items() if kept is not True}, set())
 
     def test_metrics_dependabot_and_ai_quote_workflows(self):
@@ -104,7 +104,7 @@ class TestWorkflowsAndReadme(unittest.TestCase):
         for img in ("images/metrics-overview.svg", "images/metrics-activity.svg", "images/metrics-wakatime.svg"):
             self.assertIn(img, readme)
         for branch, _ in re.findall(r"https://raw\.githubusercontent\.com/wikiepeidia/wikiepeidia/([^/]+)/([^\s\"']+)", readme):
-            self.assertIn(branch, {"metrics-output", "ai-quote-output", "pet-output", "output"})
+            self.assertIn(branch, {"metrics-output", "ai-quote-output", "pet-output", "output", "status-output"})
 
     @unittest.skipUnless(shutil.which("node"), "Node.js required to execute workflow extras_js")
     def test_metrics_extras_js_transforms_fields(self):
@@ -248,6 +248,62 @@ class TestTools(unittest.TestCase):
                                      "stale: last updated 7h ago, more than its 6h", "fresh/missing.svg: missing"])
         self.assertTrue(wrong[4].startswith("fresh/broken.svg: broken SVG ("))
         self.assertEqual(wrong[5:], ["fresh/page.svg: not an SVG"])
+
+    def test_status_card_healthy_grass_and_red_alert_error_modes(self):
+        readme = README_PATH.read_text(encoding="utf8")
+        wf_text = "".join(p.read_text(encoding="utf8") for p in WORKFLOWS_DIR.glob("*.yml"))
+        ok_status = json.dumps({"last_api_ok": True, "consecutive_api_failures": 0}).encode()
+        ok_arch = json.dumps([["Câu vui tiếng Việt 🌿", "Bếp (Song Tử)"]]).encode()
+        healthy = status_card.collect_health(
+            readme, wf_text,
+            read_branch=lambda b, p: SVG_MIN,
+            age_branch=lambda b: 60,
+            ai_status_raw=ok_status,
+            ai_archive_raw=ok_arch,
+            workflow_conclusions={"ai-quote.yml": "success", "metrics.yml": "success"},
+        )
+        self.assertTrue(healthy["ok"])
+        self.assertEqual(healthy["errors"], [])
+        self.assertTrue(all(healthy["subsystems"].values()))
+
+        # Silent AI failure (even while all SVGs exist & are fresh) + stale metrics + failed pet workflow -> RED ALERT
+        bad_status = json.dumps({"last_api_ok": False, "consecutive_api_failures": 2}).encode()
+        broken = status_card.collect_health(
+            readme, wf_text,
+            read_branch=lambda b, p: SVG_MIN,
+            age_branch=lambda b: 9 * 3600 if b == "metrics-output" else 60,
+            ai_status_raw=bad_status,
+            ai_archive_raw=ok_arch,
+            workflow_conclusions={"pet.yml": "failure", "snake.yml": "success"},
+        )
+        self.assertFalse(broken["ok"])
+        self.assertFalse(broken["subsystems"]["ai"])
+        self.assertFalse(broken["subsystems"]["metrics"])
+        self.assertFalse(broken["subsystems"]["pet"])
+        self.assertTrue(broken["subsystems"]["pacman"])
+        self.assertTrue(any("AI API generation failed (2x)" in e for e in broken["errors"]))
+        self.assertTrue(any("metrics-output: last updated 9h ago" in e for e in broken["errors"]))
+        self.assertTrue(any("pet.yml: last run failure" in e for e in broken["errors"]))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            g_path = status_card.render_status_svg(healthy, "Thảo nguyên xanh <ok> 🌿", "Mèo (Song Tử)", Path(tmp) / "ok.svg")
+            g_text = g_path.read_text(encoding="utf8")
+            ET.fromstring(g_text)
+            for token in ("SYSTEMS ONLINE", "hill1", "blade", "prefers-color-scheme: dark", "prefers-reduced-motion: reduce"):
+                self.assertIn(token, g_text)
+            self.assertNotIn("<ok>", g_text)
+
+            r_path = status_card.render_status_svg(
+                broken,
+                "إنذار أحمر {codeblock: خطأ < 1} <script>bad</script> 🚨",
+                "حارس الإنذار (عطل)",
+                Path(tmp) / "err.svg",
+            )
+            r_text = r_path.read_text(encoding="utf8")
+            ET.fromstring(r_text)
+            for token in ("SYSTEM ALERT", "hazard-stripe", "beacon", "AI ✗", "STATS ✗", "PET ✗", "PACMAN ✓", "ERR:"):
+                self.assertIn(token, r_text)
+            self.assertNotIn("<script>", r_text)
 
     def test_repository_stats_compute_and_main(self):
         repo = lambda rel=0, dep=0, spdx=None: {"releases": {"totalCount": rel}, "deployments": {"totalCount": dep},

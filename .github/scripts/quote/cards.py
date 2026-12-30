@@ -54,9 +54,7 @@ _SVG_COLOR_RE = re.compile(
 _SVG_PATH_RE = re.compile(r"^[MmLlHhVvCcSsQqTtAaZz0-9.,+\-\seE]+$")
 _SVG_POINTS_RE = re.compile(r"^[0-9.,+\-\s]+$")
 _SVG_DASH_RE = re.compile(r"^(?:none|[0-9.,\s]+)$")
-_SVG_TRANSFORM_RE = re.compile(
-    r"^(?:\s*(?:translate|rotate|scale|skewX|skewY|matrix)\(\s*[0-9.,+\-\s]+\s*\))+\s*$"
-)
+_SVG_TRANSFORM_OP_RE = re.compile(r"(translate|rotate|scale|skewX|skewY|matrix)\(([0-9.,+\- ]+)\)")
 _SVG_XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
 _SVG_COORD_ATTRS = frozenset({"cx", "cy", "x", "y", "x1", "y1", "x2", "y2"})
 _SVG_SIZE_ATTRS = frozenset({"r", "rx", "ry", "width", "height"})
@@ -100,7 +98,20 @@ def _clean_svg_attr(attr, value):
     if attr == "stroke-dasharray":
         return val if (len(val) <= 64 and _SVG_DASH_RE.fullmatch(val)) else None
     if attr == "transform":
-        return val if (len(val) <= 160 and _SVG_TRANSFORM_RE.fullmatch(val)) else None
+        norm = " ".join(val.split())
+        if len(norm) > 160:
+            return None
+        pos, parts = 0, []
+        while pos < len(norm):
+            if norm[pos] == " ":
+                pos += 1
+                continue
+            m = _SVG_TRANSFORM_OP_RE.match(norm, pos)
+            if not m:
+                return None
+            parts.append(f"{m.group(1)}({m.group(2).strip()})")
+            pos = m.end()
+        return " ".join(parts) if parts else None
     if attr == "d":
         return val if (len(val) <= 1200 and _SVG_PATH_RE.fullmatch(val)) else None
     if attr == "points":
