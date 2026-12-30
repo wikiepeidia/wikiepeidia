@@ -1,0 +1,22 @@
+{
+  "utc": "2026-12-30T05:19:37Z",
+  "ok": false,
+  "theme": "lava",
+  "combo": "ai",
+  "subsystems": {
+    "ai": false,
+    "metrics": true,
+    "pet": true,
+    "pacman": true
+  },
+  "errors": [
+    "ai-quote-output/images/ai-quote-bracket.svg: missing",
+    "ai-quote-output/images/ai-quote-daily.svg: missing",
+    "ai-quote-output/images/ai-quote-editorial.svg: missing",
+    "ai-quote-output/images/ai-quote-humor.svg: missing",
+    "ai-quote-output/images/ai-quote-joke.svg: missing",
+    "ai-quote-output/images/ai-quote-xkcd.svg: missing"
+  ],
+  "quote": "溶岩警報発令！サーバー室がマグマ温泉に変わり、自動生成パイプラインが布団へ避難した 🌋🔥",
+  "author": "火山監視猫 (システム警報)"
+}
