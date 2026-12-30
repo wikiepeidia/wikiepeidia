@@ -247,11 +247,23 @@ def main():
             print(f"repo_count={repo_count}", file=output)
             print(f"joined_date={joined:%d/%m/%Y}", file=output)
     from metrics import wakatime_card
-    wakatime_card.render_wakatime(public_repos)
+    waka_snap = wakatime_card.render_wakatime(public_repos)
     for card in ("metrics-activity.svg", "metrics-wakatime.svg"):
         path = Path("images", card)
         if path.exists():
             path.write_text(core.localize_svg_numbers(path.read_text(encoding="utf8")), encoding="utf8")
+    cm = core.contribution_metrics(history, joined, today) if isinstance(history, dict) and joined else {}
+    snap_out = Path("images/.metrics-snapshot.json")
+    snap_out.parent.mkdir(parents=True, exist_ok=True)
+    snap_out.write_text(json.dumps({
+        "rank": list(rank) if isinstance(rank, (list, tuple)) else rank,
+        "counts": list(counts),
+        "today": today.isoformat(),
+        "streak": int(cm.get("current") or 0),
+        "longest_streak": int(cm.get("longest") or 0),
+        "today_contribs": int(history.get(today, 0)) if isinstance(history, dict) else 0,
+        "waka": waka_snap,
+    }, ensure_ascii=False), encoding="utf8")
 
 
 if __name__ == "__main__":

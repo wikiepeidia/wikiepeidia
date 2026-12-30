@@ -1,0 +1,157 @@
+"""Unit & multi-day rollover stress tests for GitHub Daily Log (`tools/daily_log.py`)."""
+
+import json
+import random
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from tests.helpers import REPO_ROOT
+from tools import daily_log as dl
+
+
+class TestDailyLog(unittest.TestCase):
+    def test_rank_progress_math_and_readme_placement(self):
+        # Grade A- (ceiling 37.5, next target 25.0): score 34.4 -> ~24.8% (matches live card!)
+        self.assertAlmostEqual(dl.rank_progress_pct("A-", 34.4), 24.8, places=1)
+        self.assertEqual(dl.rank_progress_pct("A-", 25.0), 100.0)
+        self.assertEqual(dl.rank_progress_pct("S", 0.4), 60.0)
+        self.assertEqual(dl.rank_progress_pct("S", 0.0), 100.0)
+        self.assertEqual(dl.rank_progress_pct(None, 50.0), 0.0)
+
+        # README places daily-log.svg inside ## GitHub Stats right below Pacman and Activity Graph!
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf8")
+        stats_pos = readme.index("## GitHub Stats")
+        pac_pos = readme.index("pacman-contribution-graph.svg")
+        act_pos = readme.index("Activity Graph")
+        log_pos = readme.index("metrics-output/images/daily-log.svg")
+        lang_pos = readme.index("## Languages and tools")
+        self.assertLess(stats_pos, pac_pos)
+        self.assertLess(pac_pos, act_pos)
+        self.assertLess(act_pos, log_pos)
+        self.assertLess(log_pos, lang_pos)
+
+    def test_3h_deltas_milestones_giant_pet_numbers_and_daily_reset(self):
+        t_day = date(2026, 12, 30)
+        t1 = datetime(2026, 12, 30, 9, 0, tzinfo=dl.TZ_VN)
+        t2 = datetime(2026, 12, 30, 12, 0, tzinfo=dl.TZ_VN)
+        t3 = datetime(2026, 12, 30, 15, 0, tzinfo=dl.TZ_VN)
+        t3_fast = datetime(2026, 12, 30, 15, 15, tzinfo=dl.TZ_VN)  # rapid manual re-run inside 45m
+        t_next = datetime(2026, 12, 31, 3, 0, tzinfo=dl.TZ_VN)     # midnight UTC+7 rollover!
+
+        # Use a realistic giant 369-digit Pet XP to verify zero float overflow!
+        giant_xp_1 = "222953557118779124248820233900714299728732093318448995161008" + "0" * 309
+        giant_xp_2 = "250000000000000000000000000000000000000000000000000000000000" + "0" * 315
+
+        snap1 = dl.build_snapshot(
+            ("A-", 34.4), (3100, 120, 40, 130, 30, 5), {t_day: 5}, t_day,
+            waka={"today_seconds": 1800, "ai_lines": 1000, "human_lines": 200, "ai_prompts": 10},
+            pet_state={"xp": giant_xp_1, "lines": [50000, 10000], "feeds": 2, "plays": 1, "streak": 9},
+        )
+        # Window 1 -> 2: big gains + Rank Up A- -> A + WakaTime 2h+ + Code Storm + Star + Pet Cycle/Stage!
+        snap2 = dl.build_snapshot(
+            ("A", 23.0), (3125, 124, 42, 135, 32, 6), {t_day: 30, t_day - timedelta(days=1): 10}, t_day,
+            waka={"today_seconds": 9600, "ai_lines": 5200, "human_lines": 800, "ai_prompts": 45},
+            pet_state={"xp": giant_xp_2, "lines": [56000, 12000], "feeds": 4, "plays": 2, "streak": 10},
+        )
+        # Window 2 -> 3: ZERO changes (slacker / AFK window!)
+        snap3 = dict(snap2)
+        # Next day 03:00 after midnight reset: +2 commits, +30m WakaTime
+        snap_next = dict(snap2, commits=3127, waka_today_sec=1800, waka_lines=6500, waka_ai_lines=5700)
+
+        ai_calls = []
+
+        def fake_ai(summary_vars, hist):
+            ai_calls.append(dict(summary_vars))
+            return (f"Phản ứng #{len(ai_calls)} cho {summary_vars['window']} 🔥", f"Bình Luận Viên #{len(ai_calls)} (Song Tử)")
+
+        doc = dl.load_daily_log(None)
+        dl.update_daily_log(doc, snap1, t1, fetch_fn=fake_ai, rng=random.Random(1))
+        self.assertEqual(doc["date"], "2026-12-30")
+        self.assertEqual(len(doc["entries"]), 1)
+        self.assertEqual(len(ai_calls), 1)
+        self.assertIn("ZERO CHANGES", ai_calls[-1]["window_delta"])
+
+        dl.update_daily_log(doc, snap2, t2, fetch_fn=fake_ai, rng=random.Random(2))
+        self.assertEqual(len(doc["entries"]), 2)
+        self.assertEqual(doc["entries"][-1]["label"], "09:00 → 12:00")
+        self.assertEqual(doc["entries"][-1]["delta"]["commits"], 25)
+        self.assertEqual(doc["entries"][-1]["delta"]["prs"], 4)
+        self.assertEqual(doc["entries"][-1]["delta"]["waka_sec"], 7800)
+        self.assertEqual(doc["entries"][-1]["delta"]["pet_lines"], 8000)
+        self.assertEqual(doc["entries"][-1]["delta"]["waka_lines"], 4800)
+        self.assertEqual(doc["entries"][-1]["delta"]["total_lines"], 12800)
+        # Milestones detected!
+        ms_joined = " | ".join(doc["milestones"])
+        self.assertIn("RANK UP: A- → A", ms_joined)
+        self.assertIn("CODED 2h+ TODAY", ms_joined)
+        self.assertIn("CODE STORM:", ms_joined)
+        self.assertIn("+2 NEW STARS", ms_joined)
+
+        # Window 2 -> 3: 0 changes -> still logs window + fires unhinged slacker AI reaction!
+        dl.update_daily_log(doc, snap3, t3, fetch_fn=fake_ai, rng=random.Random(3))
+        self.assertEqual(len(doc["entries"]), 3)
+        self.assertTrue(doc["entries"][-1]["idle"])
+        self.assertEqual(len(ai_calls), 3)
+        self.assertIn("ZERO CHANGES", ai_calls[-1]["window_delta"])
+
+        # Rapid re-run 15m later with identical stats -> merges in place & reuses AI reaction (0 wasted API calls!)
+        dl.update_daily_log(doc, snap3, t3_fast, fetch_fn=fake_ai, rng=random.Random(4))
+        self.assertEqual(len(doc["entries"]), 3)
+        self.assertEqual(doc["entries"][-1]["label"], "12:00 → 15:15")
+        self.assertEqual(len(ai_calls), 3)
+
+        # Render SVG with milestones + active + idle rows + verify light/dark CSS & XML validity
+        with tempfile.TemporaryDirectory() as tmp:
+            svg_p = dl.render_daily_log_svg(doc, Path(tmp) / "daily-log.svg")
+            txt = svg_p.read_text(encoding="utf8")
+            ET.fromstring(txt)
+            for token in ("GITHUB DAILY LOG", "MILESTONES", "RANK UP: A- → A", "09:00 → 12:00", "12:00 → 15:15",
+                          "0 changes · afk / touching grass", "prefers-color-scheme: dark", "prefers-reduced-motion: reduce"):
+                self.assertIn(token, txt)
+
+        # Midnight rollover -> resets entries & milestones cleanly, keeps prior closing snapshot as baseline!
+        dl.update_daily_log(doc, snap_next, t_next, fetch_fn=fake_ai, rng=random.Random(5))
+        self.assertEqual(doc["date"], "2026-12-31")
+        self.assertEqual(len(doc["entries"]), 1)
+        self.assertEqual(doc["entries"][0]["label"], "00:00 → 03:00")
+        self.assertEqual(doc["entries"][0]["delta"]["commits"], 2)
+        self.assertEqual(doc["entries"][0]["delta"]["waka_sec"], 1800)
+        self.assertEqual(doc["milestones"], [])
+
+    def test_offline_fallback_rtl_xss_and_30_day_rollover_stress(self):
+        doc = dl.load_daily_log(None)
+        rng = random.Random(2026)
+        start = datetime(2027, 1, 1, 0, 0, tzinfo=dl.TZ_VN)
+        commits = 100
+        with tempfile.TemporaryDirectory() as tmp:
+            # 30 days x 8 three-hour windows = 240 consecutive runs (never exceeds MAX_WINDOWS=8, JSON stays tiny!)
+            for step in range(240):
+                now = start + timedelta(hours=step * 3)
+                if step % 3 != 0:
+                    commits += rng.randint(0, 5)
+                snap = dl.build_snapshot(
+                    ("A-", max(25.1, 35.0 - step * 0.02)),
+                    (commits, 10 + step // 20, 5 + step // 40, 20, 10, 3),
+                    {now.date(): step % 15},
+                    now.date(),
+                    waka={"today_seconds": (now.hour * 400) if step % 2 else 0, "ai_lines": step * 50, "human_lines": step * 10, "ai_prompts": step},
+                    pet_state={"xp": str(10 ** 12 + step * 10 ** 10), "lines": [1000 + step * 25, 0], "feeds": 1, "plays": 1},
+                )
+                dl.update_daily_log(doc, snap, now, fetch_fn=lambda sv, h: None, rng=rng)
+                self.assertLessEqual(len(doc["entries"]), dl.MAX_WINDOWS)
+            self.assertLess(len(json.dumps(doc)), 25_000)
+
+            # Hostile RTL + XSS reaction string renders clean, escaped XML
+            doc["reaction"] = ["لماذا صفر تغييرات؟ <script>alert(1)</script> {codeblock: خطأ < 2} 💀", "<Bot> (جيميني)"]
+            out_svg = dl.render_daily_log_svg(doc, Path(tmp) / "rtl_xss.svg")
+            raw = out_svg.read_text(encoding="utf8")
+            ET.fromstring(raw)
+            self.assertNotIn("<script>", raw)
+            self.assertIn('direction="rtl"', raw)
+
+
+if __name__ == "__main__":
+    unittest.main()

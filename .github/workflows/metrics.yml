@@ -7,8 +7,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/metrics.yml, .github/scripts/metrics/**, .github/scripts/data/streak-copy.json,
-            .github/scripts/data/card-themes.json, .github/scripts/tools/repository_stats.py, 'rust/**']
+    paths: [.github/workflows/metrics.yml, .github/scripts/metrics/**, .github/scripts/pet/**,
+            .github/scripts/quote/**, .github/scripts/tools/daily_log.py, .github/scripts/tools/repository_stats.py,
+            .github/scripts/data/streak-copy.json, .github/scripts/data/card-themes.json,
+            .github/scripts/data/quote-config.json, .github/scripts/data/pet-stages.json,
+            .github/scripts/data/pet-countries.json, 'rust/**']
 
 concurrency:
   group: profile-metrics
@@ -46,6 +49,14 @@ jobs:
           # Neon Postgres connection string; without it the WakaTime archive is skipped.
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python3 .github/scripts/metrics/github.py
+
+      - name: Render GitHub Daily Log
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          GROK_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.GROK_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_DISCOVER_MODELS: "1"
+        run: python3 .github/scripts/tools/daily_log.py
 
       - name: Load verified Metrics image
         if: steps.gate.outputs.should_run == 'true'
@@ -114,7 +125,7 @@ jobs:
         if: steps.gate.outputs.should_run == 'true'
         run: |
           mkdir -p publish/images
-          cp /metrics_renders/images/metrics-overview.svg images/metrics-{activity,wakatime}.svg publish/images/
+          cp /metrics_renders/images/metrics-overview.svg images/metrics-{activity,wakatime}.svg images/daily-log.svg images/daily-log.json publish/images/
 
       - name: Publish profile metrics
         if: steps.gate.outputs.should_run == 'true'

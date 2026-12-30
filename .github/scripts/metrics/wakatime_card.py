@@ -455,6 +455,7 @@ def render_wakatime(public_repos=frozenset()):
     body = waka_banner("WAKATIME", "All-time coding", theme=theme)
     token = (os.environ.get("WAKATIME_TOKEN") or "").strip()
     y = 118
+    snapshot = {"today_seconds": 0, "lifetime_seconds": 0, "ai_lines": 0, "human_lines": 0, "ai_prompts": 0}
     if not token:
         body.append(core.label(16, y, "Waiting for WakaTime access.", "meta"))
     else:
@@ -514,4 +515,16 @@ def render_wakatime(public_repos=frozenset()):
                 y += 24
         y = waka_today_gauge(body, y, days, today, now)
         y = waka_breakdown(body, y, stats, recent_tokens, public_repos)
+        today_entry = next((d for d in days if str((d.get("range") or {}).get("date") or "")[:10] == str(today)), None)
+        today_sec = _clean_waka_seconds((today_entry or {}).get("grand_total", {}).get("total_seconds"), cap_day=True)
+        ai_lines = int(core._safe_sum((stats.get("ai_additions", 0), stats.get("ai_deletions", 0))))
+        human_lines = int(core._safe_sum((stats.get("human_additions", 0), stats.get("human_deletions", 0))))
+        snapshot = {
+            "today_seconds": int(today_sec),
+            "lifetime_seconds": int(max(lifetime_seconds, observed)),
+            "ai_lines": max(0, ai_lines),
+            "human_lines": max(0, human_lines),
+            "ai_prompts": max(0, int(core._finite_number(stats.get("ai_prompt_events_total"), 0))),
+        }
     core.save("metrics-wakatime.svg", title, body, y + 20, theme["gradient"])
+    return snapshot

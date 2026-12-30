@@ -101,6 +101,9 @@ Here are some ideas to get you started
   <img alt="Activity Graph" src="https://github-readme-activity-graph.ashutosh-dwivedi0710.workers.dev/graph?username=wikiepeidia&amp;theme=github-light&amp;area=true&amp;hide_border=true" />
 </picture>
 </td></tr>
+<tr><td colspan="2" align="center">
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/daily-log.svg" alt="GitHub Daily Log — 3-hour deltas for README rank, virtual pet, WakaTime, milestones, and multilingual AI reaction" />
+</td></tr>
 </table>
 
 ## Languages and tools
