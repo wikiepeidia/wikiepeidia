@@ -744,7 +744,11 @@ class TestMainIntegration(unittest.TestCase):
                 self.assertEqual(batch_fetch.call_count, 3)
                 saved_batch = json.loads(Path("images/ai-quotes.json").read_text(encoding="utf8"))
                 self.assertEqual(len(saved_batch), 43)
-                self.assertIn("Món mì Bidoof số 3", svg_path.read_text(encoding="utf8"))
+                rendered_all = "\n".join(
+                    p.read_text(encoding="utf8")
+                    for p in (svg_path, *(ep for _, ep in aq.EXTRA_QUOTE_CARDS))
+                )
+                self.assertIn("Món mì Bidoof số 3", rendered_all)
 
                 # FILL_QUOTES clamps safely to MAX_FILL_BATCH (5) and handles invalid strings
                 with patch.dict(os.environ, {"FILL_QUOTES": "99"}):
@@ -817,15 +821,28 @@ class TestMainIntegration(unittest.TestCase):
             self.assertTrue(any(ord(ch) > 127 for ch in q), f"Fallback should be non-English: {q}")
             self.assertTrue(a.strip())
 
-        # 4 specialized prompt profiles stay balanced via pick_prompt_profile and forward custom prompts
-        self.assertEqual(set(aq.PROMPT_PROFILES), {"chaos_lore", "anime_game_pc", "qa_antijoke", "xkcd_slop"})
+        # 7 specialized per-card prompt profiles stay balanced via weighted pick_prompt_profile and forward custom prompts
+        expected_profiles = {"surreal_life", "anime_game_pc", "world_chaos", "fake_wisdom", "pokemon_chaos", "qa_antijoke", "xkcd_slop"}
+        self.assertEqual(set(aq.PROMPT_PROFILES), expected_profiles)
+        self.assertEqual(set(aq.STYLE_PROFILES.values()), expected_profiles)
+        self.assertEqual(len(aq.STYLE_PROFILES), 7)
         skewed = [
-            ("Câu 1 💀", "B1", {"profile": "chaos_lore"}),
-            ("Câu 2 🔥", "B2", {"profile": "chaos_lore"}),
-            ("Câu 3 ⚡", "B3", {"profile": "anime_game_pc"}),
-            ("Câu 4 🖍️", "B4", {"profile": "xkcd_slop"}),
+            ("Câu 1 💀", "B1", {"profile": "surreal_life"}),
+            ("Câu 2 🔥", "B2", {"profile": "anime_game_pc"}),
+            ("Câu 3 🌪️", "B3", {"profile": "world_chaos"}),
+            ("Câu 4 🌪️", "B4", {"profile": "world_chaos"}),
+            ("Câu 5 🦉", "B5", {"profile": "fake_wisdom"}),
+            ("Câu 6 ⚡", "B6", {"profile": "pokemon_chaos"}),
+            ("Câu 7 🖍️", "B7", {"profile": "xkcd_slop"}),
         ]
         self.assertEqual(aq.pick_prompt_profile(skewed, random.Random(0)), "qa_antijoke")
+        self.assertTrue(aq.needs_profile_bootstrap(skewed))
+        # When all 7 profiles have 1 entry each, 2x-weighted world_chaos is picked next!
+        equal_one = [(f"Câu {i}", f"B{i}", {"profile": p}) for i, p in enumerate(sorted(expected_profiles))]
+        self.assertEqual(aq.pick_prompt_profile(equal_one, random.Random(0)), "world_chaos")
+        # Bootstrap completes once every profile >= 1 and world_chaos >= 5
+        boot_done = list(equal_one) + [(f"WC {i}", "B", {"profile": "world_chaos"}) for i in range(4)]
+        self.assertFalse(aq.needs_profile_bootstrap(boot_done))
         seen_prompts = {}
         def fake_prof_call(name, url, key, model, extra, hist, *, system_prompt=None, user_prompt=None):
             seen_prompts["sys"] = system_prompt
@@ -916,7 +933,7 @@ class TestMainIntegration(unittest.TestCase):
 
         # Devin PR #102 🔴 #1: xkcd_slop failing SVG across providers falls back in-run to a text profile instead of stalling
         stall_arch = [
-            ("Câu 1 💀", "B1", {"profile": "chaos_lore"}),
+            ("Câu 1 💀", "B1", {"profile": "surreal_life"}),
             ("Câu 2 🔥", "B2", {"profile": "anime_game_pc"}),
             ("Hỏi? || Đáp ⚡", "B3", {"profile": "qa_antijoke"}),
         ]
@@ -940,10 +957,10 @@ class TestMainIntegration(unittest.TestCase):
             cwd = os.getcwd()
             os.chdir(tmp)
             try:
-                existing_b = [(f"Câu cũ {i} 💀", f"Bot {i}", {"profile": "chaos_lore"}) for i in range(40)]
+                existing_b = [(f"Câu cũ {i} 💀", f"Bot {i}", {"profile": "surreal_life"}) for i in range(40)]
                 with patch.dict(os.environ, {"FILL_QUOTES": "3"}, clear=False), \
                      patch.object(aq, "load_archive", return_value=list(existing_b)), \
-                     patch.object(aq, "pick_prompt_profile", return_value="chaos_lore"), \
+                     patch.object(aq, "pick_prompt_profile", return_value="surreal_life"), \
                      patch.object(aq, "fetch_ai_quote", side_effect=[
                          ("Câu mới #1 thành công 🔥", "Bếp 1", True),
                          (*aq.FALLBACK_QUOTES[0], False),
@@ -981,7 +998,7 @@ class TestMainIntegration(unittest.TestCase):
                 rot_arch = [
                     ("Truyện A 🖍️", "Họa Sĩ A", {"profile": "xkcd_slop", "svg": good_ai_svg}),
                     ("Truyện B 🖍️", "Họa Sĩ B", {"profile": "xkcd_slop", "svg": good_ai_svg}),
-                    *[(f"Câu chữ {i} 💀", f"Bot {i}", {"profile": "chaos_lore"}) for i in range(60)],
+                    *[(f"Câu chữ {i} 💀", f"Bot {i}", {"profile": "surreal_life"}) for i in range(60)],
                 ]
                 prev_a_svg = aq.render_styled_quote_svg(aq, "Truyện A 🖍️", "Họa Sĩ A", "xkcd", Path(tmp) / "prev_a.svg", ai_svg=good_ai_svg).read_bytes()
                 prev_st = json.dumps({"last_api_ok": False, "consecutive_api_failures": 2}).encode()
@@ -1010,14 +1027,14 @@ class TestMainIntegration(unittest.TestCase):
         # load_archive accepts lang, profile, and sanitized svg metadata dicts (dropping malicious svg)
         raw_meta = json.dumps([
             ["Câu 1 💀", "B1", {"profile": "anime_game_pc"}],
-            ["Câu 2 🔥", "B2", {"lang": "Japanese", "profile": "chaos_lore"}],
+            ["Câu 2 🔥", "B2", {"lang": "Japanese", "profile": "surreal_life"}],
             ["Câu 3 🖍️", "B3", {"profile": "xkcd_slop", "svg": good_ai_svg}],
             ["Câu 4 ⚠️", "B4", {"profile": "xkcd_slop", "svg": "<script>bad</script>"}],
         ]).encode("utf8")
         with patch.object(aq, "_git_show", return_value=raw_meta):
             loaded_meta = aq.load_archive()
         self.assertEqual(loaded_meta[0][2], {"profile": "anime_game_pc"})
-        self.assertEqual(loaded_meta[1][2], {"lang": "Japanese", "profile": "chaos_lore"})
+        self.assertEqual(loaded_meta[1][2], {"lang": "Japanese", "profile": "surreal_life"})
         self.assertIn("<circle", loaded_meta[2][2]["svg"])
         self.assertNotIn("svg", loaded_meta[3][2])
 
@@ -1029,11 +1046,11 @@ class TestMainIntegration(unittest.TestCase):
                 old_arch = [
                     ("Câu hỏi cũ A? || Đáp án cũ A 💀", "Bot A", {"profile": "qa_antijoke"}),
                     ("Câu lạc đề gắn nhãn sai", "Bot Sai", {"profile": "qa_antijoke"}),
-                    ("Câu thường 1 🔥", "Bot 1", {"profile": "chaos_lore"}),
-                    ("Câu thường 2 ⚡", "Bot 2", {"profile": "anime_game_pc"}),
-                    ("Câu thường 3 🐉", "Bot 3", {"profile": "chaos_lore"}),
-                    ("Câu thường 4 🥐", "Bot 4", {"profile": "anime_game_pc"}),
-                    ("Câu thường 5 🔋", "Bot 5", {"profile": "chaos_lore"}),
+                    ("Câu đời thường 1 🔥", "Bot 1", {"profile": "surreal_life"}),
+                    ("Câu game 2 ⚡", "Bot 2", {"profile": "anime_game_pc"}),
+                    ("Câu thế giới 3 🐉", "Bot 3", {"profile": "world_chaos"}),
+                    ("Câu triết lý 4 🥐", "Bot 4", {"profile": "fake_wisdom"}),
+                    ("Câu pokemon 5 🔋", "Bot 5", {"profile": "pokemon_chaos"}),
                 ]
                 def fake_pin_fetch(rng=None, history=(), *, exhausted=None, profile=None, svg_out=None):
                     if svg_out is not None:
@@ -1074,22 +1091,27 @@ class TestMainIntegration(unittest.TestCase):
         for (style, _), got in zip(aq.EXTRA_QUOTE_CARDS, fb_picked):
             self.assertEqual(got, aq.STYLE_FALLBACKS[style])
 
-        # Profile routing: Q&A '||' quotes go to joke card and never leak onto non-joke cards when non-QA quotes exist
+        # Strict 7-profile isolation: EVERY card gets ONLY its own dedicated profile (zero cross-profile mixing!)
         typed_archive = [
             ("Tại sao chuột máy tính bỏ chạy? || Vì thấy mèo ngủ trên nguồn điện 💀", "Thánh Đùa (K)", {"profile": "qa_antijoke"}),
             ("Goku quên lưu bài tập trước khi tắt nguồn 🔥", "Chiến Binh (G)", {"profile": "anime_game_pc"}),
-            ("Nồi cơm điện bỗng phát nhạc mở màn phim hoạt hình 🍚", "Đầu Bếp (C)", {"profile": "chaos_lore"}),
+            ("Nồi cơm điện bỗng phát nhạc mở màn phim hoạt hình 🍚", "Đầu Bếp (C)", {"profile": "world_chaos"}),
             ("Cắm nhầm dây màn hình vào lò vi sóng 🖥️", "Kỹ Sư (Q)", {"profile": "anime_game_pc"}),
-            ("Bidoof mua lại cổ phần tiệm trà sữa 🧋", "Chủ Tịch (M)", {"profile": "chaos_lore"}),
-            ("Quạt tản nhiệt quay nhanh tới mức bay khỏi bàn 🌀", "Phi Công (G)", {"profile": "anime_game_pc"}),
-            ("Bánh mì kẹp thẻ bài hiếm bị sét đánh 🥖⚡", "Sưu Tầm (C)", {"profile": "chaos_lore"}),
-            ("Cài lại hệ điều hành lúc ba giờ sáng 🌙", "Cú Đêm (K)", {"profile": "chaos_lore"}),
+            ("Bidoof mua lại cổ phần tiệm trà sữa 🧋", "Chủ Tịch (M)", {"profile": "pokemon_chaos"}),
+            ("Kẻ nào ngủ trưa năm phút sẽ tỉnh dậy vào năm sau 🦉", "Triết Gia (G)", {"profile": "fake_wisdom"}),
+            ("Báo thức reo ba lần nhưng tôi tắt bằng giấc mơ 🌙", "Cú Đêm (K)", {"profile": "surreal_life"}),
+            ("Tranh người que chiến đấu với máy in 🖍️", "Họa Sĩ (C)", {"profile": "xkcd_slop", "svg": good_ai_svg}),
         ]
-        routed = aq.pick_extra_quotes(typed_archive, typed_archive[-1][0], rng=random.Random(5))
+        by_q = {c[0]: c[2]["profile"] for c in typed_archive}
+        classic_q, _ = aq.pick_classic_entry(typed_archive, rng=random.Random(5))
+        self.assertEqual(by_q[classic_q], "surreal_life")
+        routed = aq.pick_extra_quotes(typed_archive, classic_q, rng=random.Random(5))
         routed_by_style = dict(zip((s for s, _ in aq.EXTRA_QUOTE_CARDS), routed))
-        self.assertIn("||", routed_by_style["joke"][0])
         for s, (rq, _) in routed_by_style.items():
-            if s != "joke":
+            self.assertEqual(by_q.get(rq), aq.STYLE_PROFILES[s], f"Card {s} leaked wrong profile: {rq}")
+            if s == "joke":
+                self.assertIn("||", rq)
+            else:
                 self.assertNotIn("||", rq, f"Non-joke style {s} should avoid raw Q&A '||' quote")
 
         # Every style renders valid light/dark XML, handles Q&A + RTL + codeblock + XSS + Tamil + 4 xkcd scenes, and round-trips

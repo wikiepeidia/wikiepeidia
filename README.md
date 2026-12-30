@@ -16,6 +16,8 @@ Here are some ideas to get you started
 
 ## Quotes
 
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-editorial.svg" alt="5-slide animated AI-generated multilingual world-chaos meme carousel" />
+
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/status-output/images/status-quote.svg" alt="Live system health status quote card (grass meadow when healthy, red alert when an error occurs)" />
 
 <picture>
@@ -23,32 +25,30 @@ Here are some ideas to get you started
   <img alt="Programming quote" src="https://quotes-github-readme.vercel.app/api?type=horizontal&amp;theme=light" />
 </picture>
 
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote.svg" alt="Daily AI-generated multilingual quote" />
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote.svg" alt="Daily AI-generated multilingual surreal everyday-life meme" />
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://readme-jokes.vercel.app/api?bgColor=%230d1117&amp;borderColor=%2330363d&amp;qColor=%2358a6ff&amp;aColor=%23e6edf3&amp;textColor=%23e6edf3&amp;codeColor=%23ffa657" />
   <img alt="Random programming joke" width="500" src="https://readme-jokes.vercel.app/api?bgColor=%23ffffff&amp;borderColor=%23d1d9e0&amp;qColor=%231f2328&amp;aColor=%2357606a&amp;textColor=%231f2328&amp;codeColor=%23b45309" />
 </picture>
 
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-joke.svg" alt="Daily AI-generated multilingual Q&amp;A meme" />
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-joke.svg" alt="Daily AI-generated multilingual Q&amp;A anti-joke" />
 
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-humor.svg" alt="Daily AI-generated multilingual anime, game, and PC humor quote" />
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-humor.svg" alt="Daily AI-generated multilingual anime, game, and PC hardware meme" />
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-quotes-bay.vercel.app/quote?theme=dark&amp;layout=socrates" />
   <img alt="CS and philosophy quote" src="https://github-readme-quotes-bay.vercel.app/quote?theme=light&amp;layout=socrates" />
 </picture>
 
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-bracket.svg" alt="Daily AI-generated multilingual bracket proverb" />
-
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-editorial.svg" alt="Daily AI-generated multilingual editorial quote" />
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-bracket.svg" alt="Daily AI-generated multilingual fake ancient proverb" />
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://readme-daily-quotes.vercel.app/api?theme=dark" />
   <img alt="Daily builder quote" src="https://readme-daily-quotes.vercel.app/api?theme=light" />
 </picture>
 
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-daily.svg" alt="Daily AI-generated multilingual display quote" />
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-daily.svg" alt="Daily AI-generated multilingual Pokémon chaos meme" />
 
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-xkcd.svg" alt="Daily AI-generated multilingual stick-figure mini-comic" />
 

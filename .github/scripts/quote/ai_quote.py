@@ -23,6 +23,8 @@ if str(_SCRIPTS) not in sys.path:
 from quote.cards import (  # noqa: E402
     EDITORIAL_SLIDE_COUNT,
     EXTRA_QUOTE_CARDS,
+    PROFILE_TO_STYLE,
+    PROFILE_WEIGHTS,
     STYLE_PROFILES,
     render_styled_quote_svg,
     sanitize_ai_svg,
@@ -248,7 +250,7 @@ def api_generate_chance(archive_size):
 
 
 def pick_prompt_profile(archive, rng=None, *, exclude=()):
-    """Pick the least-represented prompt profile so all comedy buckets stay balanced."""
+    """Pick the most underrepresented prompt profile (weighted so 5-slide `world_chaos` gets 2x share)."""
     names = [name for name in PROMPT_PROFILES if name not in exclude]
     if not names:
         return None
@@ -259,17 +261,32 @@ def pick_prompt_profile(archive, rng=None, *, exclude=()):
             prof = card[2].get("profile")
             if prof in counts:
                 counts[prof] += 1
-    lowest = min(counts.values())
-    return rng.choice([name for name, count in counts.items() if count == lowest])
+    scores = {name: counts[name] / PROFILE_WEIGHTS.get(name, 1) for name in names}
+    lowest = min(scores.values())
+    return rng.choice([name for name, score in scores.items() if score == lowest])
+
+
+def needs_profile_bootstrap(archive):
+    """Return True while any of the 7 card profiles still lacks minimum quotes (1 each, 5 for editorial)."""
+    if not PROMPT_PROFILES:
+        return False
+    counts = {name: 0 for name in PROMPT_PROFILES}
+    for card in archive or ():
+        prof = _card_profile(card)
+        if prof in counts:
+            counts[prof] += 1
+    ed_prof = STYLE_PROFILES.get("editorial")
+    return any(c < (EDITORIAL_SLIDE_COUNT if p == ed_prof else 1) for p, c in counts.items())
 
 
 def choose_quote(
     archive, current=None, rng=None, *, force_new=None, utc_hour=None,
     now_utc=None, last_gen_utc=None, exhausted=None, profile=None, status_out=None,
+    bootstrap_profiles=False,
 ):
     rng = rng or random
     force = (os.environ.get("FORCE_NEW_QUOTE") == "1") if force_new is None else bool(force_new)
-    stride = generate_stride_hours(len(archive))
+    stride = 1 if (bootstrap_profiles and needs_profile_bootstrap(archive)) else generate_stride_hours(len(archive))
     if force:
         want_new = True
     elif now_utc is not None:
@@ -937,11 +954,44 @@ def _is_qa_quote(text):
     return split_qa_quote(text) is not None
 
 
+def _is_other_profile(card, want_prof):
+    """True when `card` belongs to a different active card's dedicated profile (never steal cross-profile)."""
+    prof = _card_profile(card)
+    return bool(want_prof and prof and prof in PROMPT_PROFILES and prof != want_prof)
+
+
+def pick_classic_entry(archive, current=None, pinned_keys=(), rng=None, *, classic_fresh=None):
+    """Pick a quote strictly for `classic` (`ai-quote.svg`), isolated to `surreal_life` (untagged legacy only as bridge)."""
+    if classic_fresh is not None:
+        return classic_fresh[0], classic_fresh[1]
+    rng = rng or random
+    pool = list(archive or ())
+    pinned = set(pinned_keys or ())
+    shown_key = comparable_quote(current or "")
+    want_prof = STYLE_PROFILES.get("classic")
+    # Single-entry bootstrap archive (non-QA, non-SVG, not pinned): keep it instead of flashing an "AI failed" fallback.
+    if len(pool) == 1 and not _is_qa_quote(pool[0][0]) and not _card_svg(pool[0]) and comparable_quote(pool[0][0]) not in pinned:
+        return pool[0][0], pool[0][1]
+    for pred in (
+        lambda c: not _is_qa_quote(c[0]) and not _card_svg(c) and _card_profile(c) == want_prof and comparable_quote(c[0]) not in pinned and comparable_quote(c[0]) != shown_key,
+        lambda c: not _is_qa_quote(c[0]) and not _card_svg(c) and not _is_other_profile(c, want_prof) and comparable_quote(c[0]) not in pinned and comparable_quote(c[0]) != shown_key,
+        lambda c: not _is_qa_quote(c[0]) and not _card_svg(c) and _card_profile(c) == want_prof and comparable_quote(c[0]) not in pinned,
+        lambda c: not _is_qa_quote(c[0]) and not _card_svg(c) and not _is_other_profile(c, want_prof) and comparable_quote(c[0]) not in pinned,
+    ):
+        cands = [c for c in pool if pred(c)]
+        if cands:
+            alt = rng.choice(cands)
+            return alt[0], alt[1]
+    if "classic" in STYLE_FALLBACKS:
+        return STYLE_FALLBACKS["classic"]
+    return FALLBACK_QUOTES[0]
+
+
 def pick_extra_entries(
     archive, primary_quote, count=len(EXTRA_QUOTE_CARDS), previous=None, rng=None,
     *, styles=None, force_fallback=False, pinned=None,
 ):
-    """Pick `count` distinct `(quote, author, ai_svg)` entries for sibling UI cards."""
+    """Pick `count` distinct `(quote, author, ai_svg)` entries strictly isolated to each card's dedicated profile."""
     rng = rng or random
     slot_styles = list(styles) if styles is not None else [s for s, _ in EXTRA_QUOTE_CARDS[:count]]
     while len(slot_styles) < count:
@@ -974,51 +1024,45 @@ def pick_extra_entries(
                 candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used] or style_fbs
             choice = candidates[0] if candidates[0] == STYLE_FALLBACKS.get(style) else rng.choice(candidates)
         else:
-            # 1. Unused, not-previous archive entry strictly matching this card's format/art/profile.
-            if is_joke:
-                candidates = [
-                    c for c in pool
-                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
-                    and _is_qa_quote(c[0])
-                ]
-            elif is_xkcd:
-                candidates = [
-                    c for c in pool
-                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
-                    and not _is_qa_quote(c[0]) and _card_svg(c)
-                ]
-            else:
-                candidates = [
-                    c for c in pool
-                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
-                    and not _is_qa_quote(c[0]) and not _card_svg(c) and _card_profile(c) == want_prof
-                ]
-            # 2. Any unused, not-previous format-compatible archive entry (prefer non-SVG for text cards).
+            def _own_match(c):
+                if is_joke:
+                    return _is_qa_quote(c[0])
+                if is_xkcd:
+                    return not _is_qa_quote(c[0]) and bool(_card_svg(c))
+                return not _is_qa_quote(c[0]) and not _card_svg(c) and _card_profile(c) == want_prof
+
+            # 1. Unused, not-previous archive entry strictly matching this card's dedicated profile/format.
+            candidates = [
+                c for c in pool
+                if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid and _own_match(c)
+            ]
+            # 2. Unused, not-previous untagged/legacy entry ONLY (never steal another active card's profile!).
             if not candidates:
                 candidates = [
                     c for c in pool
                     if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
+                    and not _is_other_profile(c, want_prof)
+                    and (is_joke or not _is_qa_quote(c[0]))
+                    and (is_xkcd or not _card_svg(c))
+                ]
+            # 3. Remaining unused own-profile entry (e.g. brand-new profile with 1 quote) before flashing an "AI failed" fallback.
+            if not candidates:
+                candidates = [c for c in pool if comparable_quote(c[0]) not in used and _own_match(c)]
+            # 4. Unused, not-previous style fallback before repeating an untagged previous quote (Devin PR #102).
+            if not candidates:
+                candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid]
+            # 5. Remaining unused untagged/legacy or fallback entries (still never cross-stealing active profiles).
+            if not candidates:
+                candidates = [
+                    c for c in pool
+                    if comparable_quote(c[0]) not in used and not _is_other_profile(c, want_prof)
                     and (is_joke or not _is_qa_quote(c[0]))
                     and (is_xkcd or not _card_svg(c))
                 ]
             if not candidates:
-                candidates = [
-                    c for c in pool
-                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
-                    and (is_joke or not _is_qa_quote(c[0]))
-                ]
-            if not candidates:
-                candidates = [c for c in pool if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid]
-            # 3. Unused, not-previous style fallback before ever repeating a card's previous quote (Devin PR #102).
-            if not candidates:
-                candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid]
-            # 4. Remaining unused archive or fallback entries.
-            if not candidates:
-                candidates = [c for c in pool if comparable_quote(c[0]) not in used]
-            if not candidates:
                 candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used]
             if not candidates:
-                candidates = pool or style_fbs
+                candidates = style_fbs or pool
             choice = candidates[0] if (candidates and candidates[0] == STYLE_FALLBACKS.get(style) and candidates[0] not in pool) else rng.choice(candidates)
         picked.append((choice[0], choice[1], _card_svg(choice)))
         used.add(comparable_quote(choice[0]))
@@ -1043,7 +1087,7 @@ def pick_editorial_slides(
     archive, first_slide, exclude_keys=(), previous_slides=(), count=EDITORIAL_SLIDE_COUNT, rng=None,
     *, force_fallback=False,
 ):
-    """Build up to `count` (5) distinct fresh slides for the animated `ai-quote-editorial.svg` carousel."""
+    """Build up to `count` (5) distinct fresh `world_chaos` slides for the animated `ai-quote-editorial.svg` carousel."""
     rng = rng or random
     slides = [(first_slide[0], first_slide[1])]
     used = {comparable_quote(k) for k in exclude_keys if k} | {comparable_quote(first_slide[0])}
@@ -1058,27 +1102,36 @@ def pick_editorial_slides(
             if not cands:
                 cands = [c for c in style_fbs if comparable_quote(c[0]) not in used]
         else:
+            # 1. Fresh, non-previous `world_chaos` entries.
             cands = [
                 c for c in pool
                 if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
                 and not _is_qa_quote(c[0]) and not _card_svg(c) and _card_profile(c) == want_prof
             ]
+            # 2. Fresh, non-previous untagged/legacy entries ONLY (never steal other profiles!).
             if not cands:
                 cands = [
                     c for c in pool
                     if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
-                    and not _is_qa_quote(c[0]) and not _card_svg(c[0])
+                    and not _is_qa_quote(c[0]) and not _card_svg(c) and not _is_other_profile(c, want_prof)
                 ]
+            # 3. Remaining unused `world_chaos` entries (when 5..9 exist) before flashing "AI failed" slides.
             if not cands:
                 cands = [
                     c for c in pool
-                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
-                    and not _is_qa_quote(c[0])
+                    if comparable_quote(c[0]) not in used
+                    and not _is_qa_quote(c[0]) and not _card_svg(c) and _card_profile(c) == want_prof
                 ]
+            # 4. Non-previous Vietnamese style fallbacks.
             if not cands:
                 cands = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid]
+            # 5. Remaining unused untagged/legacy or fallback slides.
             if not cands:
-                cands = [c for c in pool if comparable_quote(c[0]) not in used and not _is_qa_quote(c[0])]
+                cands = [
+                    c for c in pool
+                    if comparable_quote(c[0]) not in used
+                    and not _is_qa_quote(c[0]) and not _card_svg(c) and not _is_other_profile(c, want_prof)
+                ]
             if not cands:
                 cands = [c for c in style_fbs if comparable_quote(c[0]) not in used]
         if not cands:
@@ -1130,6 +1183,7 @@ def main():
         exhausted=exhausted,
         profile=primary_profile,
         status_out=status_trace,
+        bootstrap_profiles=True,
     )
     if source == "new" and archive:
         fresh_entries.append(archive[-1])
@@ -1163,13 +1217,24 @@ def main():
             fresh_entries.append(entry)
             quote, author = extra_q, extra_a
 
-    # Pin freshly generated specialized cards directly onto their matching UI cards (Devin PR #102).
+    # Pin every freshly generated quote directly onto its exact owning card so profiles never mix.
     pinned = {}
+    classic_fresh = None
     for entry in reversed(fresh_entries):
-        if "joke" not in pinned and _is_qa_quote(entry[0]):
-            pinned["joke"] = entry
-        elif "xkcd" not in pinned and _card_svg(entry):
-            pinned["xkcd"] = entry
+        prof = _card_profile(entry)
+        target_style = PROFILE_TO_STYLE.get(prof)
+        if _is_qa_quote(entry[0]):
+            if "joke" not in pinned:
+                pinned["joke"] = entry
+        elif _card_svg(entry):
+            if "xkcd" not in pinned:
+                pinned["xkcd"] = entry
+        elif target_style == "classic":
+            if classic_fresh is None:
+                classic_fresh = entry
+        elif target_style and target_style not in ("joke", "xkcd") and len(archive) > 1:
+            if target_style not in pinned:
+                pinned[target_style] = entry
 
     # Reserve an eligible AI-drawn comic for xkcd BEFORE classic/text cards can steal its caption (Devin PR #102).
     if "xkcd" not in pinned and source != "fallback" and archive:
@@ -1186,30 +1251,15 @@ def main():
             pinned["xkcd"] = random.choice(comic_pool)
 
     pinned_keys = {comparable_quote(c[0]) for c in pinned.values()}
-    if source == "fallback" and "classic" in STYLE_FALLBACKS and _is_qa_quote(quote):
-        quote, author = STYLE_FALLBACKS["classic"]
-    elif archive and (_is_qa_quote(quote) or comparable_quote(quote) in pinned_keys):
-        shown_key = comparable_quote((current and current[0]) or "")
-        non_special = [
-            c for c in archive
-            if not _is_qa_quote(c[0]) and not _card_svg(c) and comparable_quote(c[0]) not in pinned_keys
-            and comparable_quote(c[0]) != shown_key
-        ] or [
-            c for c in archive
-            if not _is_qa_quote(c[0]) and comparable_quote(c[0]) not in pinned_keys
-            and comparable_quote(c[0]) != shown_key
-        ] or [
-            c for c in archive
-            if not _is_qa_quote(c[0]) and comparable_quote(c[0]) not in pinned_keys
-        ]
-        if non_special:
-            alt = random.choice(non_special)
-            quote, author = alt[0], alt[1]
-        elif "classic" in STYLE_FALLBACKS:
-            # 1-entry archive whose sole entry is pinned to joke/xkcd: avoid duplicating it onto ai-quote.svg (Devin PR #102).
+    if source == "fallback":
+        if "classic" in STYLE_FALLBACKS and _is_qa_quote(quote):
             quote, author = STYLE_FALLBACKS["classic"]
+    elif archive:
+        quote, author = pick_classic_entry(
+            archive, current and current[0], pinned_keys=pinned_keys, classic_fresh=classic_fresh,
+        )
 
-    stride = generate_stride_hours(len(archive))
+    stride = 1 if needs_profile_bootstrap(archive) else generate_stride_hours(len(archive))
     print(f"::notice::AI quote: {source} ({len(archive)} archived, stride={stride}h, utc={now_utc.hour:02d}h, batch={batch}).")
     render_quote_svg(quote, author)
     extra_entries = pick_extra_entries(

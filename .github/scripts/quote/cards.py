@@ -50,14 +50,17 @@ EXTRA_QUOTE_CARDS = (
 EDITORIAL_SLIDE_COUNT = 5
 
 STYLE_PROFILES = {
-    "classic": "chaos_lore",
-    "bracket": "chaos_lore",
-    "daily": "chaos_lore",
+    "classic": "surreal_life",
     "humor": "anime_game_pc",
-    "editorial": "anime_game_pc",
-    "xkcd": "xkcd_slop",
+    "editorial": "world_chaos",
+    "bracket": "fake_wisdom",
+    "daily": "pokemon_chaos",
     "joke": "qa_antijoke",
+    "xkcd": "xkcd_slop",
 }
+
+PROFILE_TO_STYLE = {prof: style for style, prof in STYLE_PROFILES.items()}
+PROFILE_WEIGHTS = {"world_chaos": 2}  # 5-slide animated editorial carousel gets 2x archive share
 
 _SANS = (
     "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', "

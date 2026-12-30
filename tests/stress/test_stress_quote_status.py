@@ -459,7 +459,7 @@ class TestAllCardStylesAndQAOutliersStress(unittest.TestCase):
 
     def test_editorial_5_slide_carousel_all_5_rotate_fresh_and_roundtrip(self):
         archive = [
-            (f"Câu chế số {i} không trùng ai 🔥", f"Tác giả {i} (Song Tử)", {"profile": "anime_game_pc"})
+            (f"Câu chế thế giới số {i} không trùng ai 🔥", f"Tác giả {i} (Song Tử)", {"profile": "world_chaos"})
             for i in range(30)
         ]
         rng = random.Random(42)
@@ -570,29 +570,58 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
 
         start = datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc)
         last_gen = None
+        ed_idx = next(i for i, (s, _) in enumerate(aq.EXTRA_QUOTE_CARDS) if s == "editorial")
+        prev_ed_slides = ()
         for hour in range(500):
             now = start + timedelta(hours=hour)
             prof = aq.pick_prompt_profile(archive, rng)
             st_trace = {}
             with patch.object(aq, "fetch_ai_quote", side_effect=fake_fetch):
                 q, a, src = aq.choose_quote(
-                    archive, prev_primary, rng, now_utc=now, last_gen_utc=last_gen, profile=prof, status_out=st_trace,
+                    archive, prev_primary, rng, now_utc=now, last_gen_utc=last_gen, profile=prof,
+                    status_out=st_trace, bootstrap_profiles=True,
                 )
             if src == "new":
                 last_gen = now
             self.assertLessEqual(len(archive), aq.MAX_ARCHIVE)
+            if src != "fallback" and archive:
+                q, a = aq.pick_classic_entry(archive, prev_primary, rng=rng)
+            prev_with_ed = [prev_ed_slides if i == ed_idx else prev_slots[i] for i in range(len(aq.EXTRA_QUOTE_CARDS))]
             entries = aq.pick_extra_entries(
-                archive, q, previous=prev_slots, rng=rng, force_fallback=(src == "fallback"),
+                archive, q, previous=prev_with_ed, rng=rng, force_fallback=(src == "fallback"),
             )
-            shown_keys = [aq.comparable_quote(q)] + [aq.comparable_quote(eq) for eq, _, _ in entries]
-            if len(archive) >= len(aq.EXTRA_QUOTE_CARDS) + 2:
-                self.assertEqual(len(set(shown_keys)), len(shown_keys), f"Duplicate card at hour {hour}")
+            all_shown = {aq.comparable_quote(q)} | {aq.comparable_quote(eq) for eq, _, _ in entries}
+            ed_slides = aq.pick_editorial_slides(
+                archive, (entries[ed_idx][0], entries[ed_idx][1]),
+                exclude_keys=all_shown, previous_slides=prev_ed_slides, rng=rng, force_fallback=(src == "fallback"),
+            )
+            # Zero duplicates across ALL 11 visible quote slots (classic + 5 single cards + 5 editorial slides)!
+            all_11_keys = (
+                [aq.comparable_quote(q)]
+                + [aq.comparable_quote(eq) for i, (eq, _, _) in enumerate(entries) if i != ed_idx]
+                + [aq.comparable_quote(sq) for sq, _ in ed_slides]
+            )
+            if not aq.needs_profile_bootstrap(archive):
+                self.assertEqual(len(ed_slides), 5)
+                self.assertEqual(len(set(all_11_keys)), 11, f"Duplicate across 11 slots at hour {hour}")
+                # Strict 0% cross-profile leakage across ALL 7 cards + ALL 5 editorial slides!
+                prof_of = {aq.comparable_quote(c[0]): c[2]["profile"] for c in archive if len(c) >= 3 and "profile" in c[2]}
+                self.assertEqual(prof_of.get(aq.comparable_quote(q)), aq.STYLE_PROFILES["classic"])
+                for (st, _), (eq, _, _) in zip(aq.EXTRA_QUOTE_CARDS, entries):
+                    self.assertEqual(prof_of.get(aq.comparable_quote(eq)), aq.STYLE_PROFILES[st], f"Leak on {st} at hour {hour}")
+                for sq, _ in ed_slides:
+                    self.assertEqual(prof_of.get(aq.comparable_quote(sq)), "world_chaos", f"Editorial slide leak at hour {hour}")
             prev_primary = q
             prev_slots = [eq for eq, _, _ in entries]
+            prev_ed_slides = [sq for sq, _ in ed_slides]
 
-        # All 4 profiles populated — xkcd_slop never stalled text profiles!
-        profs_seen = {c[2]["profile"] for c in archive if len(c) >= 3 and "profile" in c[2]}
-        self.assertEqual(profs_seen, set(aq.PROMPT_PROFILES))
+        # All 7 dedicated profiles populated and 2x-weighted world_chaos holds a clear lead!
+        prof_counts = {p: 0 for p in aq.PROMPT_PROFILES}
+        for c in archive:
+            if len(c) >= 3 and c[2].get("profile") in prof_counts:
+                prof_counts[c[2]["profile"]] += 1
+        self.assertEqual(set(p for p, cnt in prof_counts.items() if cnt > 0), set(aq.PROMPT_PROFILES))
+        self.assertGreater(prof_counts["world_chaos"], max(cnt for p, cnt in prof_counts.items() if p != "world_chaos"))
 
     def test_status_card_every_failure_mode_and_monthly_refresh_cadence(self):
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf8")
@@ -602,11 +631,13 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
         ok_arch = json.dumps([["Câu ổn định 🌿", "Bếp (Song Tử)"]]).encode()
         ok_pet = json.dumps({"xp": "123456", "feeds": 10}).encode()
 
-        # Verify status-quote.svg sits FIRST right under ## Quotes in README.md!
+        # Verify 5-slide animated editorial carousel sits FIRST under ## Quotes, right BEFORE status-quote.svg!
         q_pos = readme.index("## Quotes")
+        ed_pos = readme.index("ai-quote-output/images/ai-quote-editorial.svg")
         st_pos = readme.index("status-output/images/status-quote.svg")
         first_ext = readme.index("quotes-github-readme.vercel.app")
-        self.assertLess(q_pos, st_pos)
+        self.assertLess(q_pos, ed_pos)
+        self.assertLess(ed_pos, st_pos)
         self.assertLess(st_pos, first_ext)
 
         # Baseline healthy -> Green Grass Field
