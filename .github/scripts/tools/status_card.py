@@ -198,7 +198,6 @@ _GRASS_STYLE = f"""
 @keyframes pulse {{ 0%, 100% {{ opacity: 1 }} 50% {{ opacity: 0.42 }} }}
 @keyframes twinkle {{ 0%, 100% {{ opacity: 0.30 }} 50% {{ opacity: 1 }} }}
 @keyframes glow {{ 0%, 100% {{ opacity: 0.16; transform: translateY(0) }} 50% {{ opacity: 0.95; transform: translateY(-6px) }} }}
-@media (prefers-reduced-motion: reduce) {{ .cloud, .cloud2, .sun-rays, .blade, .blade2, .dot, .star, .firefly {{ animation: none }} }}
 @media (prefers-color-scheme: dark) {{
   .card {{ fill: url(#sky-d); stroke: #238636 }}
   .glass {{ fill: #0a1218; fill-opacity: 0.86; stroke: #1e4d38 }}
@@ -225,6 +224,7 @@ _GRASS_STYLE = f"""
   .code {{ fill: #ffa657 }}
   .author {{ fill: #86efac }}
 }}
+@media (prefers-reduced-motion: reduce) {{ .cloud, .cloud2, .sun-rays, .blade, .blade2, .dot, .star, .firefly {{ animation: none }} }}
 """
 
 # Theme 2: LAVA ALERT (1-3 subsystems down) — Volcanic Magma Caldera (light & dark)
@@ -257,7 +257,6 @@ _LAVA_STYLE = f"""
 @keyframes pop {{ 0%, 100% {{ opacity: 0.25; transform: translateY(2px) }} 50% {{ opacity: 0.95; transform: translateY(-4px) }} }}
 @keyframes rise {{ 0% {{ opacity: 0; transform: translateY(6px) }} 25% {{ opacity: 0.95 }} 100% {{ opacity: 0; transform: translateY(-28px) }} }}
 @keyframes pulse {{ 0%, 100% {{ opacity: 1 }} 50% {{ opacity: 0.35 }} }}
-@media (prefers-reduced-motion: reduce) {{ .lava-back, .lava-front, .lava-vein, .bubble, .ember, .beacon {{ animation: none }} }}
 @media (prefers-color-scheme: dark) {{
   .card {{ fill: url(#lava-sky-d); stroke: #f97316 }}
   .panel {{ fill: #160805; fill-opacity: 0.90; stroke: #c2410c }}
@@ -282,6 +281,7 @@ _LAVA_STYLE = f"""
   .diag-bg {{ fill: #2b0f07; stroke: #c2410c }}
   .diag-txt {{ fill: #fed7aa }}
 }}
+@media (prefers-reduced-motion: reduce) {{ .lava-back, .lava-front, .lava-vein, .bubble, .ember, .beacon {{ animation: none }} }}
 """
 
 # Theme 3: LITERAL HELL (4/4 subsystems down!) — Abyssal Inferno with Blood Eclipse & Roaring Hellfire

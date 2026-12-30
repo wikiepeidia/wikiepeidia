@@ -291,6 +291,8 @@ class TestTools(unittest.TestCase):
             ET.fromstring(g_text)
             for token in ("SYSTEMS ONLINE", "sun-rays", "moon-body", "stars", "hill1", "blade", "prefers-color-scheme: dark", "prefers-reduced-motion: reduce"):
                 self.assertIn(token, g_text)
+            # Reduced-motion media query MUST follow prefers-color-scheme: dark so .star/.firefly animations stop in dark mode!
+            self.assertGreater(g_text.index("prefers-reduced-motion: reduce"), g_text.index("prefers-color-scheme: dark"))
             self.assertNotIn("<ok>", g_text)
 
             r_path = status_card.render_status_svg(

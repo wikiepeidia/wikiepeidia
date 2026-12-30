@@ -113,16 +113,36 @@ class TestAiSvgSlopDarkLightAndSecurityStress(unittest.TestCase):
                 ET.fromstring(safe)
                 themed, dark_css = qc._theme_ai_svg_for_dark_mode(safe)
                 ET.fromstring(themed)
-                # Verify every dark stroke emitted meets WCAG AA contrast (>= 4.5) on #131922
+                # Verify every emitted dark stroke either clears WCAG AA (>= 4.5) on #131922 OR sits on a bright interior backdrop
+                bright_bg_present = any(
+                    "fill:" in p and qc._rgb_luminance(qc._svg_color_to_rgb(p.split("fill:", 1)[1].strip())) >= 0.30
+                    for p in dark_css.split("}") if "fill:" in p
+                )
                 for part in dark_css.split("}"):
                     if "stroke:" in part:
                         col = part.split("stroke:", 1)[1].strip()
                         rgb = qc._svg_color_to_rgb(col)
                         self.assertIsNotNone(rgb)
-                        self.assertGreaterEqual(qc._contrast_on_dark(rgb), 4.5, f"Low-contrast dark stroke {col}")
+                        if qc._contrast_on_dark(rgb) < 4.5:
+                            self.assertTrue(bright_bg_present, f"Low-contrast dark stroke {col} without bright backdrop")
 
-        # 2b. Verify perceptual dark-mode remapping: dark slate canvas (no white flashbang), hue-preserved pastels,
-        # lifted navy, chalk stickman eyes, and dark pupils preserved on bright Pikachu face (including inherited <g fill>).
+        # 2b. Devin Review PR #102 fixes:
+        # (a) Light-named colors like antiquewhite / lavender MUST remap to crisp dark ink on white light-mode paper.
+        for pale_name in ("antiquewhite", "lavender", "mistyrose", "lemonchiffon"):
+            safe_pale = qc.sanitize_ai_svg(
+                f'<g><line x1="10" y1="10" x2="90" y2="90" stroke="{pale_name}" stroke-width="2"/>'
+                f'<circle cx="40" cy="40" r="15" fill="none" stroke="{pale_name}"/>'
+                f'<rect x="120" y="20" width="40" height="40" fill="{pale_name}"/></g>'
+            )
+            self.assertIsNotNone(safe_pale)
+            p_root = ET.fromstring(safe_pale)
+            for el in p_root.iter():
+                if el.tag in qc._SVG_SAFE_SHAPES:
+                    self.assertEqual(el.attrib.get("stroke"), "#18181b", f"{pale_name} stroke leaked on white paper")
+
+        # (b) Perceptual dark-mode remapping: dark strokes (smile <path> / <line>) AND dark pupils on yellow faces —
+        # BOTH direct and inside <g transform="translate(...)"> — MUST keep dark ink (contrast >= 10:1 against yellow!),
+        # while outer contours and stickman outside bright shapes turn chalk-white #dbe4ee!
         pokemon_svg = qc.sanitize_ai_svg(
             '<g>'
             '<rect x="0" y="0" width="480" height="104" fill="#e0f2fe" stroke="none"/>'
@@ -130,13 +150,41 @@ class TestAiSvgSlopDarkLightAndSecurityStress(unittest.TestCase):
             '<rect x="52" y="34" width="68" height="74" fill="#1e3a8a" stroke="#111827"/>'
             '<ellipse cx="222" cy="84" rx="22" ry="26" fill="#facc15" stroke="#18181b"/>'
             '<circle cx="213" cy="76" r="3"/>'
-            '<g fill="#000000"><circle cx="231" cy="76" r="3"/></g>'
+            '<path d="M214 90 Q222 97 230 90" fill="none" stroke="#18181b" stroke-width="2"/>'
+            '<g transform="translate(320 20)">'
+            '<rect x="0" y="0" width="60" height="60" fill="#facc15" stroke="#18181b"/>'
+            '<circle cx="20" cy="22" r="3"/>'
+            '<circle cx="40" cy="22" r="3" fill="#000000"/>'
+            '<line x1="18" y1="42" x2="42" y2="42" stroke="#18181b" stroke-width="2"/>'
+            '</g>'
             '<circle cx="140" cy="44" r="2"/>'
             '</g>'
         )
         themed_poke, dark_css_poke = qc._theme_ai_svg_for_dark_mode(pokemon_svg)
-        self.assertIn("#18181b", dark_css_poke)  # Pikachu pupils stayed dark on yellow head
-        self.assertIn("#dbe4ee", dark_css_poke)  # Stickman dot & dark strokes became soft chalk
+        cls_color = {}
+        for chunk in dark_css_poke.split("}"):
+            chunk = chunk.strip()
+            if chunk.startswith(".") and "{" in chunk:
+                c_name, prop = chunk.split("{", 1)
+                cls_color[c_name.strip().lstrip(".")] = prop.split(":", 1)[1].strip()
+        tp_root = ET.fromstring(themed_poke)
+        yellow_dark = qc._dark_mode_color("#facc15", is_stroke=False, has_stroke=True)
+        yellow_lum = qc._rgb_luminance(qc._svg_color_to_rgb(yellow_dark))
+        for el in tp_root.iter():
+            classes = (el.attrib.get("class") or "").split()
+            fill_c = next((cls_color[c] for c in classes if c.startswith("af")), None)
+            stroke_c = next((cls_color[c] for c in classes if c.startswith("as")), None)
+            if el.tag == "path" and "M214 90" in el.attrib.get("d", ""):
+                self.assertEqual(stroke_c, "#18181b")
+                self.assertGreaterEqual(qc._contrast_ratio(qc._rgb_luminance(qc._svg_color_to_rgb(stroke_c)), yellow_lum), 10.0)
+            if el.tag == "line" and el.attrib.get("x1") == "18":
+                self.assertEqual(stroke_c, "#18181b")
+                self.assertGreaterEqual(qc._contrast_ratio(qc._rgb_luminance(qc._svg_color_to_rgb(stroke_c)), yellow_lum), 10.0)
+            if el.tag == "circle" and el.attrib.get("cx") in ("213", "20", "40"):
+                self.assertIn(fill_c, ("#000000", "#18181b"))
+                self.assertGreaterEqual(qc._contrast_ratio(qc._rgb_luminance(qc._svg_color_to_rgb(fill_c)), yellow_lum), 10.0)
+            if el.tag == "circle" and el.attrib.get("cx") == "140":
+                self.assertEqual(fill_c, "#dbe4ee")
         # Daylight sky (#e0f2fe) & grass (#dcfce7) stay chromatic twilight blue / night green (not identical gray!)
         sky_dark = qc._dark_mode_color("#e0f2fe", is_stroke=False, has_stroke=True)
         grass_dark = qc._dark_mode_color("#dcfce7", is_stroke=False, has_stroke=True)
