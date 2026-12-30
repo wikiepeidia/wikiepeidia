@@ -16,9 +16,9 @@ Here are some ideas to get you started
 
 ## Quotes
 
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-editorial.svg" alt="5-slide animated AI-generated multilingual world-chaos meme carousel" />
-
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/status-output/images/status-quote.svg" alt="Live system health status quote card (grass meadow when healthy, red alert when an error occurs)" />
+
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-editorial.svg" alt="5-slide animated AI-generated multilingual world-chaos meme carousel" />
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://quotes-github-readme.vercel.app/api?type=horizontal&amp;theme=dark" />

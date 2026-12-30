@@ -631,14 +631,14 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
         ok_arch = json.dumps([["Câu ổn định 🌿", "Bếp (Song Tử)"]]).encode()
         ok_pet = json.dumps({"xp": "123456", "feeds": 10}).encode()
 
-        # Verify 5-slide animated editorial carousel sits FIRST under ## Quotes, right BEFORE status-quote.svg!
+        # Verify status-quote.svg sits FIRST under ## Quotes, followed immediately by the 5-slide editorial carousel!
         q_pos = readme.index("## Quotes")
-        ed_pos = readme.index("ai-quote-output/images/ai-quote-editorial.svg")
         st_pos = readme.index("status-output/images/status-quote.svg")
+        ed_pos = readme.index("ai-quote-output/images/ai-quote-editorial.svg")
         first_ext = readme.index("quotes-github-readme.vercel.app")
-        self.assertLess(q_pos, ed_pos)
-        self.assertLess(ed_pos, st_pos)
-        self.assertLess(st_pos, first_ext)
+        self.assertLess(q_pos, st_pos)
+        self.assertLess(st_pos, ed_pos)
+        self.assertLess(ed_pos, first_ext)
 
         # Baseline healthy -> Green Grass Field
         base = sc.collect_health(
