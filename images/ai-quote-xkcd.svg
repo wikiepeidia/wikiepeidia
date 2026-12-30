@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="520" height="248" viewBox="0 0 520 248" role="img">
-<title>宇宙のトースターが逆さまに踊り、ミツバチはコードを飲み込んだ。 — スケッチ太郎 (モデレツェプト)</title>
-<defs><clipPath id="xkcd-clip"><rect x="21" y="19" width="478" height="134" rx="1"/></clipPath></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="290" viewBox="0 0 520 290" role="img">
+<title>Я переназначил Мугвора на роль вентилятора; он начал жечь флешки бенгальским огнём, пока не выдал Системный коллапс: Огонь съел ядро. Пикачу плакал от осколков 💀🔥 — Дядя Мух (Qwen2.5)</title>
 <style>
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
 .panel { fill: #ffffff; stroke: #18181b; stroke-width: 2 }
@@ -28,12 +27,30 @@
   .mark.code-d { fill: #93c5fd }
   .author { fill: #9ca3af }
 }
-@media (prefers-color-scheme: dark) { .af0 { fill: #1e2736 } .as0 { stroke: #dbe4ee } .as1 { stroke: #f58c8c } .as2 { stroke: #86a8f4 } .as3 { stroke: #fadb78 } .as4 { stroke: #79eda4 } }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="519" height="247" rx="10"/>
-<rect class="paper" x="20" y="18" width="480" height="136" rx="2"/>
-<g clip-path="url(#xkcd-clip)"><g transform="translate(20 18)"><g><rect x="10" y="8" width="460" height="120" fill="#ffffff" stroke="#18181b" stroke-width="2" class="as0 af0" /><circle cx="80" cy="60" r="20" fill="none" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="80" x2="80" y2="100" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="90" x2="70" y2="95" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="90" x2="90" y2="95" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="100" x2="70" y2="115" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="100" x2="90" y2="115" stroke="#ef4444" stroke-width="3" class="as1" /><ellipse cx="200" cy="60" rx="30" ry="15" fill="none" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="75" x2="200" y2="95" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="85" x2="190" y2="90" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="85" x2="210" y2="90" stroke="#2563eb" stroke-width="3" class="as2" /><polygon points="300,70 310,50 330,55 340,40 350,55 370,50 380,70 360,80 380,90 350,85 340,100 330,85 310,90" fill="none" stroke="#eab308" stroke-width="2" class="as3" /><line x1="300" y1="70" x2="300" y2="100" stroke="#eab308" stroke-width="2" class="as3" /><line x1="380" y1="70" x2="380" y2="100" stroke="#eab308" stroke-width="2" class="as3" /><rect x="420" y="50" width="30" height="30" fill="none" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="80" x2="435" y2="100" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="90" x2="425" y2="95" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="90" x2="445" y2="95" stroke="#16a34a" stroke-width="3" class="as4" /></g></g></g>
-<text x="24" y="182" class="q upright">宇宙のトースターが逆さまに踊り、ミツバチはコードを飲</text>
-<text x="24" y="206" class="q upright" data-join="1">み込んだ。</text>
-<text x="496" y="230" class="author upright" text-anchor="end" unicode-bidi="plaintext">— スケッチ太郎 (モデレツェプト)</text>
+<rect class="surface" x="0.5" y="0.5" width="519" height="289" rx="10"/>
+<rect class="panel" x="20" y="18" width="480" height="136" rx="2"/>
+<g transform="translate(20 18)">
+      <line class="ink-thin" x1="16" y1="118" x2="464" y2="118"/>
+      <circle class="ink" cx="144" cy="56" r="11"/>
+      <path class="ink" d="M144 67 L144 95 M144 77 L126 88 M144 77 L174 70 M144 95 L132 118 M144 95 L156 118"/>
+      <path class="ink" d="M170 72 L206 54 M202 48 C210 46 214 54 208 60"/>
+      <g transform="rotate(-4 310 118)">
+        <rect class="ink" x="276" y="88" width="68" height="28" rx="2"/>
+        <rect class="ink" x="280" y="58" width="64" height="28" rx="2"/>
+        <rect class="ink" x="274" y="28" width="68" height="28" rx="2"/>
+        <circle class="accent" cx="288" cy="42" r="3"/>
+        <circle class="accent" cx="294" cy="72" r="3"/>
+        <circle class="ink-fill" cx="288" cy="102" r="2.5"/>
+        <line class="ink-thin" x1="302" y1="42" x2="332" y2="42"/>
+        <line class="ink-thin" x1="306" y1="72" x2="334" y2="72"/>
+        <line class="ink-thin" x1="302" y1="102" x2="334" y2="102"/>
+      </g>
+      <path class="ink-thin" d="M256 34 C252 44 252 54 256 64 M358 32 C362 42 362 52 358 62"/>
+    </g>
+<text x="24" y="182" class="q">Я переназначил Мугвора на роль вентилятора; он начал</text>
+<text x="24" y="204" class="q">жечь флешки бенгальским огнём, пока не выдал</text>
+<text x="24" y="226" class="q"><tspan class="mark code-d">&lt;</tspan><tspan class="code">Системный коллапс: Огонь съел ядро</tspan><tspan class="mark code-d">&gt;</tspan>. Пикачу плакал от</text>
+<text x="24" y="248" class="q">осколков 💀🔥</text>
+<text x="496" y="272" class="author" text-anchor="end" unicode-bidi="plaintext">— Дядя Мух (Qwen2.5)</text>
 </svg>
