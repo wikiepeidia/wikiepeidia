@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="196" viewBox="0 0 640 196" role="img">
-<title>Volcanic lava system alert (1/5 down): metrics-output/images/daily-roast.svg: missing — स्टैट्स को फटा, आँच में डुबो दिया! एआई, पालतू, पैक‑मैन, सीआई अब भी पिज़्ज़ा खा रहे हैं—मेट्रिक‑आउटपुट? लावा में खोया! 🌋🔥 — झगड़ालू मॉडल</title>
+<title>Volcanic lava system alert (1/5 down): metrics-output/images/daily-roast.svg: missing — إنذار بركاني! سقطت البطاقات الآلية في نهر الحمم بينما القطة تضغط زر إعادة التشغيل بلا توقف 🌋🐱 — حارس البركان (عطل فوري)</title>
 <defs><linearGradient id="lava-sky-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff7ed"/><stop offset="68%" stop-color="#ffedd5"/><stop offset="100%" stop-color="#fdba74"/></linearGradient><linearGradient id="lava-sky-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#120604"/><stop offset="62%" stop-color="#260b05"/><stop offset="100%" stop-color="#5c1909"/></linearGradient><linearGradient id="magma-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb923c"/><stop offset="55%" stop-color="#ea580c"/><stop offset="100%" stop-color="#b91c1c"/></linearGradient><linearGradient id="magma-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f97316"/><stop offset="55%" stop-color="#dc2626"/><stop offset="100%" stop-color="#7f1d1d"/></linearGradient><clipPath id="lv-clip"><rect x="1" y="1" width="638" height="194" rx="12"/></clipPath></defs>
 <style>
 .card { fill: url(#lava-sky-l); stroke: #ea580c; stroke-width: 1.8 }
@@ -70,10 +70,10 @@
 <g transform="translate(30 14)"><path class="icon-flame-outer" d="M7 1 C10.5 5 13 8.2 13 11.4 A6 6 0 0 1 1 11.4 C1 8.8 2.8 6.4 4.4 4.8 C4.3 6.8 5.4 7.8 6.3 7.4 C5.4 5.2 6.0 2.8 7 1 Z"/><path class="icon-flame-inner" d="M7 7.4 C8.8 9.2 9.6 10.6 9.6 12.1 A2.6 2.6 0 0 1 4.4 12.1 C4.4 10.7 5.5 9.2 7 7.4 Z"/></g>
 <text class="hdr" x="48" y="27">LAVA ALERT · 1/5 DOWN</text>
 <rect class="chip-ok-bg" x="356" y="14" width="42" height="18" rx="9"/><text class="chip-ok-txt" x="377.0" y="26.5" text-anchor="middle">AI ✓</text><rect class="chip-bad-bg" x="403" y="14" width="57" height="18" rx="9"/><text class="chip-bad-txt" x="431.5" y="26.5" text-anchor="middle">STATS ✗</text><rect class="chip-ok-bg" x="465" y="14" width="44" height="18" rx="9"/><text class="chip-ok-txt" x="487.0" y="26.5" text-anchor="middle">PET ✓</text><rect class="chip-ok-bg" x="514" y="14" width="63" height="18" rx="9"/><text class="chip-ok-txt" x="545.5" y="26.5" text-anchor="middle">PACMAN ✓</text><rect class="chip-ok-bg" x="582" y="14" width="42" height="18" rx="9"/><text class="chip-ok-txt" x="603.0" y="26.5" text-anchor="middle">CI ✓</text>
-<rect class="panel" x="18" y="46" width="604" height="86" rx="8"/>
-<text x="32" y="72" class="q upright">स्टैट्स को फटा, आँच में डुबो दिया! एआई, पालतू, पैक‑मैन, सीआई अब</text>
-<text x="32" y="98" class="q upright">भी पिज़्ज़ा खा रहे हैं—मेट्रिक‑आउटपुट? लावा में खोया! 🌋🔥</text>
-<text x="608" y="120" class="author" text-anchor="end" unicode-bidi="plaintext">— झगड़ालू मॉडल</text>
-<rect class="diag-bg" x="18" y="141" width="604" height="22" rx="6"/>
-<text class="diag-txt" x="28" y="155.5">ERR: metrics-output/images/daily-roast.svg: missing</text>
+<rect class="panel" x="18" y="46" width="604" height="84" rx="8"/>
+<text x="608" y="72" class="q upright" direction="rtl" unicode-bidi="embed" text-anchor="start">إنذار بركاني! سقطت البطاقات الآلية في نهر الحمم بينما القطة</text>
+<text x="608" y="96" class="q upright" direction="rtl" unicode-bidi="embed" text-anchor="start">تضغط زر إعادة التشغيل بلا توقف 🌋🐱</text>
+<text x="32" y="118" class="author" text-anchor="end" direction="rtl" unicode-bidi="plaintext">— حارس البركان (عطل فوري)</text>
+<rect class="diag-bg" x="18" y="139" width="604" height="22" rx="6"/>
+<text class="diag-txt" x="28" y="153.5">ERR: metrics-output/images/daily-roast.svg: missing</text>
 </svg>
