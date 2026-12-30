@@ -935,6 +935,28 @@ class TestMainIntegration(unittest.TestCase):
         self.assertEqual(stall_arch[-1][2]["profile"], seen_profiles[1])
         self.assertTrue(st_trace["api_attempted"] and st_trace["api_ok"])
 
+        # Devin PR #102 mid-batch failure regression: FILL_QUOTES=3 succeeding on #1 then failing on #2 MUST set last_api_ok=False
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                existing_b = [(f"Câu cũ {i} 💀", f"Bot {i}", {"profile": "chaos_lore"}) for i in range(40)]
+                with patch.dict(os.environ, {"FILL_QUOTES": "3"}, clear=False), \
+                     patch.object(aq, "load_archive", return_value=list(existing_b)), \
+                     patch.object(aq, "pick_prompt_profile", return_value="chaos_lore"), \
+                     patch.object(aq, "fetch_ai_quote", side_effect=[
+                         ("Câu mới #1 thành công 🔥", "Bếp 1", True),
+                         (*aq.FALLBACK_QUOTES[0], False),
+                     ]), \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    aq.main()
+                st_mid = json.loads(Path("images/ai-quote-status.json").read_text(encoding="utf8"))
+                self.assertTrue(st_mid["api_attempted"])
+                self.assertFalse(st_mid["last_api_ok"])
+                self.assertEqual(st_mid["consecutive_api_failures"], 1)
+            finally:
+                os.chdir(cwd)
+
         # Devin PR #102 #2 & #3: rotation reserves AI comic BEFORE text cards, and 1-entry fresh comic never duplicates onto classic
         with tempfile.TemporaryDirectory() as tmp:
             cwd = os.getcwd()

@@ -285,7 +285,11 @@ def _strip_quotes(text):
         changed = False
         for left, right in _QUOTE_PAIRS:
             if cleaned.startswith(left) and cleaned.endswith(right):
-                cleaned = cleaned[len(left):-len(right)].strip()
+                inner = cleaned[len(left):-len(right)]
+                # Don't strip outer backticks when inner backticks exist (e.g. `` `{` || `}` `` or `` `a` vs `b` ``).
+                if left == "`" and right == "`" and "`" in inner:
+                    continue
+                cleaned = inner.strip()
                 changed = True
                 break
     return cleaned.strip("“”").strip()
@@ -1028,7 +1032,17 @@ def main():
             if svg_box is not None:
                 fetch_kw["svg_out"] = svg_box
             extra_q, extra_a, from_api = fetch_ai_quote(**fetch_kw)
+            if not from_api and extra_profile == "xkcd_slop":
+                text_prof = pick_prompt_profile(archive, exclude={"xkcd_slop"})
+                if text_prof:
+                    svg_box = None
+                    extra_profile = text_prof
+                    extra_q, extra_a, from_api = fetch_ai_quote(
+                        history=[card[0] for card in archive], exhausted=exhausted, profile=text_prof,
+                    )
             if not from_api:
+                status_trace["api_attempted"] = True
+                status_trace["api_ok"] = False
                 break
             meta = {"profile": extra_profile} if extra_profile else None
             if svg_box and svg_box.get("svg"):

@@ -59,6 +59,65 @@ _SVG_XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\uff
 _SVG_COORD_ATTRS = frozenset({"cx", "cy", "x", "y", "x1", "y1", "x2", "y2"})
 _SVG_SIZE_ATTRS = frozenset({"r", "rx", "ry", "width", "height"})
 _SVG_OPACITY_ATTRS = frozenset({"opacity", "fill-opacity", "stroke-opacity"})
+_SVG_LIGHT_NAMED = frozenset({
+    "white", "snow", "ivory", "whitesmoke", "ghostwhite", "aliceblue", "floralwhite",
+    "seashell", "mintcream", "azure", "honeydew", "lavenderblush", "linen", "oldlace",
+    "beige", "cornsilk", "lightyellow", "lightcyan", "papayawhip", "blanchedalmond",
+    "antiquewhite", "lavender", "mistyrose", "lemonchiffon",
+})
+
+
+def _svg_color_luminance(color):
+    """Return approximate sRGB relative luminance in [0, 1], or None for none/transparent/unknown."""
+    c = str(color or "").strip().lower()
+    if not c or c in ("none", "transparent"):
+        return None
+    if c in _SVG_LIGHT_NAMED:
+        return 0.96
+    if c.startswith("#"):
+        h = c[1:]
+        if len(h) == 3:
+            rgb = [int(ch * 2, 16) / 255.0 for ch in h]
+        elif len(h) == 6:
+            rgb = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+        else:
+            return None
+    elif c.startswith("rgb(") and c.endswith(")"):
+        parts = [p.strip() for p in c[4:-1].split(",")]
+        if len(parts) != 3:
+            return None
+        rgb = [min(255, max(0, int(p))) / 255.0 for p in parts]
+    else:
+        return 0.35  # standard saturated/dark CSS named colors (black, red, blue, green, etc.)
+    lin = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _enforce_paper_visibility(tag, clean_attrs, inh_fill=None, inh_stroke=None):
+    """Ensure every AI-drawn SVG shape stays clearly visible on the white/light comic paper in light & dark mode."""
+    eff_fill = clean_attrs.get("fill") if "fill" in clean_attrs else inh_fill
+    eff_stroke = clean_attrs.get("stroke") if "stroke" in clean_attrs else inh_stroke
+    stroke_lum = _svg_color_luminance(eff_stroke)
+    # If the AI assumed dark mode and drew white/near-white ink, remap stroke to crisp dark comic ink.
+    if stroke_lum is not None and stroke_lum > 0.85:
+        clean_attrs["stroke"] = "#18181b"
+        eff_stroke = "#18181b"
+    has_stroke = bool(eff_stroke) and eff_stroke.lower() not in ("none", "transparent")
+    if tag in ("line", "polyline"):
+        if not has_stroke:
+            clean_attrs["stroke"] = "#18181b"
+            clean_attrs.setdefault("stroke-width", "2")
+        return
+    # Shapes with area: missing fill defaults to black in SVG; explicit/inherited none/transparent needs a visible stroke.
+    if eff_fill is not None and eff_fill.lower() in ("none", "transparent"):
+        if not has_stroke:
+            clean_attrs["stroke"] = "#18181b"
+            clean_attrs.setdefault("stroke-width", "2")
+        return
+    fill_lum = _svg_color_luminance(eff_fill)
+    if fill_lum is not None and fill_lum > 0.85 and not has_stroke:
+        clean_attrs["stroke"] = "#18181b"
+        clean_attrs.setdefault("stroke-width", "1.5")
 
 
 def _clean_svg_attr(attr, value):
@@ -90,7 +149,7 @@ def _clean_svg_attr(attr, value):
             num = float(val)
         except ValueError:
             return None
-        return f"{max(0.0, min(1.0, num)):g}" if math.isfinite(num) else None
+        return f"{max(0.2, min(1.0, num)):g}" if math.isfinite(num) else None
     if attr == "stroke-linecap":
         return val if val in ("butt", "round", "square") else None
     if attr == "stroke-linejoin":
@@ -138,7 +197,7 @@ def sanitize_ai_svg(raw_svg):
 
     shapes = [0]
 
-    def rebuild(node, depth):
+    def rebuild(node, depth, inh_fill=None, inh_stroke=None):
         if depth > MAX_AI_SVG_DEPTH or shapes[0] >= MAX_AI_SVG_SHAPES:
             return None
         tag = node.tag.split("}")[-1].lower()
@@ -163,10 +222,18 @@ def sanitize_ai_svg(raw_svg):
         if tag in ("polyline", "polygon") and "points" not in clean_attrs:
             shapes[0] -= 1
             return None
+        if is_shape:
+            _enforce_paper_visibility(tag, clean_attrs, inh_fill=inh_fill, inh_stroke=inh_stroke)
+        elif tag == "g":
+            g_stroke_lum = _svg_color_luminance(clean_attrs.get("stroke"))
+            if g_stroke_lum is not None and g_stroke_lum > 0.85:
+                clean_attrs["stroke"] = "#18181b"
         out = ET.Element(tag, clean_attrs)
         if tag == "g":
+            next_fill = clean_attrs.get("fill", inh_fill)
+            next_stroke = clean_attrs.get("stroke", inh_stroke)
             for child in node:
-                rebuilt = rebuild(child, depth + 1)
+                rebuilt = rebuild(child, depth + 1, inh_fill=next_fill, inh_stroke=next_stroke)
                 if rebuilt is not None:
                     out.append(rebuilt)
             if depth > 0 and len(out) == 0:
@@ -392,8 +459,9 @@ _XKCD_SCENES = (
 )
 
 
-def _prep(aq, quote, author, *, max_chars, max_px):
-    clean_quote = aq._safe_slice(aq._strip_quotes(quote) or aq.FALLBACK_QUOTES[0][0], 260)
+def _prep(aq, quote, author, *, max_chars, max_px, strip_outer=True):
+    raw_q = aq._strip_quotes(quote) if strip_outer else " ".join(aq._XML_ILLEGAL.sub("", str(quote or "")).split()).strip()
+    clean_quote = aq._safe_slice(raw_q or aq.FALLBACK_QUOTES[0][0], 260)
     clean_author = aq._safe_slice(aq._strip_quotes(author) or aq.FALLBACK_QUOTES[0][1], 100)
     segments = aq.tokenize_quote(clean_quote)
     plain_title = "".join(val for _, val in segments)
@@ -615,8 +683,8 @@ def _render_joke(aq, quote, author, output_path):
     clean_author = aq._safe_slice(aq._strip_quotes(author) or aq.FALLBACK_QUOTES[0][1], 100)
     qa_parts = aq.split_qa_quote(clean_quote)
     if qa_parts is not None:
-        q_info = _prep(aq, qa_parts[0], clean_author, max_chars=48, max_px=438.0)
-        a_info = _prep(aq, qa_parts[1], clean_author, max_chars=48, max_px=438.0)
+        q_info = _prep(aq, qa_parts[0], clean_author, max_chars=48, max_px=438.0, strip_outer=False)
+        a_info = _prep(aq, qa_parts[1], clean_author, max_chars=48, max_px=438.0, strip_outer=False)
         is_rtl = q_info["is_rtl"]
         lh = 28 if (q_info["tall"] or a_info["tall"]) else 26 if (q_info["is_rtl"] or a_info["is_rtl"] or q_info["quote_upright"] or a_info["quote_upright"]) else 24
         q_start = 42

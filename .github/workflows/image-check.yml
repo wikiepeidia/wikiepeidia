@@ -1,12 +1,19 @@
 name: Check README images
 
-# Checks every README output branch (freshness + valid SVG), AI quote generation health, and workflow conclusions,
-# then publishes an animated Grass-Field (healthy) or Red-Alert (error) status quote card to status-output.
+# Checks every README output branch (freshness, valid SVG, soft WakaTime/Rank/Overview error markers),
+# AI quote generation telemetry, pet state, and latest non-skipped workflow runs, then publishes an animated
+# Grass-Field (healthy) or Red-Alert (error) status quote card to status-output.
 on:
   schedule:
     # Runs right after metrics (0/3/6/...) + pet (1/7/13/19) + snake (2/14) backup windows complete
     - cron: "53 2,8,14,20 * * *"
   workflow_dispatch:
+    inputs:
+      force_new_status_quote:
+        description: "Force a fresh monthly AI status meme refresh (healthy + error pools)"
+        required: false
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -40,10 +47,14 @@ jobs:
         if: steps.gate.outputs.should_run == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GROK_API_KEY: ${{ secrets.GROQ_API_KEY || secrets.GROK_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_DISCOVER_MODELS: "1"
+          FORCE_NEW_STATUS_QUOTE: ${{ inputs.force_new_status_quote && '1' || '' }}
         run: |
           python3 .github/scripts/tools/status_card.py
           mkdir -p publish/images
-          cp images/status-quote.svg images/status.json publish/images/
+          cp images/status-quote.svg images/status.json images/status-quotes.json publish/images/
 
       - name: Publish status quote card
         if: steps.gate.outputs.should_run == 'true'

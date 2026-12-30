@@ -6,6 +6,7 @@ import random
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 
@@ -21,6 +22,11 @@ from quote import ai_quote as aq  # noqa: E402
 ROOT = Path(__file__).resolve().parents[3]
 SVG_PATH = Path("images/status-quote.svg")
 JSON_PATH = Path("images/status.json")
+QUOTES_PATH = Path("images/status-quotes.json")
+STATUS_REF = "refs/remotes/origin/status-output"
+STATUS_AI_INTERVAL_SECONDS = 30 * 86400  # refresh each status meme pool at most once every 30 days
+MAX_STATUS_POOL = 24
+AI_GEN_STALE_FLOOR_SECONDS = 48 * 3600
 
 BRANCH_SUBSYSTEM = {
     "ai-quote-output": "ai",
@@ -40,8 +46,46 @@ SUBSYSTEM_LABELS = (
     ("pet", "PET"),
     ("pacman", "PACMAN"),
 )
+_NON_SIGNAL_CONCLUSIONS = frozenset({"skipped", "cancelled", "neutral", ""})
+_WAKATIME_ERROR_MARKERS = (
+    "WakaTime access expired or unauthorized",
+    "WakaTime unavailable",
+    "Waiting for recorded coding activity.",
+)
 
-# Chaos multilingual quotes used on the RED ALERT card (red = ERROR, so any chaotic script screams meltdown!).
+# Built-in multilingual memes specifically celebrating all systems running green on the Grass-Field card.
+HEALTHY_SYSTEM_QUOTES = (
+    (
+        "Cả cánh đồng cỏ xanh mướt, bốn dây chuyền tự động chạy êm ru như mèo ngủ trưa trên vỏ máy tính 🌿🐱",
+        "Người Gác Thảo Nguyên (Hệ Thống Ổn Định)",
+    ),
+    (
+        "草原の風がそよぎ、すべてのカード生成機とピカチュウが昼寝しながら完璧に稼働中です 🌿⚡",
+        "草原の番人 (正常稼働)",
+    ),
+    (
+        "푸른 초원 위로 자동화 파이프라인 네 개가 연기 하나 없이 평화롭게 순항 중입니다 🌿✨",
+        "초원 감시자 (전 시스템 정상)",
+    ),
+    (
+        "На зеленому лузі всі сервери муркочуть тихіше за кота, жодна картка не згоріла за ніч 🌿🐉",
+        "Вартовий Лугу (Усе Працює)",
+    ),
+    (
+        "Los cuatro engranajes giran en la pradera soleada mientras el ventilador por fin descansa en paz 🌿☀️",
+        "Guardián del Prado (Sistema Verde)",
+    ),
+    (
+        "في المرج الأخضر تعمل كل البطاقات الآلية بسلاسة تامة والقطة نائمة فوق الخادم بسلام 🌿🐱",
+        "راعي المرج (كل الأنظمة سليمة)",
+    ),
+    (
+        "青青草原微风吹拂，四条自动化流水线绿灯全亮，显卡今天终于不用烤肉了 🌿🖥️",
+        "草原巡检猫 (全线绿灯)",
+    ),
+)
+
+# Built-in multilingual chaos ERROR memes for the crimson RED ALERT card (red = ERROR!).
 ERROR_CHAOS_QUOTES = (
     (
         "Còi báo động đỏ hú vang cả dãy máy chủ, con Pikachu trực ca vừa làm rơi cầu dao tổng xuống bát phở 🔥🚨",
@@ -73,20 +117,9 @@ ERROR_CHAOS_QUOTES = (
     ),
 )
 
-HEALTHY_FALLBACK_QUOTES = (
-    (
-        "Cả cánh đồng cỏ xanh mướt, bốn dây chuyền tự động chạy êm ru như mèo ngủ trưa trên vỏ máy tính 🌿🐱",
-        "Người Gác Thảo Nguyên (Hệ Thống Ổn Định)",
-    ),
-    (
-        "草原の風がそよぎ、すべてのカード生成機が昼寝しながら完璧に稼働中です 🌿⚡",
-        "草原の番人 (正常稼働)",
-    ),
-    (
-        "푸른 초원 위로 자동화 카드들이 평화롭게 굴러가며 오류 없이 순항 중입니다 🌿✨",
-        "초원 감시자 (정상 작동)",
-    ),
-)
+HEALTHY_FALLBACK_QUOTES = HEALTHY_SYSTEM_QUOTES  # backwards-compatible alias
+
+_STATUS_PROMPTS = dict(aq._CFG.get("status_prompts") or {})
 
 _SANS = (
     "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', "
@@ -188,6 +221,32 @@ _ERROR_STYLE = f"""
 """
 
 
+def _parse_iso_utc(raw):
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        return datetime.fromisoformat(raw.strip().replace("Z", "+00:00")).astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
+def inspect_card_content(branch, path, data):
+    """Detect soft degradation markers inside otherwise well-formed SVGs (WakaTime, Rank, Overview)."""
+    if not data:
+        return None
+    text = data.decode("utf8", "ignore") if isinstance(data, (bytes, bytearray)) else str(data)
+    if branch == "metrics-output":
+        if path.endswith("metrics-overview.svg") and 'class="error"' in text:
+            return "metrics-overview.svg: lowlighter plugin error"
+        if path.endswith("metrics-activity.svg") and "Rank unknown" in text:
+            return "metrics-activity.svg: GitHub README rank unknown"
+        if path.endswith("metrics-wakatime.svg"):
+            for marker in _WAKATIME_ERROR_MARKERS:
+                if marker in text:
+                    return f"metrics-wakatime.svg: {marker.rstrip('.')}"
+    return None
+
+
 def collect_health(
     readme,
     workflows_text,
@@ -196,11 +255,15 @@ def collect_health(
     age_branch,
     ai_status_raw=None,
     ai_archive_raw=None,
+    pet_state_raw=None,
     workflow_conclusions=None,
+    now_utc=None,
+    require_json=False,
 ):
-    """Aggregate README image freshness/XML checks, AI API telemetry, and workflow conclusions."""
+    """Aggregate README image freshness/XML checks, card content checks, AI telemetry, and workflow runs."""
     subsystems = {key: True for key, _ in SUBSYSTEM_LABELS}
     errors = []
+    now_dt = now_utc or datetime.now(timezone.utc)
 
     found = image_check.images(readme)
     allowed = image_check.limits(workflows_text)
@@ -211,7 +274,27 @@ def collect_health(
         if sub:
             subsystems[sub] = False
 
-    if ai_archive_raw is not None:
+    # Deep card-content checks (catches WakaTime auth expiry, Rank unknown, lowlighter plugin errors).
+    for branch, path in found:
+        if age_branch(branch) is None:
+            continue
+        soft_err = inspect_card_content(branch, path, read_branch(branch, path))
+        if soft_err:
+            sub = BRANCH_SUBSYSTEM.get(branch)
+            if sub:
+                subsystems[sub] = False
+            errors.append(soft_err)
+
+    if pet_state_raw is not None or (require_json and age_branch("pet-output") is not None):
+        try:
+            pet_doc = json.loads(pet_state_raw)
+            if not isinstance(pet_doc, dict) or "xp" not in pet_doc:
+                raise ValueError("missing xp")
+        except (ValueError, TypeError):
+            subsystems["pet"] = False
+            errors.append("pet-output: pet.json unreadable or corrupt")
+
+    if ai_archive_raw is not None or (require_json and age_branch("ai-quote-output") is not None):
         try:
             parsed_arch = json.loads(ai_archive_raw)
             if not isinstance(parsed_arch, list) or not parsed_arch:
@@ -230,6 +313,14 @@ def collect_health(
                 subsystems["ai"] = False
                 suffix = f" ({fails}x)" if fails > 0 else ""
                 errors.append(f"ai-quote: AI API generation failed{suffix}")
+            else:
+                last_ok_dt = _parse_iso_utc(st.get("last_api_ok_utc"))
+                stride_h = max(1, int(st.get("stride_hours") or 8))
+                max_age = max(4 * stride_h * 3600, AI_GEN_STALE_FLOOR_SECONDS)
+                if last_ok_dt is not None and (now_dt - last_ok_dt).total_seconds() > max_age:
+                    subsystems["ai"] = False
+                    hours = int((now_dt - last_ok_dt).total_seconds() // 3600)
+                    errors.append(f"ai-quote: no fresh AI generation in {hours}h")
         except (ValueError, TypeError):
             subsystems["ai"] = False
             errors.append("ai-quote-output: ai-quote-status.json invalid")
@@ -248,9 +339,102 @@ def collect_health(
     }
 
 
+def load_status_quotes(raw=None):
+    """Load persisted monthly AI status-meme pools from status-output:images/status-quotes.json."""
+    doc = {"healthy": [], "error": [], "last_healthy_gen_utc": None, "last_error_gen_utc": None}
+    if not raw:
+        return doc
+    try:
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            return doc
+        for kind in ("healthy", "error"):
+            items = parsed.get(kind)
+            if isinstance(items, list):
+                doc[kind] = [
+                    [str(c[0]).strip(), str(c[1]).strip()]
+                    for c in items
+                    if isinstance(c, (list, tuple)) and len(c) >= 2 and str(c[0]).strip() and str(c[1]).strip()
+                ][-MAX_STATUS_POOL:]
+            stamp = parsed.get(f"last_{kind}_gen_utc")
+            if isinstance(stamp, str) and _parse_iso_utc(stamp) is not None:
+                doc[f"last_{kind}_gen_utc"] = stamp
+    except (ValueError, TypeError):
+        return doc
+    return doc
+
+
+def _fetch_status_meme(kind, history, rng=None):
+    """Generate one rare monthly multilingual status meme using Groq/OpenRouter (never raises)."""
+    prof = _STATUS_PROMPTS.get(kind)
+    if not prof:
+        return None
+    rng = rng or random
+    groq_key = (os.environ.get("GROK_API_KEY") or os.environ.get("GROQ_API_KEY") or "").strip()
+    openrouter_key = (os.environ.get("OPENROUTER_API_KEY") or "").strip()
+    if not groq_key and not openrouter_key:
+        return None
+    candidates = []
+    if groq_key:
+        for model, extra in aq._resolve_groq_models(groq_key):
+            candidates.append(("groq", aq.GROQ_URL, groq_key, model, extra))
+    if openrouter_key:
+        candidates.append((
+            "openrouter", aq.OPENROUTER_URL, openrouter_key, "openrouter/free",
+            {"max_tokens": aq.OPENROUTER_MAX_TOKENS, "reasoning": {"effort": "low"}},
+        ))
+    rng.shuffle(candidates)
+    recent = list(history)[-12:]
+    for name, url, key, model, extra in candidates:
+        try:
+            q, a = aq.call_provider(
+                name, url, key, model, extra, recent,
+                system_prompt=prof["system_prompt"], user_prompt=prof["user_prompt"],
+            )
+            if aq.split_qa_quote(q) is None:
+                return (q, a)
+        except Exception as err:
+            print(f"::warning::Monthly status meme ({kind}) via {name} ({model}) skipped: {type(err).__name__}")
+    return None
+
+
+def maybe_refresh_status_pool(pool_doc, kind, now_utc, *, force=False, fetch_fn=None, rng=None):
+    """Refresh `healthy` or `error` AI status meme pool at most once every 30 days (silent on failure)."""
+    key = f"last_{kind}_gen_utc"
+    last_dt = _parse_iso_utc(pool_doc.get(key))
+    due = force or last_dt is None or (now_utc - last_dt).total_seconds() >= STATUS_AI_INTERVAL_SECONDS
+    if not due:
+        return False
+    seeds = HEALTHY_SYSTEM_QUOTES if kind == "healthy" else ERROR_CHAOS_QUOTES
+    history = [c[0] for c in seeds] + [c[0] for c in pool_doc.get(kind) or ()]
+    fetcher = fetch_fn or (lambda k, h: _fetch_status_meme(k, h, rng=rng))
+    got = fetcher(kind, history)
+    if not got:
+        return False
+    q, a = got[0], got[1]
+    seen = {aq.comparable_quote(c[0]) for c in pool_doc.get(kind) or ()}
+    if aq.comparable_quote(q) not in seen:
+        pool_doc[kind] = (list(pool_doc.get(kind) or ()) + [[q, a]])[-MAX_STATUS_POOL:]
+    pool_doc[key] = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return True
+
+
+def pick_status_quote(ok, pool_doc=None, *, prev_quote="", rng=None):
+    """Pick a rotating multilingual status meme (system-working on green; error+fallback mix on red)."""
+    rng = rng or random
+    doc = pool_doc or {}
+    if ok:
+        pool = list(HEALTHY_SYSTEM_QUOTES) + [(c[0], c[1]) for c in (doc.get("healthy") or ())]
+    else:
+        non_qa_fallbacks = [(q, a) for q, a in aq.FALLBACK_QUOTES if aq.split_qa_quote(q) is None]
+        pool = list(ERROR_CHAOS_QUOTES) + [(c[0], c[1]) for c in (doc.get("error") or ())] + non_qa_fallbacks
+    prev_key = aq.comparable_quote(prev_quote or "")
+    fresh = [c for c in pool if aq.comparable_quote(c[0]) != prev_key] or pool
+    return rng.choice(fresh)
+
+
 def _render_chips(subsystems, *, error_mode, width):
     chips = []
-    # Right-align 4 compact chips inside x=width-18
     x = width - 18
     for key, label in reversed(SUBSYSTEM_LABELS):
         ok = bool(subsystems.get(key, True))
@@ -316,8 +500,8 @@ def render_status_svg(health, quote, author, output_path=SVG_PATH):
     is_ok = bool(health.get("ok"))
     subsystems = health.get("subsystems") or {}
     errors = list(health.get("errors") or ())
-    clean_quote = aq._safe_slice(aq._strip_quotes(quote) or (HEALTHY_FALLBACK_QUOTES[0][0] if is_ok else ERROR_CHAOS_QUOTES[0][0]), 220)
-    clean_author = aq._safe_slice(aq._strip_quotes(author) or (HEALTHY_FALLBACK_QUOTES[0][1] if is_ok else ERROR_CHAOS_QUOTES[0][1]), 80)
+    clean_quote = aq._safe_slice(aq._strip_quotes(quote) or (HEALTHY_SYSTEM_QUOTES[0][0] if is_ok else ERROR_CHAOS_QUOTES[0][0]), 220)
+    clean_author = aq._safe_slice(aq._strip_quotes(author) or (HEALTHY_SYSTEM_QUOTES[0][1] if is_ok else ERROR_CHAOS_QUOTES[0][1]), 80)
 
     if is_ok:
         lines_svg, plain_title, is_rtl, end_y = _render_quote_lines(
@@ -412,54 +596,52 @@ def render_status_svg(health, quote, author, output_path=SVG_PATH):
     return output_path
 
 
+def pick_latest_meaningful_conclusion(runs):
+    """Return the first non-skipped/non-cancelled workflow run conclusion (Devin PR #102)."""
+    for run in runs or ():
+        if not isinstance(run, dict):
+            continue
+        concl = str(run.get("conclusion") or "").strip().lower()
+        if concl not in _NON_SIGNAL_CONCLUSIONS:
+            return concl
+    return ""
+
+
 def _fetch_workflow_conclusions(repo):
-    """Best-effort check of latest main-branch run conclusion for generator workflows."""
+    """Best-effort check of latest meaningful completed main-branch run for generator workflows."""
     if not repo or not (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")):
         return {}
     out = {}
     for wf_name in WORKFLOW_SUBSYSTEM:
         proc = subprocess.run(
-            ["gh", "api", f"repos/{repo}/actions/workflows/{wf_name}/runs?branch=main&status=completed&per_page=1",
-             "--jq", ".workflow_runs[0].conclusion // empty"],
+            ["gh", "api", f"repos/{repo}/actions/workflows/{wf_name}/runs?branch=main&status=completed&per_page=30"],
             capture_output=True, text=True,
         )
-        if proc.returncode == 0 and proc.stdout.strip():
-            out[wf_name] = proc.stdout.strip()
-    return out
-
-
-def _pick_status_quote(ok, ai_archive_raw, rng=None):
-    rng = rng or random
-    if not ok:
-        return rng.choice(ERROR_CHAOS_QUOTES)
-    if ai_archive_raw:
+        if proc.returncode != 0 or not proc.stdout.strip():
+            continue
         try:
-            items = json.loads(ai_archive_raw)
-            usable = [
-                (str(c[0]), str(c[1]))
-                for c in items
-                if isinstance(c, list) and len(c) >= 2 and isinstance(c[0], str) and c[0].strip()
-                and aq.split_qa_quote(c[0]) is None
-            ]
-            if usable:
-                return rng.choice(usable)
+            payload = json.loads(proc.stdout)
         except ValueError:
-            pass
-    return rng.choice(HEALTHY_FALLBACK_QUOTES)
+            continue
+        concl = pick_latest_meaningful_conclusion((payload.get("workflow_runs") or []) if isinstance(payload, dict) else [])
+        if concl:
+            out[wf_name] = concl
+    return out
 
 
 def main():
     readme = (ROOT / "README.md").read_text(encoding="utf8")
     workflows_text = "".join(p.read_text(encoding="utf8") for p in (ROOT / ".github" / "workflows").glob("*.yml"))
     found = image_check.images(readme)
-    branches = sorted({branch for branch, _ in found} | {"ai-quote-output"})
+    branches = sorted({branch for branch, _ in found} | {"ai-quote-output", "pet-output", "status-output"})
     for branch in branches:
         image_check.git("fetch", "--quiet", "--depth=1", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
-    now = time.time()
+    now_ts = time.time()
+    now_utc = datetime.fromtimestamp(now_ts, timezone.utc)
 
     def age(branch):
         log = image_check.git("log", "-1", "--format=%ct", f"refs/remotes/origin/{branch}")
-        return int(now - int(log.stdout)) if log.returncode == 0 and log.stdout.strip() else None
+        return int(now_ts - int(log.stdout)) if log.returncode == 0 and log.stdout.strip() else None
 
     def read(branch, path):
         show = image_check.git("show", f"refs/remotes/origin/{branch}:{path}")
@@ -467,6 +649,16 @@ def main():
 
     ai_status_raw = read("ai-quote-output", "images/ai-quote-status.json")
     ai_archive_raw = read("ai-quote-output", "images/ai-quotes.json")
+    pet_state_raw = read("pet-output", "images/pet.json")
+    prev_status_raw = read("status-output", "images/status.json")
+    prev_quote = ""
+    if prev_status_raw:
+        try:
+            prev_quote = str((json.loads(prev_status_raw) or {}).get("quote") or "")
+        except ValueError:
+            prev_quote = ""
+    pool_doc = load_status_quotes(read("status-output", "images/status-quotes.json"))
+
     wf_conclusions = _fetch_workflow_conclusions(os.environ.get("GITHUB_REPOSITORY", ""))
     health = collect_health(
         readme,
@@ -475,17 +667,30 @@ def main():
         age_branch=age,
         ai_status_raw=ai_status_raw,
         ai_archive_raw=ai_archive_raw,
+        pet_state_raw=pet_state_raw,
         workflow_conclusions=wf_conclusions,
+        now_utc=now_utc,
+        require_json=True,
     )
-    quote, author = _pick_status_quote(health["ok"], ai_archive_raw)
+
+    # Rare monthly AI refresh of system-working / system-error multilingual memes (skipped if AI subsystem is down).
+    force_status_ai = os.environ.get("FORCE_NEW_STATUS_QUOTE") == "1"
+    if health["subsystems"].get("ai", True) or force_status_ai:
+        maybe_refresh_status_pool(pool_doc, "healthy", now_utc, force=force_status_ai)
+        maybe_refresh_status_pool(pool_doc, "error", now_utc, force=force_status_ai)
+
+    quote, author = pick_status_quote(health["ok"], pool_doc, prev_quote=prev_quote)
     render_status_svg(health, quote, author, SVG_PATH)
     JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
     JSON_PATH.write_text(json.dumps({
-        "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
+        "utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "ok": health["ok"],
         "subsystems": health["subsystems"],
         "errors": health["errors"],
+        "quote": quote,
+        "author": author,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+    QUOTES_PATH.write_text(json.dumps(pool_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
     if health["ok"]:
         print(f"::notice::All {len(found)} README images and generators are healthy.")
     else:

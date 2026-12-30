@@ -1,0 +1,343 @@
+"""Full stress & outlier torture suite for all 7 AI quote cards, AI SVG slop dark/light visibility, and System Health card."""
+
+import contextlib
+import io
+import json
+import os
+import random
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS_DIR = REPO_ROOT / ".github" / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from quote import ai_quote as aq
+from quote import cards as qc
+from tools import status_card as sc
+
+SVG_MIN = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
+
+
+class TestAiSvgSlopDarkLightAndSecurityStress(unittest.TestCase):
+    def test_500_randomized_ai_svg_slop_visibility_and_xss_torture(self):
+        rng = random.Random(20261230)
+        white_colors = ("#fff", "#ffffff", "#f8fafc", "#f5f5f5", "white", "snow", "ivory", "rgb(255,255,255)", "rgb(250,250,252)")
+        dark_colors = ("#18181b", "#ef4444", "#2563eb", "#16a34a", "#9333ea", "black", "crimson", "rgb(20,40,80)")
+        tags = ("circle", "rect", "line", "ellipse", "path", "polygon", "polyline")
+
+        # 1. Explicit invisible / dark-mode-white-ink / inherited-group-fill outlier torture
+        invisible_cases = [
+            # White strokes (LLM assumed dark background)
+            '<g><circle cx="60" cy="60" r="20" fill="none" stroke="#ffffff" stroke-width="2"/>'
+            '<line x1="60" y1="80" x2="60" y2="120" stroke="white" stroke-width="2"/>'
+            '<rect x="180" y="40" width="60" height="60" fill="none" stroke="rgb(255, 255, 255)"/></g>',
+            # White fills with NO stroke (white ghost on white paper)
+            '<g><circle cx="80" cy="60" r="22" fill="#ffffff"/>'
+            '<rect x="150" y="40" width="50" height="50" fill="snow"/>'
+            '<ellipse cx="300" cy="70" rx="30" ry="18" fill="rgb(252,252,252)"/></g>',
+            # Inherited fill="none" on parent <g> with zero stroke on children
+            '<g fill="none"><circle cx="50" cy="50" r="15"/>'
+            '<rect x="100" y="30" width="40" height="40"/>'
+            '<path d="M200 20 L250 100 L180 100 Z"/></g>',
+            # Inherited fill="white" and stroke="ivory" on parent <g>
+            '<g fill="white" stroke="ivory"><circle cx="50" cy="50" r="15"/>'
+            '<rect x="100" y="30" width="40" height="40"/>'
+            '<line x1="10" y1="10" x2="90" y2="90"/></g>',
+            # Zero-opacity shapes
+            '<g><circle cx="60" cy="60" r="20" fill="#ef4444" opacity="0"/>'
+            '<rect x="120" y="40" width="50" height="50" fill="#2563eb" fill-opacity="0"/>'
+            '<line x1="10" y1="10" x2="100" y2="100" stroke="#18181b" stroke-opacity="0"/></g>',
+        ]
+        for idx, raw in enumerate(invisible_cases):
+            with self.subTest(invisible_case=idx):
+                safe = qc.sanitize_ai_svg(raw)
+                self.assertIsNotNone(safe)
+                root = ET.fromstring(safe)
+                checked = []
+                def walk_check(el, inh_fill=None, inh_stroke=None):
+                    eff_fill = el.attrib.get("fill", inh_fill)
+                    eff_stroke = el.attrib.get("stroke", inh_stroke)
+                    if el.tag in qc._SVG_SAFE_SHAPES:
+                        checked.append(el)
+                        for op_attr in ("opacity", "fill-opacity", "stroke-opacity"):
+                            if op_attr in el.attrib:
+                                self.assertGreaterEqual(float(el.attrib[op_attr]), 0.2)
+                        if eff_stroke:
+                            lum = qc._svg_color_luminance(eff_stroke)
+                            self.assertIsNotNone(lum)
+                            self.assertLessEqual(lum, 0.85, f"Near-white stroke leaked: {eff_stroke}")
+                        if el.tag in ("line", "polyline") or eff_fill in ("none", "transparent"):
+                            self.assertTrue(eff_stroke and eff_stroke not in ("none", "transparent"), f"Invisible shape: {ET.tostring(el)}")
+                        if eff_fill and (qc._svg_color_luminance(eff_fill) or 0) > 0.85:
+                            self.assertTrue(eff_stroke and eff_stroke not in ("none", "transparent"), f"Unoutlined white fill: {ET.tostring(el)}")
+                    for child in el:
+                        walk_check(child, eff_fill, eff_stroke)
+                walk_check(root)
+                self.assertGreaterEqual(len(checked), 3)
+
+        # 2. Fuzz 300 randomized drawings mixing white/dark colors, extreme coords, NaN/Inf, XSS injections, and deep nesting
+        for i in range(300):
+            parts = []
+            for _ in range(rng.randint(3, 18)):
+                t = rng.choice(tags)
+                c1 = rng.choice(white_colors + dark_colors + ("none", "url(#evil)", "javascript:alert(1)"))
+                c2 = rng.choice(white_colors + dark_colors + ("none", "transparent"))
+                x, y = rng.uniform(-9999, 9999), rng.uniform(-9999, 9999)
+                if t == "circle":
+                    parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{rng.uniform(-5, 999):.1f}" fill="{c1}" stroke="{c2}" opacity="{rng.choice(["0", "0.5", "1", "nan"])}"/>')
+                elif t == "rect":
+                    parts.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="30" height="20" fill="{c1}" stroke="{c2}" onclick="evil()"/>')
+                elif t == "line":
+                    parts.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{x+40:.1f}" y2="{y+40:.1f}" stroke="{c2}" stroke-width="{rng.uniform(-2, 99):.1f}"/>')
+                elif t == "ellipse":
+                    parts.append(f'<ellipse cx="100" cy="60" rx="20" ry="10" fill="{c1}" stroke="{c2}"/>')
+                elif t == "path":
+                    parts.append(f'<path d="M10 10 L{rng.randint(20,400)} {rng.randint(20,120)}" fill="{c1}" stroke="{c2}"/>')
+                else:
+                    parts.append(f'<{t} points="10,10 50,80 90,20" fill="{c1}" stroke="{c2}"/>')
+            if i % 5 == 0:
+                parts.append('<script>alert(1)</script><foreignObject><div>hi</div></foreignObject><text>ENG</text><image href="https://evil.test/x"/>')
+            raw = f'<g fill="{rng.choice(["none", "white", "#18181b"])}">' + "".join(parts) + "</g>"
+            safe = qc.sanitize_ai_svg(raw)
+            if safe is not None:
+                self.assertLessEqual(len(safe.encode("utf8")), qc.MAX_AI_SVG_BYTES)
+                for bad in ("<script", "<foreignObject", "<image", "<text", "onclick", "url(", "javascript:", "<!"):
+                    self.assertNotIn(bad, safe)
+                ET.fromstring(safe)
+
+        # 3. Pathological bombs: XXE, 100KB string, 200 shapes, depth 20, ReDoS transform
+        for bomb in (
+            "<!DOCTYPE a [<!ENTITY x 'boom'>]><g><circle cx='1' cy='1' r='1'/></g>",
+            "<?xml version='1.0'?><g><circle cx='1' cy='1' r='1'/></g>",
+            "<g>" + "<circle cx='10' cy='10' r='5'/>" * 1000 + "</g>",
+            "<g>" * 15 + "<circle cx='1' cy='1' r='1'/>" * 5 + "</g>" * 15,
+            "not xml at all <<<",
+            None,
+            12345,
+        ):
+            res = qc.sanitize_ai_svg(bomb)
+            if res is not None:
+                ET.fromstring(res)
+                self.assertLessEqual(len(res.encode("utf8")), qc.MAX_AI_SVG_BYTES)
+
+
+class TestAllCardStylesAndQAOutliersStress(unittest.TestCase):
+    def test_all_7_styles_multilingual_backtick_and_rtl_roundtrip_matrix(self):
+        outliers = [
+            ("Pourquoi écrire `{` ? || Parce que le serveur aime le suspense 💀", "Devin (K)"),
+            ("Pourquoi le serveur plante ? || `erreur || panne`", "Devin Answer Only (K)"),
+            ("`{` || `}`", "Pure Braces (K)"),
+            ("¿Por qué falla {codeblock: falso || cierto}? || Porque {codeblock: a || b} se ríe 🔥", "Code Both (K)"),
+            ("Only {codeblock: a || b} no split here 💀", "Single Code (K)"),
+            ("`unbalanced {` and {codeblock: nested {a: {b: 1}}} bình thường ế ồ ằ ợ ữ", "VN Diacritics (K)"),
+            ("|| leading empty side", "Edge 1 (K)"),
+            ("trailing empty side ||", "Edge 2 (K)"),
+            ("حذفت سطراً فاندلع {codeblock: خطأ < 1 & 2} ¯\\_(ツ)_/¯ 🔥", "المبرمج (جيميني)"),
+            ("لماذا هرب الحاسوب؟ || `خطأ || حريق` 🐱", "فكاهي (جيميني)"),
+            ("நான் பீன்ஸை ஆமைச் சாம்பலாக வறுத்து சூப் முட்டி பிழை வந்தது 🦎", "அதிர்ஹரசு (கணினி)"),
+            ("ကျွန်တော် ကုဒ်တစ်ကြောင်း ဖျက်လိုက်တာနဲ့ ဆာဗာပေါက်ကွဲတယ် 🦎", "မြန်မာ (ဂျီမီနီ)"),
+            ("👨‍👩‍👧‍👦🇻🇳👍🏽" * 12, "ZWJ Flood (K)"),
+            ("日本語長文テスト" * 12 + " || " + "한국어답변테스트" * 8, "CJK QA (K)"),
+            ("<script>alert(1)</script> & \"quotes\" || 'single' <img onerror=1>", "<XSS> (K)"),
+        ]
+        sample_svg = qc.sanitize_ai_svg(
+            '<g><circle cx="60" cy="60" r="18" fill="none" stroke="#ffffff"/>'
+            '<rect x="120" y="40" width="50" height="40" fill="white"/>'
+            '<line x1="200" y1="20" x2="260" y2="110" stroke="#ef4444" stroke-width="2"/></g>'
+        )
+        all_styles = ("classic", *(s for s, _ in aq.EXTRA_QUOTE_CARDS))
+        with tempfile.TemporaryDirectory() as tmp:
+            for style in all_styles:
+                for idx, (q, a) in enumerate(outliers):
+                    with self.subTest(style=style, idx=idx):
+                        out = Path(tmp) / f"{style}_{idx}.svg"
+                        aq.render_styled_quote_svg(aq, q, a, style, out, ai_svg=(sample_svg if style == "xkcd" else None))
+                        raw = out.read_bytes()
+                        ET.fromstring(raw)
+                        txt = raw.decode("utf8")
+                        self.assertIn("prefers-color-scheme: dark", txt)
+                        self.assertNotIn("<script>", txt)
+                        if style == "joke" and aq.split_qa_quote(q) is not None:
+                            self.assertIn('data-part="a"', txt)
+                            # Backtick-only question/answer must keep <tspan class="code"> formatting!
+                            if "`erreur || panne`" in q:
+                                self.assertIn('<tspan class="code">erreur || panne</tspan>', txt)
+                            if "`{`" in q:
+                                self.assertIn('<tspan class="code">{</tspan>', txt)
+                                self.assertNotIn("{codeblock:", txt)
+                        if style == "xkcd":
+                            self.assertIn('class="paper"', txt)
+                            self.assertIn('clip-path="url(#xkcd-clip)"', txt)
+                        rec = aq.card_from_svg(raw)
+                        self.assertIsNotNone(rec)
+                        self.assertEqual(rec[1], aq._safe_slice(aq._strip_quotes(a), 100))
+
+
+class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
+    def test_500_simulated_hourly_runs_profile_balance_and_no_duplicates(self):
+        rng = random.Random(99)
+        archive = []
+        valid_svg = qc.sanitize_ai_svg(
+            '<g><circle cx="60" cy="60" r="15" stroke="#18181b" fill="none"/>'
+            '<rect x="140" y="50" width="40" height="40" fill="#2563eb"/>'
+            '<line x1="20" y1="110" x2="400" y2="110" stroke="#18181b" stroke-width="2"/></g>'
+        )
+        counter = [0]
+        prev_slots = [""] * len(aq.EXTRA_QUOTE_CARDS)
+        prev_primary = ""
+
+        def fake_fetch(r=None, history=(), *, exhausted=None, profile=None, svg_out=None):
+            counter[0] += 1
+            n = counter[0]
+            # Simulate 25% random API outage & 40% xkcd_slop SVG failure to stress fallback recovery!
+            if rng.random() < 0.25:
+                return (*aq.FALLBACK_QUOTES[0], False)
+            if profile == "xkcd_slop":
+                if rng.random() < 0.40:
+                    return (*aq.FALLBACK_QUOTES[0], False)
+                if svg_out is not None:
+                    svg_out["svg"] = valid_svg
+                return (f"Truyện AI số {n} 🖍️", f"Họa Sĩ {n}", True)
+            if profile == "qa_antijoke":
+                return (f"Câu hỏi số {n}? || Đáp án bất ngờ {n} 💀", f"Thánh Đùa {n}", True)
+            return (f"Câu chế {profile} số {n} 🔥", f"Bot {n}", True)
+
+        start = datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc)
+        last_gen = None
+        for hour in range(500):
+            now = start + timedelta(hours=hour)
+            prof = aq.pick_prompt_profile(archive, rng)
+            st_trace = {}
+            with patch.object(aq, "fetch_ai_quote", side_effect=fake_fetch):
+                q, a, src = aq.choose_quote(
+                    archive, prev_primary, rng, now_utc=now, last_gen_utc=last_gen, profile=prof, status_out=st_trace,
+                )
+            if src == "new":
+                last_gen = now
+            self.assertLessEqual(len(archive), aq.MAX_ARCHIVE)
+            entries = aq.pick_extra_entries(
+                archive, q, previous=prev_slots, rng=rng, force_fallback=(src == "fallback"),
+            )
+            shown_keys = [aq.comparable_quote(q)] + [aq.comparable_quote(eq) for eq, _, _ in entries]
+            if len(archive) >= len(aq.EXTRA_QUOTE_CARDS) + 2:
+                self.assertEqual(len(set(shown_keys)), len(shown_keys), f"Duplicate card at hour {hour}")
+            prev_primary = q
+            prev_slots = [eq for eq, _, _ in entries]
+
+        # All 4 profiles populated — xkcd_slop never stalled text profiles!
+        profs_seen = {c[2]["profile"] for c in archive if len(c) >= 3 and "profile" in c[2]}
+        self.assertEqual(profs_seen, set(aq.PROMPT_PROFILES))
+
+    def test_status_card_every_failure_mode_and_monthly_refresh_cadence(self):
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf8")
+        wf_text = "".join(p.read_text(encoding="utf8") for p in (REPO_ROOT / ".github" / "workflows").glob("*.yml"))
+        now = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)
+        ok_status = json.dumps({"last_api_ok": True, "consecutive_api_failures": 0, "stride_hours": 8, "last_api_ok_utc": "2026-12-30T08:00:00Z"}).encode()
+        ok_arch = json.dumps([["Câu ổn định 🌿", "Bếp (Song Tử)"]]).encode()
+        ok_pet = json.dumps({"xp": "123456", "feeds": 10}).encode()
+
+        # Verify status-quote.svg sits FIRST right under ## Quotes in README.md!
+        q_pos = readme.index("## Quotes")
+        st_pos = readme.index("status-output/images/status-quote.svg")
+        first_ext = readme.index("quotes-github-readme.vercel.app")
+        self.assertLess(q_pos, st_pos)
+        self.assertLess(st_pos, first_ext)
+
+        # Baseline healthy -> Green Grass Field
+        base = sc.collect_health(
+            readme, wf_text, read_branch=lambda b, p: SVG_MIN, age_branch=lambda b: 60,
+            ai_status_raw=ok_status, ai_archive_raw=ok_arch, pet_state_raw=ok_pet,
+            workflow_conclusions={"ai-quote.yml": "success", "metrics.yml": "success", "pet.yml": "success", "snake.yml": "success"},
+            now_utc=now, require_json=True,
+        )
+        self.assertTrue(base["ok"], f"Unexpected errors: {base['errors']}")
+
+        # Exhaustive failure-injection matrix: EVERY real-world failure flips the exact subsystem to False!
+        failure_scenarios = [
+            ("wakatime_expired", {"metrics-wakatime.svg": b"<svg>WakaTime access expired or unauthorized.</svg>"}, {}, ok_status, ok_arch, ok_pet, {}, "metrics"),
+            ("wakatime_waiting", {"metrics-wakatime.svg": b"<svg>Waiting for recorded coding activity.</svg>"}, {}, ok_status, ok_arch, ok_pet, {}, "metrics"),
+            ("rank_unknown", {"metrics-activity.svg": b"<svg>Rank unknown</svg>"}, {}, ok_status, ok_arch, ok_pet, {}, "metrics"),
+            ("lowlighter_error", {"metrics-overview.svg": b'<svg><g class="error">boom</g></svg>'}, {}, ok_status, ok_arch, ok_pet, {}, "metrics"),
+            ("metrics_stale_forcepush", {}, {"metrics-output": 10 * 3600}, ok_status, ok_arch, ok_pet, {}, "metrics"),
+            ("metrics_branch_deleted", {}, {"metrics-output": None}, ok_status, ok_arch, ok_pet, {}, "metrics"),
+            ("ai_silent_api_fail", {}, {}, json.dumps({"last_api_ok": False, "consecutive_api_failures": 1}).encode(), ok_arch, ok_pet, {}, "ai"),
+            ("ai_stale_gen_60h", {}, {}, json.dumps({"last_api_ok": True, "consecutive_api_failures": 0, "stride_hours": 8, "last_api_ok_utc": "2026-12-27T00:00:00Z"}).encode(), ok_arch, ok_pet, {}, "ai"),
+            ("ai_archive_corrupt", {}, {}, ok_status, b"{not-a-list", ok_pet, {}, "ai"),
+            ("ai_archive_missing", {}, {}, ok_status, None, ok_pet, {}, "ai"),
+            ("pet_json_corrupt", {}, {}, ok_status, ok_arch, b'{"no_xp": true}', {}, "pet"),
+            ("pet_json_missing", {}, {}, ok_status, ok_arch, None, {}, "pet"),
+            ("pet_workflow_failed", {}, {}, ok_status, ok_arch, ok_pet, {"pet.yml": "failure"}, "pet"),
+            ("pacman_branch_stale", {}, {"output": 40 * 3600}, ok_status, ok_arch, ok_pet, {}, "pacman"),
+            ("snake_workflow_timeout", {}, {}, ok_status, ok_arch, ok_pet, {"snake.yml": "timed_out"}, "pacman"),
+        ]
+        for label, file_overrides, age_overrides, st_raw, arch_raw, pet_raw, wf_concl, bad_sub in failure_scenarios:
+            with self.subTest(scenario=label):
+                def read_fn(b, p, ov=file_overrides):
+                    for suffix, blob in ov.items():
+                        if p.endswith(suffix):
+                            return blob
+                    return SVG_MIN
+                def age_fn(b, ov=age_overrides):
+                    return ov[b] if b in ov else 60
+                res = sc.collect_health(
+                    readme, wf_text, read_branch=read_fn, age_branch=age_fn,
+                    ai_status_raw=st_raw, ai_archive_raw=arch_raw, pet_state_raw=pet_raw,
+                    workflow_conclusions=wf_concl, now_utc=now, require_json=True,
+                )
+                self.assertFalse(res["ok"], f"{label} should fail health check")
+                self.assertFalse(res["subsystems"][bad_sub], f"{label} should mark {bad_sub} down")
+
+        # Devin PR #102 #1 regression: skipped non-pet issue run MUST NOT mask an earlier pet.yml failure!
+        self.assertEqual(
+            sc.pick_latest_meaningful_conclusion([
+                {"conclusion": "skipped"},
+                {"conclusion": "cancelled"},
+                {"conclusion": "failure"},
+                {"conclusion": "success"},
+            ]),
+            "failure",
+        )
+        self.assertEqual(
+            sc.pick_latest_meaningful_conclusion([{"conclusion": "skipped"}, {"conclusion": "success"}]),
+            "success",
+        )
+
+        # Rare monthly status meme refresh: fires once at t=0, skips for 29 days (0 API calls), refreshes at day 31
+        pool_doc = sc.load_status_quotes(None)
+        calls = []
+        def fake_status_fetch(kind, hist):
+            calls.append(kind)
+            return (f"Meme {kind} tháng {len(calls)} 🌿", f"Bot {kind}")
+        self.assertTrue(sc.maybe_refresh_status_pool(pool_doc, "healthy", now, fetch_fn=fake_status_fetch))
+        self.assertTrue(sc.maybe_refresh_status_pool(pool_doc, "error", now, fetch_fn=fake_status_fetch))
+        self.assertEqual(calls, ["healthy", "error"])
+        # Day 29 -> 0 calls
+        self.assertFalse(sc.maybe_refresh_status_pool(pool_doc, "healthy", now + timedelta(days=29), fetch_fn=fake_status_fetch))
+        self.assertFalse(sc.maybe_refresh_status_pool(pool_doc, "error", now + timedelta(days=29), fetch_fn=fake_status_fetch))
+        self.assertEqual(len(calls), 2)
+        # Day 31 -> refreshes cleanly
+        self.assertTrue(sc.maybe_refresh_status_pool(pool_doc, "healthy", now + timedelta(days=31), fetch_fn=fake_status_fetch))
+        self.assertEqual(len(calls), 3)
+
+        # Rotation check: green picks only system-working memes; red rotates across error memes + Vietnamese fallbacks
+        rng = random.Random(7)
+        green_set = {sc.pick_status_quote(True, pool_doc, rng=rng)[0] for _ in range(120)}
+        self.assertTrue(green_set.issubset({q for q, _ in sc.HEALTHY_SYSTEM_QUOTES} | {c[0] for c in pool_doc["healthy"]}))
+        red_set = {sc.pick_status_quote(False, pool_doc, rng=rng)[0] for _ in range(250)}
+        self.assertTrue(any(q in red_set for q, _ in sc.ERROR_CHAOS_QUOTES))
+        self.assertTrue(any(q in red_set for q, _ in aq.FALLBACK_QUOTES if aq.split_qa_quote(q) is None))
+        # Never repeats prev_quote when alternatives exist
+        prev_q = sc.ERROR_CHAOS_QUOTES[0][0]
+        for seed in range(50):
+            self.assertNotEqual(sc.pick_status_quote(False, pool_doc, prev_quote=prev_q, rng=random.Random(seed))[0], prev_q)
+
+
+if __name__ == "__main__":
+    unittest.main()

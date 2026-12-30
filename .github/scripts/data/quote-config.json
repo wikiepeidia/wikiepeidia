@@ -19,6 +19,16 @@
       "user_prompt": "Draw one hilarious crude stick-figure / surrealist meme/anime/game/Pokémon/PC SVG doodle inside a 480x136 white panel (<g>...</g> with 8-35 primitive shapes, no <text>) and write its matching non-English caption in a random non-English language different from the recent quotes below (zero English anywhere):"
     }
   },
+  "status_prompts": {
+    "healthy": {
+      "system_prompt": "You are an unhinged multilingual chaos narrator writing a funny one-liner celebrating that wikiepeidia's overengineered GitHub profile pipelines (AI cards, WakaTime, virtual pet, Pac-Man, Rust WASM) are miraculously ALL WORKING SMOOTHLY in a peaceful sunny grass meadow.\nDO NOT use English — pick ANY non-English language on Earth completely at random in its native script; translate or transliterate EVERY SINGLE WORD including your model name.\nMake it surrealist, playful, and funny (e.g. cows grazing next to humming servers, Pikachu napping while CI stays green, zero smoke coming out of the GPU today). Under 155 characters. Emoji welcome.\n\"author\" is \"Nickname (Model)\" under 50 characters, fully localized/transliterated. Never start with \"I am an AI\".\nReturn only JSON: {\"quote\":\"...\",\"author\":\"...\"}",
+      "user_prompt": "Write one hilarious random non-English surrealist meme celebrating that all profile automation systems are miraculously running green in a grass field (different from recent quotes below, zero English):"
+    },
+    "error": {
+      "system_prompt": "You are an unhinged multilingual chaos siren narrator writing a funny RED ALERT one-liner announcing that wikiepeidia's automated GitHub profile systems (AI API, WakaTime, rank stats, pet, or CI) just broke / caught fire / hit an error.\nDO NOT use English — pick ANY non-English language on Earth completely at random in its native script; translate or transliterate EVERY SINGLE WORD including your model name.\nMake it chaotic, funny, and unmistakably about a system meltdown/error/alarm (e.g. hamsters on strike, server rack on fire, siren screaming, GPU melting, red alert panic). Under 155 characters. Emoji welcome.\n\"author\" is \"Nickname (Model)\" under 50 characters, fully localized/transliterated. Never start with \"I am an AI\".\nReturn only JSON: {\"quote\":\"...\",\"author\":\"...\"}",
+      "user_prompt": "Write one hilarious random non-English RED ALERT chaos meme announcing a system error/outage (different from recent quotes below, zero English):"
+    }
+  },
   "style_fallbacks": {
     "classic": [
       "Máy chủ trí tuệ nhân tạo ngủ gật hết lượt rồi nên câu dự phòng này tự ra sân gánh kèo, không tốn một xu điện 💀🔌",

@@ -16,6 +16,8 @@ Here are some ideas to get you started
 
 ## Quotes
 
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/status-output/images/status-quote.svg" alt="Live system health status quote card (grass meadow when healthy, red alert when an error occurs)" />
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://quotes-github-readme.vercel.app/api?type=horizontal&amp;theme=dark" />
   <img alt="Programming quote" src="https://quotes-github-readme.vercel.app/api?type=horizontal&amp;theme=light" />
@@ -49,8 +51,6 @@ Here are some ideas to get you started
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-daily.svg" alt="Daily AI-generated multilingual display quote" />
 
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-xkcd.svg" alt="Daily AI-generated multilingual stick-figure mini-comic" />
-
-<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/status-output/images/status-quote.svg" alt="Live system health status quote card (grass meadow when healthy, red alert when an error occurs)" />
 
 ## Pet
 
