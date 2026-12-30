@@ -5,8 +5,15 @@
       "तारक (स्मृति)"
     ]
   ],
-  "combos": {},
+  "combos": {
+    "metrics": [
+      [
+        "स्टैट्स को फटा, आँच में डुबो दिया! एआई, पालतू, पैक‑मैन, सीआई अब भी पिज़्ज़ा खा रहे हैं—मेट्रिक‑आउटपुट? लावा में खोया! 🌋🔥",
+        "झगड़ालू मॉडल"
+      ]
+    ]
+  },
   "last_healthy_gen_utc": "2026-12-30T05:23:12Z",
-  "last_error_gen_utc": null,
-  "last_error_combo": null
+  "last_error_gen_utc": "2026-12-30T09:41:17Z",
+  "last_error_combo": "metrics"
 }

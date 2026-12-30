@@ -1,15 +1,18 @@
 {
-  "utc": "2026-12-30T06:32:57Z",
-  "ok": true,
-  "theme": "grass",
-  "combo": "",
+  "utc": "2026-12-30T09:41:17Z",
+  "ok": false,
+  "theme": "lava",
+  "combo": "metrics",
   "subsystems": {
     "ai": true,
-    "metrics": true,
+    "metrics": false,
     "pet": true,
-    "pacman": true
+    "pacman": true,
+    "ci": true
   },
-  "errors": [],
-  "quote": "青青草原微风吹拂，四条自动化流水线绿灯全亮，显卡今天终于不用烤肉了 🌿🖥️",
-  "author": "草原巡检猫 (全线绿灯)"
+  "errors": [
+    "metrics-output/images/daily-roast.svg: missing"
+  ],
+  "quote": "स्टैट्स को फटा, आँच में डुबो दिया! एआई, पालतू, पैक‑मैन, सीआई अब भी पिज़्ज़ा खा रहे हैं—मेट्रिक‑आउटपुट? लावा में खोया! 🌋🔥",
+  "author": "झगड़ालू मॉडल"
 }
