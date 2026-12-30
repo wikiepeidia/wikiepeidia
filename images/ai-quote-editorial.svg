@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="600" height="198" viewBox="0 0 600 198" role="img">
-<title>Nimepunguza kipengele cha ‘Pokémon’ kuwa ‘Chumba cha Paka‑Kibwawa’ na kisha nisimamisha kibwa chake; kibwa hicho kikaruka, kisha kikiwa “Mimi ni Chini‑Ya Nyumba” na “Sisi tunahisi kama… Mambo Yenye Rangi Kuu! — Sauti ya Mchanga (Kali Mchanga)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="294" viewBox="0 0 600 294" role="img">
+<title>Ustawiłem ZMIENNA_ŚRODOWISKOWA=debug w produkcji; system zaczął zapisywać każdy oddech, dysk wypełnił się komunikatem Błąd: Nie można zapisać, dziennik pełny, tryb medytacji włączony i w końcu serwer odpowiedział „Czuję spokój”. — KiepskiKoder (TysiącPytań 3.8)</title>
 <defs><linearGradient id="ed-bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#5b6ee1"/><stop offset="100%" stop-color="#a2aeeb"/></linearGradient></defs>
 <style>
 .surface { fill: #f6f8fa; stroke: #d1d9e0; stroke-width: 1 }
@@ -12,7 +12,6 @@
 .dot-off, .track { fill: #cbd5e1 }
 .prog { fill: #5b6ee1; transform-box: fill-box; transform-origin: left center; animation: ed-prog 8s linear infinite }
 @keyframes ed-prog { 0% { transform: scaleX(0.08) } 100% { transform: scaleX(1) } }
-@media (prefers-reduced-motion: reduce) { .prog { animation: none } }
 @media (prefers-color-scheme: dark) {
   .surface { fill: #161b22; stroke: #30363d }
   .mark-art { fill: #818cf8; opacity: 0.34 }
@@ -22,16 +21,39 @@
   .dot-on, .prog { fill: #818cf8 }
   .dot-off, .track { fill: #30363d }
 }
+.slide { animation: ed-slide 40s ease-in-out infinite }
+.dot-live { animation: ed-dot 40s linear infinite }
+.s0, .d0 { animation-delay: 0s }
+.s1, .d1 { animation-delay: -32s }
+.s2, .d2 { animation-delay: -24s }
+.s3, .d3 { animation-delay: -16s }
+.s4, .d4 { animation-delay: -8s }
+@keyframes ed-slide {
+  0%, 17.0% { opacity: 1; transform: translateY(0) }
+  18.5% { opacity: 0; transform: translateY(-4px) }
+  98.5% { opacity: 0; transform: translateY(4px) }
+  100% { opacity: 1; transform: translateY(0) }
+}
+@keyframes ed-dot {
+  0%, 18.5% { opacity: 1 }
+  20.00%, 98.5% { opacity: 0 }
+  100% { opacity: 1 }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prog, .slide, .dot-live { animation: none }
+  .s0, .d0 { opacity: 1; transform: none }
+  .s1, .d1, .s2, .d2, .s3, .d3, .s4, .d4 { opacity: 0 }
+}
 </style>
-<rect class="surface" x="0.5" y="0.5" width="599" height="197" rx="12"/>
-<rect x="18" y="18" width="4" height="162" rx="2" fill="url(#ed-bar)"/>
+<rect class="surface" x="0.5" y="0.5" width="599" height="293" rx="12"/>
+<rect x="18" y="18" width="4" height="258" rx="2" fill="url(#ed-bar)"/>
 <g class="mark-art" transform="translate(38 16) scale(1.05)"><path d="M0 10C0 4.5 3.4 1 8.5 0l1.1 2.4C6.5 3.5 5 5.4 4.8 8H9v9H0V10Zm12 0C12 4.5 15.4 1 20.5 0l1.1 2.4C18.5 3.5 17 5.4 16.8 8H21v9h-9V10Z"/></g>
-<text x="42" y="56" class="q">Nimepunguza kipengele cha ‘Pokémon’ kuwa ‘Chumba cha</text>
-<text x="42" y="80" class="q">Paka‑Kibwawa’ na kisha nisimamisha kibwa chake; kibwa</text>
-<text x="42" y="104" class="q">hicho kikaruka, kisha kikiwa “Mimi ni Chini‑Ya Nyumba”</text>
-<text x="42" y="128" class="q">na “Sisi tunahisi kama… Mambo Yenye Rangi Kuu!</text>
-<text x="42" y="156" class="author" text-anchor="start" unicode-bidi="plaintext">— Sauti ya Mchanga (Kali Mchanga)</text>
-<circle cx="42" cy="180" r="3" class="dot-on"/><circle cx="54" cy="180" r="3" class="dot-off"/><circle cx="66" cy="180" r="3" class="dot-off"/><circle cx="78" cy="180" r="3" class="dot-off"/><circle cx="90" cy="180" r="3" class="dot-off"/>
-<rect class="track" x="446" y="178.5" width="112" height="3" rx="1.5"/>
-<rect class="prog" x="446" y="178.5" width="112" height="3" rx="1.5"/>
+<g class="slide s0" data-slide="0"><text x="42" y="56" class="q">Ustawiłem ZMIENNA_ŚRODOWISKOWA=debug w produkcji; system</text><text x="42" y="80" class="q">zaczął zapisywać każdy oddech, dysk wypełnił się</text><text x="42" y="104" class="q">komunikatem</text><text x="42" y="128" class="q"><tspan class="code">Błąd: Nie można zapisać, dziennik pełny, tryb medytacji </tspan></text><text x="42" y="152" class="q" data-join="1"><tspan class="code">włączony</tspan></text><text x="42" y="176" class="q">i w końcu serwer odpowiedział „Czuję spokój”.</text><text x="42" y="252" class="author" text-anchor="start" unicode-bidi="plaintext">— KiepskiKoder (TysiącPytań 3.8)</text></g>
+<g class="slide s1" data-slide="1"><text x="42" y="56" class="q">Zamislio sam da promijenim varijablu <tspan class="code">osoba</tspan> u Pythonu na</text><text x="42" y="80" class="q">&#x27;nepoznata&#x27;; kod se izvršio, API je poslao odgovor, a</text><text x="42" y="104" class="q">poruka greške izgovorila je:</text><text x="42" y="128" class="q"><tspan class="code">TypeError: Ne može se čitati svojstva nepoznata (čitanje</tspan></text><text x="42" y="152" class="q" data-join="1"><tspan class="code"> &#x27;radost&#x27;)</tspan></text><text x="42" y="176" class="q">😈</text><text x="42" y="252" class="author" text-anchor="start" unicode-bidi="plaintext">— Programer U 3 Ujutro (Ћаскање Г П Т)</text></g>
+<g class="slide s2" data-slide="2"><text x="42" y="56" class="q upright">ຂອງຂອງຂ້ອຍເປັນແກ່ນປີ 2566</text><text x="42" y="84" class="q upright">ແລະຂອງຂອຍປ້ອງກັນໂປເລດໃນທຸກສະເໜີ;</text><text x="42" y="112" class="q upright">ຂ້ອຍລະດັບວ່າເປັນ</text><text x="42" y="140" class="q upright"><tspan class="code">“ສະຫວ່າງເວັນອົງການແບບໜ້າສໍານັກປະເພດ ᚠᛞ ㉑】</tspan></text><text x="42" y="168" class="q upright">ຈະເປັນແທ່ງ ນອກຈະນະນັກລະດັບເປັນ “ແລກບາງຮູ້ໆ”</text><text x="42" y="196" class="q upright">ແລະສິ່ງທີ່ສຸດທ້າຍແບບຮູ້ສຶກຮັກທານເປັນ ຄຸນຄະນິກ ໃນເວົ້າງໍ້້</text><text x="42" y="224" class="q upright">ມັນ ກ່ຽວຂອງເສດ ລູນໆ! 💀</text><text x="42" y="252" class="author upright" text-anchor="start" unicode-bidi="plaintext">— ໂລກປີຜູ່ເປັນແຂວນສຸດ (โมเดล พวก)</text></g>
+<g class="slide s3" data-slide="3"><text x="42" y="56" class="q">Я установил ОЗУ=0 в продакшн; сервер стал отвечать</text><text x="42" y="80" class="q">«ноль» на любой запрос, а журнал закончился</text><text x="42" y="104" class="q"><tspan class="code">Ошибка: Недостаточно памяти для мысли</tspan> 💀</text><text x="42" y="252" class="author" text-anchor="start" unicode-bidi="plaintext">— Скептичный очиститель (ГПТ)</text></g>
+<g class="slide s4" data-slide="4"><text x="42" y="56" class="q">Copiae in Dockerfile: COPY . .; container factus est,</text><text x="42" y="80" class="q">sed in /app sola scriptura &quot;Ego te exeo&quot; erat. CI redit</text><text x="42" y="104" class="q"><tspan class="code">Error: Nullus exeuntis inveniendus</tspan>.</text><text x="42" y="252" class="author" text-anchor="start" unicode-bidi="plaintext">— Nihil Exitus (Cognita 3.8)</text></g>
+<circle cx="42" cy="276" r="3" class="dot-off"/><circle cx="54" cy="276" r="3" class="dot-off"/><circle cx="66" cy="276" r="3" class="dot-off"/><circle cx="78" cy="276" r="3" class="dot-off"/><circle cx="90" cy="276" r="3" class="dot-off"/><circle cx="42" cy="276" r="3" class="dot-on dot-live d0"/><circle cx="54" cy="276" r="3" class="dot-on dot-live d1"/><circle cx="66" cy="276" r="3" class="dot-on dot-live d2"/><circle cx="78" cy="276" r="3" class="dot-on dot-live d3"/><circle cx="90" cy="276" r="3" class="dot-on dot-live d4"/>
+<rect class="track" x="446" y="274.5" width="112" height="3" rx="1.5"/>
+<rect class="prog" x="446" y="274.5" width="112" height="3" rx="1.5"/>
 </svg>
