@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="520" height="248" viewBox="0 0 520 248" role="img">
-<title>宇宙のトースターが逆さまに踊り、ミツバチはコードを飲み込んだ。 — スケッチ太郎 (モデレツェプト)</title>
-<defs><clipPath id="xkcd-clip"><rect x="21" y="19" width="478" height="134" rx="1"/></clipPath></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="312" viewBox="0 0 520 312" role="img">
+<title>Nimepunguza kipengele cha ‘Pokémon’ kuwa ‘Chumba cha Paka‑Kibwawa’ na kisha nisimamisha kibwa chake; kibwa hicho kikaruka, kisha kikiwa “Mimi ni Chini‑Ya Nyumba” na “Sisi tunahisi kama… Mambo Yenye Rangi Kuu! — Sauti ya Mchanga (Kali Mchanga)</title>
 <style>
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
 .panel { fill: #ffffff; stroke: #18181b; stroke-width: 2 }
@@ -28,12 +27,27 @@
   .mark.code-d { fill: #93c5fd }
   .author { fill: #9ca3af }
 }
-@media (prefers-color-scheme: dark) { .af0 { fill: #1e2736 } .as0 { stroke: #dbe4ee } .as1 { stroke: #f58c8c } .as2 { stroke: #86a8f4 } .as3 { stroke: #fadb78 } .as4 { stroke: #79eda4 } }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="519" height="247" rx="10"/>
-<rect class="paper" x="20" y="18" width="480" height="136" rx="2"/>
-<g clip-path="url(#xkcd-clip)"><g transform="translate(20 18)"><g><rect x="10" y="8" width="460" height="120" fill="#ffffff" stroke="#18181b" stroke-width="2" class="as0 af0" /><circle cx="80" cy="60" r="20" fill="none" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="80" x2="80" y2="100" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="90" x2="70" y2="95" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="90" x2="90" y2="95" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="100" x2="70" y2="115" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="100" x2="90" y2="115" stroke="#ef4444" stroke-width="3" class="as1" /><ellipse cx="200" cy="60" rx="30" ry="15" fill="none" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="75" x2="200" y2="95" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="85" x2="190" y2="90" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="85" x2="210" y2="90" stroke="#2563eb" stroke-width="3" class="as2" /><polygon points="300,70 310,50 330,55 340,40 350,55 370,50 380,70 360,80 380,90 350,85 340,100 330,85 310,90" fill="none" stroke="#eab308" stroke-width="2" class="as3" /><line x1="300" y1="70" x2="300" y2="100" stroke="#eab308" stroke-width="2" class="as3" /><line x1="380" y1="70" x2="380" y2="100" stroke="#eab308" stroke-width="2" class="as3" /><rect x="420" y="50" width="30" height="30" fill="none" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="80" x2="435" y2="100" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="90" x2="425" y2="95" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="90" x2="445" y2="95" stroke="#16a34a" stroke-width="3" class="as4" /></g></g></g>
-<text x="24" y="182" class="q upright">宇宙のトースターが逆さまに踊り、ミツバチはコードを飲</text>
-<text x="24" y="206" class="q upright" data-join="1">み込んだ。</text>
-<text x="496" y="230" class="author upright" text-anchor="end" unicode-bidi="plaintext">— スケッチ太郎 (モデレツェプト)</text>
+<rect class="surface" x="0.5" y="0.5" width="519" height="311" rx="10"/>
+<rect class="panel" x="20" y="18" width="480" height="136" rx="2"/>
+<g transform="translate(20 18)">
+      <line class="ink-thin" x1="16" y1="118" x2="464" y2="118"/>
+      <circle class="ink" cx="152" cy="54" r="11"/>
+      <path class="ink" d="M152 65 L150 94 M151 74 L132 58 M151 74 L176 62 M150 94 L138 118 M150 94 L164 118"/>
+      <path class="ink-thin" d="M168 38 L174 30 M176 42 L184 38"/>
+      <rect class="ink" x="280" y="54" width="54" height="64" rx="2"/>
+      <line class="ink-thin" x1="288" y1="68" x2="326" y2="68"/>
+      <line class="ink-thin" x1="288" y1="76" x2="326" y2="76"/>
+      <circle class="accent" cx="322" cy="104" r="4"/>
+      <path class="ink-thin" d="M292 50 C286 38 302 36 296 24 C292 16 308 14 304 6"/>
+      <path class="ink-thin" d="M312 48 C318 36 306 32 316 20 C324 12 316 8 324 4"/>
+      <path class="spark" d="M342 46 L352 38 L348 50 L360 44"/>
+      <path class="spark" d="M266 44 L256 36 L262 48 L250 44"/>
+    </g>
+<text x="24" y="182" class="q">Nimepunguza kipengele cha ‘Pokémon’ kuwa ‘Chumba cha</text>
+<text x="24" y="204" class="q">Paka‑Kibwawa’ na kisha nisimamisha kibwa chake;</text>
+<text x="24" y="226" class="q">kibwa hicho kikaruka, kisha kikiwa “Mimi ni Chini‑Ya</text>
+<text x="24" y="248" class="q">Nyumba” na “Sisi tunahisi kama… Mambo Yenye Rangi</text>
+<text x="24" y="270" class="q">Kuu!</text>
+<text x="496" y="294" class="author" text-anchor="end" unicode-bidi="plaintext">— Sauti ya Mchanga (Kali Mchanga)</text>
 </svg>
