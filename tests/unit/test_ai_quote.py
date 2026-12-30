@@ -709,12 +709,17 @@ class TestMainIntegration(unittest.TestCase):
                 svg_path = Path("images/ai-quote.svg")
                 self.assertTrue(svg_path.exists())
                 _parse_svg(svg_path)
+                for _, extra_path in aq.EXTRA_QUOTE_CARDS:
+                    self.assertTrue(extra_path.exists(), f"Missing rendered card {extra_path}")
+                    _parse_svg(extra_path)
                 svg_text = svg_path.read_text(encoding="utf8")
                 self.assertIn("404 Sleep Not Found", svg_text)
                 self.assertIn("- I am an AI - GPT OSS 120B", svg_text)
                 self.assertEqual(gh_out.read_text(encoding="utf8").split(), ["from_api=true", "publish=true"])
-                self.assertEqual(json.loads(Path("images/ai-quotes.json").read_text(encoding="utf8")),
-                                 [["404 Sleep Not Found", "I am an AI - GPT OSS 120B"]])
+                saved_one = json.loads(Path("images/ai-quotes.json").read_text(encoding="utf8"))
+                self.assertEqual(len(saved_one), 1)
+                self.assertEqual(saved_one[0][:2], ["404 Sleep Not Found", "I am an AI - GPT OSS 120B"])
+                self.assertIn(saved_one[0][2]["profile"], aq.PROMPT_PROFILES)
 
                 gh_out.write_text("", encoding="utf8")
                 with patch.dict(os.environ, {"GITHUB_OUTPUT": str(gh_out)}), \
@@ -795,6 +800,326 @@ class TestMainIntegration(unittest.TestCase):
                         self.assertEqual(aq.card_from_svg(raw)[1], auth)
             finally:
                 os.chdir(cwd)
+
+    def test_extra_card_styles_non_english_fallbacks_and_distinct_picking(self):
+        # All fallbacks + per-style fallbacks are strictly non-English and cover all 7 card styles
+        all_styles = ("classic", *(s for s, _ in aq.EXTRA_QUOTE_CARDS))
+        self.assertGreaterEqual(len(aq.FALLBACK_QUOTES), len(all_styles))
+        for style in all_styles:
+            self.assertIn(style, aq.STYLE_FALLBACKS)
+            fq, fa = aq.STYLE_FALLBACKS[style]
+            self.assertTrue(any(ord(ch) > 127 for ch in fq), f"Style fallback should be non-English: {style}")
+            self.assertTrue(fa.strip())
+        self.assertIn("||", aq.STYLE_FALLBACKS["joke"][0])
+        for q, a in aq.FALLBACK_QUOTES:
+            self.assertNotIn("Rate limit reached", q)
+            self.assertNotIn("Sometimes the fallback", q)
+            self.assertTrue(any(ord(ch) > 127 for ch in q), f"Fallback should be non-English: {q}")
+            self.assertTrue(a.strip())
+
+        # 4 specialized prompt profiles stay balanced via pick_prompt_profile and forward custom prompts
+        self.assertEqual(set(aq.PROMPT_PROFILES), {"chaos_lore", "anime_game_pc", "qa_antijoke", "xkcd_slop"})
+        skewed = [
+            ("Câu 1 💀", "B1", {"profile": "chaos_lore"}),
+            ("Câu 2 🔥", "B2", {"profile": "chaos_lore"}),
+            ("Câu 3 ⚡", "B3", {"profile": "anime_game_pc"}),
+            ("Câu 4 🖍️", "B4", {"profile": "xkcd_slop"}),
+        ]
+        self.assertEqual(aq.pick_prompt_profile(skewed, random.Random(0)), "qa_antijoke")
+        seen_prompts = {}
+        def fake_prof_call(name, url, key, model, extra, hist, *, system_prompt=None, user_prompt=None):
+            seen_prompts["sys"] = system_prompt
+            seen_prompts["usr"] = user_prompt
+            return ("Tại sao card đồ họa khóc? || Vì thiếu keo tản nhiệt 💀", "Bác Thợ (Song Tử)")
+        with patch.dict(os.environ, {"GROK_API_KEY": "gsk_prof"}, clear=True), \
+             patch.object(aq, "call_provider", side_effect=fake_prof_call):
+            pq, pa, pok = aq.fetch_ai_quote(rng=random.Random(0), profile="qa_antijoke")
+        self.assertTrue(pok)
+        self.assertIn("||", pq)
+        self.assertEqual(seen_prompts["sys"], aq.PROMPT_PROFILES["qa_antijoke"]["system_prompt"])
+        self.assertEqual(seen_prompts["usr"], aq.PROMPT_PROFILES["qa_antijoke"]["user_prompt"])
+
+        # xkcd_slop profile: boosts tokens + 40s timeout, rejects missing/unsafe SVG and fails over, stores sanitized SVG
+        good_ai_svg = (
+            '<g><circle cx="120" cy="40" r="14" fill="none" stroke="#18181b" stroke-width="2"/>'
+            '<line x1="120" y1="54" x2="120" y2="96" stroke="#18181b" stroke-width="2"/>'
+            '<rect x="260" y="50" width="60" height="54" fill="#ef4444" stroke="#18181b" stroke-width="2"/></g>'
+        )
+        svg_calls = []
+        def fake_xkcd_urlopen(req, timeout=0):
+            svg_calls.append((json.loads(req.data.decode("utf8")), timeout))
+            if len(svg_calls) == 1:
+                return _FakeResponse({
+                    "model": "openai/gpt-oss-120b",
+                    "choices": [{"message": {"content": json.dumps({"svg": "<script>alert(1)</script>", "quote": "Xấu 💀", "author": "Bot"})}}],
+                })
+            return _FakeResponse({
+                "model": "openai/gpt-oss-20b",
+                "choices": [{"message": {"content": json.dumps({"svg": good_ai_svg, "quote": "Máy tính bốc khói thành bếp nướng 🔥", "author": "Họa Sĩ (Song Tử)"})}}],
+            })
+        svg_box = {}
+        with patch.dict(os.environ, {"GROK_API_KEY": "gsk_svg"}, clear=True), \
+             patch.object(aq, "urlopen", side_effect=fake_xkcd_urlopen), \
+             contextlib.redirect_stdout(io.StringIO()):
+            xq, xa, xok = aq.fetch_ai_quote(rng=random.Random(0), profile="xkcd_slop", svg_out=svg_box)
+        self.assertTrue(xok)
+        self.assertEqual(len(svg_calls), 2)
+        self.assertGreaterEqual(svg_calls[0][0]["max_completion_tokens"], 2048)
+        self.assertEqual(svg_calls[0][1], 40)
+        self.assertIn("<circle", svg_box["svg"])
+        self.assertNotIn("<script", svg_box["svg"])
+
+        # sanitize_ai_svg blocks XSS, XXE, url(), <text>, degenerate art, and size bloat
+        self.assertIsNone(aq.sanitize_ai_svg("<!DOCTYPE foo><g><circle cx='1' cy='1' r='1'/></g>"))
+        self.assertIsNone(aq.sanitize_ai_svg("<g><circle cx='1' cy='1' r='2'/></g>"))  # < 3 shapes
+        self.assertIsNone(aq.sanitize_ai_svg("<g><script>alert(1)</script><image href='x'/><text>Hi</text></g>"))
+        dirty = (
+            '<svg xmlns="http://www.w3.org/2000/svg">'
+            '<script>evil()</script><text x="5" y="5">NO ENGLISH</text>'
+            '<circle cx="50" cy="50" r="20" fill="url(#p)" stroke="#18181b" onclick="bad()"/>'
+            '<rect x="90" y="30" width="40" height="40" fill="#2563eb" transform="translate(10, 5)"/>'
+            '<line x1="10" y1="10" x2="90" y2="90" stroke="red" stroke-width="2"/>'
+            '</svg>'
+        )
+        cleaned = aq.sanitize_ai_svg(dirty)
+        self.assertIsNotNone(cleaned)
+        for forbidden in ("script", "NO ENGLISH", "url(", "onclick", "<svg"):
+            self.assertNotIn(forbidden, cleaned)
+        self.assertIn('transform="translate(10, 5)"', cleaned)
+
+        # Devin PR #102 #3 & #4: '||' inside {codeblock: ...} or backticks (even unbalanced `{`) stays intact
+        code_qa = "¿Por qué falla {codeblock: falso || cierto}? || Porque la luna se ríe."
+        self.assertEqual(
+            aq.split_qa_quote(code_qa),
+            ("¿Por qué falla {codeblock: falso || cierto}?", "Porque la luna se ríe."),
+        )
+        self.assertIsNone(aq.split_qa_quote("Solo {codeblock: falso || cierto} aquí"))
+        brace_qa = "Pourquoi écrire `{` ? || Parce que le serveur aime le suspense 💀"
+        self.assertEqual(
+            aq.split_qa_quote(brace_qa),
+            ("Pourquoi écrire `{` ?", "Parce que le serveur aime le suspense 💀"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            bp = aq.render_styled_quote_svg(aq, brace_qa, "Bot (K)", "joke", Path(tmp) / "brace.svg")
+            bt = bp.read_text(encoding="utf8")
+            _parse_svg(bp)
+            self.assertIn('<tspan class="code">{</tspan>', bt)
+            self.assertNotIn("{codeblock:", bt)
+
+        # CodeQL linear transform check: adversarial backtracking input strips bad transform fast without hanging
+        cleaned_tx = aq.sanitize_ai_svg(
+            '<g><circle cx="1" cy="1" r="1"/><circle cx="2" cy="2" r="1"/>'
+            '<rect x="1" y="1" width="5" height="5" transform="scale(' + '\t\t)scale(' * 80 + '"/></g>'
+        )
+        self.assertIsNotNone(cleaned_tx)
+        self.assertNotIn("transform", cleaned_tx)
+
+        # Devin PR #102 🔴 #1: xkcd_slop failing SVG across providers falls back in-run to a text profile instead of stalling
+        stall_arch = [
+            ("Câu 1 💀", "B1", {"profile": "chaos_lore"}),
+            ("Câu 2 🔥", "B2", {"profile": "anime_game_pc"}),
+            ("Hỏi? || Đáp ⚡", "B3", {"profile": "qa_antijoke"}),
+        ]
+        seen_profiles = []
+        def fake_stall_fetch(rng=None, history=(), *, exhausted=None, profile=None, svg_out=None):
+            seen_profiles.append(profile)
+            if profile == "xkcd_slop":
+                return (*aq.FALLBACK_QUOTES[0], False)
+            return ("Câu chữ dự bị sống sót 🔥", "Bot Chữ (K)", True)
+        st_trace = {}
+        with patch.object(aq, "fetch_ai_quote", side_effect=fake_stall_fetch):
+            cq, ca, csrc = aq.choose_quote(stall_arch, None, random.Random(0), force_new=True, profile="xkcd_slop", status_out=st_trace)
+        self.assertEqual(csrc, "new")
+        self.assertEqual(seen_profiles[0], "xkcd_slop")
+        self.assertNotEqual(seen_profiles[1], "xkcd_slop")
+        self.assertEqual(stall_arch[-1][2]["profile"], seen_profiles[1])
+        self.assertTrue(st_trace["api_attempted"] and st_trace["api_ok"])
+
+        # Devin PR #102 mid-batch failure regression: FILL_QUOTES=3 succeeding on #1 then failing on #2 MUST set last_api_ok=False
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                existing_b = [(f"Câu cũ {i} 💀", f"Bot {i}", {"profile": "chaos_lore"}) for i in range(40)]
+                with patch.dict(os.environ, {"FILL_QUOTES": "3"}, clear=False), \
+                     patch.object(aq, "load_archive", return_value=list(existing_b)), \
+                     patch.object(aq, "pick_prompt_profile", return_value="chaos_lore"), \
+                     patch.object(aq, "fetch_ai_quote", side_effect=[
+                         ("Câu mới #1 thành công 🔥", "Bếp 1", True),
+                         (*aq.FALLBACK_QUOTES[0], False),
+                     ]), \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    aq.main()
+                st_mid = json.loads(Path("images/ai-quote-status.json").read_text(encoding="utf8"))
+                self.assertTrue(st_mid["api_attempted"])
+                self.assertFalse(st_mid["last_api_ok"])
+                self.assertEqual(st_mid["consecutive_api_failures"], 1)
+            finally:
+                os.chdir(cwd)
+
+        # Devin PR #102 #2 & #3: rotation reserves AI comic BEFORE text cards, and 1-entry fresh comic never duplicates onto classic
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                # 1-entry archive whose sole fresh item is an AI-drawn comic
+                def fake_sole_comic(rng=None, history=(), *, exhausted=None, profile=None, svg_out=None):
+                    if svg_out is not None:
+                        svg_out["svg"] = good_ai_svg
+                    return ("Con rồng mở tiệm sửa máy tính 🐉", "Họa Sĩ (K)", True)
+                with patch.object(aq, "load_archive", return_value=[]), \
+                     patch.object(aq, "pick_prompt_profile", return_value="xkcd_slop"), \
+                     patch.object(aq, "fetch_ai_quote", side_effect=fake_sole_comic), \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    aq.main()
+                self.assertEqual(aq.card_from_svg(Path("images/ai-quote-xkcd.svg").read_bytes())[0], "Con rồng mở tiệm sửa máy tính 🐉")
+                self.assertEqual(aq.card_from_svg(Path("images/ai-quote.svg").read_bytes()), aq.STYLE_FALLBACKS["classic"])
+                saved_sole = json.loads(Path("images/ai-quotes.json").read_text(encoding="utf8"))
+                self.assertEqual(len(saved_sole), 1)
+
+                # Rotation with 2 comics A (shown last time) & B + text quotes: B must go to xkcd, not stolen by text cards
+                rot_arch = [
+                    ("Truyện A 🖍️", "Họa Sĩ A", {"profile": "xkcd_slop", "svg": good_ai_svg}),
+                    ("Truyện B 🖍️", "Họa Sĩ B", {"profile": "xkcd_slop", "svg": good_ai_svg}),
+                    *[(f"Câu chữ {i} 💀", f"Bot {i}", {"profile": "chaos_lore"}) for i in range(60)],
+                ]
+                prev_a_svg = aq.render_styled_quote_svg(aq, "Truyện A 🖍️", "Họa Sĩ A", "xkcd", Path(tmp) / "prev_a.svg", ai_svg=good_ai_svg).read_bytes()
+                prev_st = json.dumps({"last_api_ok": False, "consecutive_api_failures": 2}).encode()
+                def fake_rot_show(path, commit=aq.OUTPUT_REF):
+                    if path == "images/ai-quote-xkcd.svg":
+                        return prev_a_svg
+                    if path == "images/ai-quote-status.json":
+                        return prev_st
+                    return None
+                with patch.object(aq, "_git_show", side_effect=fake_rot_show), \
+                     patch.object(aq, "load_archive", return_value=list(rot_arch)), \
+                     patch.object(aq, "_last_generated_utc", return_value=datetime.now(timezone.utc)), \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    aq.main()
+                xkcd_rot = Path("images/ai-quote-xkcd.svg").read_bytes()
+                self.assertEqual(aq.card_from_svg(xkcd_rot)[0], "Truyện B 🖍️")
+                self.assertIn('clip-path="url(#xkcd-clip)"', xkcd_rot.decode("utf8"))
+                # Rotation-only run preserves previous consecutive_api_failures so status_card.py catches silent outages
+                st_out = json.loads(Path("images/ai-quote-status.json").read_text(encoding="utf8"))
+                self.assertFalse(st_out["api_attempted"])
+                self.assertFalse(st_out["last_api_ok"])
+                self.assertEqual(st_out["consecutive_api_failures"], 2)
+            finally:
+                os.chdir(cwd)
+
+        # load_archive accepts lang, profile, and sanitized svg metadata dicts (dropping malicious svg)
+        raw_meta = json.dumps([
+            ["Câu 1 💀", "B1", {"profile": "anime_game_pc"}],
+            ["Câu 2 🔥", "B2", {"lang": "Japanese", "profile": "chaos_lore"}],
+            ["Câu 3 🖍️", "B3", {"profile": "xkcd_slop", "svg": good_ai_svg}],
+            ["Câu 4 ⚠️", "B4", {"profile": "xkcd_slop", "svg": "<script>bad</script>"}],
+        ]).encode("utf8")
+        with patch.object(aq, "_git_show", return_value=raw_meta):
+            loaded_meta = aq.load_archive()
+        self.assertEqual(loaded_meta[0][2], {"profile": "anime_game_pc"})
+        self.assertEqual(loaded_meta[1][2], {"lang": "Japanese", "profile": "chaos_lore"})
+        self.assertIn("<circle", loaded_meta[2][2]["svg"])
+        self.assertNotIn("svg", loaded_meta[3][2])
+
+        # Devin PR #102 #1 & #2: newly generated Q&A + AI-drawn xkcd are pinned to their exact cards in main()
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                old_arch = [
+                    ("Câu hỏi cũ A? || Đáp án cũ A 💀", "Bot A", {"profile": "qa_antijoke"}),
+                    ("Câu lạc đề gắn nhãn sai", "Bot Sai", {"profile": "qa_antijoke"}),
+                    ("Câu thường 1 🔥", "Bot 1", {"profile": "chaos_lore"}),
+                    ("Câu thường 2 ⚡", "Bot 2", {"profile": "anime_game_pc"}),
+                    ("Câu thường 3 🐉", "Bot 3", {"profile": "chaos_lore"}),
+                    ("Câu thường 4 🥐", "Bot 4", {"profile": "anime_game_pc"}),
+                    ("Câu thường 5 🔋", "Bot 5", {"profile": "chaos_lore"}),
+                ]
+                def fake_pin_fetch(rng=None, history=(), *, exhausted=None, profile=None, svg_out=None):
+                    if svg_out is not None:
+                        svg_out["svg"] = good_ai_svg
+                        return ("Tranh AI vẽ mới tinh 🖍️", "Họa Sĩ Mới", True)
+                    return ("Câu hỏi mới B? || Đáp án mới B ⚡", "Bot Mới", True)
+                with patch.dict(os.environ, {"FILL_QUOTES": "2"}, clear=False), \
+                     patch.object(aq, "load_archive", return_value=list(old_arch)), \
+                     patch.object(aq, "pick_prompt_profile", side_effect=["qa_antijoke", "xkcd_slop"]), \
+                     patch.object(aq, "fetch_ai_quote", side_effect=fake_pin_fetch), \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    aq.main()
+                joke_rec = aq.card_from_svg(Path("images/ai-quote-joke.svg").read_bytes())
+                self.assertEqual(joke_rec, ("Câu hỏi mới B? || Đáp án mới B ⚡", "Bot Mới"))
+                xkcd_raw = Path("images/ai-quote-xkcd.svg").read_bytes()
+                self.assertEqual(aq.card_from_svg(xkcd_raw), ("Tranh AI vẽ mới tinh 🖍️", "Họa Sĩ Mới"))
+                self.assertIn('clip-path="url(#xkcd-clip)"', xkcd_raw.decode("utf8"))
+                classic_rec = aq.card_from_svg(Path("images/ai-quote.svg").read_bytes())
+                self.assertNotIn("||", classic_rec[0])
+            finally:
+                os.chdir(cwd)
+
+        # Devin PR #102 regression: 3-quote archive rotation must use an unused non-prev fallback instead of repeating B
+        small3 = [("Câu A 💀", "Bot A"), ("Câu B 🔥", "Bot B"), ("Câu C ⚡", "Bot C")]
+        picked3 = aq.pick_extra_quotes(
+            small3, primary_quote="Câu A 💀", count=2, previous=["Câu A 💀", "Câu B 🔥"],
+            styles=["editorial", "bracket"], rng=random.Random(0),
+        )
+        self.assertEqual(picked3[0][0], "Câu C ⚡")
+        self.assertNotEqual(picked3[1][0], "Câu B 🔥")
+        self.assertEqual(picked3[1], aq.STYLE_FALLBACKS["bracket"])
+
+        # force_fallback=True gives every card its own style-matched non-English AI-down fallback
+        fb_picked = aq.pick_extra_quotes(
+            [], aq.STYLE_FALLBACKS["classic"][0],
+            styles=[s for s, _ in aq.EXTRA_QUOTE_CARDS], force_fallback=True, rng=random.Random(1),
+        )
+        for (style, _), got in zip(aq.EXTRA_QUOTE_CARDS, fb_picked):
+            self.assertEqual(got, aq.STYLE_FALLBACKS[style])
+
+        # Profile routing: Q&A '||' quotes go to joke card and never leak onto non-joke cards when non-QA quotes exist
+        typed_archive = [
+            ("Tại sao chuột máy tính bỏ chạy? || Vì thấy mèo ngủ trên nguồn điện 💀", "Thánh Đùa (K)", {"profile": "qa_antijoke"}),
+            ("Goku quên lưu bài tập trước khi tắt nguồn 🔥", "Chiến Binh (G)", {"profile": "anime_game_pc"}),
+            ("Nồi cơm điện bỗng phát nhạc mở màn phim hoạt hình 🍚", "Đầu Bếp (C)", {"profile": "chaos_lore"}),
+            ("Cắm nhầm dây màn hình vào lò vi sóng 🖥️", "Kỹ Sư (Q)", {"profile": "anime_game_pc"}),
+            ("Bidoof mua lại cổ phần tiệm trà sữa 🧋", "Chủ Tịch (M)", {"profile": "chaos_lore"}),
+            ("Quạt tản nhiệt quay nhanh tới mức bay khỏi bàn 🌀", "Phi Công (G)", {"profile": "anime_game_pc"}),
+            ("Bánh mì kẹp thẻ bài hiếm bị sét đánh 🥖⚡", "Sưu Tầm (C)", {"profile": "chaos_lore"}),
+            ("Cài lại hệ điều hành lúc ba giờ sáng 🌙", "Cú Đêm (K)", {"profile": "chaos_lore"}),
+        ]
+        routed = aq.pick_extra_quotes(typed_archive, typed_archive[-1][0], rng=random.Random(5))
+        routed_by_style = dict(zip((s for s, _ in aq.EXTRA_QUOTE_CARDS), routed))
+        self.assertIn("||", routed_by_style["joke"][0])
+        for s, (rq, _) in routed_by_style.items():
+            if s != "joke":
+                self.assertNotIn("||", rq, f"Non-joke style {s} should avoid raw Q&A '||' quote")
+
+        # Every style renders valid light/dark XML, handles Q&A + RTL + codeblock + XSS + Tamil + 4 xkcd scenes, and round-trips
+        samples = [
+            *aq.FALLBACK_QUOTES[:4],
+            aq.STYLE_FALLBACKS["joke"],
+            aq.STYLE_FALLBACKS["xkcd"],
+            ("حذفت سطراً فاندلع {codeblock: خطأ < 1 & 2} ¯\\_(ツ)_/¯ 🔥", "المبرمج (جيميني)"),
+            ("لماذا هرب الحاسوب؟ || لأنه رأى قطة تنام على اللوحة الأم 🐱", "فكاهي (جيميني)"),
+            (code_qa, "Devin QA (K)"),
+            ("Cắm nhầm dây nguồn <script>alert(1)</script> làm máy bay cất cánh 💀", "المبرمج RTL"),
+            ("நான் பீன்ஸை ஆமைச் சாம்பலாக வறுத்து சூப் முட்டி பிழை வந்தது 🦎", "அதிர்ஹரசு (கணினி)"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            for style in all_styles:
+                for idx, (q, a) in enumerate(samples):
+                    with self.subTest(style=style, idx=idx):
+                        out = Path(tmp) / f"{style}_{idx}.svg"
+                        aq.render_styled_quote_svg(aq, q, a, style, out, ai_svg=(good_ai_svg if style == "xkcd" and idx == 0 else None))
+                        raw = out.read_bytes()
+                        _parse_svg(out)
+                        text = raw.decode("utf8")
+                        self.assertIn("prefers-color-scheme: dark", text)
+                        self.assertNotIn("<script>", text)
+                        if style == "joke" and aq.split_qa_quote(q) is not None:
+                            self.assertIn('data-part="a"', text)
+                        recovered = aq.card_from_svg(raw)
+                        self.assertEqual(recovered, (q, a))
+            with self.assertRaises(ValueError):
+                aq.render_styled_quote_svg(aq, "x", "y", "unknown-style", Path(tmp) / "bad.svg")
 
 
 if __name__ == "__main__":

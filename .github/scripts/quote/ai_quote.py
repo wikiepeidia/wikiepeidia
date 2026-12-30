@@ -20,6 +20,8 @@ _SCRIPTS = Path(__file__).resolve().parents[1]
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
+from quote.cards import EXTRA_QUOTE_CARDS, STYLE_PROFILES, render_styled_quote_svg, sanitize_ai_svg  # noqa: E402
+
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -30,6 +32,8 @@ GROQ_PRIMARY_WEIGHT = 0.85  # proportional to free daily caps: Groq ~300 RPD (3x
 _CFG = json.loads((_SCRIPTS / "data" / "quote-config.json").read_text(encoding="utf8"))
 SYSTEM_PROMPT = _CFG["system_prompt"]
 USER_PROMPT = _CFG["user_prompt"]
+PROMPT_PROFILES = dict(_CFG.get("prompt_profiles") or {})
+STYLE_FALLBACKS = {k: tuple(v) for k, v in (_CFG.get("style_fallbacks") or {}).items()}
 FALLBACK_QUOTES = [tuple(q) for q in _CFG["fallback_quotes"]]
 _QUOTE_PAIRS = tuple(tuple(p) for p in _CFG["quote_pairs"])
 
@@ -44,6 +48,7 @@ GROQ_MODELS = (
 
 OUTPUT_REF = "refs/remotes/origin/ai-quote-output"
 ARCHIVE_PATH = Path("images/ai-quotes.json")
+STATUS_PATH = Path("images/ai-quote-status.json")
 MIN_ARCHIVE = 20
 MAX_ARCHIVE = 150
 MAX_FILL_BATCH = 5
@@ -80,6 +85,18 @@ def _git_show(path, commit=OUTPUT_REF):
     return blob.stdout if blob.returncode == 0 else None
 
 
+def _has_balanced_braces(text):
+    depth = 0
+    for ch in text:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
 def card_from_svg(svg_bytes):
     try:
         root = ElementTree.fromstring(svg_bytes)
@@ -91,19 +108,29 @@ def card_from_svg(svg_bytes):
     lines, shown = [], ""
     for text in root.iter(f"{SVG_NS}text"):
         if "author" in (text.get("class") or "").split():
-            shown = "".join(text.itertext()).strip().removeprefix("- ").rstrip("…")
+            shown = "".join(text.itertext()).strip().removeprefix("- ").removeprefix("— ").rstrip("…")
             continue
         parts = [text.text or ""]
         for span in text:
-            if span.get("class") == "code":
-                parts.append("{codeblock: " + (span.text or "") + "}")
-            elif span.get("class") != "mark":
+            span_cls = (span.get("class") or "").split()
+            if "code" in span_cls:
+                code_txt = span.text or ""
+                if "`" not in code_txt and not _has_balanced_braces(code_txt):
+                    parts.append(f"`{code_txt}`")
+                else:
+                    parts.append("{codeblock: " + code_txt + "}")
+            elif "mark" not in span_cls:
                 parts.append(span.text or "")
             parts.append(span.tail or "")
         line = "".join(parts).strip()
-        if text.get("data-join") and lines:
+        if text.get("data-part") == "a" and lines:
+            lines.append("||")
+            lines.append(line)
+        elif text.get("data-join") and lines:
             if lines[-1].endswith("}") and line.startswith("{codeblock: "):
                 lines[-1], line = lines[-1][:-1], line[len("{codeblock: "):]
+            elif lines[-1].endswith("`") and line.startswith("`"):
+                lines[-1], line = lines[-1][:-1], line[1:]
             lines[-1] += line
         else:
             lines.append(line)
@@ -126,9 +153,20 @@ def load_archive():
                 q, a = str(item[0]), _byline(str(item[1]), "")
                 if len(item) == 3:
                     meta = item[2]
-                    if not isinstance(meta, dict) or not isinstance(meta.get("lang"), str) or not meta["lang"].strip():
+                    if not isinstance(meta, dict):
                         raise ValueError("Invalid archive metadata")
-                    out.append((q, a, {"lang": meta["lang"].strip()}))
+                    clean_meta = {
+                        k: meta[k].strip()
+                        for k in ("lang", "profile")
+                        if isinstance(meta.get(k), str) and meta[k].strip()
+                    }
+                    if isinstance(meta.get("svg"), str):
+                        safe_svg = sanitize_ai_svg(meta["svg"])
+                        if safe_svg:
+                            clean_meta["svg"] = safe_svg
+                    if not clean_meta:
+                        raise ValueError("Invalid archive metadata")
+                    out.append((q, a, clean_meta))
                 else:
                     out.append((q, a))
             return out[-MAX_ARCHIVE:]
@@ -178,9 +216,25 @@ def api_generate_chance(archive_size):
     return 1.0 / generate_stride_hours(archive_size)
 
 
+def pick_prompt_profile(archive, rng=None, *, exclude=()):
+    """Pick the least-represented prompt profile so all comedy buckets stay balanced."""
+    names = [name for name in PROMPT_PROFILES if name not in exclude]
+    if not names:
+        return None
+    rng = rng or random
+    counts = {name: 0 for name in names}
+    for card in archive or ():
+        if len(card) >= 3 and isinstance(card[2], dict):
+            prof = card[2].get("profile")
+            if prof in counts:
+                counts[prof] += 1
+    lowest = min(counts.values())
+    return rng.choice([name for name, count in counts.items() if count == lowest])
+
+
 def choose_quote(
     archive, current=None, rng=None, *, force_new=None, utc_hour=None,
-    now_utc=None, last_gen_utc=None, exhausted=None,
+    now_utc=None, last_gen_utc=None, exhausted=None, profile=None, status_out=None,
 ):
     rng = rng or random
     force = (os.environ.get("FORCE_NEW_QUOTE") == "1") if force_new is None else bool(force_new)
@@ -196,12 +250,34 @@ def choose_quote(
         want_new = (int(utc_hour) % stride == 0)
     else:
         want_new = rng.random() < api_generate_chance(len(archive))
+    if status_out is not None:
+        status_out["api_attempted"] = bool(want_new)
     if want_new:
-        quote, author, from_api = fetch_ai_quote(
-            rng, history=[card[0] for card in archive], exhausted=exhausted
-        )
+        fetch_kwargs = {"history": [card[0] for card in archive], "exhausted": exhausted}
+        svg_box = None
+        active_profile = profile
+        if active_profile is not None:
+            fetch_kwargs["profile"] = active_profile
+            if active_profile == "xkcd_slop":
+                svg_box = {}
+                fetch_kwargs["svg_out"] = svg_box
+        quote, author, from_api = fetch_ai_quote(rng, **fetch_kwargs)
+        # If xkcd_slop failed only because no provider returned a valid SVG, try a text profile so text quotes never stall (Devin PR #102).
+        if not from_api and active_profile == "xkcd_slop":
+            text_profile = pick_prompt_profile(archive, rng, exclude={"xkcd_slop"})
+            if text_profile:
+                svg_box = None
+                active_profile = text_profile
+                quote, author, from_api = fetch_ai_quote(
+                    rng, history=[card[0] for card in archive], exhausted=exhausted, profile=text_profile,
+                )
+        if status_out is not None:
+            status_out["api_ok"] = bool(from_api)
         if from_api:
-            archive.append((quote, author))
+            meta = {"profile": active_profile} if active_profile else None
+            if svg_box and svg_box.get("svg"):
+                meta = dict(meta or {}, svg=svg_box["svg"])
+            archive.append((quote, author, meta) if meta else (quote, author))
             if len(archive) > MAX_ARCHIVE:
                 del archive[:-MAX_ARCHIVE]
             return quote, author, "new"
@@ -227,7 +303,11 @@ def _strip_quotes(text):
         changed = False
         for left, right in _QUOTE_PAIRS:
             if cleaned.startswith(left) and cleaned.endswith(right):
-                cleaned = cleaned[len(left):-len(right)].strip()
+                inner = cleaned[len(left):-len(right)]
+                # Don't strip outer backticks when inner backticks exist (e.g. `` `{` || `}` `` or `` `a` vs `b` ``).
+                if left == "`" and right == "`" and "`" in inner:
+                    continue
+                cleaned = inner.strip()
                 changed = True
                 break
     return cleaned.strip("“”").strip()
@@ -291,7 +371,8 @@ def _looks_like_json(candidate):
     return bool(re.search(r'"quote"\s*:', candidate))
 
 
-def parse_quote_payload(raw_content, model_name=""):
+def parse_quote_response(raw_content, model_name=""):
+    """Parse `(quote, author, safe_svg)` from raw model output (`safe_svg` is None unless valid SVG was returned)."""
     text = _strip_think_tags(str(raw_content or "").strip())
     if not text:
         return None
@@ -316,7 +397,11 @@ def parse_quote_payload(raw_content, model_name=""):
         if not quote:
             return None
         author = _strip_quotes(obj["author"]) if isinstance(obj.get("author"), str) else ""
-        return _sliced(quote, author, model_name)
+        sliced = _sliced(quote, author, model_name)
+        if not sliced:
+            return None
+        safe_svg = sanitize_ai_svg(obj.get("svg")) if isinstance(obj.get("svg"), str) else None
+        return (sliced[0], sliced[1], safe_svg)
     lines = [line.strip() for line in candidate.splitlines() if line.strip()]
     if not lines:
         return None
@@ -327,7 +412,13 @@ def parse_quote_payload(raw_content, model_name=""):
         quote, author = _strip_quotes(left), _strip_quotes(right)
     else:
         quote, author = _strip_quotes(" ".join(lines)), ""
-    return _sliced(quote, author, model_name) if quote else None
+    sliced = _sliced(quote, author, model_name) if quote else None
+    return (sliced[0], sliced[1], None) if sliced else None
+
+
+def parse_quote_payload(raw_content, model_name=""):
+    parsed = parse_quote_response(raw_content, model_name)
+    return (parsed[0], parsed[1]) if parsed else None
 
 
 def _sliced(quote, author, model_name):
@@ -551,11 +642,45 @@ def _wrap_segments(segments, max_chars=66, joins=None, max_px=572.0):
     return lines or [[(False, "")]]
 
 
-def call_provider(name, url, api_key, model, extra_payload=None, history=()):
-    user_content = f"{USER_PROMPT}\n{json.dumps(list(history), ensure_ascii=False)}"
+def split_qa_quote(text):
+    """Split `Question || Punchline` only outside `{codeblock: ...}` and backtick code spans, preserving raw delimiters."""
+    raw = str(text or "")
+    if "||" not in raw:
+        return None
+    pos, length = 0, len(raw)
+    while pos < length:
+        if raw[pos] == "{":
+            cb = _CODEBLOCK_RE.match(raw, pos)
+            if cb:
+                depth, cursor = 1, cb.end()
+                while cursor < length and depth > 0:
+                    depth += (raw[cursor] == "{") - (raw[cursor] == "}")
+                    cursor += 1
+                if depth == 0:
+                    pos = cursor
+                    continue
+        if raw[pos] == "`":
+            end = raw.find("`", pos + 1)
+            if end != -1:
+                pos = end + 1
+                continue
+        if raw.startswith("||", pos):
+            left, right = raw[:pos].strip(), raw[pos + 2:].strip()
+            return (left, right) if (left and right) else None
+        pos += 1
+    return None
+
+
+def call_provider(
+    name, url, api_key, model, extra_payload=None, history=(), *,
+    system_prompt=None, user_prompt=None, timeout=25, require_svg=False,
+):
+    sys_p = SYSTEM_PROMPT if system_prompt is None else system_prompt
+    usr_p = USER_PROMPT if user_prompt is None else user_prompt
+    user_content = f"{usr_p}\n{json.dumps(list(history), ensure_ascii=False)}"
     payload = {
         "model": model,
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_content}],
+        "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": user_content}],
         "temperature": 1.0,
     }
     if extra_payload:
@@ -565,7 +690,7 @@ def call_provider(name, url, api_key, model, extra_payload=None, history=()):
         headers["HTTP-Referer"] = "https://github.com/wikiepeidia/wikiepeidia"
         headers["X-Title"] = "wikiepeidia profile quote"
     request = Request(url, data=json.dumps(payload).encode("utf8"), headers=headers, method="POST")
-    with urlopen(request, timeout=25) as response:
+    with urlopen(request, timeout=timeout) as response:
         data = json.load(response)
     if not isinstance(data, dict):
         raise ValueError("Unexpected API response type")
@@ -576,10 +701,14 @@ def call_provider(name, url, api_key, model, extra_payload=None, history=()):
     if not isinstance(message, dict):
         raise ValueError("Missing message in API response")
     actual_model = data.get("model") or model
-    parsed = parse_quote_payload(message.get("content") or "", actual_model)
+    parsed = parse_quote_response(message.get("content") or "", actual_model)
     if not parsed:
         raise ValueError(f"no usable quote from {actual_model} (finish_reason={choices[0].get('finish_reason')})")
-    return parsed
+    if require_svg:
+        if not parsed[2]:
+            raise ValueError(f"no usable AI SVG from {actual_model}")
+        return parsed
+    return parsed[0], parsed[1]
 
 
 def _discover_groq_models(groq_key):
@@ -612,9 +741,11 @@ def _resolve_groq_models(groq_key):
     return [m for m in configured if not available or m[0] in available]
 
 
-def fetch_ai_quote(rng=None, history=(), *, exhausted=None):
+def fetch_ai_quote(rng=None, history=(), *, exhausted=None, profile=None, svg_out=None):
     rng = rng or random
     skip = exhausted if exhausted is not None else set()
+    prof_cfg = PROMPT_PROFILES.get(profile) if profile else None
+    wants_svg = (profile == "xkcd_slop" and svg_out is not None)
     candidates = []
     groq_key = (os.environ.get("GROK_API_KEY") or os.environ.get("GROQ_API_KEY") or "").strip()
     openrouter_key = (os.environ.get("OPENROUTER_API_KEY") or "").strip()
@@ -644,10 +775,32 @@ def fetch_ai_quote(rng=None, history=(), *, exhausted=None):
         if (provider_group, "*") in skip or (provider_group, model) in skip:
             continue
         try:
-            quote, author = call_provider(name, url, key, model, extra, prompt_history)
+            call_extra = dict(extra) if extra else {}
+            if wants_svg:
+                if provider_group == "openrouter":
+                    call_extra["max_tokens"] = max(call_extra.get("max_tokens", OPENROUTER_MAX_TOKENS), 2560)
+                else:
+                    call_extra["max_completion_tokens"] = max(call_extra.get("max_completion_tokens", 1024), 2048)
+                res = call_provider(
+                    name, url, key, model, call_extra, prompt_history,
+                    system_prompt=prof_cfg["system_prompt"], user_prompt=prof_cfg["user_prompt"],
+                    timeout=40, require_svg=True,
+                )
+                quote, author, safe_svg = res
+            elif prof_cfg:
+                quote, author = call_provider(
+                    name, url, key, model, call_extra, prompt_history,
+                    system_prompt=prof_cfg["system_prompt"], user_prompt=prof_cfg["user_prompt"],
+                )
+                safe_svg = None
+            else:
+                quote, author = call_provider(name, url, key, model, extra, prompt_history)
+                safe_svg = None
             normalized = comparable_quote(quote)
             if any(SequenceMatcher(None, normalized, comparable_quote(old)).ratio() >= 0.86 for old in history):
                 raise ValueError("Repeated quote")
+            if wants_svg and safe_svg:
+                svg_out["svg"] = safe_svg
             return quote, author, True
         except HTTPError as error:
             if error.code == 401:
@@ -735,13 +888,148 @@ def _fill_batch_count():
         return 1
 
 
+def _card_profile(card):
+    return card[2].get("profile") if len(card) >= 3 and isinstance(card[2], dict) else None
+
+
+def _card_svg(card):
+    return card[2].get("svg") if len(card) >= 3 and isinstance(card[2], dict) else None
+
+
+def _style_fallback_candidates(style):
+    preferred = [STYLE_FALLBACKS[style]] if style in STYLE_FALLBACKS else []
+    rest = [fb for fb in FALLBACK_QUOTES if fb not in preferred]
+    return preferred + rest
+
+
+def _is_qa_quote(text):
+    return split_qa_quote(text) is not None
+
+
+def pick_extra_entries(
+    archive, primary_quote, count=len(EXTRA_QUOTE_CARDS), previous=None, rng=None,
+    *, styles=None, force_fallback=False, pinned=None,
+):
+    """Pick `count` distinct `(quote, author, ai_svg)` entries for sibling UI cards."""
+    rng = rng or random
+    slot_styles = list(styles) if styles is not None else [s for s, _ in EXTRA_QUOTE_CARDS[:count]]
+    while len(slot_styles) < count:
+        slot_styles.append("classic")
+    pinned_map = dict(pinned or {})
+    used = {comparable_quote(primary_quote or "")}
+    for pinned_card in pinned_map.values():
+        used.add(comparable_quote(pinned_card[0]))
+    prev_keys = [comparable_quote(q or "") for q in (previous or ())]
+    pool = list(archive or ())
+    picked = []
+    for idx in range(count):
+        style = slot_styles[idx]
+        if style in pinned_map:
+            card = pinned_map[style]
+            picked.append((card[0], card[1], _card_svg(card)))
+            continue
+        prev_key = prev_keys[idx] if idx < len(prev_keys) else ""
+        want_prof = STYLE_PROFILES.get(style)
+        is_joke = style == "joke"
+        is_xkcd = style == "xkcd"
+        style_fbs = _style_fallback_candidates(style)
+        if force_fallback:
+            candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
+            if not candidates:
+                candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used] or style_fbs
+            choice = candidates[0] if candidates[0] == STYLE_FALLBACKS.get(style) else rng.choice(candidates)
+        else:
+            # 1. Unused, not-previous archive entry strictly matching this card's format/art/profile.
+            if is_joke:
+                candidates = [
+                    c for c in pool
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    and _is_qa_quote(c[0])
+                ]
+            elif is_xkcd:
+                candidates = [
+                    c for c in pool
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    and not _is_qa_quote(c[0]) and _card_svg(c)
+                ]
+            else:
+                candidates = [
+                    c for c in pool
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    and not _is_qa_quote(c[0]) and not _card_svg(c) and _card_profile(c) == want_prof
+                ]
+            # 2. Any unused, not-previous format-compatible archive entry (prefer non-SVG for text cards).
+            if not candidates:
+                candidates = [
+                    c for c in pool
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    and (is_joke or not _is_qa_quote(c[0]))
+                    and (is_xkcd or not _card_svg(c))
+                ]
+            if not candidates:
+                candidates = [
+                    c for c in pool
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    and (is_joke or not _is_qa_quote(c[0]))
+                ]
+            if not candidates:
+                candidates = [c for c in pool if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
+            # 3. Unused, not-previous style fallback before ever repeating a card's previous quote (Devin PR #102).
+            if not candidates:
+                candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
+            # 4. Remaining unused archive or fallback entries.
+            if not candidates:
+                candidates = [c for c in pool if comparable_quote(c[0]) not in used]
+            if not candidates:
+                candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used]
+            if not candidates:
+                candidates = pool or style_fbs
+            choice = candidates[0] if (candidates and candidates[0] == STYLE_FALLBACKS.get(style) and candidates[0] not in pool) else rng.choice(candidates)
+        picked.append((choice[0], choice[1], _card_svg(choice)))
+        used.add(comparable_quote(choice[0]))
+    return picked
+
+
+def pick_extra_quotes(
+    archive, primary_quote, count=len(EXTRA_QUOTE_CARDS), previous=None, rng=None,
+    *, styles=None, force_fallback=False, pinned=None,
+):
+    """Pick `count` distinct non-repeating `(quote, author)` pairs for sibling UI cards."""
+    return [
+        (q, a)
+        for q, a, _ in pick_extra_entries(
+            archive, primary_quote, count=count, previous=previous, rng=rng,
+            styles=styles, force_fallback=force_fallback, pinned=pinned,
+        )
+    ]
+
+
+def _load_prev_status():
+    raw = _git_show(STATUS_PATH.as_posix())
+    if not raw:
+        return {}
+    try:
+        obj = json.loads(raw)
+        return obj if isinstance(obj, dict) else {}
+    except ValueError:
+        return {}
+
+
 def main():
     archive = load_archive()
+    prev_status = _load_prev_status()
     current = card_from_svg(_git_show("images/ai-quote.svg"))
+    prev_extras = [
+        (card[0] if (card := card_from_svg(_git_show(path.as_posix()))) else "")
+        for _, path in EXTRA_QUOTE_CARDS
+    ]
     batch = _fill_batch_count()
     now_utc = datetime.now(timezone.utc)
     last_gen_utc = _last_generated_utc()
     exhausted = set()
+    fresh_entries = []
+    status_trace = {}
+    primary_profile = pick_prompt_profile(archive)
     quote, author, source = choose_quote(
         archive,
         current and current[0],
@@ -749,23 +1037,118 @@ def main():
         now_utc=now_utc,
         last_gen_utc=last_gen_utc,
         exhausted=exhausted,
+        profile=primary_profile,
+        status_out=status_trace,
     )
+    if source == "new" and archive:
+        fresh_entries.append(archive[-1])
     if batch > 1 and source == "new":
         for _ in range(batch - 1):
-            extra_q, extra_a, from_api = fetch_ai_quote(
-                history=[card[0] for card in archive], exhausted=exhausted
-            )
+            extra_profile = pick_prompt_profile(archive)
+            svg_box = {} if extra_profile == "xkcd_slop" else None
+            fetch_kw = {"history": [card[0] for card in archive], "exhausted": exhausted, "profile": extra_profile}
+            if svg_box is not None:
+                fetch_kw["svg_out"] = svg_box
+            extra_q, extra_a, from_api = fetch_ai_quote(**fetch_kw)
+            if not from_api and extra_profile == "xkcd_slop":
+                text_prof = pick_prompt_profile(archive, exclude={"xkcd_slop"})
+                if text_prof:
+                    svg_box = None
+                    extra_profile = text_prof
+                    extra_q, extra_a, from_api = fetch_ai_quote(
+                        history=[card[0] for card in archive], exhausted=exhausted, profile=text_prof,
+                    )
             if not from_api:
+                status_trace["api_attempted"] = True
+                status_trace["api_ok"] = False
                 break
-            archive.append((extra_q, extra_a))
+            meta = {"profile": extra_profile} if extra_profile else None
+            if svg_box and svg_box.get("svg"):
+                meta = dict(meta or {}, svg=svg_box["svg"])
+            entry = (extra_q, extra_a, meta) if meta else (extra_q, extra_a)
+            archive.append(entry)
             if len(archive) > MAX_ARCHIVE:
                 del archive[:-MAX_ARCHIVE]
+            fresh_entries.append(entry)
             quote, author = extra_q, extra_a
+
+    # Pin freshly generated specialized cards directly onto their matching UI cards (Devin PR #102).
+    pinned = {}
+    for entry in reversed(fresh_entries):
+        if "joke" not in pinned and _is_qa_quote(entry[0]):
+            pinned["joke"] = entry
+        elif "xkcd" not in pinned and _card_svg(entry):
+            pinned["xkcd"] = entry
+
+    # Reserve an eligible AI-drawn comic for xkcd BEFORE classic/text cards can steal its caption (Devin PR #102).
+    if "xkcd" not in pinned and source != "fallback" and archive:
+        xkcd_idx = next((i for i, (s, _) in enumerate(EXTRA_QUOTE_CARDS) if s == "xkcd"), None)
+        prev_xkcd = comparable_quote(prev_extras[xkcd_idx]) if xkcd_idx is not None else ""
+        used_pinned = {comparable_quote(c[0]) for c in pinned.values()}
+        comic_pool = [
+            c for c in archive
+            if _card_svg(c) and not _is_qa_quote(c[0])
+            and comparable_quote(c[0]) not in used_pinned
+            and comparable_quote(c[0]) != prev_xkcd
+        ]
+        if comic_pool:
+            pinned["xkcd"] = random.choice(comic_pool)
+
+    pinned_keys = {comparable_quote(c[0]) for c in pinned.values()}
+    if source == "fallback" and "classic" in STYLE_FALLBACKS and _is_qa_quote(quote):
+        quote, author = STYLE_FALLBACKS["classic"]
+    elif archive and (_is_qa_quote(quote) or comparable_quote(quote) in pinned_keys):
+        shown_key = comparable_quote((current and current[0]) or "")
+        non_special = [
+            c for c in archive
+            if not _is_qa_quote(c[0]) and not _card_svg(c) and comparable_quote(c[0]) not in pinned_keys
+            and comparable_quote(c[0]) != shown_key
+        ] or [
+            c for c in archive
+            if not _is_qa_quote(c[0]) and comparable_quote(c[0]) not in pinned_keys
+            and comparable_quote(c[0]) != shown_key
+        ] or [
+            c for c in archive
+            if not _is_qa_quote(c[0]) and comparable_quote(c[0]) not in pinned_keys
+        ]
+        if non_special:
+            alt = random.choice(non_special)
+            quote, author = alt[0], alt[1]
+        elif "classic" in STYLE_FALLBACKS:
+            # 1-entry archive whose sole entry is pinned to joke/xkcd: avoid duplicating it onto ai-quote.svg (Devin PR #102).
+            quote, author = STYLE_FALLBACKS["classic"]
+
     stride = generate_stride_hours(len(archive))
     print(f"::notice::AI quote: {source} ({len(archive)} archived, stride={stride}h, utc={now_utc.hour:02d}h, batch={batch}).")
     render_quote_svg(quote, author)
+    extra_entries = pick_extra_entries(
+        archive, quote, count=len(EXTRA_QUOTE_CARDS), previous=prev_extras,
+        styles=[s for s, _ in EXTRA_QUOTE_CARDS], force_fallback=(source == "fallback"),
+        pinned=pinned,
+    )
+    this_mod = sys.modules[__name__]
+    for (style, path), (eq, ea, esvg) in zip(EXTRA_QUOTE_CARDS, extra_entries):
+        render_styled_quote_svg(this_mod, eq, ea, style, path, ai_svg=esvg)
     ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
     ARCHIVE_PATH.write_text(json.dumps(archive, ensure_ascii=False, indent=0) + "\n", encoding="utf8")
+
+    # Persist lightweight generation health telemetry so status_card.py catches silent AI API failures even when rotating.
+    api_attempted = bool(status_trace.get("api_attempted"))
+    api_ok = bool(status_trace.get("api_ok")) if api_attempted else prev_status.get("last_api_ok", True)
+    prev_fails = int(prev_status.get("consecutive_api_failures") or 0) if str(prev_status.get("consecutive_api_failures", "0")).isdigit() else 0
+    consecutive_fails = (0 if api_ok else prev_fails + 1) if api_attempted else prev_fails
+    status_doc = {
+        "utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": source,
+        "archive_size": len(archive),
+        "stride_hours": stride,
+        "api_attempted": api_attempted,
+        "last_api_ok": bool(api_ok),
+        "consecutive_api_failures": consecutive_fails,
+        "last_api_ok_utc": (now_utc.strftime("%Y-%m-%dT%H:%M:%SZ") if (api_attempted and api_ok) else prev_status.get("last_api_ok_utc")),
+    }
+    STATUS_PATH.write_text(json.dumps(status_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as output:
             print(f"from_api={'true' if source == 'new' else 'false'}", file=output)

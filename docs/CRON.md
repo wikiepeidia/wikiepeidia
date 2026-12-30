@@ -19,8 +19,9 @@ from rendered Markdown. Use **Schedule -> Custom** (the minute/hour pickers) and
 | `metrics.yml` | `53` | `2 5 8 11 14 17 20 23` | every |
 | `pet.yml` | `59` | `0 6 12 18` | every |
 | `snake.yml` | `47` | `1 13` | every |
+| `image-check.yml` | `07` | `3 9 15 21` | every |
 
-`image-check.yml` stays GitHub-only (read-only job, no cron-job.org needed).
+`image-check.yml` now publishes the live 3-world System Health Status Card (`status-output/images/status-quote.svg`) at the top of `## Quotes` (and generates live Volcanic Lava combo roasts while a non-AI outage persists), so triggering it on `cron-job.org` at `03:07/09:07/15:07/21:07` (10–14 min right after `metrics` finishes at `02:53/08:53/14:53/20:53`, and 30 min ahead of GitHub's `37 3,9,15,21` backup which follows `metrics`'s `23 3,9,15,21` backup!) catches failures within minutes!
 
 ## If you do want the Crontab box: TYPE it, never paste it
 
@@ -32,6 +33,7 @@ Type each line by hand (plain ASCII, single spaces, exactly 5 fields, no trailin
 | metrics | `53 2,5,8,11,14,17,20,23 * * *` |
 | pet | `59 0,6,12,18 * * *` |
 | snake | `47 1,13 * * *` |
+| image-check | `07 3,9,15,21 * * *` |
 
 cron-job.org accepts only 5 fields (no seconds, no `?`, `L`, `W`, `@hourly`).
 
@@ -43,7 +45,7 @@ cron-job.org accepts only 5 fields (no seconds, no `?`, `L`, `W`, `@hourly`).
 | metrics | `23 */3 * * *` | 7200s |
 | pet | `29 1,7,13,19 * * *` | 18000s |
 | snake | `17 2,14 * * *` | 36000s |
-| image-check | `53 2,8,14,20 * * *` | read-only |
+| image-check | `37 3,9,15,21 * * *` | 18000s (`status-output`) |
 
 If cron-job.org fires first, the GitHub backup exits in about 3 s via `schedule_gate.py`;
 if cron-job.org is down, the backup runs the job itself.
@@ -57,5 +59,5 @@ if cron-job.org is down, the backup runs the job itself.
   - `50–99` quotes: every **4h** (`UTC 00, 04, 08, 12, 16, 20` — **6/day**)
   - `100–149` quotes: every **6h** (`UTC 00, 06, 12, 18` — **4/day**)
   - `150` quotes (full FIFO): every **8h** (`UTC 00, 08, 16` — **3/day**, refreshing the entire pool every 50 days)
-- **Quota-proportional routing (85% Groq / 15% OpenRouter):** Matches free daily caps (Groq: 100 RPD × 3 models = 300 RPD & 8k TPM/model; OpenRouter `:free`: 50 RPD global) with automatic failover and intra-batch `429`/`401` skipping. At full archive, total usage is **~2.5 Groq calls/day (<1% RPD)** and **~0.5 OpenRouter calls/day (~1% RPD)**.
+- **Quota-proportional routing (85% Groq / 15% OpenRouter):** Matches free daily caps (Groq: 100 RPD × 3 models = 300 RPD & 8k TPM/model; OpenRouter `:free`: 50 RPD global) with automatic failover and intra-batch `429`/`401` skipping. At full archive, `ai-quote.yml` + `status_card.py` combined use **~4 calls/day total** (~3 quote + 1 healthy meadow, rising to +4/day only during active non-AI outages) — **~1.1% of the 350 free RPD budget**, leaving **~345 free calls/day** of headroom for future AI features!
 - *Optional even lighter cron:* Every stride (`2, 4, 6, 8`) is an even hour, so switching cron-job.org to every 2 hours (`11 */2 * * *`) still hits 100% of generation slots while rotating every 2 hours instead of hourly.

@@ -349,6 +349,8 @@ class TestMainAndGates(unittest.TestCase):
                      contextlib.redirect_stdout(io.StringIO()):
                     aq.main()
                 ET.fromstring(Path("images/ai-quote.svg").read_bytes())
+                for _, extra_path in aq.EXTRA_QUOTE_CARDS:
+                    ET.fromstring(extra_path.read_bytes())
                 archive = json.loads(Path("images/ai-quotes.json").read_text(encoding="utf8"))
                 return dict(line.split("=") for line in out.read_text().split()), archive
             finally:
@@ -363,7 +365,9 @@ class TestMainAndGates(unittest.TestCase):
         self.assertEqual(archive, json.loads(stored))  # archive survives untouched and round-trips
         outputs, archive = self._main(b"[]", ("New one.", "N (M)", True))  # small archive always asks the API
         self.assertEqual(outputs, {"from_api": "true", "publish": "true"})
-        self.assertEqual(archive, [["New one.", "N (M)"]])
+        self.assertEqual(len(archive), 1)
+        self.assertEqual(archive[0][:2], ["New one.", "N (M)"])
+        self.assertIn(archive[0][2]["profile"], aq.PROMPT_PROFILES)
 
     def test_schedule_gate_boundaries_for_ai_quote_threshold(self):
         workflow = (SCRIPTS_DIR.parent / "workflows" / "ai-quote.yml").read_text(encoding="utf8")
