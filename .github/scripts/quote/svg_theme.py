@@ -1,4 +1,4 @@
-"""AI-drawn SVG sanitizer, 2D transform bounds tracker, and perceptual dark-mode color adapter."""
+"""AI-drawn SVG sanitizer, exact 2D transform geometry tracker, and perceptual dark-mode color adapter."""
 
 import colorsys
 import math
@@ -89,7 +89,8 @@ _SVG_NAMED_RGB = {
     "lightgreen": (144, 238, 144), "lightblue": (173, 216, 230), "lightpink": (255, 182, 193),
     "lightcoral": (240, 128, 128), "lightskyblue": (135, 206, 250), "palegreen": (152, 251, 152),
 }
-_DARK_CANVAS_LUM = 0.0117  # sRGB relative luminance of dark comic panel #131922
+_DARK_CANVAS_RGB = (19 / 255.0, 25 / 255.0, 34 / 255.0)  # dark comic panel #131922
+_DARK_CANVAS_LUM = 0.0117
 _IDENTITY_MAT = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 
 
@@ -135,7 +136,7 @@ def _contrast_on_dark(rgb):
 
 
 def _svg_color_luminance(color):
-    """Return sRGB relative luminance in [0, 1] (light-named colors return >= 0.96 for white-paper ink guard)."""
+    """Return sRGB relative luminance in [0, 1] (light-named colors return 0.96 for white-paper ink guard)."""
     c = str(color or "").strip().lower()
     if not c or c in ("none", "transparent"):
         return None
@@ -217,6 +218,27 @@ def _mat_mul(m1, m2):
     )
 
 
+def _mat_apply(mat, px, py):
+    a, b, c, d, e, f = mat
+    return (a * px + c * py + e, b * px + d * py + f)
+
+
+def _mat_inv(mat):
+    a, b, c, d, e, f = mat
+    det = a * d - b * c
+    if abs(det) < 1e-9:
+        return None
+    inv_d = 1.0 / det
+    return (
+        d * inv_d,
+        -b * inv_d,
+        -c * inv_d,
+        a * inv_d,
+        (c * f - d * e) * inv_d,
+        (b * e - a * f) * inv_d,
+    )
+
+
 def _parse_svg_transform(expr):
     """Parse whitelisted SVG transform list into a 2D affine matrix `(a, b, c, d, e, f)`."""
     if not expr:
@@ -253,11 +275,59 @@ def _parse_svg_transform(expr):
     return mat
 
 
+def _arc_sample_points(x1, y1, rx, ry, phi_deg, large_arc, sweep, x2, y2):
+    """Sample 16 points along an SVG elliptical arc (Appendix F.6.5) for conservative containment."""
+    rx, ry = abs(rx), abs(ry)
+    if rx < 1e-6 or ry < 1e-6 or (abs(x1 - x2) < 1e-6 and abs(y1 - y2) < 1e-6):
+        return [(x2, y2)]
+    phi = math.radians(phi_deg % 360.0)
+    cphi, sphi = math.cos(phi), math.sin(phi)
+    dx2, dy2 = (x1 - x2) * 0.5, (y1 - y2) * 0.5
+    x1p = cphi * dx2 + sphi * dy2
+    y1p = -sphi * dx2 + cphi * dy2
+    lam = (x1p / rx) ** 2 + (y1p / ry) ** 2
+    if lam > 1.0:
+        s = math.sqrt(lam)
+        rx *= s
+        ry *= s
+    rx2, ry2 = rx * rx, ry * ry
+    den = rx2 * y1p * y1p + ry2 * x1p * x1p
+    num = max(0.0, rx2 * ry2 - den)
+    coef = math.sqrt(num / den) if den > 1e-12 else 0.0
+    if bool(large_arc) == bool(sweep):
+        coef = -coef
+    cxp = coef * (rx * y1p / ry)
+    cyp = coef * (-ry * x1p / rx)
+    cx = cphi * cxp - sphi * cyp + (x1 + x2) * 0.5
+    cy = sphi * cxp + cphi * cyp + (y1 + y2) * 0.5
+
+    def vec_angle(ux, uy, vx, vy):
+        return math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
+
+    ux, uy = (x1p - cxp) / rx, (y1p - cyp) / ry
+    vx, vy = (-x1p - cxp) / rx, (-y1p - cyp) / ry
+    theta1 = vec_angle(1.0, 0.0, ux, uy)
+    dtheta = vec_angle(ux, uy, vx, vy)
+    if not sweep and dtheta > 0:
+        dtheta -= 2.0 * math.pi
+    elif sweep and dtheta < 0:
+        dtheta += 2.0 * math.pi
+
+    out = []
+    for step in range(1, 17):
+        t = theta1 + dtheta * (step / 16.0)
+        ct, st = math.cos(t), math.sin(t)
+        out.append((cx + cphi * rx * ct - sphi * ry * st, cy + sphi * rx * ct + cphi * ry * st))
+    return out
+
+
 def _path_points(d_str):
-    """Extract local-space coordinate vertices & control points from an SVG `d` string."""
+    """Extract conservative local-space sample points (including reflected S/T controls & exact A arc samples)."""
     tokens = _SVG_PATH_TOKEN_RE.findall(d_str or "")
     pts, cmd, i = [], None, 0
     cx = cy = sx = sy = 0.0
+    last_ctrl = None
+    last_curve = None
 
     def take(n):
         nonlocal i
@@ -277,109 +347,241 @@ def _path_points(d_str):
             i += 1
             if cmd in ("Z", "z"):
                 cx, cy = sx, sy
+                last_ctrl, last_curve = None, None
             continue
         if not cmd:
-            break
+            return None
         rel = cmd.islower()
         up = cmd.upper()
-        if up in ("M", "L", "T"):
+        if up in ("M", "L"):
             vals = take(2)
             if vals is None:
-                break
+                return None
             nx, ny = (cx + vals[0], cy + vals[1]) if rel else (vals[0], vals[1])
             pts.append((nx, ny))
             cx, cy = nx, ny
+            last_ctrl, last_curve = None, None
             if up == "M":
                 sx, sy = cx, cy
                 cmd = "l" if rel else "L"
         elif up == "H":
             vals = take(1)
             if vals is None:
-                break
+                return None
             cx = (cx + vals[0]) if rel else vals[0]
             pts.append((cx, cy))
+            last_ctrl, last_curve = None, None
         elif up == "V":
             vals = take(1)
             if vals is None:
-                break
+                return None
             cy = (cy + vals[0]) if rel else vals[0]
             pts.append((cx, cy))
-        elif up in ("Q", "S"):
+            last_ctrl, last_curve = None, None
+        elif up == "Q":
             vals = take(4)
             if vals is None:
-                break
+                return None
             p1 = (cx + vals[0], cy + vals[1]) if rel else (vals[0], vals[1])
             p2 = (cx + vals[2], cy + vals[3]) if rel else (vals[2], vals[3])
             pts.extend((p1, p2))
             cx, cy = p2
+            last_ctrl, last_curve = p1, "Q"
+        elif up == "T":
+            vals = take(2)
+            if vals is None:
+                return None
+            r1 = (2.0 * cx - last_ctrl[0], 2.0 * cy - last_ctrl[1]) if last_curve == "Q" and last_ctrl else (cx, cy)
+            p2 = (cx + vals[0], cy + vals[1]) if rel else (vals[0], vals[1])
+            pts.extend((r1, p2))
+            cx, cy = p2
+            last_ctrl, last_curve = r1, "Q"
         elif up == "C":
             vals = take(6)
             if vals is None:
-                break
+                return None
             p1 = (cx + vals[0], cy + vals[1]) if rel else (vals[0], vals[1])
             p2 = (cx + vals[2], cy + vals[3]) if rel else (vals[2], vals[3])
             p3 = (cx + vals[4], cy + vals[5]) if rel else (vals[4], vals[5])
             pts.extend((p1, p2, p3))
             cx, cy = p3
+            last_ctrl, last_curve = p2, "C"
+        elif up == "S":
+            vals = take(4)
+            if vals is None:
+                return None
+            r1 = (2.0 * cx - last_ctrl[0], 2.0 * cy - last_ctrl[1]) if last_curve == "C" and last_ctrl else (cx, cy)
+            p2 = (cx + vals[0], cy + vals[1]) if rel else (vals[0], vals[1])
+            p3 = (cx + vals[2], cy + vals[3]) if rel else (vals[2], vals[3])
+            pts.extend((r1, p2, p3))
+            cx, cy = p3
+            last_ctrl, last_curve = p2, "C"
         elif up == "A":
             vals = take(7)
             if vals is None:
-                break
+                return None
             nx, ny = (cx + vals[5], cy + vals[6]) if rel else (vals[5], vals[6])
-            pts.append((nx, ny))
+            pts.extend(_arc_sample_points(cx, cy, vals[0], vals[1], vals[2], vals[3], vals[4], nx, ny))
             cx, cy = nx, ny
+            last_ctrl, last_curve = None, None
         else:
-            break
-    return pts
+            return None
+    return pts or None
 
 
-def _shape_bounds(el, mat):
-    """Return root-space `(x0, y0, x1, y1)` bounds of any whitelisted SVG shape under affine matrix `mat`."""
+def _shape_sample_points(el, mat):
+    """Return conservative root-space sample points covering any whitelisted SVG shape."""
     pts = []
     try:
         if el.tag == "circle":
             cx, cy, r = float(el.attrib["cx"]), float(el.attrib["cy"]), float(el.attrib["r"])
-            pts = [(cx - r, cy - r), (cx + r, cy - r), (cx - r, cy + r), (cx + r, cy + r)]
+            pts = [(cx, cy)] + [
+                (cx + r * math.cos(k * math.pi / 4.0), cy + r * math.sin(k * math.pi / 4.0))
+                for k in range(8)
+            ]
         elif el.tag == "ellipse":
             cx, cy, rx, ry = float(el.attrib["cx"]), float(el.attrib["cy"]), float(el.attrib["rx"]), float(el.attrib["ry"])
-            pts = [(cx - rx, cy - ry), (cx + rx, cy - ry), (cx - rx, cy + ry), (cx + rx, cy + ry)]
+            pts = [(cx, cy)] + [
+                (cx + rx * math.cos(k * math.pi / 4.0), cy + ry * math.sin(k * math.pi / 4.0))
+                for k in range(8)
+            ]
         elif el.tag == "rect":
             x, y = float(el.attrib.get("x", 0)), float(el.attrib.get("y", 0))
             w, h = float(el.attrib["width"]), float(el.attrib["height"])
-            pts = [(x, y), (x + w, y), (x, y + h), (x + w, y + h)]
+            pts = [(x, y), (x + w, y), (x + w, y + h), (x, y + h), (x + w * 0.5, y + h * 0.5)]
         elif el.tag == "line":
-            pts = [
-                (float(el.attrib.get("x1", 0)), float(el.attrib.get("y1", 0))),
-                (float(el.attrib.get("x2", 0)), float(el.attrib.get("y2", 0))),
-            ]
+            x1, y1 = float(el.attrib.get("x1", 0)), float(el.attrib.get("y1", 0))
+            x2, y2 = float(el.attrib.get("x2", 0)), float(el.attrib.get("y2", 0))
+            pts = [(x1, y1), ((x1 + x2) * 0.5, (y1 + y2) * 0.5), (x2, y2)]
         elif el.tag in ("polyline", "polygon"):
             nums = [float(n) for n in _SVG_NUM_RE.findall(el.attrib.get("points", ""))]
-            pts = [(nums[k], nums[k + 1]) for k in range(0, len(nums) - 1, 2)]
+            verts = [(nums[k], nums[k + 1]) for k in range(0, len(nums) - 1, 2)]
+            pts = list(verts)
+            for k in range(len(verts) - 1):
+                pts.append(((verts[k][0] + verts[k + 1][0]) * 0.5, (verts[k][1] + verts[k + 1][1]) * 0.5))
+            if el.tag == "polygon" and len(verts) >= 3:
+                pts.append(((verts[-1][0] + verts[0][0]) * 0.5, (verts[-1][1] + verts[0][1]) * 0.5))
         elif el.tag == "path":
-            pts = _path_points(el.attrib.get("d", ""))
+            pts = _path_points(el.attrib.get("d", "")) or []
     except (KeyError, ValueError):
         return None
     if not pts:
         return None
-    a, b, c, d, e, f = mat
-    tx = [a * px + c * py + e for px, py in pts]
-    ty = [b * px + d * py + f for px, py in pts]
-    return (min(tx), min(ty), max(tx), max(ty))
+    return [_mat_apply(mat, px, py) for px, py in pts]
 
 
-def _backdrop_lum_for(bounds, backdrops):
-    """Return dark-mode luminance of the topmost already-painted backdrop strictly enclosing `bounds`."""
-    if not bounds:
-        return _DARK_CANVAS_LUM
-    x0, y0, x1, y1 = bounds
-    for bx0, by0, bx1, by1, bg_lum in reversed(backdrops):
-        if bx0 < x0 and x1 < bx1 and by0 < y0 and y1 < by1:
-            return bg_lum
-    return _DARK_CANVAS_LUM
+def _is_convex_polygon(verts):
+    """Return True iff `verts` (len >= 3) forms a strictly non-degenerate convex polygon."""
+    if len(verts) < 3:
+        return False
+    sign = 0
+    n = len(verts)
+    for i in range(n):
+        x0, y0 = verts[i]
+        x1, y1 = verts[(i + 1) % n]
+        x2, y2 = verts[(i + 2) % n]
+        cross = (x1 - x0) * (y2 - y1) - (y1 - y0) * (x2 - x1)
+        if abs(cross) < 1e-9:
+            continue
+        s = 1 if cross > 0 else -1
+        if sign == 0:
+            sign = s
+        elif s != sign:
+            return False
+    return sign != 0
+
+
+def _point_in_polygon(px, py, verts):
+    """Exact ray-casting strictly-inside test for a polygon."""
+    inside = False
+    n = len(verts)
+    for i in range(n):
+        x1, y1 = verts[i]
+        x2, y2 = verts[(i + 1) % n]
+        # Reject points lying directly on polygon edges
+        dx, dy = x2 - x1, y2 - y1
+        seg_len2 = dx * dx + dy * dy
+        if seg_len2 > 1e-12:
+            t = ((px - x1) * dx + (py - y1) * dy) / seg_len2
+            if 0.0 <= t <= 1.0:
+                dist2 = (px - (x1 + t * dx)) ** 2 + (py - (y1 + t * dy)) ** 2
+                if dist2 < 1e-6:
+                    return False
+        if (y1 > py) != (y2 > py):
+            x_int = x1 + (py - y1) * (x2 - x1) / (y2 - y1)
+            if px < x_int:
+                inside = not inside
+    return inside
+
+
+def _make_backdrop(el, mat, blended_rgb):
+    """Build an exact geometric backdrop descriptor for filled rect/circle/ellipse/convex-polygon shapes."""
+    inv = _mat_inv(mat)
+    if inv is None:
+        return None
+    try:
+        if el.tag == "rect":
+            x, y = float(el.attrib.get("x", 0)), float(el.attrib.get("y", 0))
+            w, h = float(el.attrib["width"]), float(el.attrib["height"])
+            if w < 12.0 or h < 12.0:
+                return None
+            return ("rect", inv, (x, y, x + w, y + h), blended_rgb)
+        if el.tag == "circle":
+            cx, cy, r = float(el.attrib["cx"]), float(el.attrib["cy"]), float(el.attrib["r"])
+            if r < 6.0:
+                return None
+            return ("ellipse", inv, (cx, cy, r, r), blended_rgb)
+        if el.tag == "ellipse":
+            cx, cy, rx, ry = float(el.attrib["cx"]), float(el.attrib["cy"]), float(el.attrib["rx"]), float(el.attrib["ry"])
+            if rx < 6.0 or ry < 6.0:
+                return None
+            return ("ellipse", inv, (cx, cy, rx, ry), blended_rgb)
+        if el.tag == "polygon":
+            nums = [float(n) for n in _SVG_NUM_RE.findall(el.attrib.get("points", ""))]
+            verts = [_mat_apply(mat, nums[k], nums[k + 1]) for k in range(0, len(nums) - 1, 2)]
+            if not _is_convex_polygon(verts):
+                return None
+            xs, ys = [v[0] for v in verts], [v[1] for v in verts]
+            if (max(xs) - min(xs)) < 12.0 or (max(ys) - min(ys)) < 12.0:
+                return None
+            return ("polygon", None, verts, blended_rgb)
+    except (KeyError, ValueError):
+        return None
+    return None
+
+
+def _point_in_backdrop(pt, backdrop):
+    kind, inv, geom, _ = backdrop
+    px, py = pt
+    if kind == "rect":
+        lx, ly = _mat_apply(inv, px, py)
+        x0, y0, x1, y1 = geom
+        return x0 < lx < x1 and y0 < ly < y1
+    if kind == "ellipse":
+        lx, ly = _mat_apply(inv, px, py)
+        cx, cy, rx, ry = geom
+        return ((lx - cx) / rx) ** 2 + ((ly - cy) / ry) ** 2 < 1.0
+    if kind == "polygon":
+        return _point_in_polygon(px, py, geom)
+    return False
+
+
+def _backdrop_rgb_for(sample_pts, backdrops):
+    """Return effective RGB of the topmost exact backdrop covering ALL `sample_pts`, else dark canvas RGB."""
+    if not sample_pts:
+        return _DARK_CANVAS_RGB
+    for bd in reversed(backdrops):
+        hits = [_point_in_backdrop(pt, bd) for pt in sample_pts]
+        if all(hits):
+            return bd[3]
+        if any(hits):
+            # Partially overlaps an upper shape — fall back conservatively to dark canvas contrast.
+            return _DARK_CANVAS_RGB
+    return _DARK_CANVAS_RGB
 
 
 def _pick_dark_color_on_backdrop(raw_color, *, is_stroke, has_stroke, bg_lum):
-    """Pick dark-mode color while ensuring interior details/strokes on bright backdrops keep high contrast."""
+    """Pick dark-mode color while ensuring interior details/strokes on opaque bright backdrops keep high contrast."""
     cand = _dark_mode_color(raw_color, is_stroke=is_stroke, has_stroke=has_stroke)
     if bg_lum < 0.30 or not cand:
         return cand
@@ -387,11 +589,19 @@ def _pick_dark_color_on_backdrop(raw_color, *, is_stroke, has_stroke, bg_lum):
     cand_rgb = _svg_color_to_rgb(cand)
     if raw_rgb is None or cand_rgb is None:
         return cand
-    raw_cr = _contrast_ratio(_rgb_luminance(raw_rgb), bg_lum)
-    cand_cr = _contrast_ratio(_rgb_luminance(cand_rgb), bg_lum)
-    if raw_cr > cand_cr:
+    if _contrast_ratio(_rgb_luminance(raw_rgb), bg_lum) > _contrast_ratio(_rgb_luminance(cand_rgb), bg_lum):
         return _rgb_to_hex(raw_rgb)
     return cand
+
+
+def _parse_float(val, default):
+    if val is None:
+        return default
+    try:
+        num = float(val)
+    except ValueError:
+        return default
+    return num if math.isfinite(num) else default
 
 
 def _theme_ai_svg_for_dark_mode(safe_ai):
@@ -402,7 +612,7 @@ def _theme_ai_svg_for_dark_mode(safe_ai):
         return safe_ai, ""
     fill_cls = {}
     stroke_cls = {}
-    backdrops = []  # painter's-order (x0, y0, x1, y1, bg_lum) in root SVG coordinates
+    backdrops = []  # painter's-order exact geometric backdrops with alpha-composited RGB
 
     def get_cls(kind, dark_hex):
         table = fill_cls if kind == "f" else stroke_cls
@@ -412,11 +622,15 @@ def _theme_ai_svg_for_dark_mode(safe_ai):
             table[dark_hex] = cls
         return cls
 
-    def walk(el, inh_fill=None, inh_stroke=None, parent_mat=_IDENTITY_MAT):
+    def walk(el, inh_fill=None, inh_stroke=None, inh_sw=None, parent_mat=_IDENTITY_MAT, parent_op=1.0, inh_fop=1.0):
         cur_mat = _mat_mul(parent_mat, _parse_svg_transform(el.attrib.get("transform")))
+        cur_op = max(0.0, min(1.0, parent_op * _parse_float(el.attrib.get("opacity"), 1.0)))
+        eff_fop = max(0.0, min(1.0, _parse_float(el.attrib.get("fill-opacity"), inh_fop)))
         eff_fill = el.attrib.get("fill", inh_fill)
         eff_stroke = el.attrib.get("stroke", inh_stroke)
-        has_stroke = bool(eff_stroke) and eff_stroke.lower() not in ("none", "transparent")
+        eff_sw = el.attrib.get("stroke-width", inh_sw)
+        sw_zero = eff_sw is not None and _parse_float(eff_sw, 1.0) <= 0.0
+        has_stroke = bool(eff_stroke) and eff_stroke.lower() not in ("none", "transparent") and not sw_zero
         classes = []
 
         if el.tag == "g":
@@ -429,11 +643,11 @@ def _theme_ai_svg_for_dark_mode(safe_ai):
                 if dark_f:
                     classes.append(get_cls("f", dark_f))
         elif el.tag in _SVG_SAFE_SHAPES:
-            bounds = _shape_bounds(el, cur_mat)
-            bg_lum = _backdrop_lum_for(bounds, backdrops)
+            sample_pts = _shape_sample_points(el, cur_mat)
+            bg_rgb = _backdrop_rgb_for(sample_pts, backdrops)
+            bg_lum = _rgb_luminance(bg_rgb)
 
-            # Stroke color (explicit OR inherited onto a bright interior backdrop!)
-            if "stroke" in el.attrib and el.attrib["stroke"].lower() not in ("none", "transparent"):
+            if "stroke" in el.attrib and el.attrib["stroke"].lower() not in ("none", "transparent") and not sw_zero:
                 dark_s = _pick_dark_color_on_backdrop(
                     el.attrib["stroke"], is_stroke=True, has_stroke=True, bg_lum=bg_lum,
                 )
@@ -447,7 +661,6 @@ def _theme_ai_svg_for_dark_mode(safe_ai):
                 if dark_s and dark_s != inh_dark_s:
                     classes.append(get_cls("s", dark_s))
 
-            # Fill color (for fillable area shapes)
             dark_f = None
             if el.tag not in ("line", "polyline"):
                 if "fill" in el.attrib and el.attrib["fill"].lower() not in ("none", "transparent"):
@@ -457,7 +670,6 @@ def _theme_ai_svg_for_dark_mode(safe_ai):
                     if dark_f:
                         classes.append(get_cls("f", dark_f))
                 elif eff_fill is None:
-                    # Implicit SVG default black fill (#000): stay dark on bright backdrops, chalk-white on dark canvas
                     dark_f = "#18181b" if bg_lum >= 0.30 else "#dbe4ee"
                     classes.append(get_cls("f", dark_f))
                 elif eff_fill.lower() not in ("none", "transparent"):
@@ -468,16 +680,27 @@ def _theme_ai_svg_for_dark_mode(safe_ai):
                     if dark_f and dark_f != inh_dark_f:
                         classes.append(get_cls("f", dark_f))
 
-                if bounds and dark_f and (bounds[2] - bounds[0]) >= 12 and (bounds[3] - bounds[1]) >= 12:
+                if dark_f:
                     df_rgb = _svg_color_to_rgb(dark_f)
                     if df_rgb is not None:
-                        backdrops.append((*bounds, _rgb_luminance(df_rgb)))
+                        alpha = cur_op * eff_fop
+                        # Alpha-blend translucent backdrops over the underlying surface so dim blended fills never get dark ink!
+                        blended = (
+                            df_rgb if alpha >= 0.999
+                            else tuple(alpha * fg + (1.0 - alpha) * bg for fg, bg in zip(df_rgb, bg_rgb))
+                        )
+                        bd = _make_backdrop(el, cur_mat, blended)
+                        if bd is not None:
+                            backdrops.append(bd)
 
         if classes:
             el.attrib["class"] = " ".join(classes)
         if el.tag == "g":
             for child in el:
-                walk(child, eff_fill, eff_stroke, parent_mat=cur_mat)
+                walk(
+                    child, eff_fill, eff_stroke, eff_sw,
+                    parent_mat=cur_mat, parent_op=cur_op, inh_fop=eff_fop,
+                )
 
     walk(root)
     rules = [f".{cls} {{ fill: {hex_c} }}" for hex_c, cls in fill_cls.items()]
@@ -485,29 +708,37 @@ def _theme_ai_svg_for_dark_mode(safe_ai):
     return ET.tostring(root, encoding="unicode"), " ".join(rules)
 
 
-def _enforce_paper_visibility(tag, clean_attrs, inh_fill=None, inh_stroke=None):
-    """Ensure every AI-drawn SVG shape stays clearly visible on white light-mode comic paper."""
+def _enforce_paper_visibility(tag, clean_attrs, inh_fill=None, inh_stroke=None, inh_sw=None):
+    """Ensure every AI-drawn SVG shape stays visible on white paper (never white-on-white or stroke-width=0)."""
     eff_fill = clean_attrs.get("fill") if "fill" in clean_attrs else inh_fill
     eff_stroke = clean_attrs.get("stroke") if "stroke" in clean_attrs else inh_stroke
+    eff_sw = clean_attrs.get("stroke-width") if "stroke-width" in clean_attrs else inh_sw
+    sw_zero = eff_sw is not None and _parse_float(eff_sw, 1.0) <= 0.0
+
     stroke_lum = _svg_color_luminance(eff_stroke)
     if stroke_lum is not None and stroke_lum > 0.85:
         clean_attrs["stroke"] = "#18181b"
         eff_stroke = "#18181b"
-    has_stroke = bool(eff_stroke) and eff_stroke.lower() not in ("none", "transparent")
+    has_color = bool(eff_stroke) and eff_stroke.lower() not in ("none", "transparent")
+    has_stroke = has_color and not sw_zero
+
     if tag in ("line", "polyline"):
         if not has_stroke:
-            clean_attrs["stroke"] = "#18181b"
-            clean_attrs.setdefault("stroke-width", "2")
+            if not has_color:
+                clean_attrs["stroke"] = "#18181b"
+            clean_attrs["stroke-width"] = "2"
         return
     if eff_fill is not None and eff_fill.lower() in ("none", "transparent"):
         if not has_stroke:
-            clean_attrs["stroke"] = "#18181b"
-            clean_attrs.setdefault("stroke-width", "2")
+            if not has_color:
+                clean_attrs["stroke"] = "#18181b"
+            clean_attrs["stroke-width"] = "2"
         return
     fill_lum = _svg_color_luminance(eff_fill)
     if fill_lum is not None and fill_lum > 0.85 and not has_stroke:
-        clean_attrs["stroke"] = "#18181b"
-        clean_attrs.setdefault("stroke-width", "1.5")
+        if not has_color:
+            clean_attrs["stroke"] = "#18181b"
+        clean_attrs["stroke-width"] = "1.5"
 
 
 def _clean_svg_attr(attr, value):
@@ -533,7 +764,11 @@ def _clean_svg_attr(attr, value):
             num = float(val)
         except ValueError:
             return None
-        return f"{max(0.0, min(20.0, num)):g}" if math.isfinite(num) else None
+        if not math.isfinite(num):
+            return None
+        if num <= 0.0:
+            return "0"
+        return f"{max(0.5, min(20.0, num)):g}"
     if attr in _SVG_OPACITY_ATTRS:
         try:
             num = float(val)
@@ -587,7 +822,7 @@ def sanitize_ai_svg(raw_svg):
 
     shapes = [0]
 
-    def rebuild(node, depth, inh_fill=None, inh_stroke=None):
+    def rebuild(node, depth, inh_fill=None, inh_stroke=None, inh_sw=None):
         if depth > MAX_AI_SVG_DEPTH or shapes[0] >= MAX_AI_SVG_SHAPES:
             return None
         tag = node.tag.split("}")[-1].lower()
@@ -613,7 +848,7 @@ def sanitize_ai_svg(raw_svg):
             shapes[0] -= 1
             return None
         if is_shape:
-            _enforce_paper_visibility(tag, clean_attrs, inh_fill=inh_fill, inh_stroke=inh_stroke)
+            _enforce_paper_visibility(tag, clean_attrs, inh_fill=inh_fill, inh_stroke=inh_stroke, inh_sw=inh_sw)
         elif tag == "g":
             g_stroke_lum = _svg_color_luminance(clean_attrs.get("stroke"))
             if g_stroke_lum is not None and g_stroke_lum > 0.85:
@@ -622,8 +857,9 @@ def sanitize_ai_svg(raw_svg):
         if tag == "g":
             next_fill = clean_attrs.get("fill", inh_fill)
             next_stroke = clean_attrs.get("stroke", inh_stroke)
+            next_sw = clean_attrs.get("stroke-width", inh_sw)
             for child in node:
-                rebuilt = rebuild(child, depth + 1, inh_fill=next_fill, inh_stroke=next_stroke)
+                rebuilt = rebuild(child, depth + 1, inh_fill=next_fill, inh_stroke=next_stroke, inh_sw=next_sw)
                 if rebuilt is not None:
                     out.append(rebuilt)
             if depth > 0 and len(out) == 0:

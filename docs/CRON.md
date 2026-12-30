@@ -19,9 +19,9 @@ from rendered Markdown. Use **Schedule -> Custom** (the minute/hour pickers) and
 | `metrics.yml` | `53` | `2 5 8 11 14 17 20 23` | every |
 | `pet.yml` | `59` | `0 6 12 18` | every |
 | `snake.yml` | `47` | `1 13` | every |
-| `image-check.yml` | `23` | `2 8 14 20` | every |
+| `image-check.yml` | `07` | `3 9 15 21` | every |
 
-`image-check.yml` now publishes the live 3-world System Health Status Card (`status-output/images/status-quote.svg`) at the top of `## Quotes` (and generates live Volcanic Lava combo roasts while a non-AI outage persists), so triggering it on `cron-job.org` 30 min before GitHub's backup keeps it punctual right after `metrics`/`pet`/`snake` finish!
+`image-check.yml` now publishes the live 3-world System Health Status Card (`status-output/images/status-quote.svg`) at the top of `## Quotes` (and generates live Volcanic Lava combo roasts while a non-AI outage persists), so triggering it on `cron-job.org` at `03:07/09:07/15:07/21:07` (10–14 min right after `metrics` finishes at `02:53/08:53/14:53/20:53`, and 30 min ahead of GitHub's `37 3,9,15,21` backup which follows `metrics`'s `23 3,9,15,21` backup!) catches failures within minutes!
 
 ## If you do want the Crontab box: TYPE it, never paste it
 
@@ -33,7 +33,7 @@ Type each line by hand (plain ASCII, single spaces, exactly 5 fields, no trailin
 | metrics | `53 2,5,8,11,14,17,20,23 * * *` |
 | pet | `59 0,6,12,18 * * *` |
 | snake | `47 1,13 * * *` |
-| image-check | `23 2,8,14,20 * * *` |
+| image-check | `07 3,9,15,21 * * *` |
 
 cron-job.org accepts only 5 fields (no seconds, no `?`, `L`, `W`, `@hourly`).
 
@@ -45,7 +45,7 @@ cron-job.org accepts only 5 fields (no seconds, no `?`, `L`, `W`, `@hourly`).
 | metrics | `23 */3 * * *` | 7200s |
 | pet | `29 1,7,13,19 * * *` | 18000s |
 | snake | `17 2,14 * * *` | 36000s |
-| image-check | `53 2,8,14,20 * * *` | 18000s (`status-output`) |
+| image-check | `37 3,9,15,21 * * *` | 18000s (`status-output`) |
 
 If cron-job.org fires first, the GitHub backup exits in about 3 s via `schedule_gate.py`;
 if cron-job.org is down, the backup runs the job itself.

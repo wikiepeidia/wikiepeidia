@@ -85,6 +85,18 @@ def _git_show(path, commit=OUTPUT_REF):
     return blob.stdout if blob.returncode == 0 else None
 
 
+def _has_balanced_braces(text):
+    depth = 0
+    for ch in text:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
 def card_from_svg(svg_bytes):
     try:
         root = ElementTree.fromstring(svg_bytes)
@@ -102,7 +114,11 @@ def card_from_svg(svg_bytes):
         for span in text:
             span_cls = (span.get("class") or "").split()
             if "code" in span_cls:
-                parts.append("{codeblock: " + (span.text or "") + "}")
+                code_txt = span.text or ""
+                if "`" not in code_txt and not _has_balanced_braces(code_txt):
+                    parts.append(f"`{code_txt}`")
+                else:
+                    parts.append("{codeblock: " + code_txt + "}")
             elif "mark" not in span_cls:
                 parts.append(span.text or "")
             parts.append(span.tail or "")
@@ -113,6 +129,8 @@ def card_from_svg(svg_bytes):
         elif text.get("data-join") and lines:
             if lines[-1].endswith("}") and line.startswith("{codeblock: "):
                 lines[-1], line = lines[-1][:-1], line[len("{codeblock: "):]
+            elif lines[-1].endswith("`") and line.startswith("`"):
+                lines[-1], line = lines[-1][:-1], line[1:]
             lines[-1] += line
         else:
             lines.append(line)

@@ -203,6 +203,86 @@ class TestAiSvgSlopDarkLightAndSecurityStress(unittest.TestCase):
             self.assertNotIn(".paper { fill: #f8fafc", svg_txt)
             self.assertIn(dark_css_poke, svg_txt)
 
+        # (c) Devin #1/#2/#3 + CodeRabbit #3/#5 exact geometry, arc/bezier bulge, alpha-blending & stroke-width=0 regressions:
+        def _extract_cls_colors(css_txt):
+            out = {}
+            for chunk in css_txt.split("}"):
+                chunk = chunk.strip()
+                if chunk.startswith(".") and "{" in chunk:
+                    c_name, prop = chunk.split("{", 1)
+                    out[c_name.strip().lstrip(".")] = prop.split(":", 1)[1].strip()
+            return out
+
+        # 1. Line outside yellow triangle (inside bbox) -> MUST get chalk #dbe4ee, NOT dark #18181b!
+        tri_svg = qc.sanitize_ai_svg(
+            '<g><polygon points="60,20 100,100 20,100" fill="#facc15" stroke="#18181b"/>'
+            '<line x1="25" y1="30" x2="34" y2="35" stroke="#18181b" stroke-width="2"/>'
+            '<line x1="55" y1="75" x2="65" y2="75" stroke="#18181b" stroke-width="2"/></g>'
+        )
+        tri_themed, tri_css = qc._theme_ai_svg_for_dark_mode(tri_svg)
+        tri_map = _extract_cls_colors(tri_css)
+        for el in ET.fromstring(tri_themed).iter("line"):
+            scol = next((tri_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("as")), None)
+            if el.attrib["x1"] == "25":
+                self.assertEqual(scol, "#dbe4ee")  # outside triangle -> bright on dark canvas
+            elif el.attrib["x1"] == "55":
+                self.assertEqual(scol, "#18181b")  # strictly inside triangle -> dark on yellow
+
+        # 2. Dot at (65,35) outside yellow circle (100,70, r=40) (inside bbox) -> MUST get bright #dbe4ee!
+        cir_svg = qc.sanitize_ai_svg(
+            '<g><circle cx="100" cy="70" r="40" fill="#facc15" stroke="#18181b"/>'
+            '<circle cx="65" cy="35" r="2"/>'
+            '<circle cx="100" cy="70" r="2"/>'
+            '<line x1="10" y1="10" x2="20" y2="10" stroke="#18181b"/></g>'
+        )
+        cir_themed, cir_css = qc._theme_ai_svg_for_dark_mode(cir_svg)
+        cir_map = _extract_cls_colors(cir_css)
+        for el in ET.fromstring(cir_themed).iter("circle"):
+            fcol = next((cir_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("af")), None)
+            if el.attrib["cx"] == "65":
+                self.assertEqual(fcol, "#dbe4ee")  # outside circle -> chalk on dark canvas
+            elif el.attrib["cx"] == "100" and el.attrib["r"] == "2":
+                self.assertEqual(fcol, "#18181b")  # inside circle center -> dark on yellow
+
+        # 3. Elliptical arc M35 60 A30 30 0 0 1 95 60 bulging to y=30 outside yellow rect (20,50..120,90) -> bright #dbe4ee!
+        arc_svg = qc.sanitize_ai_svg(
+            '<g><rect x="20" y="50" width="100" height="40" fill="#facc15" stroke="#18181b"/>'
+            '<path d="M35 60 A30 30 0 0 1 95 60" fill="none" stroke="#18181b" stroke-width="2"/>'
+            '<path d="M50 72 A8 8 0 0 0 66 72" fill="none" stroke="#18181b" stroke-width="2"/></g>'
+        )
+        arc_themed, arc_css = qc._theme_ai_svg_for_dark_mode(arc_svg)
+        arc_map = _extract_cls_colors(arc_css)
+        for el in ET.fromstring(arc_themed).iter("path"):
+            scol = next((arc_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("as")), None)
+            if "A30 30" in el.attrib["d"]:
+                self.assertEqual(scol, "#dbe4ee")  # bulges outside yellow rect -> chalk
+            else:
+                self.assertEqual(scol, "#18181b")  # stays strictly inside yellow rect -> dark
+
+        # 4. Translucent yellow rect (fill-opacity=0.35) -> dim blended backdrop -> interior line gets bright #dbe4ee!
+        trans_svg = qc.sanitize_ai_svg(
+            '<g><rect x="20" y="20" width="100" height="80" fill="#facc15" fill-opacity="0.35" stroke="#18181b"/>'
+            '<line x1="40" y1="60" x2="90" y2="60" stroke="#18181b" stroke-width="2"/>'
+            '<circle cx="70" cy="40" r="3"/></g>'
+        )
+        trans_themed, trans_css = qc._theme_ai_svg_for_dark_mode(trans_svg)
+        trans_map = _extract_cls_colors(trans_css)
+        for el in ET.fromstring(trans_themed).iter("line"):
+            scol = next((trans_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("as")), None)
+            self.assertEqual(scol, "#dbe4ee")
+
+        # 5. Inherited stroke-width="0" on stroke-only shapes MUST be lifted to positive width!
+        sw0_svg = qc.sanitize_ai_svg(
+            '<g fill="none" stroke="#18181b" stroke-width="0">'
+            '<circle cx="50" cy="50" r="20"/>'
+            '<rect x="100" y="30" width="40" height="40"/>'
+            '<line x1="160" y1="20" x2="220" y2="90"/></g>'
+        )
+        self.assertIsNotNone(sw0_svg)
+        for el in ET.fromstring(sw0_svg).iter():
+            if el.tag in qc._SVG_SAFE_SHAPES:
+                self.assertGreater(float(el.attrib.get("stroke-width", "0")), 0.0)
+
         # 3. Pathological bombs: XXE, 100KB string, 200 shapes, depth 20, ReDoS transform
         for bomb in (
             "<!DOCTYPE a [<!ENTITY x 'boom'>]><g><circle cx='1' cy='1' r='1'/></g>",
@@ -269,6 +349,9 @@ class TestAllCardStylesAndQAOutliersStress(unittest.TestCase):
                         rec = aq.card_from_svg(raw)
                         self.assertIsNotNone(rec)
                         self.assertEqual(rec[1], aq._safe_slice(aq._strip_quotes(a), 100))
+                        # CodeRabbit #2 regression: unbalanced backtick code like `{` must preserve exact comparable_quote() key!
+                        if style == "joke" and "`{`" in q:
+                            self.assertEqual(aq.comparable_quote(rec[0]), aq.comparable_quote(q))
 
 
 class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
@@ -386,7 +469,8 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
                 self.assertFalse(res["ok"], f"{label} should fail health check")
                 self.assertFalse(res["subsystems"][bad_sub], f"{label} should mark {bad_sub} down")
 
-        # Devin PR #102 #1 regression: skipped non-pet issue run MUST NOT mask an earlier pet.yml failure!
+        # Devin PR #102 #1 + CodeRabbit #6/#7 regressions: skipped non-pet runs AND gate-only scheduled runs
+        # MUST NOT mask an earlier generator failure, and fetch errors are distinguished from missing branch!
         self.assertEqual(
             sc.pick_latest_meaningful_conclusion([
                 {"conclusion": "skipped"},
@@ -400,6 +484,42 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
             sc.pick_latest_meaningful_conclusion([{"conclusion": "skipped"}, {"conclusion": "success"}]),
             "success",
         )
+        gate_only_jobs = {
+            "jobs": [{
+                "steps": [
+                    {"number": 1, "name": "Set up job", "conclusion": "success"},
+                    {"number": 2, "name": "Skip backup schedule if metrics-output is still fresh", "conclusion": "success"},
+                    {"number": 3, "name": "Render rank, streak, and WakaTime", "conclusion": "skipped"},
+                    {"number": 4, "name": "Publish profile metrics", "conclusion": "skipped"},
+                    {"number": 5, "name": "Post Run actions/checkout", "conclusion": "success"},
+                    {"number": 6, "name": "Complete job", "conclusion": "success"},
+                ],
+            }],
+        }
+        real_gen_jobs = {
+            "jobs": [{
+                "steps": [
+                    {"number": 1, "name": "Skip backup schedule if metrics-output is still fresh", "conclusion": "success"},
+                    {"number": 2, "name": "Render rank, streak, and WakaTime", "conclusion": "success"},
+                    {"number": 3, "name": "Publish profile metrics", "conclusion": "success"},
+                ],
+            }],
+        }
+        self.assertTrue(sc.is_gate_only_run(gate_only_jobs))
+        self.assertFalse(sc.is_gate_only_run(real_gen_jobs))
+        self.assertEqual(
+            sc.pick_latest_meaningful_conclusion(
+                [
+                    {"id": 101, "event": "schedule", "conclusion": "success"},
+                    {"id": 100, "event": "workflow_dispatch", "conclusion": "failure"},
+                ],
+                is_gate_only=lambda r: r["id"] == 101,
+            ),
+            "failure",
+        )
+        self.assertEqual(sc.classify_fetch_result(0, b""), "ok")
+        self.assertEqual(sc.classify_fetch_result(128, b"fatal: couldn't find remote ref refs/heads/status-output"), "missing")
+        self.assertEqual(sc.classify_fetch_result(128, b"fatal: unable to access 'https://github.com/...': Could not resolve host"), "error")
 
         # Exhaustive 16-state (2^4) combo matrix: verify theme selection, AI combo prompt parsing, cadence, and fallbacks!
         pool_doc = sc.load_status_quotes(None)

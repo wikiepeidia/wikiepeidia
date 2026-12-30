@@ -6,8 +6,8 @@ name: Check README images
 # Literal Hell (4/4 down) status quote card to status-output.
 on:
   schedule:
-    # Runs right after metrics (0/3/6/...) + pet (1/7/13/19) + snake (2/14) backup windows complete
-    - cron: "53 2,8,14,20 * * *"
+    # Runs 10-14 min right after metrics (2:53/3:23, 8:53/9:23, ...) + pet + snake windows finish (30 min after cron-job.org 07 3,9,15,21)
+    - cron: "37 3,9,15,21 * * *"
   workflow_dispatch:
     inputs:
       force_new_status_quote:
@@ -20,10 +20,12 @@ on:
     paths:
       - README.md
       - .github/scripts/tools/image_check.py
+      - .github/scripts/tools/schedule_gate.py
       - .github/scripts/tools/status_card.py
       - .github/scripts/quote/**
       - .github/scripts/data/quote-config.json
       - .github/workflows/image-check.yml
+      - rust/**
 
 concurrency:
   group: image-check
@@ -55,7 +57,10 @@ jobs:
         run: |
           python3 .github/scripts/tools/status_card.py
           mkdir -p publish/images
-          cp images/status-quote.svg images/status.json images/status-quotes.json publish/images/
+          cp images/status-quote.svg images/status.json publish/images/
+          if [ -f images/status-quotes.json ]; then
+            cp images/status-quotes.json publish/images/
+          fi
 
       - name: Publish status quote card
         if: steps.gate.outputs.should_run == 'true'
@@ -63,6 +68,7 @@ jobs:
         with:
           target_branch: status-output
           build_dir: publish
+          keep_files: true
           keep_history: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

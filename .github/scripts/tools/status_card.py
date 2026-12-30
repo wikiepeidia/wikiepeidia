@@ -924,12 +924,58 @@ def render_status_svg(health, quote, author, output_path=SVG_PATH):
     return output_path
 
 
-def pick_latest_meaningful_conclusion(runs):
-    """Return conclusion of the newest completed run that actually ran (skipping `skipped`/`cancelled`/`neutral`)."""
-    for run in runs or ():
+def is_gate_only_run(jobs_payload):
+    """Return True iff a completed workflow run only executed `schedule_gate.py` and skipped every step after it."""
+    jobs = (jobs_payload or {}).get("jobs") or []
+    if not jobs:
+        return False
+    saw_gate = False
+    for job in jobs:
+        steps = sorted((job or {}).get("steps") or [], key=lambda s: int((s or {}).get("number") or 0))
+        gate_num = None
+        for step in steps:
+            name = str((step or {}).get("name") or "").strip().lower()
+            if name.startswith("skip backup schedule if") and str((step or {}).get("conclusion") or "").lower() == "success":
+                gate_num = int((step or {}).get("number") or 0)
+                saw_gate = True
+                break
+        if gate_num is None:
+            continue
+        after = [
+            s for s in steps
+            if int((s or {}).get("number") or 0) > gate_num
+            and not str((s or {}).get("name") or "").strip().lower().startswith("post ")
+            and str((s or {}).get("name") or "").strip().lower() != "complete job"
+        ]
+        if not after or any(str((s or {}).get("conclusion") or "").lower() != "skipped" for s in after):
+            return False
+    return saw_gate
+
+
+def pick_latest_meaningful_conclusion(runs, *, is_gate_only=None):
+    """Return conclusion of the newest completed run that actually executed its generator.
+
+    Skips `skipped`/`cancelled`/`neutral` runs AND scheduled `schedule_gate.py`-only runs when an earlier
+    `failure`/`timed_out` run exists, so a fresh-gate no-op never masks a prior generator failure.
+    """
+    run_list = list(runs or ())
+    has_prior_fail = any(
+        str((r or {}).get("conclusion") or "").strip().lower() in ("failure", "timed_out")
+        for r in run_list
+    )
+    for run in run_list:
         concl = str((run or {}).get("conclusion") or "").strip().lower()
-        if concl and concl not in _NON_SIGNAL_CONCLUSIONS:
-            return concl
+        if not concl or concl in _NON_SIGNAL_CONCLUSIONS:
+            continue
+        if (
+            concl == "success"
+            and has_prior_fail
+            and str((run or {}).get("event") or "").strip().lower() == "schedule"
+            and is_gate_only is not None
+            and is_gate_only(run)
+        ):
+            continue
+        return concl
     return None
 
 
@@ -938,6 +984,22 @@ def _fetch_workflow_conclusions(repo):
     if not repo or not (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")):
         return {}
     out = {}
+
+    def _check_gate_only(run):
+        run_id = (run or {}).get("id")
+        if not run_id:
+            return False
+        jp = subprocess.run(
+            ["gh", "api", f"repos/{repo}/actions/runs/{run_id}/jobs"],
+            capture_output=True, text=True,
+        )
+        if jp.returncode != 0 or not jp.stdout.strip():
+            return False
+        try:
+            return is_gate_only_run(json.loads(jp.stdout))
+        except ValueError:
+            return False
+
     for wf_name in WORKFLOW_SUBSYSTEM:
         proc = subprocess.run(
             ["gh", "api", f"repos/{repo}/actions/workflows/{wf_name}/runs?branch=main&status=completed&per_page=30"],
@@ -949,10 +1011,23 @@ def _fetch_workflow_conclusions(repo):
             payload = json.loads(proc.stdout)
         except ValueError:
             continue
-        concl = pick_latest_meaningful_conclusion((payload.get("workflow_runs") or []) if isinstance(payload, dict) else [])
+        concl = pick_latest_meaningful_conclusion(
+            (payload.get("workflow_runs") or []) if isinstance(payload, dict) else [],
+            is_gate_only=_check_gate_only,
+        )
         if concl:
             out[wf_name] = concl
     return out
+
+
+def classify_fetch_result(returncode, stderr):
+    """Distinguish clean fetch (`'ok'`), genuinely nonexistent remote branch (`'missing'`), and network error (`'error'`)."""
+    if returncode == 0:
+        return "ok"
+    err_text = stderr.decode("utf8", "ignore") if isinstance(stderr, (bytes, bytearray)) else str(stderr or "")
+    if "couldn't find remote ref" in err_text.lower():
+        return "missing"
+    return "error"
 
 
 def main():
@@ -960,8 +1035,11 @@ def main():
     workflows_text = "".join(p.read_text(encoding="utf8") for p in (ROOT / ".github" / "workflows").glob("*.yml"))
     found = image_check.images(readme)
     branches = sorted({branch for branch, _ in found} | {"ai-quote-output", "pet-output", "status-output"})
+    fetch_state = {}
     for branch in branches:
-        image_check.git("fetch", "--quiet", "--depth=1", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+        proc = image_check.git("fetch", "--quiet", "--depth=1", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+        fetch_state[branch] = classify_fetch_result(proc.returncode, proc.stderr)
+    status_fetch = fetch_state.get("status-output", "error")
     now_ts = time.time()
     now_utc = datetime.fromtimestamp(now_ts, timezone.utc)
 
@@ -999,16 +1077,16 @@ def main():
         require_json=True,
     )
 
-    # Smart on-state AI generation:
-    # - Healthy (4/4 OK): calm normal daily meadow meme refresh (0 failure-pool calls).
-    # - Partial outage with AI alive (1-3 non-AI subsystems down): prompt AI to roast the exact broken-vs-working combo!
-    # - AI down (including 4/4 Literal Hell): zero AI calls; immediately rotate built-in chaos/hell + Vietnamese fallbacks.
+    # Smart on-state AI generation (skip pool mutations if status-output fetch hit a network error so we never wipe saved quotes):
     force_status_ai = os.environ.get("FORCE_NEW_STATUS_QUOTE") == "1"
     fresh_quote = None
-    if health["ok"]:
-        fresh_quote = maybe_refresh_healthy_pool(pool_doc, now_utc, force=force_status_ai)
-    elif health["subsystems"].get("ai", True):
-        fresh_quote = maybe_generate_combo_error_meme(pool_doc, health, now_utc, force=force_status_ai)
+    if status_fetch in ("ok", "missing"):
+        if health["ok"]:
+            fresh_quote = maybe_refresh_healthy_pool(pool_doc, now_utc, force=force_status_ai)
+        elif health["subsystems"].get("ai", True):
+            fresh_quote = maybe_generate_combo_error_meme(pool_doc, health, now_utc, force=force_status_ai)
+    else:
+        print("::warning::Failed to fetch status-output due to network error; preserving remote status-quotes.json.")
 
     quote, author = pick_status_quote(health, pool_doc, prev_quote=prev_quote, fresh_quote=fresh_quote)
     theme = status_theme(health)
@@ -1025,7 +1103,10 @@ def main():
         "quote": quote,
         "author": author,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
-    QUOTES_PATH.write_text(json.dumps(pool_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+    if status_fetch in ("ok", "missing"):
+        QUOTES_PATH.write_text(json.dumps(pool_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+    elif QUOTES_PATH.exists():
+        QUOTES_PATH.unlink()
     if health["ok"]:
         print(f"::notice::All {len(found)} README images and generators are healthy.")
     else:
