@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="520" height="356" viewBox="0 0 520 356" role="img">
-<title>Ich setzte CACHE_SIZE=unendlich; der Cache wuchs so schnell, dass das System plötzlich nach einem Parkplatz fragte und mit Laufzeitfehler: Speicherüberlauf – unendliche Schleife abstürzte, weil es keinen freien Speicher mehr fand 🤯 — Speicherfresser (吉皮提)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="246" viewBox="0 0 520 246" role="img">
+<title>Ndizi inacheza piano na mbwa wa roho, wakati jua linavua makuti ya viatu. — Mchoro (Mɾᴏᴅᴇʟɴᴀᴍᴇ)</title>
+<defs><clipPath id="xkcd-clip"><rect x="21" y="19" width="478" height="134" rx="1"/></clipPath></defs>
 <style>
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
 .panel { fill: #ffffff; stroke: #18181b; stroke-width: 2 }
@@ -27,29 +28,12 @@
   .mark.code-d { fill: #93c5fd }
   .author { fill: #9ca3af }
 }
+@media (prefers-color-scheme: dark) { .af0 { fill: #1e2736 } .af1 { fill: #ef4444 } .af2 { fill: #f6c11e } .af3 { fill: #59e98e } .as0 { stroke: #dbe4ee } .as1 { stroke: #86a8f4 } .as2 { stroke: #c18af3 } }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="519" height="355" rx="10"/>
-<rect class="panel" x="20" y="18" width="480" height="136" rx="2"/>
-<g transform="translate(20 18)">
-      <line class="ink-thin" x1="16" y1="118" x2="464" y2="118"/>
-      <circle class="ink" cx="122" cy="54" r="11"/>
-      <path class="ink" d="M122 65 L122 94 M122 75 L104 86 M122 75 L150 68 M122 94 L110 118 M122 94 L134 118"/>
-      <rect class="ink" x="218" y="84" width="44" height="34"/>
-      <circle class="ink" cx="240" cy="64" r="19"/>
-      <path class="accent" d="M221 64 A19 19 0 0 1 259 64 Z"/>
-      <line class="ink" x1="221" y1="64" x2="259" y2="64"/>
-      <circle class="panel" cx="240" cy="64" r="5"/>
-      <circle class="ink-fill" cx="240" cy="64" r="2"/>
-      <path class="spark" d="M240 38 L240 28 M216 44 L208 38 M264 44 L272 38"/>
-      <circle class="ink" cx="356" cy="54" r="11"/>
-      <path class="ink" d="M356 65 L356 94 M356 75 L330 66 M356 75 L372 86 M356 94 L344 118 M356 94 L368 118"/>
-    </g>
-<text x="24" y="182" class="q">Ich setzte CACHE_SIZE=unendlich; der Cache wuchs so</text>
-<text x="24" y="204" class="q">schnell, dass das System plötzlich nach einem</text>
-<text x="24" y="226" class="q">Parkplatz fragte und mit</text>
-<text x="24" y="248" class="q"><tspan class="mark code-d">&lt;</tspan><tspan class="code">Laufzeitfehler: Speicherüberlauf – unendliche Schlei</tspan></text>
-<text x="24" y="270" class="q" data-join="1"><tspan class="code">fe</tspan><tspan class="mark code-d">&gt;</tspan></text>
-<text x="24" y="292" class="q">abstürzte, weil es keinen freien Speicher mehr fand</text>
-<text x="24" y="314" class="q">🤯</text>
-<text x="496" y="338" class="author upright" text-anchor="end" unicode-bidi="plaintext">— Speicherfresser (吉皮提)</text>
+<rect class="surface" x="0.5" y="0.5" width="519" height="245" rx="10"/>
+<rect class="paper" x="20" y="18" width="480" height="136" rx="2"/>
+<g clip-path="url(#xkcd-clip)"><g transform="translate(20 18)"><g><rect x="10" y="8" width="460" height="120" fill="white" stroke="#18181b" stroke-width="2" class="as0 af0" /><line x1="70" y1="100" x2="120" y2="100" stroke="#2563eb" stroke-width="4" class="as1" /><line x1="95" y1="80" x2="95" y2="100" stroke="#2563eb" stroke-width="4" class="as1" /><circle cx="95" cy="70" r="10" fill="#ef4444" stroke="#18181b" stroke-width="2" class="as0 af1" /><line x1="130" y1="100" x2="180" y2="100" stroke="#2563eb" stroke-width="4" class="as1" /><line x1="155" y1="80" x2="155" y2="100" stroke="#2563eb" stroke-width="4" class="as1" /><circle cx="155" cy="70" r="10" fill="#eab308" stroke="#18181b" stroke-width="2" class="as0 af2" /><path d="M70 100 L80 90 L90 100" fill="none" stroke="#9333ea" stroke-width="3" class="as2" /><path d="M130 100 L140 90 L150 100" fill="none" stroke="#9333ea" stroke-width="3" class="as2" /><ellipse cx="80" cy="120" rx="12" ry="6" fill="#16a34a" stroke="#18181b" stroke-width="2" class="as0 af3" /><ellipse cx="140" cy="120" rx="12" ry="6" fill="#16a34a" stroke="#18181b" stroke-width="2" class="as0 af3" /><line x1="80" y1="114" x2="80" y2="106" stroke="#18181b" stroke-width="2" class="as0" /><line x1="140" y1="114" x2="140" y2="106" stroke="#18181b" stroke-width="2" class="as0" /><circle cx="200" cy="40" r="30" fill="#ef4444" stroke="#18181b" stroke-width="3" class="as0 af1" /><line x1="200" y1="70" x2="200" y2="100" stroke="#18181b" stroke-width="2" class="as0" /><line x1="190" y1="80" x2="210" y2="80" stroke="#18181b" stroke-width="2" class="as0" /><line x1="250" y1="70" x2="260" y2="80" stroke="#2563eb" stroke-width="3" class="as1" /><line x1="260" y1="80" x2="270" y2="70" stroke="#2563eb" stroke-width="3" class="as1" /><line x1="260" y1="80" x2="260" y2="100" stroke="#2563eb" stroke-width="3" class="as1" /><path d="M260 100 C265 105,275 105,280 100" fill="none" stroke="#2563eb" stroke-width="2" class="as1" /></g></g></g>
+<text x="24" y="182" class="q">Ndizi inacheza piano na mbwa wa roho, wakati jua</text>
+<text x="24" y="204" class="q">linavua makuti ya viatu.</text>
+<text x="496" y="228" class="author" text-anchor="end" unicode-bidi="plaintext">— Mchoro (Mɾᴏᴅᴇʟɴᴀᴍᴇ)</text>
 </svg>
