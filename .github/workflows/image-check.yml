@@ -63,8 +63,12 @@ jobs:
       - name: Skip backup schedule or healthy no-op post-CI triggers
         id: gate
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WORKFLOW_RUN_NAME: ${{ github.event.workflow_run.name }}
           WORKFLOW_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WORKFLOW_RUN_EVENT: ${{ github.event.workflow_run.event }}
+          WORKFLOW_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
         run: python3 .github/scripts/tools/schedule_gate.py status-output 18000
 
       - name: Check README integrity and render animated status quote card
@@ -90,7 +94,6 @@ jobs:
         with:
           target_branch: status-output
           build_dir: publish
-          keep_files: true
           keep_history: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

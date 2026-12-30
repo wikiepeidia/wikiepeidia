@@ -376,6 +376,49 @@ class TestTools(unittest.TestCase):
             self.assertTrue(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="success", run_fn=lambda cmd, **k: proc(0, '{"ok": false}' if "status.json" in " ".join(cmd) else '{"last_api_ok": true, "consecutive_api_failures": 0}' if "ai-quote-status.json" in " ".join(cmd) else "")))
             # Devin PR #105 #2: silent AI quote API failure (workflow exited success via archive rotation) triggers immediate check!
             self.assertTrue(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="success", run_fn=lambda cmd, **k: proc(0, '{"last_api_ok": false, "consecutive_api_failures": 1}' if "ai-quote-status.json" in " ".join(cmd) else '{"ok": true}' if "status.json" in " ".join(cmd) else "")))
+            # Post-merge race prevention: defer push/success workflow_run while another tracked main workflow for the same SHA is still running;
+            # then run once when the final push-triggered workflow (e.g. metrics.yml) completes; NEVER defer a failure!
+            active_payload = json.dumps({"workflow_runs": [
+                {"id": 101, "name": "Generate GitHub profile metrics", "path": ".github/workflows/metrics.yml",
+                 "status": "in_progress", "event": "push", "head_branch": "main", "head_sha": "abc123",
+                 "head_repository": {"full_name": "wikiepeidia/wikiepeidia"}, "created_at": "2026-12-30T09:41:03Z"},
+                {"id": 102, "name": "Generate AI quote", "path": ".github/workflows/ai-quote.yml",
+                 "status": "in_progress", "event": "push", "head_branch": "main", "head_sha": "abc123",
+                 "head_repository": {"full_name": "wikiepeidia/wikiepeidia"}, "created_at": "2026-12-30T09:41:03Z"},
+            ]})
+            done_payload = json.dumps({"workflow_runs": [
+                {"id": 101, "name": "Generate GitHub profile metrics", "path": ".github/workflows/metrics.yml",
+                 "status": "completed", "event": "push", "head_branch": "main", "head_sha": "abc123",
+                 "head_repository": {"full_name": "wikiepeidia/wikiepeidia"}, "created_at": "2026-12-30T09:41:03Z"},
+            ]})
+            now_merge = 1_798_623_720  # 2026-12-30T09:42:00Z
+            with patch.dict(os.environ, {"GH_TOKEN": "tok", "GITHUB_REPOSITORY": "wikiepeidia/wikiepeidia"}):
+                self.assertFalse(sg.should_run_workflow(
+                    "status-output", 18000, event_name="push", head_sha="abc123", now=now_merge,
+                    run_fn=lambda cmd, **k: proc(0, active_payload),
+                ))
+                self.assertFalse(sg.should_run_workflow(
+                    "status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote",
+                    workflow_conclusion="success", workflow_event="push", head_sha="abc123", workflow_run_id="102",
+                    now=now_merge, run_fn=lambda cmd, **k: proc(0, active_payload),
+                ))
+                # Failure still alerts immediately even while another workflow is still running!
+                self.assertTrue(sg.should_run_workflow(
+                    "status-output", 18000, event_name="workflow_run", workflow_name="Rank preview page",
+                    workflow_conclusion="failure", workflow_event="push", head_sha="abc123", now=now_merge,
+                    run_fn=lambda *a, **k: self.fail("should alert immediately on failure"),
+                ))
+                # Once metrics.yml (last push workflow) completes, check runs even when status-output was already healthy!
+                self.assertTrue(sg.should_run_workflow(
+                    "status-output", 18000, event_name="workflow_run", workflow_name="Generate GitHub profile metrics",
+                    workflow_conclusion="success", workflow_event="push", head_sha="abc123", workflow_run_id="101",
+                    now=now_merge, run_fn=lambda cmd, **k: proc(0, done_payload),
+                ))
+                # Different head_sha (README-only push while an older scheduled metrics run is active) does NOT defer!
+                self.assertTrue(sg.should_run_workflow(
+                    "status-output", 18000, event_name="push", head_sha="zzz999", now=now_merge,
+                    run_fn=lambda cmd, **k: proc(0, active_payload),
+                ))
         # Verify image-check.yml wires workflow_run after Rank preview page & generator workflows on main (excluding PR runs)
         ic_wf = _load_workflow("image-check.yml")
         wf_run = ic_wf["on"]["workflow_run"]
