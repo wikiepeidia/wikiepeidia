@@ -68,7 +68,7 @@ class TestAiSvgSlopDarkLightAndSecurityStress(unittest.TestCase):
                         checked.append(el)
                         for op_attr in ("opacity", "fill-opacity", "stroke-opacity"):
                             if op_attr in el.attrib:
-                                self.assertGreaterEqual(float(el.attrib[op_attr]), 0.2)
+                                self.assertGreaterEqual(float(el.attrib[op_attr]), 0.35)
                         if eff_stroke:
                             lum = qc._svg_color_luminance(eff_stroke)
                             self.assertIsNotNone(lum)
@@ -111,6 +111,49 @@ class TestAiSvgSlopDarkLightAndSecurityStress(unittest.TestCase):
                 for bad in ("<script", "<foreignObject", "<image", "<text", "onclick", "url(", "javascript:", "<!"):
                     self.assertNotIn(bad, safe)
                 ET.fromstring(safe)
+                themed, dark_css = qc._theme_ai_svg_for_dark_mode(safe)
+                ET.fromstring(themed)
+                # Verify every dark stroke emitted meets WCAG AA contrast (>= 4.5) on #131922
+                for part in dark_css.split("}"):
+                    if "stroke:" in part:
+                        col = part.split("stroke:", 1)[1].strip()
+                        rgb = qc._svg_color_to_rgb(col)
+                        self.assertIsNotNone(rgb)
+                        self.assertGreaterEqual(qc._contrast_on_dark(rgb), 4.5, f"Low-contrast dark stroke {col}")
+
+        # 2b. Verify perceptual dark-mode remapping: dark slate canvas (no white flashbang), hue-preserved pastels,
+        # lifted navy, chalk stickman eyes, and dark pupils preserved on bright Pikachu face (including inherited <g fill>).
+        pokemon_svg = qc.sanitize_ai_svg(
+            '<g>'
+            '<rect x="0" y="0" width="480" height="104" fill="#e0f2fe" stroke="none"/>'
+            '<rect x="0" y="104" width="480" height="32" fill="#dcfce7" stroke="none"/>'
+            '<rect x="52" y="34" width="68" height="74" fill="#1e3a8a" stroke="#111827"/>'
+            '<ellipse cx="222" cy="84" rx="22" ry="26" fill="#facc15" stroke="#18181b"/>'
+            '<circle cx="213" cy="76" r="3"/>'
+            '<g fill="#000000"><circle cx="231" cy="76" r="3"/></g>'
+            '<circle cx="140" cy="44" r="2"/>'
+            '</g>'
+        )
+        themed_poke, dark_css_poke = qc._theme_ai_svg_for_dark_mode(pokemon_svg)
+        self.assertIn("#18181b", dark_css_poke)  # Pikachu pupils stayed dark on yellow head
+        self.assertIn("#dbe4ee", dark_css_poke)  # Stickman dot & dark strokes became soft chalk
+        # Daylight sky (#e0f2fe) & grass (#dcfce7) stay chromatic twilight blue / night green (not identical gray!)
+        sky_dark = qc._dark_mode_color("#e0f2fe", is_stroke=False, has_stroke=True)
+        grass_dark = qc._dark_mode_color("#dcfce7", is_stroke=False, has_stroke=True)
+        self.assertNotEqual(sky_dark, grass_dark)
+        self.assertLess(qc._svg_color_luminance(sky_dark), 0.12)
+        self.assertLess(qc._svg_color_luminance(grass_dark), 0.12)
+        # Deep navy lifts to bright readable blue on dark canvas; white fill becomes dark slate #1e2736
+        navy_dark = qc._dark_mode_color("#1e3a8a", is_stroke=False, has_stroke=False)
+        self.assertGreaterEqual(qc._contrast_on_dark(qc._svg_color_to_rgb(navy_dark)), 3.6)
+        self.assertEqual(qc._dark_mode_color("#ffffff", is_stroke=False, has_stroke=True), "#1e2736")
+        with tempfile.TemporaryDirectory() as tmp_d:
+            p_out = Path(tmp_d) / "xkcd_dark.svg"
+            aq.render_styled_quote_svg(aq, "Pikachu 100kV ⚡", "AI", "xkcd", p_out, ai_svg=pokemon_svg)
+            svg_txt = p_out.read_text(encoding="utf8")
+            self.assertIn(".paper { fill: #131922; stroke: #30363d }", svg_txt)
+            self.assertNotIn(".paper { fill: #f8fafc", svg_txt)
+            self.assertIn(dark_css_poke, svg_txt)
 
         # 3. Pathological bombs: XXE, 100KB string, 200 shapes, depth 20, ReDoS transform
         for bomb in (
@@ -261,6 +304,7 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
 
         # Exhaustive failure-injection matrix: EVERY real-world failure flips the exact subsystem to False!
         failure_scenarios = [
+            ("wakatime_missing_token", {"metrics-wakatime.svg": b"<svg>Waiting for WakaTime access.</svg>"}, {}, ok_status, ok_arch, ok_pet, {}, "metrics"),
             ("wakatime_expired", {"metrics-wakatime.svg": b"<svg>WakaTime access expired or unauthorized.</svg>"}, {}, ok_status, ok_arch, ok_pet, {}, "metrics"),
             ("wakatime_waiting", {"metrics-wakatime.svg": b"<svg>Waiting for recorded coding activity.</svg>"}, {}, ok_status, ok_arch, ok_pet, {}, "metrics"),
             ("rank_unknown", {"metrics-activity.svg": b"<svg>Rank unknown</svg>"}, {}, ok_status, ok_arch, ok_pet, {}, "metrics"),
@@ -322,8 +366,19 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
         self.assertFalse(sc.maybe_refresh_status_pool(pool_doc, "healthy", now + timedelta(days=29), fetch_fn=fake_status_fetch))
         self.assertFalse(sc.maybe_refresh_status_pool(pool_doc, "error", now + timedelta(days=29), fetch_fn=fake_status_fetch))
         self.assertEqual(len(calls), 2)
-        # Day 31 -> refreshes cleanly
-        self.assertTrue(sc.maybe_refresh_status_pool(pool_doc, "healthy", now + timedelta(days=31), fetch_fn=fake_status_fetch))
+        # Day 31 -> duplicate meme (matching existing pool OR built-in seed) MUST return False and NOT advance timestamp!
+        day31 = now + timedelta(days=31)
+        prev_stamp = pool_doc["last_healthy_gen_utc"]
+        self.assertFalse(sc.maybe_refresh_status_pool(
+            pool_doc, "healthy", day31, fetch_fn=lambda k, h: (pool_doc["healthy"][0][0], "Dup Bot"),
+        ))
+        self.assertEqual(pool_doc["last_healthy_gen_utc"], prev_stamp)
+        self.assertFalse(sc.maybe_refresh_status_pool(
+            pool_doc, "healthy", day31, fetch_fn=lambda k, h: sc.HEALTHY_SYSTEM_QUOTES[0],
+        ))
+        self.assertEqual(pool_doc["last_healthy_gen_utc"], prev_stamp)
+        # Fresh non-duplicate meme on Day 31 -> refreshes cleanly
+        self.assertTrue(sc.maybe_refresh_status_pool(pool_doc, "healthy", day31, fetch_fn=fake_status_fetch))
         self.assertEqual(len(calls), 3)
 
         # Rotation check: green picks only system-working memes; red rotates across error memes + Vietnamese fallbacks

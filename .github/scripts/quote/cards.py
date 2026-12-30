@@ -1,5 +1,6 @@
 """Additional self-hosted SVG quote card UIs mimicking popular README quote, joke, and comic widgets."""
 
+import colorsys
 import math
 import re
 from html import escape
@@ -65,32 +66,270 @@ _SVG_LIGHT_NAMED = frozenset({
     "beige", "cornsilk", "lightyellow", "lightcyan", "papayawhip", "blanchedalmond",
     "antiquewhite", "lavender", "mistyrose", "lemonchiffon",
 })
+_SVG_NAMED_RGB = {
+    "black": (0, 0, 0), "dimgray": (105, 105, 105), "dimgrey": (105, 105, 105),
+    "gray": (128, 128, 128), "grey": (128, 128, 128), "darkgray": (169, 169, 169),
+    "darkgrey": (169, 169, 169), "silver": (192, 192, 192), "lightgray": (211, 211, 211),
+    "lightgrey": (211, 211, 211), "gainsboro": (220, 220, 220), "white": (255, 255, 255),
+    "snow": (255, 250, 250), "ivory": (255, 255, 240), "whitesmoke": (245, 245, 245),
+    "ghostwhite": (248, 248, 255), "aliceblue": (240, 248, 255), "floralwhite": (255, 250, 240),
+    "seashell": (255, 245, 238), "mintcream": (245, 255, 250), "azure": (240, 255, 255),
+    "honeydew": (240, 255, 240), "lavenderblush": (255, 240, 245), "linen": (250, 240, 230),
+    "oldlace": (253, 245, 230), "beige": (245, 245, 220), "cornsilk": (255, 248, 220),
+    "lightyellow": (255, 255, 224), "lightcyan": (224, 255, 255), "papayawhip": (255, 239, 213),
+    "blanchedalmond": (255, 235, 205), "antiquewhite": (250, 235, 215), "lavender": (230, 230, 250),
+    "mistyrose": (255, 228, 225), "lemonchiffon": (255, 250, 205),
+    "red": (255, 0, 0), "crimson": (220, 20, 60), "darkred": (139, 0, 0), "maroon": (128, 0, 0),
+    "firebrick": (178, 34, 34), "tomato": (255, 99, 71), "coral": (255, 127, 80),
+    "salmon": (250, 128, 114), "orange": (255, 165, 0), "darkorange": (255, 140, 0),
+    "gold": (255, 215, 0), "yellow": (255, 255, 0), "khaki": (240, 230, 140),
+    "olive": (128, 128, 0), "yellowgreen": (154, 205, 50), "lime": (0, 255, 0),
+    "limegreen": (50, 205, 50), "green": (0, 128, 0), "darkgreen": (0, 100, 0),
+    "forestgreen": (34, 139, 34), "seagreen": (46, 139, 87), "teal": (0, 128, 128),
+    "cyan": (0, 255, 255), "aqua": (0, 255, 255), "turquoise": (64, 224, 208),
+    "skyblue": (135, 206, 235), "deepskyblue": (0, 191, 255), "dodgerblue": (30, 144, 255),
+    "steelblue": (70, 130, 180), "royalblue": (65, 105, 225), "blue": (0, 0, 255),
+    "mediumblue": (0, 0, 205), "darkblue": (0, 0, 139), "navy": (0, 0, 128),
+    "midnightblue": (25, 25, 112), "indigo": (75, 0, 130), "purple": (128, 0, 128),
+    "rebeccapurple": (102, 51, 153), "blueviolet": (138, 43, 226), "violet": (238, 130, 238),
+    "orchid": (218, 112, 214), "magenta": (255, 0, 255), "fuchsia": (255, 0, 255),
+    "deeppink": (255, 20, 147), "hotpink": (255, 105, 180), "pink": (255, 192, 203),
+    "brown": (165, 42, 42), "saddlebrown": (139, 69, 19), "sienna": (160, 82, 45),
+    "chocolate": (210, 105, 30), "peru": (205, 133, 63), "tan": (210, 180, 140),
+    "darkslategray": (47, 79, 79), "darkslategrey": (47, 79, 79), "slategray": (112, 128, 144),
+    "slategrey": (112, 128, 144), "lightslategray": (119, 136, 153),
+    "darkolivegreen": (85, 107, 47), "darkmagenta": (139, 0, 139), "darkviolet": (148, 0, 211),
+    "darkslateblue": (72, 61, 139), "darkcyan": (0, 139, 139), "darkgoldenrod": (184, 134, 11),
+    "darkkhaki": (189, 183, 107), "darkorchid": (153, 50, 204), "darksalmon": (233, 150, 122),
+    "darkseagreen": (143, 188, 143), "darkturquoise": (0, 206, 209), "mediumvioletred": (199, 21, 133),
+    "mediumslateblue": (123, 104, 238), "slateblue": (106, 90, 205), "olivedrab": (107, 142, 35),
+    "rosybrown": (188, 143, 143), "indianred": (205, 92, 92), "cadetblue": (95, 158, 160),
+    "cornflowerblue": (100, 149, 237), "mediumpurple": (147, 112, 219),
+    "lightgreen": (144, 238, 144), "lightblue": (173, 216, 230), "lightpink": (255, 182, 193),
+    "lightcoral": (240, 128, 128), "lightskyblue": (135, 206, 250), "palegreen": (152, 251, 152),
+}
+_DARK_CANVAS_LUM = 0.0117  # sRGB relative luminance of dark comic panel #131922
 
 
-def _svg_color_luminance(color):
-    """Return approximate sRGB relative luminance in [0, 1], or None for none/transparent/unknown."""
+def _svg_color_to_rgb(color):
+    """Parse a whitelisted SVG color into normalized `(r, g, b)` in `[0, 1]`, or None."""
     c = str(color or "").strip().lower()
     if not c or c in ("none", "transparent"):
         return None
-    if c in _SVG_LIGHT_NAMED:
-        return 0.96
+    if c in _SVG_NAMED_RGB:
+        r, g, b = _SVG_NAMED_RGB[c]
+        return (r / 255.0, g / 255.0, b / 255.0)
     if c.startswith("#"):
         h = c[1:]
         if len(h) == 3:
-            rgb = [int(ch * 2, 16) / 255.0 for ch in h]
-        elif len(h) == 6:
-            rgb = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
-        else:
-            return None
-    elif c.startswith("rgb(") and c.endswith(")"):
+            return tuple(int(ch * 2, 16) / 255.0 for ch in h)
+        if len(h) == 6:
+            return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+        return None
+    if c.startswith("rgb(") and c.endswith(")"):
         parts = [p.strip() for p in c[4:-1].split(",")]
         if len(parts) != 3:
             return None
-        rgb = [min(255, max(0, int(p))) / 255.0 for p in parts]
-    else:
-        return 0.35  # standard saturated/dark CSS named colors (black, red, blue, green, etc.)
+        return tuple(min(255, max(0, int(p))) / 255.0 for p in parts)
+    return None
+
+
+def _rgb_luminance(rgb):
     lin = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
     return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _rgb_to_hex(rgb):
+    return "#{:02x}{:02x}{:02x}".format(*(min(255, max(0, int(round(v * 255)))) for v in rgb))
+
+
+def _contrast_on_dark(rgb):
+    lum = _rgb_luminance(rgb)
+    hi, lo = max(lum, _DARK_CANVAS_LUM), min(lum, _DARK_CANVAS_LUM)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _svg_color_luminance(color):
+    """Return approximate sRGB relative luminance in [0, 1], or None for none/transparent."""
+    c = str(color or "").strip().lower()
+    if not c or c in ("none", "transparent"):
+        return None
+    rgb = _svg_color_to_rgb(c)
+    if rgb is not None:
+        return _rgb_luminance(rgb)
+    if c in _SVG_LIGHT_NAMED:
+        return 0.96
+    return 0.35  # fallback for rare CSS named colors not in _SVG_NAMED_RGB
+
+
+def _dark_mode_color(color, *, is_stroke, has_stroke=False):
+    """Adapt an arbitrary light-mode SVG color for the sleek `#131922` dark comic panel.
+
+    Preserves chromatic hue (red stays red, Pikachu stays yellow, blue stays blue), inverts
+    neutrals cleanly (black ink -> `#e6edf3`, white surfaces -> elevated slate `#1e2736`),
+    darkens pale pastel backgrounds into deep night tints, and enforces WCAG contrast floors
+    so strokes and unstroked shapes stay crisp without a blinding white flashbang box.
+    """
+    rgb = _svg_color_to_rgb(color)
+    if rgb is None:
+        return "#e6edf3" if is_stroke else None
+    r, g, b = rgb
+    chroma = max(r, g, b) - min(r, g, b)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    # Treat true grays/dark-slates as neutral, but keep high-saturation daylight pastels chromatic (sky/grass)!
+    is_neutral = chroma < 0.06 or (chroma < 0.14 and s < 0.45)
+
+    if is_neutral:
+        if is_stroke:
+            if l <= 0.35:
+                return "#dbe4ee"
+            l_dark = max(0.58, min(0.84, 1.04 - l))
+            s_dark = min(s, 0.12)
+        else:
+            if l >= 0.85:
+                return "#1e2736"  # elevated dark-slate panel/bubble (outlined by high-contrast stroke)
+            if l <= 0.22:
+                return "#dbe4ee"  # black eyes/silhouettes -> soft chalk-white on dark slate
+            l_dark = 0.26 + ((0.85 - l) / (0.85 - 0.22)) * 0.52
+            s_dark = min(s, 0.16)
+        dark_rgb = colorsys.hls_to_rgb(h, l_dark, s_dark)
+    else:
+        if is_stroke:
+            l_dark = l if l >= 0.62 else 0.62 + (l / 0.62) * 0.14
+            l_dark = min(0.84, max(0.62, l_dark))
+            s_dark = min(0.95, max(0.55, s))
+        else:
+            if l > 0.82:
+                # Daylight pastel sky/grass/cream -> rich deep twilight tint keeping hue
+                l_dark = 0.18 + (1.0 - l) * 0.36
+                s_dark = min(0.58, max(0.32, s * 0.62))
+            elif l < 0.46:
+                # Deep navy/maroon/forest -> bright jewel tone that pops on #131922
+                l_dark = 0.52 + (l / 0.46) * 0.14
+                s_dark = min(0.92, max(0.55, s))
+            else:
+                l_dark = min(0.76, max(0.54, l))
+                s_dark = min(0.92, s)
+        dark_rgb = colorsys.hls_to_rgb(h, l_dark, s_dark)
+
+    # Enforce WCAG contrast against #131922 for all strokes and unstroked fills (never invisible!)
+    target_cr = 4.6 if is_stroke else (0.0 if (has_stroke or l > 0.82) else 3.6)
+    if target_cr > 0.0 and _contrast_on_dark(dark_rgb) < target_cr:
+        dh, dl, ds = colorsys.rgb_to_hls(*dark_rgb)
+        lo, hi = dl, 0.94
+        for _ in range(12):
+            mid = (lo + hi) * 0.5
+            cand = colorsys.hls_to_rgb(dh, mid, ds)
+            if _contrast_on_dark(cand) >= target_cr:
+                hi = mid
+                dark_rgb = cand
+            else:
+                lo = mid
+    return _rgb_to_hex(dark_rgb)
+
+
+def _shape_bounds(el):
+    """Return simple local `(x0, y0, x1, y1)` bounds for basic filled backdrop/detail shapes, or None."""
+    if "transform" in el.attrib:
+        return None
+    try:
+        if el.tag == "circle":
+            cx, cy, r = float(el.attrib["cx"]), float(el.attrib["cy"]), float(el.attrib["r"])
+            return (cx - r, cy - r, cx + r, cy + r)
+        if el.tag == "ellipse":
+            cx, cy, rx, ry = float(el.attrib["cx"]), float(el.attrib["cy"]), float(el.attrib["rx"]), float(el.attrib["ry"])
+            return (cx - rx, cy - ry, cx + rx, cy + ry)
+        if el.tag == "rect":
+            x, y = float(el.attrib.get("x", 0)), float(el.attrib.get("y", 0))
+            w, h = float(el.attrib["width"]), float(el.attrib["height"])
+            return (x, y, x + w, y + h)
+    except (KeyError, ValueError):
+        return None
+    return None
+
+
+def _theme_ai_svg_for_dark_mode(safe_ai):
+    """Tag a sanitized AI `<g>` fragment with compact CSS classes & emit dark-mode color rules."""
+    try:
+        root = ET.fromstring(safe_ai)
+    except ET.ParseError:
+        return safe_ai, ""
+    fill_cls = {}
+    stroke_cls = {}
+    backdrops = []  # painter's-order (x0, y0, x1, y1, is_bright) of filled shapes
+
+    def get_cls(kind, dark_hex):
+        table = fill_cls if kind == "f" else stroke_cls
+        cls = table.get(dark_hex)
+        if cls is None:
+            cls = f"a{kind}{len(table)}"
+            table[dark_hex] = cls
+        return cls
+
+    def _on_bright_backdrop(el):
+        b = _shape_bounds(el)
+        if not b or (b[2] - b[0]) > 18 or (b[3] - b[1]) > 18:
+            return False
+        cx, cy = (b[0] + b[2]) * 0.5, (b[1] + b[3]) * 0.5
+        for x0, y0, x1, y1, is_bright in reversed(backdrops):
+            if x0 < cx < x1 and y0 < cy < y1:
+                return is_bright
+        return False
+
+    def walk(el, inh_fill=None, inh_stroke=None, in_transformed_g=False):
+        eff_fill = el.attrib.get("fill", inh_fill)
+        eff_stroke = el.attrib.get("stroke", inh_stroke)
+        has_stroke = bool(eff_stroke) and eff_stroke.lower() not in ("none", "transparent")
+        transformed = in_transformed_g or ("transform" in el.attrib)
+        classes = []
+
+        if "stroke" in el.attrib and el.attrib["stroke"].lower() not in ("none", "transparent"):
+            dark_s = _dark_mode_color(el.attrib["stroke"], is_stroke=True)
+            if dark_s:
+                classes.append(get_cls("s", dark_s))
+
+        if el.tag == "g":
+            if "fill" in el.attrib and el.attrib["fill"].lower() not in ("none", "transparent"):
+                dark_f = _dark_mode_color(el.attrib["fill"], is_stroke=False, has_stroke=has_stroke)
+                if dark_f:
+                    classes.append(get_cls("f", dark_f))
+        elif el.tag in _SVG_SAFE_SHAPES and el.tag not in ("line", "polyline"):
+            dark_f = None
+            if "fill" in el.attrib and el.attrib["fill"].lower() not in ("none", "transparent"):
+                raw_lum = _svg_color_luminance(el.attrib["fill"])
+                if raw_lum is not None and raw_lum <= 0.12 and not transformed and _on_bright_backdrop(el):
+                    dark_f = "#18181b"  # keep dark pupils/details dark on bright yellow/colorful faces!
+                else:
+                    dark_f = _dark_mode_color(el.attrib["fill"], is_stroke=False, has_stroke=has_stroke)
+                if dark_f:
+                    classes.append(get_cls("f", dark_f))
+            elif eff_fill is None:
+                # Implicit SVG default black fill (#000): stay dark on bright faces, else chalk-white on dark slate
+                dark_f = "#18181b" if (not transformed and _on_bright_backdrop(el)) else "#dbe4ee"
+                classes.append(get_cls("f", dark_f))
+            elif eff_fill.lower() not in ("none", "transparent"):
+                raw_lum = _svg_color_luminance(eff_fill)
+                if raw_lum is not None and raw_lum <= 0.12 and not transformed and _on_bright_backdrop(el):
+                    dark_f = "#18181b"
+                    classes.append(get_cls("f", dark_f))
+                else:
+                    dark_f = _dark_mode_color(eff_fill, is_stroke=False, has_stroke=has_stroke)
+
+            if not transformed and dark_f:
+                bounds = _shape_bounds(el)
+                if bounds and (bounds[2] - bounds[0]) >= 16 and (bounds[3] - bounds[1]) >= 16:
+                    backdrops.append((*bounds, (_svg_color_luminance(dark_f) or 0.0) >= 0.35))
+
+        if classes:
+            el.attrib["class"] = " ".join(classes)
+        if el.tag == "g":
+            for child in el:
+                walk(child, eff_fill, eff_stroke, in_transformed_g=transformed)
+
+    walk(root)
+    rules = [f".{cls} {{ fill: {hex_c} }}" for hex_c, cls in fill_cls.items()]
+    rules += [f".{cls} {{ stroke: {hex_c} }}" for hex_c, cls in stroke_cls.items()]
+    return ET.tostring(root, encoding="unicode"), " ".join(rules)
 
 
 def _enforce_paper_visibility(tag, clean_attrs, inh_fill=None, inh_stroke=None):
@@ -149,7 +388,7 @@ def _clean_svg_attr(attr, value):
             num = float(val)
         except ValueError:
             return None
-        return f"{max(0.2, min(1.0, num)):g}" if math.isfinite(num) else None
+        return f"{max(0.35, min(1.0, num)):g}" if math.isfinite(num) else None
     if attr == "stroke-linecap":
         return val if val in ("butt", "round", "square") else None
     if attr == "stroke-linejoin":
@@ -377,7 +616,7 @@ _XKCD_STYLE = f"""
 @media (prefers-color-scheme: dark) {{
   .surface {{ fill: #0d1117; stroke: #30363d }}
   .panel {{ fill: #131922; stroke: #e6edf3 }}
-  .paper {{ fill: #f8fafc; stroke: #e6edf3 }}
+  .paper {{ fill: #131922; stroke: #30363d }}
   .ink, .ink-thin {{ stroke: #e6edf3 }}
   .ink-fill {{ fill: #e6edf3 }}
   .accent {{ fill: #f87171; stroke: #e6edf3 }}
@@ -750,19 +989,24 @@ def _render_xkcd(aq, quote, author, output_path, *, ai_svg=None):
     text_x = width - 24 if info["is_rtl"] else 24
     author_x, author_align = (24, "left") if info["is_rtl"] else (width - 24, "right")
     safe_ai = sanitize_ai_svg(ai_svg) if ai_svg else None
+    dark_ai_css = ""
     if safe_ai:
+        themed_ai, dark_ai_css = _theme_ai_svg_for_dark_mode(safe_ai)
         panel_cls = "paper"
         defs = f'<defs><clipPath id="xkcd-clip"><rect x="21" y="19" width="{width - 42}" height="{panel_h - 2}" rx="1"/></clipPath></defs>'
-        scene = f'<g clip-path="url(#xkcd-clip)"><g transform="translate(20 18)">{safe_ai}</g></g>'
+        scene = f'<g clip-path="url(#xkcd-clip)"><g transform="translate(20 18)">{themed_ai}</g></g>'
     else:
         panel_cls = "panel"
         defs = ""
         scene = _XKCD_SCENES[sum(map(ord, info["clean_quote"])) % len(_XKCD_SCENES)]
+    style_css = _XKCD_STYLE
+    if dark_ai_css:
+        style_css = f"{_XKCD_STYLE}@media (prefers-color-scheme: dark) {{ {dark_ai_css} }}\n"
     elements = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
         f'<title>{escape(info["plain_title"])} — {escape(info["clean_author"])}</title>',
         *([defs] if defs else []),
-        f'<style>{_XKCD_STYLE}</style>',
+        f'<style>{style_css}</style>',
         f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="10"/>',
         f'<rect class="{panel_cls}" x="20" y="18" width="{width - 40}" height="{panel_h}" rx="2"/>',
         scene,

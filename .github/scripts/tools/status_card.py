@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from difflib import SequenceMatcher
 from html import escape
 from pathlib import Path
 
@@ -50,6 +51,7 @@ _NON_SIGNAL_CONCLUSIONS = frozenset({"skipped", "cancelled", "neutral", ""})
 _WAKATIME_ERROR_MARKERS = (
     "WakaTime access expired or unauthorized",
     "WakaTime unavailable",
+    "Waiting for WakaTime access.",
     "Waiting for recorded coding activity.",
 )
 
@@ -392,6 +394,9 @@ def _fetch_status_meme(kind, history, rng=None):
                 system_prompt=prof["system_prompt"], user_prompt=prof["user_prompt"],
             )
             if aq.split_qa_quote(q) is None:
+                norm = aq.comparable_quote(q)
+                if any(SequenceMatcher(None, norm, aq.comparable_quote(old)).ratio() >= 0.86 for old in history):
+                    raise ValueError("Repeated status meme")
                 return (q, a)
         except Exception as err:
             print(f"::warning::Monthly status meme ({kind}) via {name} ({model}) skipped: {type(err).__name__}")
@@ -412,9 +417,10 @@ def maybe_refresh_status_pool(pool_doc, kind, now_utc, *, force=False, fetch_fn=
     if not got:
         return False
     q, a = got[0], got[1]
-    seen = {aq.comparable_quote(c[0]) for c in pool_doc.get(kind) or ()}
-    if aq.comparable_quote(q) not in seen:
-        pool_doc[kind] = (list(pool_doc.get(kind) or ()) + [[q, a]])[-MAX_STATUS_POOL:]
+    seen = {aq.comparable_quote(c[0]) for c in seeds} | {aq.comparable_quote(c[0]) for c in pool_doc.get(kind) or ()}
+    if aq.comparable_quote(q) in seen:
+        return False
+    pool_doc[kind] = (list(pool_doc.get(kind) or ()) + [[q, a]])[-MAX_STATUS_POOL:]
     pool_doc[key] = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
     return True
 
