@@ -342,7 +342,10 @@ def _cubic_sample(p0, p1, p2, p3, steps=8):
     return out
 
 
-def _seg_sample(p0, p1, steps=4):
+def _seg_sample(p0, p1, steps=None):
+    if steps is None:
+        dist = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        steps = max(4, min(64, int(dist // 8.0) + 1))
     return [(p0[0] + (p1[0] - p0[0]) * (k / float(steps)), p0[1] + (p1[1] - p0[1]) * (k / float(steps)))
             for k in range(1, steps + 1)]
 
@@ -379,7 +382,7 @@ def _path_subpaths(d_str):
             i += 1
             if cmd in ("Z", "z"):
                 if cur and (abs(cx - sx) > 1e-6 or abs(cy - sy) > 1e-6):
-                    cur.extend(_seg_sample((cx, cy), (sx, sy), steps=4))
+                    cur.extend(_seg_sample((cx, cy), (sx, sy)))
                 cx, cy = sx, sy
                 flush()
                 last_ctrl, last_curve = None, None
@@ -406,7 +409,7 @@ def _path_subpaths(d_str):
             nx, ny = (cx + vals[0], cy + vals[1]) if rel else (vals[0], vals[1])
             if not cur:
                 cur = [(cx, cy)]
-            cur.extend(_seg_sample((cx, cy), (nx, ny), steps=4))
+            cur.extend(_seg_sample((cx, cy), (nx, ny)))
             cx, cy = nx, ny
             last_ctrl, last_curve = None, None
         elif up == "H":
@@ -416,7 +419,7 @@ def _path_subpaths(d_str):
             nx = (cx + vals[0]) if rel else vals[0]
             if not cur:
                 cur = [(cx, cy)]
-            cur.extend(_seg_sample((cx, cy), (nx, cy), steps=4))
+            cur.extend(_seg_sample((cx, cy), (nx, cy)))
             cx = nx
             last_ctrl, last_curve = None, None
         elif up == "V":
@@ -426,7 +429,7 @@ def _path_subpaths(d_str):
             ny = (cy + vals[0]) if rel else vals[0]
             if not cur:
                 cur = [(cx, cy)]
-            cur.extend(_seg_sample((cx, cy), (cx, ny), steps=4))
+            cur.extend(_seg_sample((cx, cy), (cx, ny)))
             cy = ny
             last_ctrl, last_curve = None, None
         elif up == "Q":
@@ -521,16 +524,16 @@ def _shape_sample_points(el, mat):
         elif el.tag == "line":
             x1, y1 = float(el.attrib.get("x1", 0)), float(el.attrib.get("y1", 0))
             x2, y2 = float(el.attrib.get("x2", 0)), float(el.attrib.get("y2", 0))
-            pts = [(x1, y1)] + _seg_sample((x1, y1), (x2, y2), steps=4)
+            pts = [(x1, y1)] + _seg_sample((x1, y1), (x2, y2))
         elif el.tag in ("polyline", "polygon"):
             nums = [float(n) for n in _SVG_NUM_RE.findall(el.attrib.get("points", ""))]
             verts = [(nums[k], nums[k + 1]) for k in range(0, len(nums) - 1, 2)]
             if verts:
                 pts = [verts[0]]
                 for k in range(len(verts) - 1):
-                    pts.extend(_seg_sample(verts[k], verts[k + 1], steps=4))
+                    pts.extend(_seg_sample(verts[k], verts[k + 1]))
                 if el.tag == "polygon" and len(verts) >= 3:
-                    pts.extend(_seg_sample(verts[-1], verts[0], steps=4))
+                    pts.extend(_seg_sample(verts[-1], verts[0]))
         elif el.tag == "path":
             pts = _path_points(el.attrib.get("d", "")) or []
     except (KeyError, ValueError):
@@ -540,30 +543,9 @@ def _shape_sample_points(el, mat):
     return [_mat_apply(mat, px, py) for px, py in pts]
 
 
-def _point_in_polygon(px, py, verts):
-    """Exact ray-casting strictly-inside test for a polygon (returns False on boundary edges)."""
-    inside = False
-    n = len(verts)
-    for i in range(n):
-        x1, y1 = verts[i]
-        x2, y2 = verts[(i + 1) % n]
-        dx, dy = x2 - x1, y2 - y1
-        seg_len2 = dx * dx + dy * dy
-        if seg_len2 > 1e-12:
-            t = ((px - x1) * dx + (py - y1) * dy) / seg_len2
-            if 0.0 <= t <= 1.0:
-                if (px - (x1 + t * dx)) ** 2 + (py - (y1 + t * dy)) ** 2 < 1e-6:
-                    return False
-        if (y1 > py) != (y2 > py):
-            x_int = x1 + (py - y1) * (x2 - x1) / (y2 - y1)
-            if px < x_int:
-                inside = not inside
-    return inside
-
-
 def _point_in_subpaths(px, py, subpaths):
-    """Even-odd strictly-inside test across one or more closed polygonal subpaths (supports concavities & holes)."""
-    parity = False
+    """Exact SVG default `nonzero` winding-number test across one or more closed subpaths (False on edges)."""
+    winding = 0
     for verts in subpaths:
         n = len(verts)
         if n < 3:
@@ -578,17 +560,19 @@ def _point_in_subpaths(px, py, subpaths):
                 if 0.0 <= t <= 1.0:
                     if (px - (x1 + t * dx)) ** 2 + (py - (y1 + t * dy)) ** 2 < 1e-6:
                         return False
-            if (y1 > py) != (y2 > py):
-                x_int = x1 + (py - y1) * (x2 - x1) / (y2 - y1)
-                if px < x_int:
-                    parity = not parity
-    return parity
+            is_left = (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1)
+            if y1 <= py:
+                if y2 > py and is_left > 0.0:
+                    winding += 1
+            elif y2 <= py and is_left < 0.0:
+                winding -= 1
+    return winding != 0
 
 
-def _make_backdrop(el, mat, blended_rgb):
-    """Build an exact geometric backdrop descriptor for filled rect, circle, ellipse, polygon, or path shapes."""
+def _make_backdrop(el, mat, fg_rgb, alpha):
+    """Build an exact geometric backdrop descriptor `(kind, inv, geom, fg_rgb, alpha)`."""
     inv = _mat_inv(mat)
-    if inv is None:
+    if inv is None or alpha <= 0.0:
         return None
     try:
         if el.tag == "rect":
@@ -596,17 +580,17 @@ def _make_backdrop(el, mat, blended_rgb):
             w, h = float(el.attrib["width"]), float(el.attrib["height"])
             if w < 12.0 or h < 12.0:
                 return None
-            return ("rect", inv, (x, y, x + w, y + h), blended_rgb)
+            return ("rect", inv, (x, y, x + w, y + h), fg_rgb, alpha)
         if el.tag == "circle":
             cx, cy, r = float(el.attrib["cx"]), float(el.attrib["cy"]), float(el.attrib["r"])
             if r < 6.0:
                 return None
-            return ("ellipse", inv, (cx, cy, r, r), blended_rgb)
+            return ("ellipse", inv, (cx, cy, r, r), fg_rgb, alpha)
         if el.tag == "ellipse":
             cx, cy, rx, ry = float(el.attrib["cx"]), float(el.attrib["cy"]), float(el.attrib["rx"]), float(el.attrib["ry"])
             if rx < 6.0 or ry < 6.0:
                 return None
-            return ("ellipse", inv, (cx, cy, rx, ry), blended_rgb)
+            return ("ellipse", inv, (cx, cy, rx, ry), fg_rgb, alpha)
         if el.tag == "polygon":
             nums = [float(n) for n in _SVG_NUM_RE.findall(el.attrib.get("points", ""))]
             verts = [_mat_apply(mat, nums[k], nums[k + 1]) for k in range(0, len(nums) - 1, 2)]
@@ -615,7 +599,7 @@ def _make_backdrop(el, mat, blended_rgb):
             xs, ys = [v[0] for v in verts], [v[1] for v in verts]
             if (max(xs) - min(xs)) < 12.0 or (max(ys) - min(ys)) < 12.0:
                 return None
-            return ("subpaths", None, [verts], blended_rgb)
+            return ("subpaths", None, [verts], fg_rgb, alpha)
         if el.tag == "path":
             raw_subs = _path_subpaths(el.attrib.get("d", ""))
             if not raw_subs:
@@ -627,14 +611,14 @@ def _make_backdrop(el, mat, blended_rgb):
             xs, ys = [p[0] for p in all_pts], [p[1] for p in all_pts]
             if (max(xs) - min(xs)) < 12.0 or (max(ys) - min(ys)) < 12.0:
                 return None
-            return ("subpaths", None, t_subs, blended_rgb)
+            return ("subpaths", None, t_subs, fg_rgb, alpha)
     except (KeyError, ValueError):
         return None
     return None
 
 
 def _point_in_backdrop(pt, backdrop):
-    kind, inv, geom, _ = backdrop
+    kind, inv, geom, _, _ = backdrop
     px, py = pt
     if kind == "rect":
         lx, ly = _mat_apply(inv, px, py)
@@ -649,35 +633,37 @@ def _point_in_backdrop(pt, backdrop):
     return False
 
 
-def _backdrop_rgb_for(sample_pts, backdrops, fallback_rgb=_DARK_CANVAS_RGB):
-    """Return effective RGB of the topmost exact backdrop covering ALL `sample_pts`, else `fallback_rgb`."""
-    if not sample_pts:
-        return fallback_rgb
-    for bd in reversed(backdrops):
-        hits = [_point_in_backdrop(pt, bd) for pt in sample_pts]
-        if all(hits):
-            return bd[3]
-        if any(hits):
-            return _DARK_CANVAS_RGB
-    return fallback_rgb
+def _blend_over(fg_rgb, fg_a, bg_rgb, bg_a):
+    """Exact Porter-Duff source-over compositing returning `(rgb, alpha)`."""
+    if fg_a <= 0.0:
+        return bg_rgb, bg_a
+    if fg_a >= 0.999 or bg_a <= 0.0:
+        return fg_rgb, fg_a
+    out_a = fg_a + bg_a * (1.0 - fg_a)
+    if out_a <= 1e-9:
+        return (0.0, 0.0, 0.0), 0.0
+    inv = 1.0 / out_a
+    k_bg = bg_a * (1.0 - fg_a)
+    return (
+        (fg_rgb[0] * fg_a + bg_rgb[0] * k_bg) * inv,
+        (fg_rgb[1] * fg_a + bg_rgb[1] * k_bg) * inv,
+        (fg_rgb[2] * fg_a + bg_rgb[2] * k_bg) * inv,
+    ), out_a
 
 
-def _backdrop_center(bd):
-    kind, inv, geom, _ = bd
-    if kind == "rect":
-        x0, y0, x1, y1 = geom
-        fwd = _mat_inv(inv)
-        return _mat_apply(fwd, (x0 + x1) * 0.5, (y0 + y1) * 0.5) if fwd else None
-    if kind == "ellipse":
-        cx, cy, _, _ = geom
-        fwd = _mat_inv(inv)
-        return _mat_apply(fwd, cx, cy) if fwd else None
-    if kind == "subpaths":
-        pts = [p for sp in geom for p in sp]
-        if not pts:
-            return None
-        return (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
-    return None
+def _eval_items_at_point(pt, items, init_rgb=None, init_a=0.0):
+    """Evaluate exact Porter-Duff `(rgb, alpha)` painted at `pt` across painter's-order items & nested opacity groups."""
+    cur_rgb = init_rgb if init_rgb is not None else (0.0, 0.0, 0.0)
+    cur_a = init_a
+    for item in items:
+        if item[0] == "group":
+            _, g_op, children = item
+            sub_rgb, sub_a = _eval_items_at_point(pt, children, None, 0.0)
+            if sub_a > 0.0:
+                cur_rgb, cur_a = _blend_over(sub_rgb, g_op * sub_a, cur_rgb, cur_a)
+        elif _point_in_backdrop(pt, item):
+            cur_rgb, cur_a = _blend_over(item[3], item[4], cur_rgb, cur_a)
+    return cur_rgb, cur_a
 
 
 def _pick_dark_color_on_backdrop(raw_color, *, is_stroke, has_stroke, bg_lum):
@@ -721,19 +707,21 @@ def _theme_ai_svg_for_dark_mode(safe_ai):
             table[dark_hex] = cls
         return cls
 
-    def lookup_bg(sample_pts, layer_stack):
-        # Search innermost isolated group layer outward so sibling shapes inside <g opacity="0.35"> see full-opacity
-        # group fills before the group is composited into outer layers!
-        for layer_bds in reversed(layer_stack):
-            if not sample_pts:
-                return _DARK_CANVAS_RGB
-            for bd in reversed(layer_bds):
-                hits = [_point_in_backdrop(pt, bd) for pt in sample_pts]
-                if all(hits):
-                    return bd[3]
-                if any(hits):
-                    return _DARK_CANVAS_RGB
-        return _DARK_CANVAS_RGB
+    def lookup_bg_lum(sample_pts, layer_stack):
+        """Return minimum visible background luminance across every sample point (exact per-point Porter-Duff)."""
+        if not sample_pts:
+            return _DARK_CANVAS_LUM
+        min_lum = 1.0
+        for pt in sample_pts:
+            cur_rgb, cur_a = _DARK_CANVAS_RGB, 1.0
+            for layer_items in layer_stack:
+                cur_rgb, cur_a = _eval_items_at_point(pt, layer_items, cur_rgb, cur_a)
+            lum = _rgb_luminance(cur_rgb)
+            if lum < min_lum:
+                min_lum = lum
+                if min_lum < 0.30:
+                    return min_lum
+        return min_lum
 
     def walk(el, inh_fill=None, inh_stroke=None, inh_sw=None, parent_mat=_IDENTITY_MAT, inh_fop=1.0, layer_stack=None):
         if layer_stack is None:
@@ -759,19 +747,13 @@ def _theme_ai_svg_for_dark_mode(safe_ai):
                     classes.append(get_cls("f", dark_f))
             if classes:
                 el.attrib["class"] = " ".join(classes)
-            # An opacity < 1 group paints children onto an isolated offscreen buffer, then composites once on exit!
-            isolates = el_op < 0.999
-            if isolates:
-                local_bds = []
-                child_stack = [*layer_stack, local_bds]
+            if el_op < 0.999:
+                local_items = []
+                child_stack = [*layer_stack, local_items]
                 for child in el:
                     walk(child, eff_fill, eff_stroke, eff_sw, parent_mat=cur_mat, inh_fop=eff_fop, layer_stack=child_stack)
-                parent_bds = layer_stack[-1]
-                for bd in local_bds:
-                    center = _backdrop_center(bd)
-                    under = lookup_bg([center], layer_stack) if center else _DARK_CANVAS_RGB
-                    comp_rgb = tuple(el_op * fg + (1.0 - el_op) * bg for fg, bg in zip(bd[3], under))
-                    parent_bds.append((bd[0], bd[1], bd[2], comp_rgb))
+                if local_items:
+                    layer_stack[-1].append(("group", el_op, local_items))
             else:
                 for child in el:
                     walk(child, eff_fill, eff_stroke, eff_sw, parent_mat=cur_mat, inh_fop=eff_fop, layer_stack=layer_stack)
@@ -779,8 +761,7 @@ def _theme_ai_svg_for_dark_mode(safe_ai):
 
         if el.tag in _SVG_SAFE_SHAPES:
             sample_pts = _shape_sample_points(el, cur_mat)
-            bg_rgb = lookup_bg(sample_pts, layer_stack)
-            bg_lum = _rgb_luminance(bg_rgb)
+            bg_lum = lookup_bg_lum(sample_pts, layer_stack)
 
             if "stroke" in el.attrib and el.attrib["stroke"].lower() not in ("none", "transparent") and not sw_zero:
                 dark_s = _pick_dark_color_on_backdrop(
@@ -818,12 +799,7 @@ def _theme_ai_svg_for_dark_mode(safe_ai):
                 if dark_f:
                     df_rgb = _svg_color_to_rgb(dark_f)
                     if df_rgb is not None:
-                        alpha = el_op * eff_fop
-                        blended = (
-                            df_rgb if alpha >= 0.999
-                            else tuple(alpha * fg + (1.0 - alpha) * bg for fg, bg in zip(df_rgb, bg_rgb))
-                        )
-                        bd = _make_backdrop(el, cur_mat, blended)
+                        bd = _make_backdrop(el, cur_mat, df_rgb, el_op * eff_fop)
                         if bd is not None:
                             layer_stack[-1].append(bd)
 

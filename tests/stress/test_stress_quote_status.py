@@ -330,6 +330,63 @@ class TestAiSvgSlopDarkLightAndSecurityStress(unittest.TestCase):
             scol = next((bez_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("as")), None)
             self.assertEqual(scol, "#18181b")
 
+        # 7. Final 4 Devin Skia-level edge cases (post-merge polish):
+        # (a) 380px line crossing 60px concave notch in yellow U-polygon -> adaptive 8px sampling catches notch -> chalk!
+        notch_svg = qc.sanitize_ai_svg(
+            '<g><polygon points="10,20 135,20 135,80 195,80 195,20 420,20 420,110 10,110" fill="#facc15" stroke="#18181b"/>'
+            '<line x1="20" y1="60" x2="400" y2="60" stroke="#18181b" stroke-width="2"/>'
+            '<circle cx="50" cy="60" r="2"/></g>'
+        )
+        nt_themed, nt_css = qc._theme_ai_svg_for_dark_mode(notch_svg)
+        nt_map = _extract_cls_colors(nt_css)
+        for el in ET.fromstring(nt_themed).iter("line"):
+            self.assertEqual(next((nt_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("as")), None), "#dbe4ee")
+
+        # (b) Line straddling TWO overlapping bright yellow shapes (<rect> + <path>) -> stays dark #18181b!
+        overlap_svg = qc.sanitize_ai_svg(
+            '<g><rect x="10" y="20" width="140" height="80" fill="#facc15" stroke="#18181b"/>'
+            '<path d="M20 30 H90 V90 H20 Z" fill="#facc15" stroke="#18181b"/>'
+            '<line x1="40" y1="60" x2="115" y2="60" stroke="#18181b" stroke-width="2"/></g>'
+        )
+        ov_themed, ov_css = qc._theme_ai_svg_for_dark_mode(overlap_svg)
+        ov_map = _extract_cls_colors(ov_css)
+        for el in ET.fromstring(ov_themed).iter("line"):
+            self.assertEqual(next((ov_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("as")), None), "#18181b")
+
+        # (c) Same-winding nested subpaths (SVG nonzero fills inner rect) vs opposite-winding cutout hole!
+        nz_svg = qc.sanitize_ai_svg(
+            '<g><path d="M20 20 H160 V105 H20 Z M60 40 H120 V85 H60 Z" fill="#facc15" stroke="#18181b"/>'
+            '<line x1="40" y1="62" x2="115" y2="62" stroke="#18181b" stroke-width="2"/>'
+            '<circle cx="90" cy="62" r="2"/></g>'
+        )
+        nz_themed, nz_css = qc._theme_ai_svg_for_dark_mode(nz_svg)
+        nz_map = _extract_cls_colors(nz_css)
+        for el in ET.fromstring(nz_themed).iter("line"):
+            self.assertEqual(next((nz_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("as")), None), "#18181b")
+        hole_svg = qc.sanitize_ai_svg(
+            '<g><path d="M20 20 H160 V105 H20 Z M60 40 V85 H120 V40 Z" fill="#facc15" stroke="#18181b"/>'
+            '<circle cx="90" cy="62" r="2"/>'
+            '<circle cx="35" cy="62" r="2"/></g>'
+        )
+        hl_themed, hl_css = qc._theme_ai_svg_for_dark_mode(hole_svg)
+        hl_map = _extract_cls_colors(hl_css)
+        for el in ET.fromstring(hl_themed).iter("circle"):
+            fcol = next((hl_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("af")), None)
+            self.assertEqual(fcol, "#dbe4ee" if el.attrib["cx"] == "90" else "#18181b")
+
+        # (d) Nested <g opacity="0.35"> overhanging an opaque yellow rect -> line on 12.25% overhang gets chalk #dbe4ee!
+        overhang_svg = qc.sanitize_ai_svg(
+            '<g><rect x="110" y="20" width="140" height="80" fill="#facc15" stroke="#18181b"/>'
+            '<g opacity="0.35"><g opacity="0.35">'
+            '<rect x="40" y="20" width="280" height="80" fill="#facc15" stroke="#18181b"/>'
+            '</g></g>'
+            '<line x1="50" y1="60" x2="95" y2="60" stroke="#18181b" stroke-width="2"/></g>'
+        )
+        oh_themed, oh_css = qc._theme_ai_svg_for_dark_mode(overhang_svg)
+        oh_map = _extract_cls_colors(oh_css)
+        for el in ET.fromstring(oh_themed).iter("line"):
+            self.assertEqual(next((oh_map[c] for c in (el.attrib.get("class") or "").split() if c.startswith("as")), None), "#dbe4ee")
+
         # 3. Pathological bombs: XXE, 100KB string, 200 shapes, depth 20, ReDoS transform
         for bomb in (
             "<!DOCTYPE a [<!ENTITY x 'boom'>]><g><circle cx='1' cy='1' r='1'/></g>",
