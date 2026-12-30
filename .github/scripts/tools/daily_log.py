@@ -343,8 +343,13 @@ def compute_delta(cur, prev, *, same_day=True):
     waka_sec_cur = max(0, _safe_int(cur.get("waka_today_sec")))
     waka_sec_prev = max(0, _safe_int(prev.get("waka_today_sec"))) if same_day else 0
     waka_sec_delta = max(0, waka_sec_cur - waka_sec_prev)
-    waka_lines_delta = max(0, _safe_int(cur.get("waka_lines")) - _safe_int(prev.get("waka_lines")))
-    waka_prompts_delta = max(0, _safe_int(cur.get("waka_prompts")) - _safe_int(prev.get("waka_prompts")))
+    # Daily-scoped WakaTime line & prompt counters reset with today's summary at midnight UTC+7 (Devin PR #106 #1).
+    waka_lines_cur = max(0, _safe_int(cur.get("waka_lines")))
+    waka_lines_prev = max(0, _safe_int(prev.get("waka_lines"))) if same_day else 0
+    waka_lines_delta = max(0, waka_lines_cur - waka_lines_prev)
+    waka_prompts_cur = max(0, _safe_int(cur.get("waka_prompts")))
+    waka_prompts_prev = max(0, _safe_int(prev.get("waka_prompts"))) if same_day else 0
+    waka_prompts_delta = max(0, waka_prompts_cur - waka_prompts_prev)
 
     commits_d = _safe_int(cur.get("commits")) - _safe_int(prev.get("commits"))
     prs_d = _safe_int(cur.get("prs")) - _safe_int(prev.get("prs"))
@@ -611,10 +616,15 @@ def update_daily_log(doc, snapshot, now_local, *, fetch_fn=None, rng=None):
         win_delta = compute_delta(snapshot, prev_for_window, same_day=same_day_prev)
 
     day_delta = compute_delta(snapshot, doc["day_start"], same_day=(not prior_last and rolled_over))
-    # WakaTime today_sec is already a daily cumulative counter; use snapshot's value directly for day_total!
+    # Daily-scoped WakaTime counters are already cumulative for today; keep exact daily totals on day_delta.
     day_delta["waka_sec"] = max(day_delta["waka_sec"], _safe_int(snapshot.get("waka_today_sec")))
+    day_delta["waka_lines"] = max(day_delta["waka_lines"], _safe_int(snapshot.get("waka_lines")))
+    day_delta["waka_prompts"] = max(day_delta["waka_prompts"], _safe_int(snapshot.get("waka_prompts")))
+    day_delta["total_lines"] = _safe_int(day_delta.get("pet_lines")) + _safe_int(day_delta["waka_lines"])
 
-    new_milestones = detect_milestones(snapshot, prev_for_window, day_delta, existing=doc.get("milestones"))
+    # On first window after midnight, compare today's WakaTime hours against 0 rather than yesterday's closing total (Devin PR #106 #3).
+    milestone_prev = prev_for_window if same_day_prev else {**prev_for_window, "waka_today_sec": 0}
+    new_milestones = detect_milestones(snapshot, milestone_prev, day_delta, existing=doc.get("milestones"))
     if new_milestones:
         merged_ms = list(doc.get("milestones") or ())
         for m in new_milestones:
@@ -662,7 +672,7 @@ def update_daily_log(doc, snapshot, now_local, *, fetch_fn=None, rng=None):
             doc["reaction"] = [q, a]
             doc["reaction_history"] = (list(doc.get("reaction_history") or ()) + [q])[-12:]
         else:
-            fb_pool = IDLE_FALLBACK_REACTIONS if is_zero_delta(day_delta) else ACTIVE_FALLBACK_REACTIONS
+            fb_pool = IDLE_FALLBACK_REACTIONS if is_zero_delta(win_delta) else ACTIVE_FALLBACK_REACTIONS
             prev_q = doc["reaction"][0] if isinstance(doc.get("reaction"), list) and doc["reaction"] else ""
             fresh_fb = [c for c in fb_pool if aq.comparable_quote(c[0]) != aq.comparable_quote(prev_q)] or list(fb_pool)
             picked = rng.choice(fresh_fb)
@@ -954,10 +964,12 @@ def update_and_render(
     prev_log_raw=None,
     now_local=None,
     fetch_fn=None,
-    svg_path=SVG_PATH,
-    json_path=JSON_PATH,
+    svg_path=None,
+    json_path=None,
 ):
     """End-to-end daily log update: fetch pet.json & prior log via git (0 API calls), update, render SVG & JSON."""
+    svg_out = SVG_PATH if svg_path is None else Path(svg_path)
+    json_out = JSON_PATH if json_path is None else Path(json_path)
     if pet_state is None:
         raw_pet = _git_read_branch_file("pet-output", "images/pet.json")
         if raw_pet:
@@ -972,10 +984,9 @@ def update_and_render(
     now_dt = now_local or datetime.now(TZ_VN)
     snap = build_snapshot(rank, counts, history, today, waka=waka, pet_state=pet_state, streak_info=streak_info)
     update_daily_log(doc, snap, now_dt, fetch_fn=fetch_fn)
-    render_daily_log_svg(doc, output_path=svg_path)
-    json_path = Path(json_path)
-    json_path.parent.mkdir(parents=True, exist_ok=True)
-    json_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
+    render_daily_log_svg(doc, output_path=svg_out)
+    json_out.parent.mkdir(parents=True, exist_ok=True)
+    json_out.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
     return doc
 
 
@@ -984,8 +995,10 @@ def main(snapshot_path=Path("images/.metrics-snapshot.json")):
     if not snap_path.exists():
         raise SystemExit(f"Missing metrics snapshot at {snap_path}")
     data = json.loads(snap_path.read_text(encoding="utf8"))
+    captured_dt = _parse_iso(data.get("captured_at"))
+    now_local = captured_dt.astimezone(TZ_VN) if captured_dt is not None else datetime.now(TZ_VN)
     raw_today = data.get("today")
-    today_date = datetime.fromisoformat(raw_today).date() if isinstance(raw_today, str) and raw_today else datetime.now(TZ_VN).date()
+    today_date = datetime.fromisoformat(raw_today).date() if isinstance(raw_today, str) and raw_today else now_local.date()
     doc = update_and_render(
         rank=data.get("rank"),
         counts=data.get("counts") or (),
@@ -996,6 +1009,7 @@ def main(snapshot_path=Path("images/.metrics-snapshot.json")):
             "longest_streak": data.get("longest_streak", 0),
             "today_contribs": data.get("today_contribs", 0),
         },
+        now_local=now_local,
     )
     try:
         snap_path.unlink()

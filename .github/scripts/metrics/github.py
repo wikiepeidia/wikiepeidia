@@ -236,10 +236,30 @@ def daily_history(owner, joined, today):
     return history, f"{len(repositories)}{'+' if capped else ''}", {name.casefold() for name in repositories.values()}
 
 
+def public_activity_counts(owner, *, stars=0, followers=0):
+    """Fetch strictly public-repo commit/PR/issue/review totals so daily-log.json never leaks private repo activity."""
+    def _search_total(endpoint):
+        try:
+            res = gh(endpoint, attempts=2)
+            return max(0, int(res.get("total_count") or 0)) if isinstance(res, dict) else 0
+        except Exception:
+            return 0
+
+    return (
+        _search_total(f"search/commits?q=author:{owner}+is:public&per_page=1"),
+        _search_total(f"search/issues?q=author:{owner}+is:pr+is:public&per_page=1"),
+        _search_total(f"search/issues?q=author:{owner}+is:issue+is:public&per_page=1"),
+        _search_total(f"search/issues?q=reviewed-by:{owner}+is:pr+is:public&per_page=1"),
+        max(0, int(stars or 0)),
+        max(0, int(followers or 0)),
+    )
+
+
 def main():
     owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "wikiepeidia")
+    now_local = datetime.now(timezone(timedelta(hours=7)))
+    today = now_local.date()
     joined, rank, counts = profile_rank(owner)
-    today = datetime.now(timezone(timedelta(hours=7))).date()
     history, repo_count, public_repos = daily_history(owner, joined, today)
     rank_card.render_rank_streak(history, joined, today, rank, counts)
     if os.environ.get("GITHUB_OUTPUT"):
@@ -247,18 +267,30 @@ def main():
             print(f"repo_count={repo_count}", file=output)
             print(f"joined_date={joined:%d/%m/%Y}", file=output)
     from metrics import wakatime_card
-    waka_snap = wakatime_card.render_wakatime(public_repos)
+    waka_snap = wakatime_card.render_wakatime(public_repos, now=now_local)
     for card in ("metrics-activity.svg", "metrics-wakatime.svg"):
         path = Path("images", card)
         if path.exists():
             path.write_text(core.localize_svg_numbers(path.read_text(encoding="utf8")), encoding="utf8")
     cm = core.contribution_metrics(history, joined, today) if isinstance(history, dict) and joined else {}
+    rank_score_val = None
+    if counts and all(c is not None for c in counts):
+        try:
+            rank_score_val = core.rank_score(*counts)
+        except Exception:
+            rank_score_val = None
+    pub_counts = public_activity_counts(
+        owner,
+        stars=(counts[4] if len(counts) > 4 else 0),
+        followers=(counts[5] if len(counts) > 5 else 0),
+    )
     snap_out = Path("images/.metrics-snapshot.json")
     snap_out.parent.mkdir(parents=True, exist_ok=True)
     snap_out.write_text(json.dumps({
-        "rank": list(rank) if isinstance(rank, (list, tuple)) else rank,
-        "counts": list(counts),
+        "rank": [rank, rank_score_val] if isinstance(rank, str) else (list(rank) if isinstance(rank, (list, tuple)) else rank),
+        "counts": list(pub_counts),
         "today": today.isoformat(),
+        "captured_at": now_local.isoformat(timespec="seconds"),
         "streak": int(cm.get("current") or 0),
         "longest_streak": int(cm.get("longest") or 0),
         "today_contribs": int(history.get(today, 0)) if isinstance(history, dict) else 0,

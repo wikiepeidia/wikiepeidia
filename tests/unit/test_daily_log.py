@@ -112,14 +112,90 @@ class TestDailyLog(unittest.TestCase):
                           "0 changes · afk / touching grass", "prefers-color-scheme: dark", "prefers-reduced-motion: reduce"):
                 self.assertIn(token, txt)
 
-        # Midnight rollover -> resets entries & milestones cleanly, keeps prior closing snapshot as baseline!
-        dl.update_daily_log(doc, snap_next, t_next, fetch_fn=fake_ai, rng=random.Random(5))
+        # Midnight rollover -> resets entries & milestones cleanly, keeps prior closing snapshot as baseline,
+        # AND still awards WakaTime hour milestones even when yesterday already crossed that threshold (Devin PR #106 #3)!
+        snap_next_2h = dict(snap_next, waka_today_sec=7500, waka_lines=450, waka_ai_lines=400, waka_human_lines=50)
+        dl.update_daily_log(doc, snap_next_2h, t_next, fetch_fn=fake_ai, rng=random.Random(5))
         self.assertEqual(doc["date"], "2026-12-31")
         self.assertEqual(len(doc["entries"]), 1)
         self.assertEqual(doc["entries"][0]["label"], "00:00 → 03:00")
         self.assertEqual(doc["entries"][0]["delta"]["commits"], 2)
-        self.assertEqual(doc["entries"][0]["delta"]["waka_sec"], 1800)
-        self.assertEqual(doc["milestones"], [])
+        self.assertEqual(doc["entries"][0]["delta"]["waka_sec"], 7500)
+        self.assertEqual(doc["entries"][0]["delta"]["waka_lines"], 450)
+        self.assertIn("⏱️ CODED 2h+ TODAY", doc["milestones"])
+
+        # Devin PR #106 #5: idle window after an active earlier window picks IDLE_FALLBACK_REACTIONS when AI is offline!
+        dl.update_daily_log(doc, dict(snap_next_2h), datetime(2026, 12, 31, 6, 0, tzinfo=dl.TZ_VN), fetch_fn=lambda sv, h: None, rng=random.Random(6))
+        self.assertIn(tuple(doc["reaction"]), dl.IDLE_FALLBACK_REACTIONS)
+
+        # Devin PR #106 #4: captured_at at 23:59 files into 23:59's date even if daily_log.main() runs after midnight!
+        with tempfile.TemporaryDirectory() as tmp_m:
+            snap_file = Path(tmp_m) / ".metrics-snapshot.json"
+            snap_file.write_text(json.dumps({
+                "rank": ["A-", 34.0],
+                "counts": [10, 2, 1, 3, 5, 1],
+                "today": "2026-12-30",
+                "captured_at": "2026-12-30T23:59:00+07:00",
+                "streak": 5,
+                "longest_streak": 10,
+                "today_contribs": 4,
+                "waka": {"today_seconds": 18000, "ai_lines": 500, "human_lines": 100, "ai_prompts": 12},
+            }), encoding="utf8")
+            from unittest.mock import patch
+            with patch.object(dl, "_git_read_branch_file", return_value=None), \
+                 patch.object(dl, "_fetch_daily_reaction", return_value=("Đêm khuya!", "Bot")), \
+                 patch.object(dl, "SVG_PATH", Path(tmp_m) / "dl.svg"), \
+                 patch.object(dl, "JSON_PATH", Path(tmp_m) / "dl.json"):
+                dl.main(snap_file)
+            saved_doc = json.loads((Path(tmp_m) / "dl.json").read_text(encoding="utf8"))
+            self.assertEqual(saved_doc["date"], "2026-12-30")
+            self.assertEqual(saved_doc["last_ts"], "2026-12-30T23:59:00+07:00")
+            self.assertFalse(snap_file.exists())
+
+        # Devin PR #106 #1 & #2: render_wakatime handles null line counts AND uses strictly today's summary scope!
+        from metrics import wakatime_card as wc
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp_w:
+            fake_now = datetime(2026, 12, 30, 15, 0, tzinfo=dl.TZ_VN)
+            days_payload = [{
+                "range": {"date": "2026-12-30"},
+                "grand_total": {
+                    "total_seconds": 3600,
+                    "ai_additions": None,
+                    "ai_deletions": 120,
+                    "human_additions": 80,
+                    "human_deletions": None,
+                    "ai_prompt_events_total": 7,
+                },
+            }]
+            all_time_stats = {"total_seconds": 999999, "ai_additions": 115000, "ai_deletions": 0, "human_additions": 5000, "human_deletions": 0, "ai_prompt_events_total": 2500}
+            def fake_waka_opt(ep, token, default, status=None):
+                if ep.startswith("summaries"):
+                    return days_payload
+                if ep == "stats/all_time":
+                    return all_time_stats
+                return {"total_seconds": 999999}
+            with patch.dict("os.environ", {"WAKATIME_TOKEN": "waka_test"}), \
+                 patch.object(wc, "waka_optional", side_effect=fake_waka_opt), \
+                 patch.object(wc, "wakatime_archive", None), \
+                 patch.object(wc.core, "save"):
+                w_snap = wc.render_wakatime(frozenset(), now=fake_now)
+            # Snapshot strictly reflects today's 120 AI + 80 human + 7 prompts, NOT the 115,000 all-time total!
+            self.assertEqual(w_snap["today_seconds"], 3600)
+            self.assertEqual(w_snap["ai_lines"], 120)
+            self.assertEqual(w_snap["human_lines"], 80)
+            self.assertEqual(w_snap["ai_prompts"], 7)
+
+        # Devin PR #106 #6: public_activity_counts strictly queries `is:public` endpoints!
+        from metrics import github as gh_mod
+        seen_eps = []
+        def fake_gh(ep, attempts=3):
+            seen_eps.append(ep)
+            return {"total_count": 42}
+        with patch.object(gh_mod, "gh", side_effect=fake_gh):
+            pub = gh_mod.public_activity_counts("wikiepeidia", stars=31, followers=3)
+        self.assertEqual(pub, (42, 42, 42, 42, 31, 3))
+        self.assertTrue(all("is:public" in ep for ep in seen_eps))
 
     def test_offline_fallback_rtl_xss_and_30_day_rollover_stress(self):
         doc = dl.load_daily_log(None)
