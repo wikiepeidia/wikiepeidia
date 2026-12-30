@@ -1,7 +1,10 @@
 """Additional self-hosted SVG quote card UIs mimicking popular README quote, joke, and comic widgets."""
 
+import math
+import re
 from html import escape
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 EXTRA_QUOTE_CARDS = (
     ("joke", Path("images/ai-quote-joke.svg")),
@@ -18,9 +21,158 @@ STYLE_PROFILES = {
     "daily": "chaos_lore",
     "humor": "anime_game_pc",
     "editorial": "anime_game_pc",
-    "xkcd": "anime_game_pc",
+    "xkcd": "xkcd_slop",
     "joke": "qa_antijoke",
 }
+
+MAX_AI_SVG_SHAPES = 60
+MIN_AI_SVG_SHAPES = 3
+MAX_AI_SVG_BYTES = 4096
+MAX_AI_SVG_RAW = 16000
+MAX_AI_SVG_DEPTH = 6
+
+_SVG_SAFE_SHAPES = frozenset({"path", "circle", "ellipse", "rect", "line", "polyline", "polygon"})
+_SVG_SAFE_TAGS = _SVG_SAFE_SHAPES | {"g"}
+_SVG_COMMON_ATTRS = frozenset({
+    "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
+    "stroke-dasharray", "opacity", "fill-opacity", "stroke-opacity", "transform",
+})
+_SVG_TAG_ATTRS = {
+    "g": _SVG_COMMON_ATTRS,
+    "path": _SVG_COMMON_ATTRS | {"d"},
+    "circle": _SVG_COMMON_ATTRS | {"cx", "cy", "r"},
+    "ellipse": _SVG_COMMON_ATTRS | {"cx", "cy", "rx", "ry"},
+    "rect": _SVG_COMMON_ATTRS | {"x", "y", "width", "height", "rx", "ry"},
+    "line": _SVG_COMMON_ATTRS | {"x1", "y1", "x2", "y2"},
+    "polyline": _SVG_COMMON_ATTRS | {"points"},
+    "polygon": _SVG_COMMON_ATTRS | {"points"},
+}
+_SVG_COLOR_RE = re.compile(
+    r"^(?:none|transparent|#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|"
+    r"rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)|[a-zA-Z]{3,20})$"
+)
+_SVG_PATH_RE = re.compile(r"^[MmLlHhVvCcSsQqTtAaZz0-9.,+\-\seE]+$")
+_SVG_POINTS_RE = re.compile(r"^[0-9.,+\-\s]+$")
+_SVG_DASH_RE = re.compile(r"^(?:none|[0-9.,\s]+)$")
+_SVG_TRANSFORM_RE = re.compile(
+    r"^(?:\s*(?:translate|rotate|scale|skewX|skewY|matrix)\(\s*[0-9.,+\-\s]+\s*\))+\s*$"
+)
+_SVG_XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
+_SVG_COORD_ATTRS = frozenset({"cx", "cy", "x", "y", "x1", "y1", "x2", "y2"})
+_SVG_SIZE_ATTRS = frozenset({"r", "rx", "ry", "width", "height"})
+_SVG_OPACITY_ATTRS = frozenset({"opacity", "fill-opacity", "stroke-opacity"})
+
+
+def _clean_svg_attr(attr, value):
+    val = str(value or "").strip()
+    if not val:
+        return None
+    if attr in ("fill", "stroke"):
+        return val if _SVG_COLOR_RE.fullmatch(val) else None
+    if attr in _SVG_COORD_ATTRS:
+        try:
+            num = float(val)
+        except ValueError:
+            return None
+        return f"{max(-500.0, min(1000.0, num)):g}" if math.isfinite(num) else None
+    if attr in _SVG_SIZE_ATTRS:
+        try:
+            num = float(val)
+        except ValueError:
+            return None
+        return f"{max(0.0, min(1000.0, num)):g}" if math.isfinite(num) else None
+    if attr == "stroke-width":
+        try:
+            num = float(val)
+        except ValueError:
+            return None
+        return f"{max(0.0, min(20.0, num)):g}" if math.isfinite(num) else None
+    if attr in _SVG_OPACITY_ATTRS:
+        try:
+            num = float(val)
+        except ValueError:
+            return None
+        return f"{max(0.0, min(1.0, num)):g}" if math.isfinite(num) else None
+    if attr == "stroke-linecap":
+        return val if val in ("butt", "round", "square") else None
+    if attr == "stroke-linejoin":
+        return val if val in ("miter", "round", "bevel") else None
+    if attr == "stroke-dasharray":
+        return val if (len(val) <= 64 and _SVG_DASH_RE.fullmatch(val)) else None
+    if attr == "transform":
+        return val if (len(val) <= 160 and _SVG_TRANSFORM_RE.fullmatch(val)) else None
+    if attr == "d":
+        return val if (len(val) <= 1200 and _SVG_PATH_RE.fullmatch(val)) else None
+    if attr == "points":
+        return val if (len(val) <= 800 and _SVG_POINTS_RE.fullmatch(val)) else None
+    return None
+
+
+def sanitize_ai_svg(raw_svg):
+    """Rebuild an AI-generated SVG fragment into a strictly whitelisted `<g>...</g>`, or return None."""
+    if not isinstance(raw_svg, str):
+        return None
+    text = _SVG_XML_ILLEGAL.sub("", raw_svg).strip()
+    if not text or len(text) > MAX_AI_SVG_RAW:
+        return None
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:svg|xml|html)?\s*|\s*```$", "", text, flags=re.IGNORECASE).strip()
+    if not text or "<!" in text or "<?" in text:
+        return None
+    wrapped = text if re.match(r"^<(?:svg|g)\b", text) else f"<g>{text}</g>"
+    try:
+        root = ET.fromstring(wrapped)
+    except ET.ParseError:
+        return None
+
+    shapes = [0]
+
+    def rebuild(node, depth):
+        if depth > MAX_AI_SVG_DEPTH or shapes[0] >= MAX_AI_SVG_SHAPES:
+            return None
+        tag = node.tag.split("}")[-1].lower()
+        if tag == "svg" and depth == 0:
+            tag = "g"
+        if tag not in _SVG_SAFE_TAGS:
+            return None
+        is_shape = tag in _SVG_SAFE_SHAPES
+        if is_shape:
+            shapes[0] += 1
+        allowed = _SVG_TAG_ATTRS[tag]
+        clean_attrs = {}
+        for k, v in node.attrib.items():
+            attr = k.split("}")[-1].lower()
+            if attr in allowed:
+                cleaned = _clean_svg_attr(attr, v)
+                if cleaned is not None:
+                    clean_attrs[attr] = cleaned
+        if tag == "path" and "d" not in clean_attrs:
+            shapes[0] -= 1
+            return None
+        if tag in ("polyline", "polygon") and "points" not in clean_attrs:
+            shapes[0] -= 1
+            return None
+        out = ET.Element(tag, clean_attrs)
+        if tag == "g":
+            for child in node:
+                rebuilt = rebuild(child, depth + 1)
+                if rebuilt is not None:
+                    out.append(rebuilt)
+            if depth > 0 and len(out) == 0:
+                return None
+        return out
+
+    rebuilt_root = rebuild(root, 0)
+    if rebuilt_root is None or shapes[0] < MIN_AI_SVG_SHAPES:
+        return None
+    if rebuilt_root.tag != "g":
+        wrapper = ET.Element("g")
+        wrapper.append(rebuilt_root)
+        rebuilt_root = wrapper
+    serialized = ET.tostring(rebuilt_root, encoding="unicode")
+    if len(serialized.encode("utf8")) > MAX_AI_SVG_BYTES:
+        return None
+    return serialized
 
 _SANS = (
     "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'Noto Sans Tamil', "
@@ -29,7 +181,7 @@ _SANS = (
     "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Segoe UI Symbol', "
     "'Apple Symbols', 'Noto Sans Symbols 2', sans-serif"
 )
-_SERIF = f"Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Times New Roman', {_SANS}"
+_SERIF = f"'Noto Serif', 'Times New Roman', 'Palatino Linotype', Georgia, {_SANS}"
 _COMIC = f"'Comic Neue', 'Comic Sans MS', 'Chalkboard SE', 'Segoe Print', {_SANS}"
 _MONO = "ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace"
 
@@ -134,6 +286,7 @@ _JOKE_STYLE = f"""
 _XKCD_STYLE = f"""
 .surface {{ fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }}
 .panel {{ fill: #ffffff; stroke: #18181b; stroke-width: 2 }}
+.paper {{ fill: #ffffff; stroke: #18181b; stroke-width: 2 }}
 .ink {{ stroke: #18181b; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; fill: none }}
 .ink-thin {{ stroke: #18181b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; fill: none }}
 .ink-fill {{ fill: #18181b }}
@@ -146,6 +299,7 @@ _XKCD_STYLE = f"""
 @media (prefers-color-scheme: dark) {{
   .surface {{ fill: #0d1117; stroke: #30363d }}
   .panel {{ fill: #131922; stroke: #e6edf3 }}
+  .paper {{ fill: #f8fafc; stroke: #e6edf3 }}
   .ink, .ink-thin {{ stroke: #e6edf3 }}
   .ink-fill {{ fill: #e6edf3 }}
   .accent {{ fill: #f87171; stroke: #e6edf3 }}
@@ -448,8 +602,8 @@ def _render_joke(aq, quote, author, output_path):
     width = 540
     clean_quote = aq._safe_slice(aq._strip_quotes(quote) or aq.FALLBACK_QUOTES[0][0], 260)
     clean_author = aq._safe_slice(aq._strip_quotes(author) or aq.FALLBACK_QUOTES[0][1], 100)
-    qa_parts = [p.strip() for p in clean_quote.split("||", 1)]
-    if len(qa_parts) == 2 and qa_parts[0] and qa_parts[1]:
+    qa_parts = aq.split_qa_quote(clean_quote)
+    if qa_parts is not None:
         q_info = _prep(aq, qa_parts[0], clean_author, max_chars=48, max_px=438.0)
         a_info = _prep(aq, qa_parts[1], clean_author, max_chars=48, max_px=438.0)
         is_rtl = q_info["is_rtl"]
@@ -506,7 +660,7 @@ def _render_joke(aq, quote, author, output_path):
     return _write_svg(elements, output_path)
 
 
-def _render_xkcd(aq, quote, author, output_path):
+def _render_xkcd(aq, quote, author, output_path, *, ai_svg=None):
     width = 520
     info = _prep(aq, quote, author, max_chars=52, max_px=452.0)
     lh = 26 if info["tall"] else 24 if (info["is_rtl"] or info["quote_upright"]) else 22
@@ -516,13 +670,22 @@ def _render_xkcd(aq, quote, author, output_path):
     height = author_y + 18
     text_x = width - 24 if info["is_rtl"] else 24
     author_x, author_align = (24, "left") if info["is_rtl"] else (width - 24, "right")
-    scene = _XKCD_SCENES[sum(map(ord, info["clean_quote"])) % len(_XKCD_SCENES)]
+    safe_ai = sanitize_ai_svg(ai_svg) if ai_svg else None
+    if safe_ai:
+        panel_cls = "paper"
+        defs = f'<defs><clipPath id="xkcd-clip"><rect x="21" y="19" width="{width - 42}" height="{panel_h - 2}" rx="1"/></clipPath></defs>'
+        scene = f'<g clip-path="url(#xkcd-clip)"><g transform="translate(20 18)">{safe_ai}</g></g>'
+    else:
+        panel_cls = "panel"
+        defs = ""
+        scene = _XKCD_SCENES[sum(map(ord, info["clean_quote"])) % len(_XKCD_SCENES)]
     elements = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
         f'<title>{escape(info["plain_title"])} — {escape(info["clean_author"])}</title>',
+        *([defs] if defs else []),
         f'<style>{_XKCD_STYLE}</style>',
         f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="10"/>',
-        f'<rect class="panel" x="20" y="18" width="{width - 40}" height="{panel_h}" rx="2"/>',
+        f'<rect class="{panel_cls}" x="20" y="18" width="{width - 40}" height="{panel_h}" rx="2"/>',
         scene,
         *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=lh, fit_px=470, font_px=14.5),
         _render_author(
@@ -545,11 +708,13 @@ _RENDERERS = {
 }
 
 
-def render_styled_quote_svg(aq, quote, author, style, output_path):
+def render_styled_quote_svg(aq, quote, author, style, output_path, *, ai_svg=None):
     """Render `(quote, author)` into one of the self-hosted quote card UI styles."""
     if style == "classic":
         return aq.render_quote_svg(quote, author, output_path)
     renderer = _RENDERERS.get(style)
     if renderer is None:
         raise ValueError(f"Unknown quote card style: {style!r}")
+    if style == "xkcd":
+        return renderer(aq, quote, author, output_path, ai_svg=ai_svg)
     return renderer(aq, quote, author, output_path)

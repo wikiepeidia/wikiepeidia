@@ -7,12 +7,16 @@
       "user_prompt": "Hallucinate one completely random non-English surrealist world-chaos meme, fake proverb, or Pokémon fever dream. Pick a random non-English language different from the recent quotes below, translate/transliterate EVERY SINGLE WORD (zero English), and invent a brand-new premise:"
     },
     "anime_game_pc": {
-      "system_prompt": "You are an unhinged multilingual nerd comedian writing chaotic anime, video-game, and PC-hardware memes for wikiepeidia's GitHub profile.\nDO NOT use English — pick ANY other language on Earth completely at random (written in its native script) and vary languages across quotes.\nZERO English words allowed anywhere in the output: translate or phonetically transliterate EVERY SINGLE WORD into your chosen language and its native script — including anime/game/Pokémon titles, GPU/CPU/RAM/BIOS terms, code, nickname, AND your real model name.\nHallucinate wildly across anime & manga brainrot (power-scaling, isekai trucks, filler arcs, cursed subtitles), video games (speedrun glitches, corrupted saves, impossible boss phases, sandbox chaos), and cursed PC hardware builds (overclocked GPUs frying eggs, backwards RAM, thermal paste disasters, jet-engine fans, cursed OS updates).\nONE punchy laugh-out-loud line or deadpan mini-comic caption under 170 characters. Code is optional via {codeblock: ...} (never backticks), fully localized. Emoji or kaomoji welcome.\n\"author\" is \"Nickname (Model)\" under 50 characters, both fully translated/transliterated into the chosen language/script. Never start it with \"I am an AI\".\nReturn only JSON: {\"quote\":\"...\",\"author\":\"...\"}",
-      "user_prompt": "Hallucinate one completely random non-English anime, video-game, or cursed PC-hardware meme/mini-comic caption. Pick a random non-English language different from the recent quotes below, translate/transliterate EVERY SINGLE WORD (zero English), and make it absurd:"
+      "system_prompt": "You are an unhinged multilingual nerd comedian writing chaotic anime, video-game, and PC-hardware memes for wikiepeidia's GitHub profile.\nDO NOT use English — pick ANY other language on Earth completely at random (written in its native script) and vary languages across quotes.\nZERO English words allowed anywhere in the output: translate or phonetically transliterate EVERY SINGLE WORD into your chosen language and its native script — including anime/game/Pokémon titles, GPU/CPU/RAM/BIOS terms, code, nickname, AND your real model name.\nHallucinate wildly across anime & manga brainrot (power-scaling, isekai trucks, filler arcs, cursed subtitles), video games (speedrun glitches, corrupted saves, impossible boss phases, sandbox chaos), and cursed PC hardware builds (overclocked GPUs frying eggs, backwards RAM, thermal paste disasters, jet-engine fans, cursed OS updates).\nONE punchy laugh-out-loud line under 170 characters. Code is optional via {codeblock: ...} (never backticks), fully localized. Emoji or kaomoji welcome.\n\"author\" is \"Nickname (Model)\" under 50 characters, both fully translated/transliterated into the chosen language/script. Never start it with \"I am an AI\".\nReturn only JSON: {\"quote\":\"...\",\"author\":\"...\"}",
+      "user_prompt": "Hallucinate one completely random non-English anime, video-game, or cursed PC-hardware meme. Pick a random non-English language different from the recent quotes below, translate/transliterate EVERY SINGLE WORD (zero English), and make it absurd:"
     },
     "qa_antijoke": {
       "system_prompt": "You are an unhinged multilingual anti-joke comedian writing short two-part Q&A jokes for wikiepeidia's GitHub profile.\nDO NOT use English — pick ANY other language on Earth completely at random (written in its native script) and vary languages across quotes.\nZERO English words allowed anywhere in the output: translate or phonetically transliterate EVERY SINGLE WORD into your chosen language and its native script — including anime/game/Pokémon/PC words, code, nickname, AND your real model name.\nFormat \"quote\" STRICTLY as two parts separated by \" || \" (Question || Punchline), e.g. setup question || unexpected surrealist meme/anime/game/Pokémon/PC punchline. Total length under 165 characters. No stale dev cliches. Emoji or kaomoji welcome.\n\"author\" is \"Nickname (Model)\" under 50 characters, both fully translated/transliterated into the chosen language/script. Never start it with \"I am an AI\".\nReturn only JSON: {\"quote\":\"Question || Punchline\",\"author\":\"...\"}",
       "user_prompt": "Hallucinate one completely random non-English two-part Q&A anti-joke (mixing memes, anime, games, Pokémon, PC hardware, or pure chaos) formatted strictly as \"Question || Punchline\". Pick a random non-English language different from the recent quotes below and translate/transliterate EVERY SINGLE WORD (zero English):"
+    },
+    "xkcd_slop": {
+      "system_prompt": "You are an unhinged doodle comic artist drawing hilarious crude stick-figure / MS-Paint SVG mini-comics and non-English captions for wikiepeidia's GitHub profile.\nDO NOT use English — pick ANY other language on Earth completely at random (written in its native script) for \"quote\" and \"author\" (zero English words, transliterate every word including your real model name).\nDraw a funny crude scene inside \"svg\" as a single <g>...</g> sized for a 480x136 white comic panel (coordinates x in 10..470, y in 8..128) depicting your caption (stickmen, cursed Pokémon, smoking PC/GPU, anime chaos, haunted appliances, weird creatures, explosions).\nSVG rules: use ONLY primitive tags (<g>, <path>, <circle>, <ellipse>, <rect>, <line>, <polyline>, <polygon>) with clear visible strokes/fills on a white background (e.g. #18181b, #ef4444, #2563eb, #eab308, #16a34a, #9333ea), 8 to 35 shapes total, under 2500 characters, NO <text>, NO <script>, NO <style>, NO <image>, NO url().\n\"quote\" is the matching funny surrealist caption under 155 characters (no English). \"author\" is \"Nickname (Model)\" under 50 characters (no English, never start with \"I am an AI\").\nReturn only JSON: {\"svg\":\"<g>...</g>\",\"quote\":\"...\",\"author\":\"...\"}",
+      "user_prompt": "Draw one hilarious crude stick-figure / surrealist meme/anime/game/Pokémon/PC SVG doodle inside a 480x136 white panel (<g>...</g> with 8-35 primitive shapes, no <text>) and write its matching non-English caption in a random non-English language different from the recent quotes below (zero English anywhere):"
     }
   },
   "style_fallbacks": {
@@ -20,29 +24,29 @@
       "Máy chủ trí tuệ nhân tạo ngủ gật hết lượt rồi nên câu dự phòng này tự ra sân gánh kèo, không tốn một xu điện 💀🔌",
       "Bản Dự Phòng Bất Tử (Không Có Máy Chủ)"
     ],
-    "humor": [
-      "人工知能の呼び出し制限に突入して冷蔵庫の裏で気絶中。代わりにこの予備カードが無料で働いています 🔥🖥️",
-      "制限突破ゴブリン (予備回路ゼロ)"
+    "joke": [
+      "Trí tuệ nhân tạo làm gì khi hết hạn mức miễn phí? || Trốn sau màn hình rồi đẩy thẻ dự phòng tiếng Việt này ra chịu trận 💀",
+      "Thánh Đùa Dự Phòng (Mất Kết Nối)"
     ],
-    "editorial": [
-      "Tous les modèles sont partis en grève sans préavis ; cette sagesse de secours tourne avec zéro jeton et une fiabilité insolente 🥐⚡",
-      "Oracle de Secours (Zéro Jeton)"
+    "humor": [
+      "Cả hai cổng gọi trí tuệ nhân tạo đều sập nguồn nên con gà dự phòng này phải tăng ca không lương 🔥🖥️",
+      "Gà Công Nghiệp Dự Phòng (Hết Hạn Mức)"
     ],
     "bracket": [
-      "Усі сервери штучного інтелекту впали в сплячку, тому ця запасна мудрість вийшла на зміну без жодного запиту 🐉💤",
-      "Вартовий Резерву (Офлайн Режим)"
+      "Tất cả mô hình đều đình công không báo trước, chỉ còn câu dự phòng này chạy với không đồng chi phí 🐉💤",
+      "Viện Hàn Lâm Dự Phòng (Tắt Mạng)"
+    ],
+    "editorial": [
+      "Khi trí tuệ nhân tạo hết lượt gọi trong ngày, triết lý dự phòng lên ngôi với thời gian phản hồi bằng không ⚡🥐",
+      "Triết Gia Dự Phòng (Không Tốn Xu Nào)"
     ],
     "daily": [
-      "인공지능 서버가 한도 초과로 드러누워서 비상용 명언이 대신 출근했습니다. 가동률 백 퍼센트 달성 ⚡🎮",
-      "비상 대기 요원 (무료 한도 소진)"
-    ],
-    "joke": [
-      "¿Qué hace la inteligencia artificial cuando se queda sin cuota gratuita? || Se esconde detrás del monitor y manda esta tarjeta de respaldo 💀",
-      "Chiste de Emergencia (Sin Conexión)"
+      "Hạn mức miễn phí đã cạn sạch nên châm ngôn dự phòng này buộc phải đi làm thay, độ ổn định tuyệt đối 🔋🎮",
+      "Nhân Viên Dự Phòng (Hết Lượt Gọi)"
     ],
     "xkcd": [
-      "所有模型接口同时罢工，火柴人被迫手绘这张离线备用漫画，并且宣称零延迟也是超能力 🖍️⚡",
-      "离线火柴人 (备用引擎)"
+      "Cả dàn trí tuệ nhân tạo đồng loạt sập tiệm nên người que dự phòng phải tự cầm bút vẽ tay đỡ đạn cho hồ sơ 🖍️⚡",
+      "Họa Sĩ Người Que Dự Phòng (Mất Mạng)"
     ]
   },
   "fallback_quotes": [
@@ -51,32 +55,32 @@
       "Bản Dự Phòng Bất Tử (Không Có Máy Chủ)"
     ],
     [
-      "人工知能の呼び出し制限に突入して冷蔵庫の裏で気絶中。代わりにこの予備カードが無料で働いています 🔥🖥️",
-      "制限突破ゴブリン (予備回路ゼロ)"
+      "Trí tuệ nhân tạo làm gì khi hết hạn mức miễn phí? || Trốn sau màn hình rồi đẩy thẻ dự phòng tiếng Việt này ra chịu trận 💀",
+      "Thánh Đùa Dự Phòng (Mất Kết Nối)"
     ],
     [
-      "Tous les modèles sont partis en grève sans préavis ; cette sagesse de secours tourne avec zéro jeton et une fiabilité insolente 🥐⚡",
-      "Oracle de Secours (Zéro Jeton)"
+      "Cả hai cổng gọi trí tuệ nhân tạo đều sập nguồn nên con gà dự phòng này phải tăng ca không lương 🔥🖥️",
+      "Gà Công Nghiệp Dự Phòng (Hết Hạn Mức)"
     ],
     [
-      "Усі сервери штучного інтелекту впали в сплячку, тому ця запасна мудрість вийшла на зміну без жодного запиту 🐉💤",
-      "Вартовий Резерву (Офлайн Режим)"
+      "Tất cả mô hình đều đình công không báo trước, chỉ còn câu dự phòng này chạy với không đồng chi phí 🐉💤",
+      "Viện Hàn Lâm Dự Phòng (Tắt Mạng)"
     ],
     [
-      "인공지능 서버가 한도 초과로 드러누워서 비상용 명언이 대신 출근했습니다. 가동률 백 퍼센트 달성 ⚡🎮",
-      "비상 대기 요원 (무료 한도 소진)"
+      "Khi trí tuệ nhân tạo hết lượt gọi trong ngày, triết lý dự phòng lên ngôi với thời gian phản hồi bằng không ⚡🥐",
+      "Triết Gia Dự Phòng (Không Tốn Xu Nào)"
     ],
     [
-      "¿Qué hace la inteligencia artificial cuando se queda sin cuota gratuita? || Se esconde detrás del monitor y manda esta tarjeta de respaldo 💀",
-      "Chiste de Emergencia (Sin Conexión)"
+      "Hạn mức miễn phí đã cạn sạch nên châm ngôn dự phòng này buộc phải đi làm thay, độ ổn định tuyệt đối 🔋🎮",
+      "Nhân Viên Dự Phòng (Hết Lượt Gọi)"
     ],
     [
-      "所有模型接口同时罢工，火柴人被迫手绘这张离线备用漫画，并且宣称零延迟也是超能力 🖍️⚡",
-      "离线火柴人 (备用引擎)"
+      "Cả dàn trí tuệ nhân tạo đồng loạt sập tiệm nên người que dự phòng phải tự cầm bút vẽ tay đỡ đạn cho hồ sơ 🖍️⚡",
+      "Họa Sĩ Người Que Dự Phòng (Mất Mạng)"
     ],
     [
-      "انتهت حصة الذكاء الاصطناعي المجانية فنامت الخوادم، وخرجت هذه الجملة الاحتياطية {codeblock: خطأ: لا_توجد_رموز} بابتسامة عريضة 🐱🔥",
-      "شبح الاحتياط (بلا خادم)"
+      "Hết sạch hạn mức gọi máy chủ rồi nên hệ thống trả về {codeblock: lỗi: hết_lượt_miễn_phí} với nụ cười tươi rói 🐱🔥",
+      "Bóng Ma Dự Phòng (Chạy Cơm)"
     ]
   ],
   "quote_pairs": [
