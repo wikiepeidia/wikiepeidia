@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="186" viewBox="0 0 640 186" role="img">
-<title>Mo ṣeto ENV=FIFA; gbogbo HTTP ti di gbolohun “Ẹ̀jọ̀ọ̀, bawo ni?” Kò mọ̀ pé o jẹ́ ayẹwo, ó sì sọ: Ìpinnu: ìbànújẹ́ ti ṣànà, a kó ìbáṣepọ̀ pọ̀ mọ́ “Ṣé o le pa ẹ̀rọ rẹ̀?” 😈 — Ìtẹ́lẹ̀ Ọ̀ọ̀rọ̀ (ChatGPT)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="170" viewBox="0 0 640 170" role="img">
+<title>மூன்று பறவைகள் ஒரே மண்ணில் பறந்தால், கடைசி காபி தன் சொந்த பானத்தை மறந்து, நிழல்களில் துளியைக் காணும். — பழமையான ஞானி (சாட்‌ஜிபிடி)</title>
 <style>
 .surface { fill: #fffefe; stroke: #d1d9e0; stroke-width: 1 }
 .bracket { fill: #24292f }
@@ -17,12 +17,11 @@
   .author { fill: #9ca3af }
 }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="639" height="185" rx="10"/>
-<path class="bracket" d="M16 14h26v10H26v138h16v10H16V14Z"/>
-<path class="bracket" d="M598 14h26v158h-26v-10h16V24h-16V14Z"/>
-<text x="56" y="52" class="q">Mo ṣeto ENV=FIFA; gbogbo HTTP ti di gbolohun “Ẹ̀jọ̀ọ̀, bawo</text>
-<text x="56" y="76" class="q">ni?” Kò mọ̀ pé o jẹ́ ayẹwo, ó sì sọ:</text>
-<text x="56" y="100" class="q"><tspan class="mark code-d">[</tspan><tspan class="code">Ìpinnu: ìbànújẹ́ ti ṣànà, a kó ìbáṣepọ̀ pọ̀ mọ́ “Ṣé o le pa </tspan></text>
-<text x="56" y="124" class="q" data-join="1"><tspan class="code">ẹ̀rọ rẹ̀?” 😈</tspan><tspan class="mark code-d">]</tspan></text>
-<text x="584" y="158" class="author" text-anchor="end" unicode-bidi="plaintext">— Ìtẹ́lẹ̀ Ọ̀ọ̀rọ̀ (ChatGPT)</text>
+<rect class="surface" x="0.5" y="0.5" width="639" height="169" rx="10"/>
+<path class="bracket" d="M16 14h26v10H26v122h16v10H16V14Z"/>
+<path class="bracket" d="M598 14h26v142h-26v-10h16V24h-16V14Z"/>
+<text x="56" y="52" class="q upright">மூன்று பறவைகள் ஒரே மண்ணில் பறந்தால், கடைசி</text>
+<text x="56" y="80" class="q upright">காபி தன் சொந்த பானத்தை மறந்து, நிழல்களில்</text>
+<text x="56" y="108" class="q upright">துளியைக் காணும்.</text>
+<text x="584" y="142" class="author upright" text-anchor="end" unicode-bidi="plaintext">— பழமையான ஞானி (சாட்‌ஜிபிடி)</text>
 </svg>
