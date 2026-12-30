@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="204" viewBox="0 0 640 204" role="img">
-<title>Code Stats Roast (2026-12-30 16:41 +07) — GitHubで0コミット、0PR、0イシュー、0レビュー。スタックはまるで無人島。WakaTimeは4h49mだが、コードは草を刈るだけ。Petは149.3Octogintillion？それはペットじゃなくて、エラーの山だ。 — Kurohige（ChatGPT-4)</title>
-<defs><clipPath id="rs-clip"><rect x="1" y="1" width="638" height="202" rx="10"/></clipPath></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="235" viewBox="0 0 640 235" role="img">
+<title>Code Stats Roast (30/12/2026 16:56 +07) — गिटहब में 0 कमिट, 0 PR, 0 इश्यू, 0 रिव्यू – आपकी कोडिंग ज़िन्दगी एक बंजर टाइप‑ऑफ़ है। वाका टाइम 5h3m पर भी आपका कोड सिर्फ घास काट रहा है। पालतू 9.3 ट्रिएक्टोगिन्टिलियन? यह पालतू नहीं, यह बग का जंगल है। — चतुर (मॉडल)</title>
+<defs><clipPath id="rs-clip"><rect x="1" y="1" width="638" height="233" rx="10"/></clipPath></defs>
 <style>
 .card { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.25 }
 .chrome { fill: #f6f8fa }
@@ -62,15 +62,15 @@
 }
 @media (prefers-reduced-motion: reduce) { .cursor { animation: none; opacity: 0.9 } }
 </style>
-<rect class="card" x="0.75" y="0.75" width="638.5" height="202.5" rx="10"/>
+<rect class="card" x="0.75" y="0.75" width="638.5" height="233.5" rx="10"/>
 <g clip-path="url(#rs-clip)">
 <rect class="chrome" x="1" y="1" width="638" height="34"/>
-<rect class="gutter" x="1" y="34" width="41" height="144"/>
-<rect class="status-bar" x="1" y="178" width="638" height="26"/>
+<rect class="gutter" x="1" y="34" width="41" height="175"/>
+<rect class="status-bar" x="1" y="209" width="638" height="26"/>
 </g>
 <line class="rule" x1="1" y1="34" x2="639" y2="34"/>
-<line class="rule" x1="42" y1="34" x2="42" y2="178"/>
-<line class="rule" x1="1" y1="178" x2="639" y2="178"/>
+<line class="rule" x1="42" y1="34" x2="42" y2="209"/>
+<line class="rule" x1="1" y1="209" x2="639" y2="209"/>
 <circle class="dot-r" cx="18" cy="17.5" r="4.2"/>
 <circle class="dot-y" cx="32" cy="17.5" r="4.2"/>
 <circle class="dot-g" cx="46" cy="17.5" r="4.2"/>
@@ -80,18 +80,20 @@
 <g transform="translate(75 15)"><path class="tab-icon" d="M1 2.2 L6.2 6 L1 9.8 L2.1 11 L8.5 6 L2.1 1 Z M7.5 9.5 H12.5 V11 H7.5 Z"/></g>
 <text class="tab-name" x="93" y="24.5">roast.log</text>
 <text class="branch" x="190" y="23">git:main</text>
-<text class="stamp" x="624" y="23" text-anchor="end">2026-12-30 · 16:41 +07</text>
+<text class="stamp" x="624" y="23" text-anchor="end">30/12/2026 · 16:56 +07</text>
 <text class="ln" x="32" y="58" text-anchor="end">01</text>
 <text class="ln" x="32" y="86" text-anchor="end">02</text>
-<text class="ln" x="32" y="111" text-anchor="end">03</text>
-<text class="ln" x="32" y="136" text-anchor="end">04</text>
-<text class="ln" x="32" y="162" text-anchor="end">05</text>
+<text class="ln" x="32" y="113" text-anchor="end">03</text>
+<text class="ln" x="32" y="140" text-anchor="end">04</text>
+<text class="ln" x="32" y="167" text-anchor="end">05</text>
+<text class="ln" x="32" y="193" text-anchor="end">06</text>
 <text x="56" y="58"><tspan class="cmd-prompt">$ </tspan><tspan class="cmd-kw">git review</tspan><tspan class="cmd-flag"> --roast </tspan><tspan class="cmd-arg">@wikiepeidia</tspan><tspan class="cursor" dx="3">&#x258C;</tspan></text>
-<text x="56" y="86" class="roast upright">GitHubで0コミット、0PR、0イシュー、0レビュー。スタックはまるで</text>
-<text x="56" y="111" class="roast upright">無人島。WakaTimeは4h49mだが、コードは草を刈るだけ。Petは149.3O</text>
-<text x="56" y="136" class="roast upright">ctogintillion？それはペットじゃなくて、エラーの山だ。</text>
-<text x="618" y="162" class="auth upright" text-anchor="end" unicode-bidi="plaintext">// — Kurohige（ChatGPT-4)</text>
-<circle class="sb-mode-afk" cx="18" cy="191" r="3.5"/>
-<text class="sb-txt" x="28" y="194.5">UTF-8 · AFK DETECTOR</text>
-<text class="sb-hint" x="624" y="194.5" text-anchor="end">hidden stats · ~3h diff · resets 00:00 +07</text>
+<text x="56" y="86" class="roast upright">गिटहब में 0 कमिट, 0 PR, 0 इश्यू, 0 रिव्यू – आपकी कोडिंग ज़िन्दगी</text>
+<text x="56" y="113" class="roast upright">एक बंजर टाइप‑ऑफ़ है। वाका टाइम 5h3m पर भी आपका कोड सिर्फ</text>
+<text x="56" y="140" class="roast upright">घास काट रहा है। पालतू 9.3 ट्रिएक्टोगिन्टिलियन? यह पालतू</text>
+<text x="56" y="167" class="roast upright">नहीं, यह बग का जंगल है।</text>
+<text x="618" y="193" class="auth upright" text-anchor="end" unicode-bidi="plaintext">// — चतुर (मॉडल)</text>
+<circle class="sb-mode-ok" cx="18" cy="222" r="3.5"/>
+<text class="sb-txt" x="28" y="225.5">UTF-8 · LIVE CODE ROAST</text>
+<text class="sb-hint" x="624" y="225.5" text-anchor="end">hidden stats · ~3h diff · resets 00:00 +07</text>
 </svg>
