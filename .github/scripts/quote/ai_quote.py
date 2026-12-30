@@ -20,7 +20,13 @@ _SCRIPTS = Path(__file__).resolve().parents[1]
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
-from quote.cards import EXTRA_QUOTE_CARDS, STYLE_PROFILES, render_styled_quote_svg, sanitize_ai_svg  # noqa: E402
+from quote.cards import (  # noqa: E402
+    EDITORIAL_SLIDE_COUNT,
+    EXTRA_QUOTE_CARDS,
+    STYLE_PROFILES,
+    render_styled_quote_svg,
+    sanitize_ai_svg,
+)
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models"
@@ -97,16 +103,9 @@ def _has_balanced_braces(text):
     return depth == 0
 
 
-def card_from_svg(svg_bytes):
-    try:
-        root = ElementTree.fromstring(svg_bytes)
-    except (ElementTree.ParseError, TypeError):
-        return None
-    title = root.findtext(f"{SVG_NS}title") or ""
-    if " — " not in title:
-        return None
+def _extract_quote_and_shown(container):
     lines, shown = [], ""
-    for text in root.iter(f"{SVG_NS}text"):
+    for text in container.iter(f"{SVG_NS}text"):
         if "author" in (text.get("class") or "").split():
             shown = "".join(text.itertext()).strip().removeprefix("- ").removeprefix("— ").rstrip("…")
             continue
@@ -136,10 +135,42 @@ def card_from_svg(svg_bytes):
             lines.append(line)
     quote = " ".join(line for line in lines if line)
     isolates = str.maketrans("", "", "\u2066\u2067\u2068\u2069")
-    quote, shown = quote.translate(isolates), shown.translate(isolates)
+    return quote.translate(isolates), shown.translate(isolates)
+
+
+def card_from_svg(svg_bytes):
+    try:
+        root = ElementTree.fromstring(svg_bytes)
+    except (ElementTree.ParseError, TypeError):
+        return None
+    title = root.findtext(f"{SVG_NS}title") or ""
+    if " — " not in title:
+        return None
+    slide0 = next((el for el in root.iter(f"{SVG_NS}g") if el.get("data-slide") == "0"), None)
+    quote, shown = _extract_quote_and_shown(slide0 if slide0 is not None else root)
     cut = title.rfind(f" — {shown}") if shown else -1
     author = title[cut + 3:] if cut >= 0 else title.rsplit(" — ", 1)[1]
     return (quote, author) if quote else None
+
+
+def slides_from_svg(svg_bytes):
+    """Return every displayed slide's quote string from a multi-slide SVG (or `[quote]` for single-slide)."""
+    if not svg_bytes:
+        return []
+    try:
+        root = ElementTree.fromstring(svg_bytes)
+    except (ElementTree.ParseError, TypeError):
+        return []
+    slide_groups = [el for el in root.iter(f"{SVG_NS}g") if el.get("data-slide") is not None]
+    if slide_groups:
+        out = []
+        for grp in slide_groups:
+            q, _ = _extract_quote_and_shown(grp)
+            if q:
+                out.append(q)
+        return out
+    card = card_from_svg(svg_bytes)
+    return [card[0]] if card else []
 
 
 def load_archive():
@@ -919,7 +950,11 @@ def pick_extra_entries(
     used = {comparable_quote(primary_quote or "")}
     for pinned_card in pinned_map.values():
         used.add(comparable_quote(pinned_card[0]))
-    prev_keys = [comparable_quote(q or "") for q in (previous or ())]
+    prev_sets = [
+        ({comparable_quote(x) for x in p if x} if isinstance(p, (list, tuple, set, frozenset))
+         else ({comparable_quote(p)} if p else set()))
+        for p in (previous or ())
+    ]
     pool = list(archive or ())
     picked = []
     for idx in range(count):
@@ -928,13 +963,13 @@ def pick_extra_entries(
             card = pinned_map[style]
             picked.append((card[0], card[1], _card_svg(card)))
             continue
-        prev_key = prev_keys[idx] if idx < len(prev_keys) else ""
+        prev_avoid = prev_sets[idx] if idx < len(prev_sets) else set()
         want_prof = STYLE_PROFILES.get(style)
         is_joke = style == "joke"
         is_xkcd = style == "xkcd"
         style_fbs = _style_fallback_candidates(style)
         if force_fallback:
-            candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
+            candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid]
             if not candidates:
                 candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used] or style_fbs
             choice = candidates[0] if candidates[0] == STYLE_FALLBACKS.get(style) else rng.choice(candidates)
@@ -943,40 +978,40 @@ def pick_extra_entries(
             if is_joke:
                 candidates = [
                     c for c in pool
-                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
                     and _is_qa_quote(c[0])
                 ]
             elif is_xkcd:
                 candidates = [
                     c for c in pool
-                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
                     and not _is_qa_quote(c[0]) and _card_svg(c)
                 ]
             else:
                 candidates = [
                     c for c in pool
-                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
                     and not _is_qa_quote(c[0]) and not _card_svg(c) and _card_profile(c) == want_prof
                 ]
             # 2. Any unused, not-previous format-compatible archive entry (prefer non-SVG for text cards).
             if not candidates:
                 candidates = [
                     c for c in pool
-                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
                     and (is_joke or not _is_qa_quote(c[0]))
                     and (is_xkcd or not _card_svg(c))
                 ]
             if not candidates:
                 candidates = [
                     c for c in pool
-                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
                     and (is_joke or not _is_qa_quote(c[0]))
                 ]
             if not candidates:
-                candidates = [c for c in pool if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
+                candidates = [c for c in pool if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid]
             # 3. Unused, not-previous style fallback before ever repeating a card's previous quote (Devin PR #102).
             if not candidates:
-                candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) != prev_key]
+                candidates = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid]
             # 4. Remaining unused archive or fallback entries.
             if not candidates:
                 candidates = [c for c in pool if comparable_quote(c[0]) not in used]
@@ -1004,6 +1039,56 @@ def pick_extra_quotes(
     ]
 
 
+def pick_editorial_slides(
+    archive, first_slide, exclude_keys=(), previous_slides=(), count=EDITORIAL_SLIDE_COUNT, rng=None,
+    *, force_fallback=False,
+):
+    """Build up to `count` (5) distinct fresh slides for the animated `ai-quote-editorial.svg` carousel."""
+    rng = rng or random
+    slides = [(first_slide[0], first_slide[1])]
+    used = {comparable_quote(k) for k in exclude_keys if k} | {comparable_quote(first_slide[0])}
+    prev_avoid = {comparable_quote(q) for q in (previous_slides or ()) if q}
+    pool = list(archive or ())
+    style_fbs = [c for c in _style_fallback_candidates("editorial") if not _is_qa_quote(c[0])]
+    want_prof = STYLE_PROFILES.get("editorial")
+
+    while len(slides) < count:
+        if force_fallback:
+            cands = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid]
+            if not cands:
+                cands = [c for c in style_fbs if comparable_quote(c[0]) not in used]
+        else:
+            cands = [
+                c for c in pool
+                if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
+                and not _is_qa_quote(c[0]) and not _card_svg(c) and _card_profile(c) == want_prof
+            ]
+            if not cands:
+                cands = [
+                    c for c in pool
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
+                    and not _is_qa_quote(c[0]) and not _card_svg(c[0])
+                ]
+            if not cands:
+                cands = [
+                    c for c in pool
+                    if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid
+                    and not _is_qa_quote(c[0])
+                ]
+            if not cands:
+                cands = [c for c in style_fbs if comparable_quote(c[0]) not in used and comparable_quote(c[0]) not in prev_avoid]
+            if not cands:
+                cands = [c for c in pool if comparable_quote(c[0]) not in used and not _is_qa_quote(c[0])]
+            if not cands:
+                cands = [c for c in style_fbs if comparable_quote(c[0]) not in used]
+        if not cands:
+            break
+        choice = rng.choice(cands)
+        slides.append((choice[0], choice[1]))
+        used.add(comparable_quote(choice[0]))
+    return slides
+
+
 def _load_prev_status():
     raw = _git_show(STATUS_PATH.as_posix())
     if not raw:
@@ -1019,10 +1104,16 @@ def main():
     archive = load_archive()
     prev_status = _load_prev_status()
     current = card_from_svg(_git_show("images/ai-quote.svg"))
-    prev_extras = [
-        (card[0] if (card := card_from_svg(_git_show(path.as_posix()))) else "")
-        for _, path in EXTRA_QUOTE_CARDS
-    ]
+    prev_editorial_slides = []
+    prev_extras = []
+    for style, path in EXTRA_QUOTE_CARDS:
+        raw_prev = _git_show(path.as_posix())
+        if style == "editorial":
+            prev_editorial_slides = slides_from_svg(raw_prev)
+            prev_extras.append(prev_editorial_slides)
+        else:
+            card = card_from_svg(raw_prev)
+            prev_extras.append(card[0] if card else "")
     batch = _fill_batch_count()
     now_utc = datetime.now(timezone.utc)
     last_gen_utc = _last_generated_utc()
@@ -1126,9 +1217,17 @@ def main():
         styles=[s for s, _ in EXTRA_QUOTE_CARDS], force_fallback=(source == "fallback"),
         pinned=pinned,
     )
+    all_shown_keys = {comparable_quote(quote)} | {comparable_quote(eq) for eq, _, _ in extra_entries}
     this_mod = sys.modules[__name__]
     for (style, path), (eq, ea, esvg) in zip(EXTRA_QUOTE_CARDS, extra_entries):
-        render_styled_quote_svg(this_mod, eq, ea, style, path, ai_svg=esvg)
+        if style == "editorial":
+            ed_slides = pick_editorial_slides(
+                archive, (eq, ea), exclude_keys=all_shown_keys, previous_slides=prev_editorial_slides,
+                count=EDITORIAL_SLIDE_COUNT, force_fallback=(source == "fallback"),
+            )
+            render_styled_quote_svg(this_mod, eq, ea, style, path, slides=ed_slides)
+        else:
+            render_styled_quote_svg(this_mod, eq, ea, style, path, ai_svg=esvg)
     ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
     ARCHIVE_PATH.write_text(json.dumps(archive, ensure_ascii=False, indent=0) + "\n", encoding="utf8")
 

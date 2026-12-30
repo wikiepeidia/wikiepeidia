@@ -47,6 +47,8 @@ EXTRA_QUOTE_CARDS = (
     ("xkcd", Path("images/ai-quote-xkcd.svg")),
 )
 
+EDITORIAL_SLIDE_COUNT = 5
+
 STYLE_PROFILES = {
     "classic": "chaos_lore",
     "bracket": "chaos_lore",
@@ -97,7 +99,6 @@ _EDITORIAL_STYLE = f"""
 .dot-off, .track {{ fill: #cbd5e1 }}
 .prog {{ fill: #5b6ee1; transform-box: fill-box; transform-origin: left center; animation: ed-prog 8s linear infinite }}
 @keyframes ed-prog {{ 0% {{ transform: scaleX(0.08) }} 100% {{ transform: scaleX(1) }} }}
-@media (prefers-reduced-motion: reduce) {{ .prog {{ animation: none }} }}
 @media (prefers-color-scheme: dark) {{
   .surface {{ fill: #161b22; stroke: #30363d }}
   .mark-art {{ fill: #818cf8; opacity: 0.34 }}
@@ -379,39 +380,106 @@ def _render_humor(aq, quote, author, output_path):
     return _write_svg(elements, output_path)
 
 
-def _render_editorial(aq, quote, author, output_path):
+def _render_editorial(aq, quote, author, output_path, *, slides=None):
     width = 600
-    info = _prep(aq, quote, author, max_chars=56, max_px=496.0)
-    line_height = 28 if info["tall"] else 26 if (info["is_rtl"] or info["quote_upright"]) else 24
+    raw_slides = [(str(q), str(a)) for q, a in (slides or ()) if str(q).strip()][:EDITORIAL_SLIDE_COUNT]
+    if not raw_slides:
+        raw_slides = [(quote, author)]
+    prepared = []
+    for sq, sa in raw_slides:
+        info = _prep(aq, sq, sa, max_chars=56, max_px=496.0)
+        lh = 28 if info["tall"] else 26 if (info["is_rtl"] or info["quote_upright"]) else 24
+        prepared.append((info, lh))
+
+    n = len(prepared)
     start_y = 56
-    author_y = start_y + (len(info["lines"]) - 1) * line_height + 28
+    max_body_h = max((len(info["lines"]) - 1) * lh for info, lh in prepared)
+    author_y = start_y + max_body_h + 28
     dots_y = author_y + 24
     height = dots_y + 18
-    bar_x = width - 22 if info["is_rtl"] else 18
-    mark_x = width - 64 if info["is_rtl"] else 38
-    text_x = width - 40 if info["is_rtl"] else 42
-    dots_start = width - 104 if info["is_rtl"] else 42
-    track_x = 42 if info["is_rtl"] else width - 154
-    dots = "".join(
-        f'<circle cx="{dots_start + i * 12}" cy="{dots_y}" r="3" class="{"dot-on" if i == 0 else "dot-off"}"/>'
-        for i in range(5)
-    )
+    chrome_rtl = prepared[0][0]["is_rtl"] if n == 1 else all(info["is_rtl"] for info, _ in prepared)
+    bar_x = width - 22 if chrome_rtl else 18
+    mark_x = width - 64 if chrome_rtl else 38
+    dots_start = width - 104 if chrome_rtl else 42
+    track_x = 42 if chrome_rtl else width - 154
+
+    slide_groups = []
+    for idx, (info, lh) in enumerate(prepared):
+        text_x = width - 40 if info["is_rtl"] else 42
+        inner = [
+            *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=lh, fit_px=520, font_px=16.5),
+            _render_author(
+                aq, info["clean_author"], prefix="— ", x=text_x, y=author_y,
+                align=("right" if info["is_rtl"] else "left"), max_cols=54, max_px=516.0, font_px=13.5,
+                upright=info["author_upright"],
+            ),
+        ]
+        cls = f"slide s{idx}" if n > 1 else "slide-static"
+        slide_groups.append(f'<g class="{cls}" data-slide="{idx}">' + "".join(inner) + "</g>")
+
+    if n > 1:
+        slot_s = 8
+        total_s = slot_s * n
+        slot_pct = 100.0 / n
+        fade_pct = round(min(slot_pct * 0.12, (0.6 / total_s) * 100.0), 2)
+        hold_end = round(slot_pct - 2.0 * fade_pct, 2)
+        out_end = round(slot_pct - fade_pct, 2)
+        in_start = round(100.0 - fade_pct, 2)
+        delays = "\n".join(
+            f".s{i}, .d{i} {{ animation-delay: {0 if i == 0 else -(total_s - i * slot_s)}s }}"
+            for i in range(n)
+        )
+        hide_rest = ", ".join(f".s{i}, .d{i}" for i in range(1, n))
+        carousel_css = (
+            f".slide {{ animation: ed-slide {total_s}s ease-in-out infinite }}\n"
+            f".dot-live {{ animation: ed-dot {total_s}s linear infinite }}\n"
+            f"{delays}\n"
+            f"@keyframes ed-slide {{\n"
+            f"  0%, {hold_end}% {{ opacity: 1; transform: translateY(0) }}\n"
+            f"  {out_end}% {{ opacity: 0; transform: translateY(-4px) }}\n"
+            f"  {in_start}% {{ opacity: 0; transform: translateY(4px) }}\n"
+            f"  100% {{ opacity: 1; transform: translateY(0) }}\n"
+            f"}}\n"
+            f"@keyframes ed-dot {{\n"
+            f"  0%, {out_end}% {{ opacity: 1 }}\n"
+            f"  {slot_pct:.2f}%, {in_start}% {{ opacity: 0 }}\n"
+            f"  100% {{ opacity: 1 }}\n"
+            f"}}\n"
+            f"@media (prefers-reduced-motion: reduce) {{\n"
+            f"  .prog, .slide, .dot-live {{ animation: none }}\n"
+            f"  .s0, .d0 {{ opacity: 1; transform: none }}\n"
+            f"  {hide_rest} {{ opacity: 0 }}\n"
+            f"}}\n"
+        )
+        dots = (
+            "".join(
+                f'<circle cx="{dots_start + i * 12}" cy="{dots_y}" r="3" class="dot-off"/>'
+                for i in range(EDITORIAL_SLIDE_COUNT)
+            )
+            + "".join(
+                f'<circle cx="{dots_start + i * 12}" cy="{dots_y}" r="3" class="dot-on dot-live d{i}"/>'
+                for i in range(n)
+            )
+        )
+    else:
+        carousel_css = "@media (prefers-reduced-motion: reduce) { .prog { animation: none } }\n"
+        dots = "".join(
+            f'<circle cx="{dots_start + i * 12}" cy="{dots_y}" r="3" class="{"dot-on" if i == 0 else "dot-off"}"/>'
+            for i in range(EDITORIAL_SLIDE_COUNT)
+        )
+
+    lead = prepared[0][0]
     elements = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
-        f'<title>{escape(info["plain_title"])} — {escape(info["clean_author"])}</title>',
+        f'<title>{escape(lead["plain_title"])} — {escape(lead["clean_author"])}</title>',
         '<defs><linearGradient id="ed-bar" x1="0" y1="0" x2="0" y2="1">'
         '<stop offset="0%" stop-color="#5b6ee1"/><stop offset="100%" stop-color="#a2aeeb"/>'
         '</linearGradient></defs>',
-        f'<style>{_EDITORIAL_STYLE}</style>',
+        f'<style>{_EDITORIAL_STYLE}{carousel_css}</style>',
         f'<rect class="surface" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="12"/>',
         f'<rect x="{bar_x}" y="18" width="4" height="{height - 36}" rx="2" fill="url(#ed-bar)"/>',
         f'<g class="mark-art" transform="translate({mark_x} 16) scale(1.05)"><path d="{_OPEN_QUOTE_PATH}"/></g>',
-        *_render_lines(aq, info, text_x=text_x, start_y=start_y, line_height=line_height, fit_px=520, font_px=16.5),
-        _render_author(
-            aq, info["clean_author"], prefix="— ", x=text_x, y=author_y,
-            align=("right" if info["is_rtl"] else "left"), max_cols=54, max_px=516.0, font_px=13.5,
-            upright=info["author_upright"],
-        ),
+        *slide_groups,
         dots,
         f'<rect class="track" x="{track_x}" y="{dots_y - 1.5}" width="112" height="3" rx="1.5"/>',
         f'<rect class="prog" x="{track_x}" y="{dots_y - 1.5}" width="112" height="3" rx="1.5"/>',
@@ -597,7 +665,7 @@ _RENDERERS = {
 }
 
 
-def render_styled_quote_svg(aq, quote, author, style, output_path, *, ai_svg=None):
+def render_styled_quote_svg(aq, quote, author, style, output_path, *, ai_svg=None, slides=None):
     """Render `(quote, author)` into one of the self-hosted quote card UI styles."""
     if style == "classic":
         return aq.render_quote_svg(quote, author, output_path)
@@ -606,4 +674,6 @@ def render_styled_quote_svg(aq, quote, author, style, output_path, *, ai_svg=Non
         raise ValueError(f"Unknown quote card style: {style!r}")
     if style == "xkcd":
         return renderer(aq, quote, author, output_path, ai_svg=ai_svg)
+    if style == "editorial":
+        return renderer(aq, quote, author, output_path, slides=slides)
     return renderer(aq, quote, author, output_path)

@@ -457,6 +457,67 @@ class TestAllCardStylesAndQAOutliersStress(unittest.TestCase):
                         if style == "joke" and "`{`" in q:
                             self.assertEqual(aq.comparable_quote(rec[0]), aq.comparable_quote(q))
 
+    def test_editorial_5_slide_carousel_all_5_rotate_fresh_and_roundtrip(self):
+        archive = [
+            (f"Câu chế số {i} không trùng ai 🔥", f"Tác giả {i} (Song Tử)", {"profile": "anime_game_pc"})
+            for i in range(30)
+        ]
+        rng = random.Random(42)
+        with tempfile.TemporaryDirectory() as tmp:
+            ed_path = Path(tmp) / "ai-quote-editorial.svg"
+            # Run 1: pick 5 distinct slides
+            e1 = aq.pick_extra_entries(
+                archive, archive[0][0], previous=[""] * len(aq.EXTRA_QUOTE_CARDS), rng=rng,
+                styles=[s for s, _ in aq.EXTRA_QUOTE_CARDS],
+            )
+            ed_idx = next(i for i, (s, _) in enumerate(aq.EXTRA_QUOTE_CARDS) if s == "editorial")
+            shown1 = {aq.comparable_quote(archive[0][0])} | {aq.comparable_quote(q) for q, _, _ in e1}
+            slides1 = aq.pick_editorial_slides(
+                archive, (e1[ed_idx][0], e1[ed_idx][1]), exclude_keys=shown1, previous_slides=(), rng=rng,
+            )
+            self.assertEqual(len(slides1), 5)
+            self.assertEqual(len({aq.comparable_quote(q) for q, _ in slides1}), 5)
+            aq.render_styled_quote_svg(aq, slides1[0][0], slides1[0][1], "editorial", ed_path, slides=slides1)
+            raw1 = ed_path.read_bytes()
+            txt1 = raw1.decode("utf8")
+            ET.fromstring(raw1)
+            for idx in range(5):
+                self.assertIn(f'data-slide="{idx}"', txt1)
+            self.assertIn("@keyframes ed-slide", txt1)
+            self.assertIn("@keyframes ed-dot", txt1)
+            self.assertGreater(txt1.index("prefers-reduced-motion: reduce"), txt1.index("prefers-color-scheme: dark"))
+            # card_from_svg returns Slide 0; slides_from_svg returns ALL 5 slides!
+            self.assertEqual(aq.comparable_quote(aq.card_from_svg(raw1)[0]), aq.comparable_quote(slides1[0][0]))
+            prev5 = aq.slides_from_svg(raw1)
+            self.assertEqual(len(prev5), 5)
+
+            # Run 2: ALL 5 slides MUST change (zero overlap with Run 1's 5 slides AND zero overlap with other cards!)
+            prev_extras = [prev5 if s == "editorial" else "" for s, _ in aq.EXTRA_QUOTE_CARDS]
+            e2 = aq.pick_extra_entries(
+                archive, archive[1][0], previous=prev_extras, rng=rng,
+                styles=[s for s, _ in aq.EXTRA_QUOTE_CARDS],
+            )
+            shown2 = {aq.comparable_quote(archive[1][0])} | {aq.comparable_quote(q) for q, _, _ in e2}
+            slides2 = aq.pick_editorial_slides(
+                archive, (e2[ed_idx][0], e2[ed_idx][1]), exclude_keys=shown2, previous_slides=prev5, rng=rng,
+            )
+            self.assertEqual(len(slides2), 5)
+            k1 = {aq.comparable_quote(q) for q, _ in slides1}
+            k2 = {aq.comparable_quote(q) for q, _ in slides2}
+            self.assertTrue(k1.isdisjoint(k2), f"Editorial slide repeated across hourly runs: {k1 & k2}")
+            other_shown2 = {aq.comparable_quote(archive[1][0])} | {
+                aq.comparable_quote(q) for i, (q, _, _) in enumerate(e2) if i != ed_idx
+            }
+            self.assertTrue(k2.isdisjoint(other_shown2))
+
+            # Fallback mode (AI down, empty archive) -> still yields 5 distinct Vietnamese non-Q&A slides!
+            fb_slides = aq.pick_editorial_slides(
+                [], aq.STYLE_FALLBACKS["editorial"], exclude_keys=(), previous_slides=(), rng=rng, force_fallback=True,
+            )
+            self.assertEqual(len(fb_slides), 5)
+            self.assertEqual(len({aq.comparable_quote(q) for q, _ in fb_slides}), 5)
+            self.assertTrue(all(aq.split_qa_quote(q) is None for q, _ in fb_slides))
+
 
 class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
     def test_500_simulated_hourly_runs_profile_balance_and_no_duplicates(self):
