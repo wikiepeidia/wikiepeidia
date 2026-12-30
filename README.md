@@ -52,6 +52,8 @@ Here are some ideas to get you started
 
 <img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/ai-quote-output/images/ai-quote-xkcd.svg" alt="Daily AI-generated multilingual stick-figure mini-comic" />
 
+<img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/metrics-output/images/daily-roast.svg" alt="Live coding-IDE AI roast of hidden 3-hour GitHub, README Rank, Pet, and WakaTime coding-time stats" />
+
 ## Pet
 
 <a href="https://github.com/wikiepeidia/wikiepeidia/issues/new?title=pet%3A+feed&amp;body=Just+press+Create+%F0%9F%8D%96"><img src="https://raw.githubusercontent.com/wikiepeidia/wikiepeidia/pet-output/images/pet.svg" alt="README pet: its level, mood, recent visitors and top 10 visits" width="640" /></a>
