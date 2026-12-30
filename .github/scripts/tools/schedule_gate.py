@@ -23,19 +23,36 @@ def last_branch_commit_ts(branch, run_fn=subprocess.run):
         return None
 
 
-def branch_status_is_healthy(branch, run_fn=subprocess.run):
-    """Return True iff `origin/<branch>:images/status.json` exists and reports `ok: true`."""
+def _read_branch_json(branch, path, run_fn=subprocess.run):
     fetch = run_fn(["git", "fetch", "--depth=1", "origin", branch], capture_output=True, text=True)
     if fetch.returncode != 0:
-        return False
-    show = run_fn(["git", "show", "FETCH_HEAD:images/status.json"], capture_output=True, text=True)
+        return None
+    show = run_fn(["git", "show", f"FETCH_HEAD:{path}"], capture_output=True, text=True)
     if show.returncode != 0 or not show.stdout.strip():
-        return False
+        return None
     try:
         doc = json.loads(show.stdout)
-        return isinstance(doc, dict) and doc.get("ok") is True
+        return doc if isinstance(doc, dict) else None
     except ValueError:
+        return None
+
+
+def branch_status_is_healthy(branch, run_fn=subprocess.run):
+    """Return True iff `origin/<branch>:images/status.json` exists and reports `ok: true`."""
+    doc = _read_branch_json(branch, "images/status.json", run_fn=run_fn)
+    return isinstance(doc, dict) and doc.get("ok") is True
+
+
+def ai_telemetry_has_error(run_fn=subprocess.run):
+    """Return True iff `origin/ai-quote-output:images/ai-quote-status.json` reports a silent AI API failure."""
+    doc = _read_branch_json("ai-quote-output", "images/ai-quote-status.json", run_fn=run_fn)
+    if not isinstance(doc, dict):
         return False
+    try:
+        fails = int(doc.get("consecutive_api_failures") or 0)
+    except (TypeError, ValueError):
+        fails = 0
+    return doc.get("last_api_ok") is False or fails > 0
 
 
 def should_run_workflow(
@@ -60,6 +77,9 @@ def should_run_workflow(
             return True
         if wf_name in ALWAYS_POST_CI_WORKFLOWS:
             print(f"::notice::Running post-CI check right after {wf_name} ({concl or 'completed'}).")
+            return True
+        if wf_name == "Generate AI quote" and ai_telemetry_has_error(run_fn=run_fn):
+            print("::notice::Running immediate post-AI alert: ai-quote-status.json reports an AI API failure.")
             return True
         if branch_status_is_healthy(branch, run_fn=run_fn):
             print(f"::notice::Skipping post-CI check: {wf_name or 'workflow'} succeeded and {branch} is already healthy.")

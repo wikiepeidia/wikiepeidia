@@ -288,14 +288,20 @@ class TestTools(unittest.TestCase):
         self.assertTrue(any("pages.yml: last run failure" in e for e in broken["errors"]))
         self.assertFalse(any("image-check.yml" in e for e in broken["errors"]))
 
-        # Single-call batch workflow extraction handles pages.yml, CodeQL, generators, and skips image-check.yml
+        # Single-call batch workflow extraction handles pages.yml, CodeQL, generators, skips image-check.yml,
+        # and ignores fork/PR runs targeting `main` (Devin PR #105 #1).
         extracted = status_card.extract_workflow_conclusions([
-            {"id": 10, "path": ".github/workflows/image-check.yml", "conclusion": "failure"},
-            {"id": 9, "path": ".github/workflows/pages.yml", "conclusion": "failure"},
-            {"id": 8, "path": "dynamic/github-code-scanning/codeql", "conclusion": "success"},
-            {"id": 7, "path": ".github/workflows/metrics.yml", "conclusion": "success"},
-            {"id": 6, "path": "dynamic/dependabot/dependabot-updates", "conclusion": "failure"},
-        ])
+            {"id": 12, "path": ".github/workflows/pages.yml", "event": "pull_request", "head_branch": "main",
+             "head_repository": {"full_name": "forker/wikiepeidia"}, "conclusion": "success"},
+            {"id": 11, "path": ".github/workflows/pages.yml", "event": "push", "head_branch": "main",
+             "head_repository": {"full_name": "forker/wikiepeidia"}, "conclusion": "success"},
+            {"id": 10, "path": ".github/workflows/image-check.yml", "event": "push", "head_branch": "main", "conclusion": "failure"},
+            {"id": 9, "path": ".github/workflows/pages.yml", "event": "push", "head_branch": "main",
+             "head_repository": {"full_name": "wikiepeidia/wikiepeidia"}, "conclusion": "failure"},
+            {"id": 8, "path": "dynamic/github-code-scanning/codeql", "event": "dynamic", "head_branch": "main", "conclusion": "success"},
+            {"id": 7, "path": ".github/workflows/metrics.yml", "event": "schedule", "head_branch": "main", "conclusion": "success"},
+            {"id": 6, "path": "dynamic/dependabot/dependabot-updates", "event": "dynamic", "head_branch": "main", "conclusion": "failure"},
+        ], repo="wikiepeidia/wikiepeidia")
         self.assertEqual(extracted, {"pages.yml": "failure", "codeql": "success", "metrics.yml": "success"})
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -366,14 +372,18 @@ class TestTools(unittest.TestCase):
             self.assertFalse(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="skipped", run_fn=lambda *a, **k: self.fail("skip")))
             self.assertTrue(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="failure", run_fn=lambda *a, **k: self.fail("fail")))
             self.assertTrue(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Rank preview page", workflow_conclusion="success", run_fn=lambda *a, **k: self.fail("ci")))
-            self.assertFalse(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="success", run_fn=lambda cmd, **k: proc(0, '{"ok": true}' if "show" in cmd else "")))
-            self.assertTrue(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="success", run_fn=lambda cmd, **k: proc(0, '{"ok": false}' if "show" in cmd else "")))
-        # Verify image-check.yml wires workflow_run after Rank preview page & generator workflows on main
+            self.assertFalse(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="success", run_fn=lambda cmd, **k: proc(0, '{"ok": true}' if "status.json" in " ".join(cmd) else '{"last_api_ok": true, "consecutive_api_failures": 0}' if "ai-quote-status.json" in " ".join(cmd) else "")))
+            self.assertTrue(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="success", run_fn=lambda cmd, **k: proc(0, '{"ok": false}' if "status.json" in " ".join(cmd) else '{"last_api_ok": true, "consecutive_api_failures": 0}' if "ai-quote-status.json" in " ".join(cmd) else "")))
+            # Devin PR #105 #2: silent AI quote API failure (workflow exited success via archive rotation) triggers immediate check!
+            self.assertTrue(sg.should_run_workflow("status-output", 18000, event_name="workflow_run", workflow_name="Generate AI quote", workflow_conclusion="success", run_fn=lambda cmd, **k: proc(0, '{"last_api_ok": false, "consecutive_api_failures": 1}' if "ai-quote-status.json" in " ".join(cmd) else '{"ok": true}' if "status.json" in " ".join(cmd) else "")))
+        # Verify image-check.yml wires workflow_run after Rank preview page & generator workflows on main (excluding PR runs)
         ic_wf = _load_workflow("image-check.yml")
         wf_run = ic_wf["on"]["workflow_run"]
         self.assertIn("Rank preview page", wf_run["workflows"])
         self.assertEqual(wf_run["branches"], ["main"])
         self.assertEqual(wf_run["types"], ["completed"])
+        self.assertIn("rust/**", ic_wf["on"]["push"]["paths"])
+        self.assertIn("pull_request", ic_wf["jobs"]["check"]["if"])
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertFalse(sg.should_run_workflow("metrics-output", 7200, event_name="schedule", now=1_700_003_600,
                                                     run_fn=lambda c, **k: proc(0, "1700000000\n") if "log" in c else proc(0)))

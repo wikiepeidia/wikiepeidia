@@ -55,6 +55,7 @@ SUBSYSTEM_LABELS = (
 )
 _SUBSYSTEM_LABEL_MAP = dict(SUBSYSTEM_LABELS)
 _NON_SIGNAL_CONCLUSIONS = frozenset({"skipped", "cancelled", "neutral", ""})
+_PR_EVENTS = frozenset({"pull_request", "pull_request_target", "merge_group"})
 _WAKATIME_ERROR_MARKERS = (
     "WakaTime access expired or unauthorized",
     "WakaTime unavailable",
@@ -352,11 +353,30 @@ def _normalize_workflow_key(path):
     return None
 
 
-def extract_workflow_conclusions(runs, *, is_gate_only=None):
+def is_main_branch_run(run, repo=None):
+    """True iff `run` belongs to the target repository's `main` branch (never a fork/PR run)."""
+    if not isinstance(run, dict):
+        return False
+    event = str(run.get("event") or "").strip().lower()
+    if event in _PR_EVENTS:
+        return False
+    head_branch = str(run.get("head_branch") or "").strip()
+    if head_branch and head_branch != "main":
+        return False
+    if repo:
+        head_repo = run.get("head_repository")
+        if isinstance(head_repo, dict):
+            full_name = str(head_repo.get("full_name") or "").strip()
+            if full_name and full_name.casefold() != str(repo).strip().casefold():
+                return False
+    return True
+
+
+def extract_workflow_conclusions(runs, *, repo=None, is_gate_only=None):
     """Group main-branch completed workflow runs (from a single API page) into `{wf_key: latest_conclusion}`."""
     grouped = {}
     for run in runs or ():
-        if not isinstance(run, dict):
+        if not is_main_branch_run(run, repo=repo):
             continue
         key = _normalize_workflow_key(run.get("path"))
         if key:
@@ -1056,6 +1076,7 @@ def _fetch_workflow_conclusions(repo):
             payload = json.loads(batch.stdout)
             out = extract_workflow_conclusions(
                 (payload.get("workflow_runs") or []) if isinstance(payload, dict) else [],
+                repo=repo,
                 is_gate_only=_check_gate_only,
             )
         except ValueError:
@@ -1075,10 +1096,8 @@ def _fetch_workflow_conclusions(repo):
             payload = json.loads(proc.stdout)
         except ValueError:
             continue
-        concl = pick_latest_meaningful_conclusion(
-            (payload.get("workflow_runs") or []) if isinstance(payload, dict) else [],
-            is_gate_only=_check_gate_only,
-        )
+        wf_runs = [r for r in ((payload.get("workflow_runs") or []) if isinstance(payload, dict) else []) if is_main_branch_run(r, repo=repo)]
+        concl = pick_latest_meaningful_conclusion(wf_runs, is_gate_only=_check_gate_only)
         if concl:
             out[wf_name] = concl
 
@@ -1098,9 +1117,8 @@ def _fetch_workflow_conclusions(repo):
                 if cp.returncode == 0 and cp.stdout.strip():
                     try:
                         c_payload = json.loads(cp.stdout)
-                        concl = pick_latest_meaningful_conclusion(
-                            (c_payload.get("workflow_runs") or []) if isinstance(c_payload, dict) else [],
-                        )
+                        c_runs = [r for r in ((c_payload.get("workflow_runs") or []) if isinstance(c_payload, dict) else []) if is_main_branch_run(r, repo=repo)]
+                        concl = pick_latest_meaningful_conclusion(c_runs)
                         if concl:
                             out["codeql"] = concl
                     except ValueError:
