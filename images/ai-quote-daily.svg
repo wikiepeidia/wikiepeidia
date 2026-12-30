@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="540" height="182" viewBox="0 0 540 182" role="img">
-<title>Սմաքսի պիկաչունը 3D‑հիմնված խառնուրդ է ստեղծել, երբ ստացվում է: “Մեկի վրա հոսանք, մյուսը բլիթ! — Սարդեալ (ՃատԳՊՏ)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="222" viewBox="0 0 540 222" role="img">
+<title>Ich ersetzte die Variable PRODUKTION durch KAOS und ließ das Build‑Script lösche -rf *.*. Der Server jubelte „Endlich frei!“ und dann explodierte die Konsole mit Laufzeitfehler: Speicher ist jetzt Urlaub 😂 — ChaosKobold (PlauderKI)</title>
 <style>
 .surface { fill: #fffefe; stroke: #d1d9e0; stroke-width: 1 }
 .accent { fill: #2563eb }
@@ -16,12 +16,14 @@
   .author { fill: #9ca3af }
 }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="539" height="181" rx="10"/>
+<rect class="surface" x="0.5" y="0.5" width="539" height="221" rx="10"/>
 <g class="accent" transform="translate(22 20) scale(0.85)"><path d="M0 10C0 4.5 3.4 1 8.5 0l1.1 2.4C6.5 3.5 5 5.4 4.8 8H9v9H0V10Zm12 0C12 4.5 15.4 1 20.5 0l1.1 2.4C18.5 3.5 17 5.4 16.8 8H21v9h-9V10Z"/></g>
-<text x="38" y="58" class="q">Սմաքսի պիկաչունը 3D‑հիմնված խառնուրդ</text>
-<text x="38" y="86" class="q">է ստեղծել, երբ ստացվում է: “Մեկի վրա</text>
-<text x="38" y="114" class="q">հոսանք, մյուսը բլիթ!</text>
-<g class="accent" transform="translate(496 118) scale(0.85)"><path d="M0 0h9v7c0 5.5-3.4 9-8.5 10L0 14.6C2.8 13.5 4.2 11.6 4.4 9H0V0Zm12 0h9v7c0 5.5-3.4 9-8.5 10L12 14.6c2.8-1.1 4.2-3 4.4-5.6H12V0Z"/></g>
-<rect class="accent" x="38" y="138" width="26" height="2.5" rx="1.25"/>
-<text x="38" y="160" class="author" text-anchor="start" unicode-bidi="plaintext">— Սարդեալ (ՃատԳՊՏ)</text>
+<text x="38" y="58" class="q">Ich ersetzte die Variable <tspan class="code">PRODUKTION</tspan> durch <tspan class="code">KAOS</tspan></text>
+<text x="38" y="82" class="q">und ließ das Build‑Script <tspan class="code">lösche -rf *.*</tspan>. Der</text>
+<text x="38" y="106" class="q">Server jubelte „Endlich frei!“ und dann</text>
+<text x="38" y="130" class="q">explodierte die Konsole mit</text>
+<text x="38" y="154" class="q"><tspan class="code">Laufzeitfehler: Speicher ist jetzt Urlaub</tspan> 😂</text>
+<g class="accent" transform="translate(496 158) scale(0.85)"><path d="M0 0h9v7c0 5.5-3.4 9-8.5 10L0 14.6C2.8 13.5 4.2 11.6 4.4 9H0V0Zm12 0h9v7c0 5.5-3.4 9-8.5 10L12 14.6c2.8-1.1 4.2-3 4.4-5.6H12V0Z"/></g>
+<rect class="accent" x="38" y="178" width="26" height="2.5" rx="1.25"/>
+<text x="38" y="200" class="author" text-anchor="start" unicode-bidi="plaintext">— ChaosKobold (PlauderKI)</text>
 </svg>

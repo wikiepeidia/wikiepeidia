@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="302" viewBox="0 0 520 302" role="img">
-<title>ฉันเปลี่ยน config production เป็น DEBUG=1 แล้วเครื่องเริ่มส่งทุก request เป็น “บรรเลงเพลงท้องถิ่น” จนท้ายที่สุด log พิมพ์ ข้อผิดพลาด: ไม่มีที่ว่างสำหรับเสียงกระซิบ 🎤💀 — ศิลปินซอฟต์แวร์ (ChatGPT-พญา)</title>
+<title>เปลี่ยนสคริปต์ติดตั้งให้เรียก ลบ_ทั้งหมด -แรง แล้ว CI บันทึกว่า “ทำความสะอาดเรียบร้อย” เซิร์ฟเวอร์ตอบว่า “ฉันเป็นศูนย์อากาศ” แล้วทุกคนเห็นหน้าจอสีรุ้ง 🌈 — หัวใจสับสน (ชัตจีพีที)</title>
 <style>
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
 .panel { fill: #ffffff; stroke: #18181b; stroke-width: 2 }
@@ -30,20 +30,21 @@
 <rect class="panel" x="20" y="18" width="480" height="136" rx="2"/>
 <g transform="translate(20 18)">
       <line class="ink-thin" x1="16" y1="118" x2="464" y2="118"/>
-      <path class="ink" d="M170 84 L322 84 M180 84 L180 118 M312 84 L312 118"/>
-      <rect class="ink" x="242" y="42" width="52" height="34" rx="2"/>
-      <path class="ink" d="M268 76 L268 84 M256 84 L280 84"/>
-      <path class="ink-thin" d="M250 54 L276 54 M250 62 L284 62"/>
-      <path class="ink" d="M254 42 C254 32 260 28 264 34 L274 34 C278 28 284 32 284 42 Z"/>
-      <path class="ink-thin" d="M284 38 C294 34 294 24 288 24"/>
-      <circle class="ink" cx="152" cy="56" r="11"/>
-      <path class="ink" d="M152 67 L158 92 L182 94 L182 118 M156 76 L194 78 L216 82"/>
-      <path class="ink-thin" d="M138 92 L162 92 L150 118"/>
-      <path class="spark" d="M298 46 L308 40 M302 56 L312 56"/>
+      <circle class="ink" cx="152" cy="54" r="11"/>
+      <path class="ink" d="M152 65 L150 94 M151 74 L132 58 M151 74 L176 62 M150 94 L138 118 M150 94 L164 118"/>
+      <path class="ink-thin" d="M168 38 L174 30 M176 42 L184 38"/>
+      <rect class="ink" x="280" y="54" width="54" height="64" rx="2"/>
+      <line class="ink-thin" x1="288" y1="68" x2="326" y2="68"/>
+      <line class="ink-thin" x1="288" y1="76" x2="326" y2="76"/>
+      <circle class="accent" cx="322" cy="104" r="4"/>
+      <path class="ink-thin" d="M292 50 C286 38 302 36 296 24 C292 16 308 14 304 6"/>
+      <path class="ink-thin" d="M312 48 C318 36 306 32 316 20 C324 12 316 8 324 4"/>
+      <path class="spark" d="M342 46 L352 38 L348 50 L360 44"/>
+      <path class="spark" d="M266 44 L256 36 L262 48 L250 44"/>
     </g>
-<text x="24" y="182" class="q upright">ฉันเปลี่ยน config production เป็น <tspan class="code">DEBUG=1</tspan></text>
-<text x="24" y="208" class="q upright">แล้วเครื่องเริ่มส่งทุก request เป็น</text>
-<text x="24" y="234" class="q upright">“บรรเลงเพลงท้องถิ่น” จนท้ายที่สุด log พิมพ์</text>
-<text x="24" y="260" class="q upright"><tspan class="code">ข้อผิดพลาด: ไม่มีที่ว่างสำหรับเสียงกระซิบ</tspan> 🎤💀</text>
-<text x="496" y="284" class="author upright" text-anchor="end" unicode-bidi="plaintext">— ศิลปินซอฟต์แวร์ (ChatGPT-พญา)</text>
+<text x="24" y="182" class="q upright">เปลี่ยนสคริปต์ติดตั้งให้เรียก <tspan class="code">ลบ_ทั้งหมด -แรง</tspan> แล้ว</text>
+<text x="24" y="208" class="q upright">CI บันทึกว่า “ทำความสะอาดเรียบร้อย”</text>
+<text x="24" y="234" class="q upright">เซิร์ฟเวอร์ตอบว่า “ฉันเป็นศูนย์อากาศ”</text>
+<text x="24" y="260" class="q upright">แล้วทุกคนเห็นหน้าจอสีรุ้ง 🌈</text>
+<text x="496" y="284" class="author upright" text-anchor="end" unicode-bidi="plaintext">— หัวใจสับสน (ชัตจีพีที)</text>
 </svg>

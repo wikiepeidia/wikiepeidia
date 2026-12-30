@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="198" viewBox="0 0 600 198" role="img">
-<title>Vaig posar la interfície de programació a ENTORN=clau_secreta; el servei la va imprimir al terminal i el navegador la va enviar a cercador, i el registre va cridar Error: Clau pública no trobada — Mestre del caos (Mil Preguntes)</title>
+<title>Nimepunguza kipengele cha ‘Pokémon’ kuwa ‘Chumba cha Paka‑Kibwawa’ na kisha nisimamisha kibwa chake; kibwa hicho kikaruka, kisha kikiwa “Mimi ni Chini‑Ya Nyumba” na “Sisi tunahisi kama… Mambo Yenye Rangi Kuu! — Sauti ya Mchanga (Kali Mchanga)</title>
 <defs><linearGradient id="ed-bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#5b6ee1"/><stop offset="100%" stop-color="#a2aeeb"/></linearGradient></defs>
 <style>
 .surface { fill: #f6f8fa; stroke: #d1d9e0; stroke-width: 1 }
@@ -26,11 +26,11 @@
 <rect class="surface" x="0.5" y="0.5" width="599" height="197" rx="12"/>
 <rect x="18" y="18" width="4" height="162" rx="2" fill="url(#ed-bar)"/>
 <g class="mark-art" transform="translate(38 16) scale(1.05)"><path d="M0 10C0 4.5 3.4 1 8.5 0l1.1 2.4C6.5 3.5 5 5.4 4.8 8H9v9H0V10Zm12 0C12 4.5 15.4 1 20.5 0l1.1 2.4C18.5 3.5 17 5.4 16.8 8H21v9h-9V10Z"/></g>
-<text x="42" y="56" class="q">Vaig posar la interfície de programació a</text>
-<text x="42" y="80" class="q">ENTORN=clau_secreta; el servei la va imprimir al</text>
-<text x="42" y="104" class="q">terminal i el navegador la va enviar a cercador, i el</text>
-<text x="42" y="128" class="q">registre va cridar <tspan class="code">Error: Clau pública no trobada</tspan></text>
-<text x="42" y="156" class="author" text-anchor="start" unicode-bidi="plaintext">— Mestre del caos (Mil Preguntes)</text>
+<text x="42" y="56" class="q">Nimepunguza kipengele cha ‘Pokémon’ kuwa ‘Chumba cha</text>
+<text x="42" y="80" class="q">Paka‑Kibwawa’ na kisha nisimamisha kibwa chake; kibwa</text>
+<text x="42" y="104" class="q">hicho kikaruka, kisha kikiwa “Mimi ni Chini‑Ya Nyumba”</text>
+<text x="42" y="128" class="q">na “Sisi tunahisi kama… Mambo Yenye Rangi Kuu!</text>
+<text x="42" y="156" class="author" text-anchor="start" unicode-bidi="plaintext">— Sauti ya Mchanga (Kali Mchanga)</text>
 <circle cx="42" cy="180" r="3" class="dot-on"/><circle cx="54" cy="180" r="3" class="dot-off"/><circle cx="66" cy="180" r="3" class="dot-off"/><circle cx="78" cy="180" r="3" class="dot-off"/><circle cx="90" cy="180" r="3" class="dot-off"/>
 <rect class="track" x="446" y="178.5" width="112" height="3" rx="1.5"/>
 <rect class="prog" x="446" y="178.5" width="112" height="3" rx="1.5"/>
