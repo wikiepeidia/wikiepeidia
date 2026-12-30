@@ -584,17 +584,63 @@ def _has_tall_script(text):
     return any(_wide_script_px(ch) > 0 for ch in text)
 
 
+_TRAILING_PUNCT = frozenset("。、！？，．：；）》」』】.,!?;:)]}")
+
+
+def _is_breakable_cluster(cluster):
+    first = cluster[0]
+    if _cluster_width(cluster) >= 2:
+        return True
+    code = ord(first)
+    return 0x0E00 <= code <= 0x0EFF or 0x1000 <= code <= 0x109F or 0x1780 <= code <= 0x17FF
+
+
+def _atomic_pieces(token):
+    """Split an unspaced token into breakable CJK/emoji clusters while keeping Latin/numeric words intact."""
+    pieces, word = [], []
+    for cluster in _graphemes(token):
+        if _is_breakable_cluster(cluster):
+            if word:
+                pieces.append("".join(word))
+                word = []
+            if cluster[0] in _TRAILING_PUNCT and pieces:
+                pieces[-1] += cluster
+            else:
+                pieces.append(cluster)
+        else:
+            word.append(cluster)
+    if word:
+        pieces.append("".join(word))
+    return pieces
+
+
 def _split_wide(token, max_chars, max_px=None, is_code=False):
     chunks, cur, width, px = [], [], 0, 0.0
-    for cluster in _graphemes(token):
-        w = _cluster_width(cluster)
-        cpx = _est_cluster_px(cluster, 16.0, is_code=is_code)
-        if cur and w > 0 and (width + w > max_chars or (max_px is not None and px + cpx > max_px)):
+
+    def _append_graphemes(piece):
+        nonlocal cur, width, px
+        for cluster in _graphemes(piece):
+            w = _cluster_width(cluster)
+            cpx = _est_cluster_px(cluster, 16.0, is_code=is_code)
+            if cur and w > 0 and (width + w > max_chars or (max_px is not None and px + cpx > max_px)):
+                chunks.append("".join(cur))
+                cur, width, px = [], 0, 0.0
+            cur.append(cluster)
+            width += w
+            px += cpx
+
+    for piece in _atomic_pieces(token):
+        pw = _display_width(piece)
+        ppx = _est_line_px(piece, 16.0, is_code=is_code)
+        if cur and pw > 0 and (width + pw > max_chars or (max_px is not None and px + ppx > max_px)):
             chunks.append("".join(cur))
             cur, width, px = [], 0, 0.0
-        cur.append(cluster)
-        width += w
-        px += cpx
+        if pw > max_chars or (max_px is not None and ppx > max_px):
+            _append_graphemes(piece)
+        else:
+            cur.append(piece)
+            width += pw
+            px += ppx
     if cur:
         chunks.append("".join(cur))
     return chunks
@@ -679,12 +725,12 @@ def _wrap_segments(segments, max_chars=66, joins=None, max_px=572.0):
             continue
         needed = _display_width(token)
         tok_px = _est_line_px(token, 16.0, is_code=is_code)
-        # Split tokens that exceed column limit, OR exceed pixel limit when carrying wide/complex scripts
+        # Split tokens that exceed column limit, OR exceed pixel limit
         over_px = tok_px > max_px and (any(_wide_script_px(c) > 0 for c in token) or needed > max_chars)
         if needed > max_chars or over_px:
             if current:
                 flush()
-            split_px = max_px if over_px else None
+            split_px = max_px if (over_px or tok_px > max_px) else None
             for n, chunk in enumerate(_split_wide(token, max_chars, max_px=split_px, is_code=is_code)):
                 if n and joins is not None:
                     joins.append(len(lines))

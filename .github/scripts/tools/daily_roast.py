@@ -646,10 +646,20 @@ def update_roast_state(doc, snapshot, now_local, *, fetch_fn=None, rng=None):
     return doc
 
 
+def _fmt_display_date(raw):
+    """Format ISO `YYYY-MM-DD` as `DD/MM/YYYY` for the IDE card stamp."""
+    text = str(raw or "").strip()
+    try:
+        return datetime.strptime(text[:10], "%Y-%m-%d").strftime("%d/%m/%Y")
+    except ValueError:
+        return text
+
+
 def render_roast_svg(doc, output_path=SVG_PATH):
     """Render the coding-IDE AI roast card (`width=640`, sits under ## Quotes — zero raw stat tables)."""
     width = 640
     date_str = str(doc.get("date") or datetime.now(TZ_VN).strftime("%Y-%m-%d"))
+    display_date = _fmt_display_date(date_str)
     last_dt = _parse_iso(doc.get("last_ts"))
     hm_str = last_dt.astimezone(TZ_VN).strftime("%H:%M") if last_dt else "00:00"
     idle = bool(doc.get("idle", False))
@@ -716,7 +726,7 @@ def render_roast_svg(doc, output_path=SVG_PATH):
 
     elements = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
-        f'<title>Code Stats Roast ({escape(date_str)} {escape(hm_str)} +07) — {escape(plain_title)} — {escape(clean_a)}</title>',
+        f'<title>Code Stats Roast ({escape(display_date)} {escape(hm_str)} +07) — {escape(plain_title)} — {escape(clean_a)}</title>',
         f'<defs><clipPath id="rs-clip"><rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="10"/></clipPath></defs>',
         f'<style>{_ROAST_CARD_STYLE}</style>',
         f'<rect class="card" x="0.75" y="0.75" width="{width - 1.5}" height="{height - 1.5}" rx="10"/>',
@@ -742,7 +752,7 @@ def render_roast_svg(doc, output_path=SVG_PATH):
         '</g>',
         '<text class="tab-name" x="93" y="24.5">roast.log</text>',
         '<text class="branch" x="190" y="23">git:main</text>',
-        f'<text class="stamp" x="{width - 16}" y="23" text-anchor="end">{escape(date_str)} · {escape(hm_str)} +07</text>',
+        f'<text class="stamp" x="{width - 16}" y="23" text-anchor="end">{escape(display_date)} · {escape(hm_str)} +07</text>',
         # Code gutter line numbers + syntax-highlighted command line + font-metric-safe blinking cursor
         *gutter_nums,
         f'<text x="{code_x}" y="{cmd_y}">'

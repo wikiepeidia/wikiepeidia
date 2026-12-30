@@ -82,16 +82,34 @@ class TestDailyRoast(unittest.TestCase):
         self.assertIn("RANK UP A-->A", " | ".join(doc["milestones"]))
         self.assertIn("CODED 2h+ TODAY", " | ".join(doc["milestones"]))
 
-        # Render coding-IDE SVG and verify clean code-editor chrome + ZERO raw stat tables/chips!
+        # Render coding-IDE SVG and verify clean code-editor chrome + DD/MM/YYYY date + ZERO raw stat tables/chips!
         with tempfile.TemporaryDirectory() as tmp:
             svg_p = dr.render_roast_svg(doc, Path(tmp) / "roast.svg")
             txt = svg_p.read_text(encoding="utf8")
             ET.fromstring(txt)
-            for token in ("roast.log", "git:main", "git review", "--roast", "@wikiepeidia", "LIVE CODE ROAST",
+            for token in ("roast.log", "git:main", "30/12/2026 · 12:00 +07", "git review", "--roast", "@wikiepeidia", "LIVE CODE ROAST",
                           "prefers-color-scheme: dark", "prefers-reduced-motion: reduce"):
                 self.assertIn(token, txt)
             for forbidden in ("WINDOW (UTC+7)", "PET LV ", "WAKA ", "RANK PROGRESS"):
                 self.assertNotIn(forbidden, txt)
+
+            # Live-observed mixed CJK + long English/numeric word must NEVER split mid-word (e.g. "149.3O" / "ctogintillion")!
+            jp_doc = {
+                "date": "2026-12-30",
+                "last_ts": "2026-12-30T16:41:00+07:00",
+                "idle": False,
+                "roast": [
+                    "GitHubで0コミット、0PR、0イシュー、0レビュー。スタックはまるで無人島。WakaTimeは4h49mだが、コードは草を刈るだけ。Petは149.3Octogintillion？それはペットじゃなくて、エラーの山だ。",
+                    "Kurohige（ChatGPT-4）",
+                ],
+            }
+            jp_svg = dr.render_roast_svg(jp_doc, Path(tmp) / "jp.svg").read_text(encoding="utf8")
+            ET.fromstring(jp_svg)
+            jp_body = jp_svg.split("</title>", 1)[1]
+            self.assertIn("30/12/2026 · 16:41 +07", jp_body)
+            self.assertIn("149.3Octogintillion", jp_body)
+            self.assertIn("WakaTime", jp_body)
+            self.assertIn("4h49m", jp_body)
 
         # Idle 3h window -> triggers AFK roast; rapid rerun 15m later reuses it (0 wasted AI calls!)
         dr.update_roast_state(doc, s3, t3, fetch_fn=fake_ai, rng=random.Random(3))
