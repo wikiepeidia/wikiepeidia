@@ -353,45 +353,112 @@ class TestMultiYearRotationAndSystemHealthStress(unittest.TestCase):
             "success",
         )
 
-        # Rare monthly status meme refresh: fires once at t=0, skips for 29 days (0 API calls), refreshes at day 31
+        # Exhaustive 16-state (2^4) combo matrix: verify theme selection, AI combo prompt parsing, cadence, and fallbacks!
         pool_doc = sc.load_status_quotes(None)
         calls = []
-        def fake_status_fetch(kind, hist):
-            calls.append(kind)
-            return (f"Meme {kind} tháng {len(calls)} 🌿", f"Bot {kind}")
-        self.assertTrue(sc.maybe_refresh_status_pool(pool_doc, "healthy", now, fetch_fn=fake_status_fetch))
-        self.assertTrue(sc.maybe_refresh_status_pool(pool_doc, "error", now, fetch_fn=fake_status_fetch))
-        self.assertEqual(calls, ["healthy", "error"])
-        # Day 29 -> 0 calls
-        self.assertFalse(sc.maybe_refresh_status_pool(pool_doc, "healthy", now + timedelta(days=29), fetch_fn=fake_status_fetch))
-        self.assertFalse(sc.maybe_refresh_status_pool(pool_doc, "error", now + timedelta(days=29), fetch_fn=fake_status_fetch))
-        self.assertEqual(len(calls), 2)
-        # Day 31 -> duplicate meme (matching existing pool OR built-in seed) MUST return False and NOT advance timestamp!
-        day31 = now + timedelta(days=31)
-        prev_stamp = pool_doc["last_healthy_gen_utc"]
-        self.assertFalse(sc.maybe_refresh_status_pool(
-            pool_doc, "healthy", day31, fetch_fn=lambda k, h: (pool_doc["healthy"][0][0], "Dup Bot"),
-        ))
-        self.assertEqual(pool_doc["last_healthy_gen_utc"], prev_stamp)
-        self.assertFalse(sc.maybe_refresh_status_pool(
-            pool_doc, "healthy", day31, fetch_fn=lambda k, h: sc.HEALTHY_SYSTEM_QUOTES[0],
-        ))
-        self.assertEqual(pool_doc["last_healthy_gen_utc"], prev_stamp)
-        # Fresh non-duplicate meme on Day 31 -> refreshes cleanly
-        self.assertTrue(sc.maybe_refresh_status_pool(pool_doc, "healthy", day31, fetch_fn=fake_status_fetch))
-        self.assertEqual(len(calls), 3)
 
-        # Rotation check: green picks only system-working memes; red rotates across error memes + Vietnamese fallbacks
+        def fake_status_fetch(prompt_kind, hist, user_vars=None):
+            calls.append((prompt_kind, dict(user_vars or {})))
+            tag = (user_vars or {}).get("failed", "ALL OK")
+            return (f"Meme {prompt_kind} [{tag}] #{len(calls)} 🌋", f"Bot {len(calls)}")
+
+        # 1. Healthy (0/4 down) -> Sun/Moon Grass Meadow, 24h normal refresh, duplicate rejected without stamping
+        got_h = sc.maybe_refresh_healthy_pool(pool_doc, now, fetch_fn=fake_status_fetch)
+        self.assertIsNotNone(got_h)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[-1][0], "healthy")
+        # Within 24h -> 0 calls
+        self.assertIsNone(sc.maybe_refresh_healthy_pool(pool_doc, now + timedelta(hours=12), fetch_fn=fake_status_fetch))
+        self.assertEqual(len(calls), 1)
+        # After 24h -> duplicate matching pool OR built-in seed returns None and does NOT advance timestamp
+        day2 = now + timedelta(hours=25)
+        prev_h_stamp = pool_doc["last_healthy_gen_utc"]
+        self.assertIsNone(sc.maybe_refresh_healthy_pool(pool_doc, day2, fetch_fn=lambda k, h, uv=None: (pool_doc["healthy"][0][0], "Dup")))
+        self.assertEqual(pool_doc["last_healthy_gen_utc"], prev_h_stamp)
+        self.assertIsNone(sc.maybe_refresh_healthy_pool(pool_doc, day2, fetch_fn=lambda k, h, uv=None: sc.HEALTHY_SYSTEM_QUOTES[0]))
+        self.assertEqual(pool_doc["last_healthy_gen_utc"], prev_h_stamp)
+        self.assertIsNotNone(sc.maybe_refresh_healthy_pool(pool_doc, day2, fetch_fn=fake_status_fetch))
+        self.assertEqual(len(calls), 2)
+
+        # 2. All 16 subsystem combinations (AI, STATS, PET, PACMAN)
+        with tempfile.TemporaryDirectory() as tmp_s:
+            for mask in range(16):
+                subs = {
+                    "ai": bool(mask & 1),
+                    "metrics": bool(mask & 2),
+                    "pet": bool(mask & 4),
+                    "pacman": bool(mask & 8),
+                }
+                failed_n = sum(1 for v in subs.values() if not v)
+                h_state = {"ok": failed_n == 0, "subsystems": subs, "errors": [f"err-{mask}"]}
+                expected_theme = "grass" if failed_n == 0 else ("hell" if failed_n == 4 else "lava")
+                self.assertEqual(sc.status_theme(h_state), expected_theme)
+
+                before_calls = len(calls)
+                fresh = sc.maybe_generate_combo_error_meme(pool_doc, h_state, now + timedelta(hours=mask * 5), fetch_fn=fake_status_fetch)
+                if failed_n in (1, 2, 3) and subs["ai"]:
+                    # Non-AI partial outage -> MUST prompt AI with the EXACT failed vs working labels!
+                    self.assertIsNotNone(fresh)
+                    self.assertEqual(len(calls), before_calls + 1)
+                    p_kind, uv = calls[-1]
+                    self.assertEqual(p_kind, "combo_error")
+                    for k, lbl in sc.SUBSYSTEM_LABELS:
+                        if subs[k]:
+                            self.assertIn(lbl, uv["working"])
+                            self.assertNotIn(lbl, uv["failed"])
+                        else:
+                            self.assertIn(lbl, uv["failed"])
+                            self.assertNotIn(lbl, uv["working"])
+                else:
+                    # Healthy (0/4) OR AI itself down (incl. 4/4 Literal Hell) -> ZERO combo-error AI calls!
+                    self.assertIsNone(fresh)
+                    self.assertEqual(len(calls), before_calls)
+
+                q_sel, a_sel = sc.pick_status_quote(h_state, pool_doc, fresh_quote=fresh, rng=random.Random(mask))
+                svg_p = sc.render_status_svg(h_state, q_sel, a_sel, Path(tmp_s) / f"mask_{mask}.svg")
+                svg_body = svg_p.read_text(encoding="utf8")
+                ET.fromstring(svg_body)
+                if expected_theme == "grass":
+                    self.assertIn("moon-body", svg_body)
+                    self.assertIn("sun-rays", svg_body)
+                elif expected_theme == "lava":
+                    self.assertIn(f"LAVA ALERT · {failed_n}/4 DOWN", svg_body)
+                else:
+                    self.assertIn("LITERAL HELL · 4/4 DOWN", svg_body)
+                    self.assertIn("flame-core", svg_body)
+
+        # 3. Active outage cadence: same combo skips within 4h, regenerates after 4h, immediately regenerates on combo change,
+        # and rejects duplicate combo roasts without advancing last_error_gen_utc!
+        t0 = datetime(2027, 2, 1, 0, 0, tzinfo=timezone.utc)
+        st_mp = {"ok": False, "subsystems": {"ai": True, "metrics": False, "pet": False, "pacman": True}, "errors": ["waka+pet"]}
+        st_mpp = {"ok": False, "subsystems": {"ai": True, "metrics": False, "pet": False, "pacman": False}, "errors": ["waka+pet+pac"]}
+        fresh1 = sc.maybe_generate_combo_error_meme(pool_doc, st_mp, t0, fetch_fn=fake_status_fetch)
+        self.assertIsNotNone(fresh1)
+        self.assertIsNone(sc.maybe_generate_combo_error_meme(pool_doc, st_mp, t0 + timedelta(hours=2), fetch_fn=fake_status_fetch))
+        # Combo changes 1h later -> generates IMMEDIATELY!
+        fresh2 = sc.maybe_generate_combo_error_meme(pool_doc, st_mpp, t0 + timedelta(hours=3), fetch_fn=fake_status_fetch)
+        self.assertIsNotNone(fresh2)
+        # Duplicate at +8h -> returns None and does NOT advance timestamp
+        prev_e_stamp = pool_doc["last_error_gen_utc"]
+        self.assertIsNone(sc.maybe_generate_combo_error_meme(
+            pool_doc, st_mpp, t0 + timedelta(hours=8),
+            fetch_fn=lambda k, h, uv=None: fresh2,
+        ))
+        self.assertEqual(pool_doc["last_error_gen_utc"], prev_e_stamp)
+
+        # 4. Fallback pools when AI is down: 1-3 down -> ERROR_CHAOS + VN FALLBACK; 4/4 down -> HELL_APOCALYPSE + VN FALLBACK
         rng = random.Random(7)
-        green_set = {sc.pick_status_quote(True, pool_doc, rng=rng)[0] for _ in range(120)}
-        self.assertTrue(green_set.issubset({q for q, _ in sc.HEALTHY_SYSTEM_QUOTES} | {c[0] for c in pool_doc["healthy"]}))
-        red_set = {sc.pick_status_quote(False, pool_doc, rng=rng)[0] for _ in range(250)}
-        self.assertTrue(any(q in red_set for q, _ in sc.ERROR_CHAOS_QUOTES))
-        self.assertTrue(any(q in red_set for q, _ in aq.FALLBACK_QUOTES if aq.split_qa_quote(q) is None))
-        # Never repeats prev_quote when alternatives exist
-        prev_q = sc.ERROR_CHAOS_QUOTES[0][0]
+        ai_down = {"ok": False, "subsystems": {"ai": False, "metrics": True, "pet": True, "pacman": True}, "errors": ["ai down"]}
+        hell_down = {"ok": False, "subsystems": {"ai": False, "metrics": False, "pet": False, "pacman": False}, "errors": ["all down"]}
+        ai_down_set = {sc.pick_status_quote(ai_down, pool_doc, rng=rng)[0] for _ in range(200)}
+        self.assertTrue(any(q in ai_down_set for q, _ in sc.ERROR_CHAOS_QUOTES))
+        self.assertTrue(any(q in ai_down_set for q, _ in aq.FALLBACK_QUOTES if aq.split_qa_quote(q) is None))
+        hell_set = {sc.pick_status_quote(hell_down, pool_doc, rng=rng)[0] for _ in range(200)}
+        self.assertTrue(any(q in hell_set for q, _ in sc.HELL_APOCALYPSE_QUOTES))
+        self.assertTrue(any(q in hell_set for q, _ in aq.FALLBACK_QUOTES if aq.split_qa_quote(q) is None))
+        prev_q = sc.HELL_APOCALYPSE_QUOTES[0][0]
         for seed in range(50):
-            self.assertNotEqual(sc.pick_status_quote(False, pool_doc, prev_quote=prev_q, rng=random.Random(seed))[0], prev_q)
+            self.assertNotEqual(sc.pick_status_quote(hell_down, pool_doc, prev_quote=prev_q, rng=random.Random(seed))[0], prev_q)
 
 
 if __name__ == "__main__":

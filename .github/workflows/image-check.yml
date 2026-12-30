@@ -2,7 +2,8 @@ name: Check README images
 
 # Checks every README output branch (freshness, valid SVG, soft WakaTime/Rank/Overview error markers),
 # AI quote generation telemetry, pet state, and latest non-skipped workflow runs, then publishes an animated
-# Grass-Field (healthy) or Red-Alert (error) status quote card to status-output.
+# Sun/Moon Meadow (healthy), Volcanic Lava (1-3 down, combo-aware AI roast when AI is alive), or
+# Literal Hell (4/4 down) status quote card to status-output.
 on:
   schedule:
     # Runs right after metrics (0/3/6/...) + pet (1/7/13/19) + snake (2/14) backup windows complete
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       force_new_status_quote:
-        description: "Force a fresh monthly AI status meme refresh (healthy + error pools)"
+        description: "Force a fresh AI status meme (healthy meadow or active non-AI failure combo)"
         required: false
         type: boolean
         default: false

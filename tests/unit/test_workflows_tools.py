@@ -289,21 +289,37 @@ class TestTools(unittest.TestCase):
             g_path = status_card.render_status_svg(healthy, "Thảo nguyên xanh <ok> 🌿", "Mèo (Song Tử)", Path(tmp) / "ok.svg")
             g_text = g_path.read_text(encoding="utf8")
             ET.fromstring(g_text)
-            for token in ("SYSTEMS ONLINE", "hill1", "blade", "prefers-color-scheme: dark", "prefers-reduced-motion: reduce"):
+            for token in ("SYSTEMS ONLINE", "sun-rays", "moon-body", "stars", "hill1", "blade", "prefers-color-scheme: dark", "prefers-reduced-motion: reduce"):
                 self.assertIn(token, g_text)
             self.assertNotIn("<ok>", g_text)
 
             r_path = status_card.render_status_svg(
                 broken,
-                "إنذار أحمر {codeblock: خطأ < 1} <script>bad</script> 🚨",
-                "حارس الإنذار (عطل)",
-                Path(tmp) / "err.svg",
+                "إنذار بركاني {codeblock: خطأ < 1} <script>bad</script> 🌋",
+                "حارس البركان (عطل)",
+                Path(tmp) / "lava.svg",
             )
             r_text = r_path.read_text(encoding="utf8")
             ET.fromstring(r_text)
-            for token in ("SYSTEM ALERT", "hazard-stripe", "beacon", "AI ✗", "STATS ✗", "PET ✗", "PACMAN ✓", "ERR:"):
+            for token in ("LAVA ALERT · 3/4 DOWN", "lava-front", "ember", "beacon", "AI ✗", "STATS ✗", "PET ✗", "PACMAN ✓", "ERR:"):
                 self.assertIn(token, r_text)
             self.assertNotIn("<script>", r_text)
+
+            hell_health = {
+                "ok": False,
+                "subsystems": {"ai": False, "metrics": False, "pet": False, "pacman": False},
+                "errors": ["ai-quote: failed", "metrics: failed", "pet: failed", "snake: timed_out"],
+            }
+            h_path = status_card.render_status_svg(
+                hell_health,
+                status_card.HELL_APOCALYPSE_QUOTES[0][0],
+                status_card.HELL_APOCALYPSE_QUOTES[0][1],
+                Path(tmp) / "hell.svg",
+            )
+            h_text = h_path.read_text(encoding="utf8")
+            ET.fromstring(h_text)
+            for token in ("LITERAL HELL · 4/4 DOWN", "eclipse-ring", "flame-back", "flame-core", "trident", "AI ✗", "STATS ✗", "PET ✗", "PACMAN ✗"):
+                self.assertIn(token, h_text)
 
     def test_repository_stats_compute_and_main(self):
         repo = lambda rel=0, dep=0, spdx=None: {"releases": {"totalCount": rel}, "deployments": {"totalCount": dep},

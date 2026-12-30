@@ -1,4 +1,4 @@
-"""System-health integrity checker & animated Grass-Field / Red-Alert SVG quote card renderer."""
+"""System-health integrity checker & animated Meadow (Sun/Moon), Volcanic Lava, and Literal Hell SVG card renderer."""
 
 import json
 import os
@@ -25,8 +25,10 @@ SVG_PATH = Path("images/status-quote.svg")
 JSON_PATH = Path("images/status.json")
 QUOTES_PATH = Path("images/status-quotes.json")
 STATUS_REF = "refs/remotes/origin/status-output"
-STATUS_AI_INTERVAL_SECONDS = 30 * 86400  # refresh each status meme pool at most once every 30 days
+HEALTHY_AI_INTERVAL_SECONDS = 24 * 3600  # calm 1x/day healthy meadow meme refresh when all 4 pass
+ERROR_AI_INTERVAL_SECONDS = 4 * 3600     # fresh combo roast every scheduled outage run (6h) until recovery
 MAX_STATUS_POOL = 24
+MAX_COMBO_POOL = 12
 AI_GEN_STALE_FLOOR_SECONDS = 48 * 3600
 
 BRANCH_SUBSYSTEM = {
@@ -47,6 +49,7 @@ SUBSYSTEM_LABELS = (
     ("pet", "PET"),
     ("pacman", "PACMAN"),
 )
+_SUBSYSTEM_LABEL_MAP = dict(SUBSYSTEM_LABELS)
 _NON_SIGNAL_CONCLUSIONS = frozenset({"skipped", "cancelled", "neutral", ""})
 _WAKATIME_ERROR_MARKERS = (
     "WakaTime access expired or unauthorized",
@@ -55,7 +58,7 @@ _WAKATIME_ERROR_MARKERS = (
     "Waiting for recorded coding activity.",
 )
 
-# Built-in multilingual memes specifically celebrating all systems running green on the Grass-Field card.
+# Built-in multilingual memes celebrating all 4 systems running smoothly in the Sun/Moon meadow.
 HEALTHY_SYSTEM_QUOTES = (
     (
         "Cả cánh đồng cỏ xanh mướt, bốn dây chuyền tự động chạy êm ru như mèo ngủ trưa trên vỏ máy tính 🌿🐱",
@@ -74,7 +77,7 @@ HEALTHY_SYSTEM_QUOTES = (
         "Вартовий Лугу (Усе Працює)",
     ),
     (
-        "Los cuatro engranajes giran en la pradera soleada mientras el ventilador por fin descansa en paz 🌿☀️",
+        "Los cuatro engranajes giran en la pradera serena mientras el ventilador por fin descansa en paz 🌿🌙",
         "Guardián del Prado (Sistema Verde)",
     ),
     (
@@ -87,35 +90,67 @@ HEALTHY_SYSTEM_QUOTES = (
     ),
 )
 
-# Built-in multilingual chaos ERROR memes for the crimson RED ALERT card (red = ERROR!).
+# Built-in multilingual volcanic lava memes used when AI itself is down (1-3 subsystems failed) or as combo fallback.
 ERROR_CHAOS_QUOTES = (
     (
-        "Còi báo động đỏ hú vang cả dãy máy chủ, con Pikachu trực ca vừa làm rơi cầu dao tổng xuống bát phở 🔥🚨",
-        "Trực Ban Khẩn Cấp (Cảnh Báo Đỏ)",
+        "Dung nham tràn ngập phòng máy chủ, con Pikachu trực ca vừa làm rơi cầu dao tổng xuống miệng núi lửa 🌋🔥",
+        "Trực Ban Núi Lửa (Cảnh Báo Dung Nham)",
     ),
     (
-        "警報発令！サーバー室の冷却ファンが盆踊りを始めて、自動生成パイプラインが布団に逃げ込んだ 🚨🔥",
-        "緊急監視猫 (システム警報)",
+        "溶岩警報発令！サーバー室がマグマ温泉に変わり、自動生成パイプラインが布団へ避難した 🌋🔥",
+        "火山監視猫 (システム警報)",
     ),
     (
-        "비상 경보 발령! 자동화 파이프라인이 그래픽카드 위에서 라면을 끓이다가 회로가 뻗어버렸습니다 🚨⚡",
-        "적색 경보 요원 (시스템 점검)",
+        "용암 경보 발령! 자동화 파이프라인이 그래픽카드 위에서 라면을 끓이다가 마그마에 빠졌습니다 🌋⚡",
+        "화산 경보 요원 (시스템 점검)",
     ),
     (
-        "Тривога червоного рівня! Хтось висмикнув кабель живлення, щоб зарядити тостер, і картки впали в кому 🚨🐉",
-        "Сирена Репозиторію (Збій Системи)",
+        "Вулканічна тривога! Хтось висмикнув кабель живлення заради тостера, і картки попливли у лаві 🌋🐉",
+        "Сирена Кратера (Збій Системи)",
     ),
     (
-        "¡Alerta roja total! Los hámsters del servidor declararon huelga y dejaron el panel ardiendo en llamas 🚨💀",
-        "Inspector del Caos (Fallo Crítico)",
+        "¡Alerta volcánica! Los hámsters del servidor declararon huelga y dejaron el panel hirviendo en magma 🌋💀",
+        "Inspector de Lava (Fallo Crítico)",
     ),
     (
-        "إنذار أحمر! سقطت البطاقات الآلية في حفرة سوداء بينما القطة تضغط على زر إعادة التشغيل بلا توقف 🚨🐱",
-        "حارس الإنذار (عطل فوري)",
+        "إنذار بركاني! سقطت البطاقات الآلية في نهر الحمم بينما القطة تضغط زر إعادة التشغيل بلا توقف 🌋🐱",
+        "حارس البركان (عطل فوري)",
     ),
     (
-        "红色警报拉响！自动化流水线在半夜集体罢工，显卡风扇转成了直升机准备起飞逃跑 🚨🖥️",
-        "熔断巡检员 (故障警报)",
+        "岩浆警报拉响！自动化流水线在半夜集体掉进火山口，显卡风扇已经熔化成铁水 🌋🖥️",
+        "熔岩巡检员 (故障警报)",
+    ),
+)
+
+# Built-in multilingual + Vietnamese LITERAL HELL memes for total 4/4 apocalypse (AI + STATS + PET + PACMAN all down!).
+HELL_APOCALYPSE_QUOTES = (
+    (
+        "Cả bốn hệ thống AI, Thống Kê, Thú Cưng và Pac-Man đồng loạt rớt xuống địa ngục tầng thứ chín, còn mỗi dòng chữ này sống sót 🔥💀",
+        "Chúa Tể Địa Ngục (Sập Toàn Tập 4/4)",
+    ),
+    (
+        "Máy chủ bốc hơi cả bốn hướng, địa ngục mở cổng đón luôn cả đống workflow nên thẻ dự phòng này phải cầm đinh ba gánh kèo 🔱🔥",
+        "Trực Ban Âm Phủ (Mất Sạch 4/4)",
+    ),
+    (
+        "全４システム同時崩壊！AIも統計もペットもパックマンも仲良く地獄の業火へダイブしました 🔥💀",
+        "冥界サーバー管理人 (完全壊滅 4/4)",
+    ),
+    (
+        "전 시스템 4/4 완전 멸망! 파이프라인 네 개가 사이좋게 지옥 불구덩이에서 바비큐 파티를 열었습니다 🔥💀",
+        "지옥 관제탑 (전면 마비)",
+    ),
+    (
+        "¡Apocalipsis total 4/4! Cayeron la IA, las estadísticas, la mascota y Pac-Man directo al abismo infernal 🔥🔱",
+        "Guardián del Inframundo (Caída Total)",
+    ),
+    (
+        "انهيار شامل أربعة من أربعة! سقطت كل الأنظمة معًا في الجحيم الحرفي ولم يبقَ سوى هذا الإنذار يصرخ وسط اللهب 🔥💀",
+        "حارس الهاوية (انهيار كلي)",
+    ),
+    (
+        "四大系统全军覆没！AI、统计、电子宠物和吃豆人手拉手跳进地狱熔炉，机房彻底升天 🔥💀",
+        "地狱值班员 (4/4 全灭)",
     ),
 )
 
@@ -131,17 +166,21 @@ _SANS = (
 )
 _MONO = "ui-monospace, 'Cascadia Code', Consolas, 'Liberation Mono', monospace"
 
+# Theme 1: SYSTEMS ONLINE — Daytime Sun Meadow (light) <-> Moonlit Starfield Meadow (dark)
 _GRASS_STYLE = f"""
 .card {{ fill: url(#sky-l); stroke: #86efac; stroke-width: 1.5 }}
-.glass {{ fill: #ffffff; fill-opacity: 0.88; stroke: #bbf7d0; stroke-width: 1 }}
-.cloud {{ fill: #ffffff; fill-opacity: 0.85; animation: drift 18s ease-in-out infinite alternate }}
-.cloud2 {{ fill: #ffffff; fill-opacity: 0.68; animation: drift 24s ease-in-out -7s infinite alternate }}
-.sun {{ fill: #fde047; opacity: 0.85 }}
+.glass {{ fill: #ffffff; fill-opacity: 0.90; stroke: #bbf7d0; stroke-width: 1 }}
+.cloud {{ fill: #ffffff; fill-opacity: 0.88; animation: drift 18s ease-in-out infinite alternate }}
+.cloud2 {{ fill: #ffffff; fill-opacity: 0.72; animation: drift 24s ease-in-out -7s infinite alternate }}
+.sun-halo {{ fill: #fde047; opacity: 0.28 }}
+.sun {{ fill: #facc15; opacity: 0.95 }}
+.sun-rays {{ stroke: #eab308; stroke-width: 1.6; stroke-linecap: round; opacity: 0.75; transform-box: fill-box; transform-origin: center; animation: sunspin 28s linear infinite }}
+.moon, .stars {{ opacity: 0 }}
 .hill1 {{ fill: #86efac }}
 .hill2 {{ fill: #4ade80 }}
 .hill3 {{ fill: #22c55e }}
-.blade {{ stroke: #15803d; stroke-width: 2; stroke-linecap: round; fill: none; transform-box: fill-box; transform-origin: bottom center; animation: sway 3.2s ease-in-out infinite alternate }}
-.blade2 {{ animation-delay: -1.4s; stroke: #166534 }}
+.blade {{ stroke: #15803d; stroke-width: 1.9; stroke-linecap: round; fill: none; transform-box: fill-box; transform-origin: bottom center; animation: sway 3.4s ease-in-out infinite alternate }}
+.blade2 {{ animation-delay: -1.5s; stroke: #166534 }}
 .flower {{ fill: #fb7185 }}
 .flower2 {{ fill: #facc15 }}
 .firefly {{ opacity: 0 }}
@@ -154,19 +193,29 @@ _GRASS_STYLE = f"""
 .code {{ font: normal 600 14px {_MONO}; fill: #b45309 }}
 .author {{ font: 600 13px {_SANS}; fill: #15803d }}
 @keyframes drift {{ 0% {{ transform: translateX(-10px) }} 100% {{ transform: translateX(18px) }} }}
+@keyframes sunspin {{ 0% {{ transform: rotate(0deg) }} 100% {{ transform: rotate(360deg) }} }}
 @keyframes sway {{ 0% {{ transform: rotate(-6deg) }} 100% {{ transform: rotate(7deg) }} }}
-@keyframes pulse {{ 0%, 100% {{ opacity: 1 }} 50% {{ opacity: 0.4 }} }}
-@keyframes glow {{ 0%, 100% {{ opacity: 0.15; transform: translateY(0) }} 50% {{ opacity: 0.95; transform: translateY(-6px) }} }}
-@media (prefers-reduced-motion: reduce) {{ .cloud, .cloud2, .blade, .blade2, .dot, .firefly {{ animation: none }} }}
+@keyframes pulse {{ 0%, 100% {{ opacity: 1 }} 50% {{ opacity: 0.42 }} }}
+@keyframes twinkle {{ 0%, 100% {{ opacity: 0.30 }} 50% {{ opacity: 1 }} }}
+@keyframes glow {{ 0%, 100% {{ opacity: 0.16; transform: translateY(0) }} 50% {{ opacity: 0.95; transform: translateY(-6px) }} }}
+@media (prefers-reduced-motion: reduce) {{ .cloud, .cloud2, .sun-rays, .blade, .blade2, .dot, .star, .firefly {{ animation: none }} }}
 @media (prefers-color-scheme: dark) {{
   .card {{ fill: url(#sky-d); stroke: #238636 }}
-  .glass {{ fill: #0d1117; fill-opacity: 0.84; stroke: #1f4d36 }}
-  .cloud, .cloud2, .sun {{ opacity: 0 }}
-  .hill1 {{ fill: #0f3d28 }}
-  .hill2 {{ fill: #14532d }}
-  .hill3 {{ fill: #166534 }}
+  .glass {{ fill: #0a1218; fill-opacity: 0.86; stroke: #1e4d38 }}
+  .cloud, .cloud2, .sun, .sun-halo, .sun-rays {{ opacity: 0 }}
+  .moon {{ opacity: 1 }}
+  .moon-halo {{ fill: #fef08a; opacity: 0.16 }}
+  .moon-body {{ fill: #fef3c7 }}
+  .stars {{ opacity: 1 }}
+  .star {{ fill: #e2e8f0; animation: twinkle 3.2s ease-in-out infinite }}
+  .star-warm {{ fill: #fde68a }}
+  .hill1 {{ fill: #0c3322 }}
+  .hill2 {{ fill: #10452d }}
+  .hill3 {{ fill: #155736 }}
   .blade {{ stroke: #4ade80 }}
   .blade2 {{ stroke: #22c55e }}
+  .flower {{ fill: #fda4af; opacity: 0.72 }}
+  .flower2 {{ fill: #fde047; opacity: 0.78 }}
   .firefly {{ fill: #bef264; animation: glow 3.4s ease-in-out infinite }}
   .dot {{ fill: #4ade80 }}
   .hdr {{ fill: #86efac }}
@@ -174,52 +223,96 @@ _GRASS_STYLE = f"""
   .chip-txt {{ fill: #86efac }}
   .q {{ fill: #e6edf3 }}
   .code {{ fill: #ffa657 }}
-  .author {{ fill: #4ade80 }}
+  .author {{ fill: #86efac }}
 }}
 """
 
-_ERROR_STYLE = f"""
-.card {{ fill: #fef2f2; stroke: #dc2626; stroke-width: 2 }}
-.hazard-bg {{ fill: #fee2e2 }}
-.hazard-stripe {{ fill: #dc2626; opacity: 0.85 }}
-.hazard-track {{ animation: march 1.4s linear infinite }}
-.panel {{ fill: #ffffff; fill-opacity: 0.92; stroke: #fca5a5; stroke-width: 1 }}
-.beacon {{ fill: #dc2626; animation: siren .8s steps(2, end) infinite }}
-.warn-tri {{ fill: #dc2626; animation: shake 2.2s ease-in-out infinite }}
-.warn-bang {{ fill: #ffffff; font: 900 10px {_MONO} }}
-.hdr {{ font: 800 11.5px {_MONO}; fill: #991b1b; letter-spacing: .06em }}
+# Theme 2: LAVA ALERT (1-3 subsystems down) — Volcanic Magma Caldera (light & dark)
+_LAVA_STYLE = f"""
+.card {{ fill: url(#lava-sky-l); stroke: #ea580c; stroke-width: 1.8 }}
+.panel {{ fill: #ffffff; fill-opacity: 0.93; stroke: #fb923c; stroke-width: 1 }}
+.peak {{ fill: #9a3412; opacity: 0.34 }}
+.peak2 {{ fill: #7c2d12; opacity: 0.45 }}
+.lava-back {{ fill: #dc2626; opacity: 0.82; animation: flow 9s ease-in-out infinite alternate }}
+.lava-front {{ fill: url(#magma-l); animation: flow2 6.5s ease-in-out infinite alternate }}
+.lava-vein {{ stroke: #fef08a; stroke-width: 1.6; stroke-linecap: round; fill: none; opacity: 0.78; animation: flow2 6.5s ease-in-out infinite alternate }}
+.bubble {{ fill: #fde047; stroke: #ea580c; stroke-width: 1; animation: pop 2.8s ease-in-out infinite }}
+.ember {{ fill: #f97316; animation: rise 3.6s ease-out infinite }}
+.icon-flame-outer {{ fill: #ea580c }}
+.icon-flame-inner {{ fill: #fde047 }}
+.beacon {{ fill: #ea580c; animation: pulse 1.2s ease-in-out infinite }}
+.hdr {{ font: 800 11px {_MONO}; fill: #9a3412; letter-spacing: .06em }}
 .chip-ok-bg {{ fill: #dcfce7; stroke: #86efac; stroke-width: 1 }}
 .chip-ok-txt {{ font: 700 9.5px {_MONO}; fill: #166534 }}
 .chip-bad-bg {{ fill: #dc2626; stroke: #991b1b; stroke-width: 1 }}
 .chip-bad-txt {{ font: 800 9.5px {_MONO}; fill: #ffffff }}
-.q {{ font: 700 15px {_SANS}; fill: #450a0a }}
+.q {{ font: 700 15px {_SANS}; fill: #431407 }}
 .q.upright {{ font-style: normal }}
 .code {{ font: normal 600 13.5px {_MONO}; fill: #9a3412 }}
-.author {{ font: 600 12.5px {_SANS}; fill: #b91c1c }}
-.diag-bg {{ fill: #fee2e2; stroke: #fca5a5; stroke-width: 1 }}
-.diag-txt {{ font: 700 10.5px {_MONO}; fill: #991b1b }}
-@keyframes march {{ 0% {{ transform: translateX(0) }} 100% {{ transform: translateX(28px) }} }}
-@keyframes siren {{ 0% {{ opacity: 1 }} 100% {{ opacity: 0.25 }} }}
-@keyframes shake {{ 0%, 84%, 100% {{ transform: translateX(0) }} 88% {{ transform: translateX(-1.5px) }} 92% {{ transform: translateX(1.5px) }} 96% {{ transform: translateX(-1px) }} }}
-@media (prefers-reduced-motion: reduce) {{ .hazard-track, .beacon, .warn-tri {{ animation: none }} }}
+.author {{ font: 600 12.5px {_SANS}; fill: #c2410c }}
+.diag-bg {{ fill: #ffedd5; stroke: #fdba74; stroke-width: 1 }}
+.diag-txt {{ font: 700 10.5px {_MONO}; fill: #9a3412 }}
+@keyframes flow {{ 0% {{ transform: translateX(-14px) }} 100% {{ transform: translateX(14px) }} }}
+@keyframes flow2 {{ 0% {{ transform: translateX(12px) }} 100% {{ transform: translateX(-12px) }} }}
+@keyframes pop {{ 0%, 100% {{ opacity: 0.25; transform: translateY(2px) }} 50% {{ opacity: 0.95; transform: translateY(-4px) }} }}
+@keyframes rise {{ 0% {{ opacity: 0; transform: translateY(6px) }} 25% {{ opacity: 0.95 }} 100% {{ opacity: 0; transform: translateY(-28px) }} }}
+@keyframes pulse {{ 0%, 100% {{ opacity: 1 }} 50% {{ opacity: 0.35 }} }}
+@media (prefers-reduced-motion: reduce) {{ .lava-back, .lava-front, .lava-vein, .bubble, .ember, .beacon {{ animation: none }} }}
 @media (prefers-color-scheme: dark) {{
-  .card {{ fill: #1c080a; stroke: #ef4444 }}
-  .hazard-bg {{ fill: #2c0b0e }}
-  .hazard-stripe {{ fill: #ef4444; opacity: 0.9 }}
-  .panel {{ fill: #140709; fill-opacity: 0.92; stroke: #7f1d1d }}
-  .beacon {{ fill: #f87171 }}
-  .warn-tri {{ fill: #ef4444 }}
-  .hdr {{ fill: #fca5a5 }}
+  .card {{ fill: url(#lava-sky-d); stroke: #f97316 }}
+  .panel {{ fill: #160805; fill-opacity: 0.90; stroke: #c2410c }}
+  .peak {{ fill: #290d07; opacity: 0.92 }}
+  .peak2 {{ fill: #3f1309; opacity: 0.95 }}
+  .lava-back {{ fill: #b91c1c; opacity: 0.90 }}
+  .lava-front {{ fill: url(#magma-d) }}
+  .lava-vein {{ stroke: #fde047; opacity: 0.9 }}
+  .bubble {{ fill: #fef08a; stroke: #f97316 }}
+  .ember {{ fill: #fdba74 }}
+  .icon-flame-outer {{ fill: #fb923c }}
+  .icon-flame-inner {{ fill: #fef08a }}
+  .beacon {{ fill: #fb923c }}
+  .hdr {{ fill: #fdba74 }}
   .chip-ok-bg {{ fill: #0d2a1b; stroke: #238636 }}
   .chip-ok-txt {{ fill: #86efac }}
-  .chip-bad-bg {{ fill: #b91c1c; stroke: #f87171 }}
+  .chip-bad-bg {{ fill: #b91c1c; stroke: #fb923c }}
   .chip-bad-txt {{ fill: #ffffff }}
-  .q {{ fill: #fef2f2 }}
-  .code {{ fill: #fdba74 }}
-  .author {{ fill: #fca5a5 }}
-  .diag-bg {{ fill: #2c0b0e; stroke: #991b1b }}
-  .diag-txt {{ fill: #fecaca }}
+  .q {{ fill: #fff7ed }}
+  .code {{ fill: #fde047 }}
+  .author {{ fill: #fdba74 }}
+  .diag-bg {{ fill: #2b0f07; stroke: #c2410c }}
+  .diag-txt {{ fill: #fed7aa }}
 }}
+"""
+
+# Theme 3: LITERAL HELL (4/4 subsystems down!) — Abyssal Inferno with Blood Eclipse & Roaring Hellfire
+_HELL_STYLE = f"""
+.card {{ fill: url(#hell-sky); stroke: #ef4444; stroke-width: 2 }}
+.panel {{ fill: #0c0204; fill-opacity: 0.90; stroke: #dc2626; stroke-width: 1.2 }}
+.eclipse-aura {{ fill: #ef4444; opacity: 0.30; animation: pulse 2.4s ease-in-out infinite }}
+.eclipse-ring {{ fill: none; stroke: #fca5a5; stroke-width: 1.6; opacity: 0.9 }}
+.eclipse-core {{ fill: #070103 }}
+.crag {{ fill: #180307 }}
+.flame-back {{ fill: #b91c1c; opacity: 0.90; transform-box: fill-box; transform-origin: bottom center; animation: lick 2.4s ease-in-out infinite alternate }}
+.flame-mid {{ fill: #ea580c; opacity: 0.92; transform-box: fill-box; transform-origin: bottom center; animation: lick2 1.9s ease-in-out infinite alternate }}
+.flame-core {{ fill: #facc15; opacity: 0.88; transform-box: fill-box; transform-origin: bottom center; animation: lick 1.5s ease-in-out -0.6s infinite alternate }}
+.cinder {{ fill: #fde047; animation: rise 3.0s ease-out infinite }}
+.cinder2 {{ fill: #f87171; animation: rise 3.8s ease-out -1.4s infinite }}
+.trident {{ stroke: #fde047; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; fill: none }}
+.beacon {{ fill: #ef4444; animation: pulse 0.9s ease-in-out infinite }}
+.hdr {{ font: 800 11.5px {_MONO}; fill: #fde047; letter-spacing: .07em }}
+.chip-bad-bg {{ fill: #991b1b; stroke: #f87171; stroke-width: 1 }}
+.chip-bad-txt {{ font: 800 9.5px {_MONO}; fill: #fef2f2 }}
+.q {{ font: 700 15px {_SANS}; fill: #fef2f2 }}
+.q.upright {{ font-style: normal }}
+.code {{ font: normal 600 13.5px {_MONO}; fill: #fde047 }}
+.author {{ font: 600 12.5px {_SANS}; fill: #fcd34d }}
+.diag-bg {{ fill: #240609; stroke: #b91c1c; stroke-width: 1 }}
+.diag-txt {{ font: 700 10.5px {_MONO}; fill: #fecaca }}
+@keyframes lick {{ 0% {{ transform: scaleY(0.92) skewX(-2deg) }} 100% {{ transform: scaleY(1.08) skewX(2deg) }} }}
+@keyframes lick2 {{ 0% {{ transform: scaleY(1.06) skewX(2.5deg) }} 100% {{ transform: scaleY(0.90) skewX(-2.5deg) }} }}
+@keyframes rise {{ 0% {{ opacity: 0; transform: translateY(6px) }} 20% {{ opacity: 0.95 }} 100% {{ opacity: 0; transform: translateY(-34px) }} }}
+@keyframes pulse {{ 0%, 100% {{ opacity: 1 }} 50% {{ opacity: 0.35 }} }}
+@media (prefers-reduced-motion: reduce) {{ .eclipse-aura, .flame-back, .flame-mid, .flame-core, .cinder, .cinder2, .beacon {{ animation: none }} }}
 """
 
 
@@ -230,6 +323,25 @@ def _parse_iso_utc(raw):
         return datetime.fromisoformat(raw.strip().replace("Z", "+00:00")).astimezone(timezone.utc)
     except ValueError:
         return None
+
+
+def failure_combo_info(subsystems):
+    """Return `(combo_key, failed_labels, working_labels, failed_count)` for the 4 subsystems."""
+    subs = subsystems or {}
+    failed_keys = [k for k, _ in SUBSYSTEM_LABELS if not subs.get(k, True)]
+    failed_labels = [_SUBSYSTEM_LABEL_MAP[k] for k in failed_keys]
+    working_labels = [lbl for k, lbl in SUBSYSTEM_LABELS if subs.get(k, True)]
+    return "+".join(sorted(failed_keys)), failed_labels, working_labels, len(failed_keys)
+
+
+def status_theme(health):
+    """Return `'grass'` (0 down), `'hell'` (4/4 down), or `'lava'` (1-3 down)."""
+    if health.get("ok"):
+        return "grass"
+    _, _, _, failed_count = failure_combo_info(health.get("subsystems"))
+    if failed_count >= len(SUBSYSTEM_LABELS):
+        return "hell"
+    return "lava"
 
 
 def inspect_card_content(branch, path, data):
@@ -276,7 +388,7 @@ def collect_health(
         if sub:
             subsystems[sub] = False
 
-    # Deep card-content checks (catches WakaTime auth expiry, Rank unknown, lowlighter plugin errors).
+    # Deep card-content checks (catches WakaTime token/auth expiry, Rank unknown, lowlighter plugin errors).
     for branch, path in found:
         if age_branch(branch) is None:
             continue
@@ -342,33 +454,53 @@ def collect_health(
 
 
 def load_status_quotes(raw=None):
-    """Load persisted monthly AI status-meme pools from status-output:images/status-quotes.json."""
-    doc = {"healthy": [], "error": [], "last_healthy_gen_utc": None, "last_error_gen_utc": None}
+    """Load persisted status-meme pools (`healthy` + per-failure `combos`) from status-output."""
+    doc = {
+        "healthy": [],
+        "combos": {},
+        "last_healthy_gen_utc": None,
+        "last_error_gen_utc": None,
+        "last_error_combo": None,
+    }
     if not raw:
         return doc
     try:
         parsed = json.loads(raw)
         if not isinstance(parsed, dict):
             return doc
-        for kind in ("healthy", "error"):
-            items = parsed.get(kind)
-            if isinstance(items, list):
-                doc[kind] = [
-                    [str(c[0]).strip(), str(c[1]).strip()]
-                    for c in items
-                    if isinstance(c, (list, tuple)) and len(c) >= 2 and str(c[0]).strip() and str(c[1]).strip()
-                ][-MAX_STATUS_POOL:]
-            stamp = parsed.get(f"last_{kind}_gen_utc")
+        items = parsed.get("healthy")
+        if isinstance(items, list):
+            doc["healthy"] = [
+                [str(c[0]).strip(), str(c[1]).strip()]
+                for c in items
+                if isinstance(c, (list, tuple)) and len(c) >= 2 and str(c[0]).strip() and str(c[1]).strip()
+            ][-MAX_STATUS_POOL:]
+        combos = parsed.get("combos")
+        if isinstance(combos, dict):
+            for combo_key, entries in combos.items():
+                if isinstance(combo_key, str) and combo_key.strip() and isinstance(entries, list):
+                    cleaned = [
+                        [str(c[0]).strip(), str(c[1]).strip()]
+                        for c in entries
+                        if isinstance(c, (list, tuple)) and len(c) >= 2 and str(c[0]).strip() and str(c[1]).strip()
+                    ][-MAX_COMBO_POOL:]
+                    if cleaned:
+                        doc["combos"][combo_key.strip()] = cleaned
+        for stamp_key in ("last_healthy_gen_utc", "last_error_gen_utc"):
+            stamp = parsed.get(stamp_key)
             if isinstance(stamp, str) and _parse_iso_utc(stamp) is not None:
-                doc[f"last_{kind}_gen_utc"] = stamp
+                doc[stamp_key] = stamp
+        last_combo = parsed.get("last_error_combo")
+        if isinstance(last_combo, str) and last_combo.strip():
+            doc["last_error_combo"] = last_combo.strip()
     except (ValueError, TypeError):
         return doc
     return doc
 
 
-def _fetch_status_meme(kind, history, rng=None):
-    """Generate one rare monthly multilingual status meme using Groq/OpenRouter (never raises)."""
-    prof = _STATUS_PROMPTS.get(kind)
+def _fetch_status_meme(prompt_kind, history, *, user_vars=None, rng=None):
+    """Generate one multilingual status meme using Groq/OpenRouter (never raises)."""
+    prof = _STATUS_PROMPTS.get(prompt_kind)
     if not prof:
         return None
     rng = rng or random
@@ -376,6 +508,10 @@ def _fetch_status_meme(kind, history, rng=None):
     openrouter_key = (os.environ.get("OPENROUTER_API_KEY") or "").strip()
     if not groq_key and not openrouter_key:
         return None
+    user_prompt = prof["user_prompt"]
+    if user_vars:
+        for k, v in user_vars.items():
+            user_prompt = user_prompt.replace("{" + k + "}", str(v))
     candidates = []
     if groq_key:
         for model, extra in aq._resolve_groq_models(groq_key):
@@ -391,7 +527,7 @@ def _fetch_status_meme(kind, history, rng=None):
         try:
             q, a = aq.call_provider(
                 name, url, key, model, extra, recent,
-                system_prompt=prof["system_prompt"], user_prompt=prof["user_prompt"],
+                system_prompt=prof["system_prompt"], user_prompt=user_prompt,
             )
             if aq.split_qa_quote(q) is None:
                 norm = aq.comparable_quote(q)
@@ -399,42 +535,105 @@ def _fetch_status_meme(kind, history, rng=None):
                     raise ValueError("Repeated status meme")
                 return (q, a)
         except Exception as err:
-            print(f"::warning::Monthly status meme ({kind}) via {name} ({model}) skipped: {type(err).__name__}")
+            print(f"::warning::Status meme ({prompt_kind}) via {name} ({model}) skipped: {type(err).__name__}")
     return None
 
 
-def maybe_refresh_status_pool(pool_doc, kind, now_utc, *, force=False, fetch_fn=None, rng=None):
-    """Refresh `healthy` or `error` AI status meme pool at most once every 30 days (silent on failure)."""
-    key = f"last_{kind}_gen_utc"
-    last_dt = _parse_iso_utc(pool_doc.get(key))
-    due = force or last_dt is None or (now_utc - last_dt).total_seconds() >= STATUS_AI_INTERVAL_SECONDS
+def maybe_refresh_healthy_pool(pool_doc, now_utc, *, force=False, fetch_fn=None, rng=None):
+    """Normally generate 1 fresh healthy meadow meme at most once every 24h when all 4 systems are online."""
+    last_dt = _parse_iso_utc(pool_doc.get("last_healthy_gen_utc"))
+    due = force or last_dt is None or (now_utc - last_dt).total_seconds() >= HEALTHY_AI_INTERVAL_SECONDS
     if not due:
-        return False
-    seeds = HEALTHY_SYSTEM_QUOTES if kind == "healthy" else ERROR_CHAOS_QUOTES
-    history = [c[0] for c in seeds] + [c[0] for c in pool_doc.get(kind) or ()]
-    fetcher = fetch_fn or (lambda k, h: _fetch_status_meme(k, h, rng=rng))
-    got = fetcher(kind, history)
+        return None
+    history = [c[0] for c in HEALTHY_SYSTEM_QUOTES] + [c[0] for c in pool_doc.get("healthy") or ()]
+    fetcher = fetch_fn or (lambda k, h, uv=None: _fetch_status_meme(k, h, user_vars=uv, rng=rng))
+    got = fetcher("healthy", history, None)
     if not got:
-        return False
+        return None
     q, a = got[0], got[1]
-    seen = {aq.comparable_quote(c[0]) for c in seeds} | {aq.comparable_quote(c[0]) for c in pool_doc.get(kind) or ()}
+    seen = {aq.comparable_quote(c[0]) for c in HEALTHY_SYSTEM_QUOTES} | {aq.comparable_quote(c[0]) for c in pool_doc.get("healthy") or ()}
     if aq.comparable_quote(q) in seen:
-        return False
-    pool_doc[kind] = (list(pool_doc.get(kind) or ()) + [[q, a]])[-MAX_STATUS_POOL:]
-    pool_doc[key] = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
-    return True
+        return None
+    pool_doc["healthy"] = (list(pool_doc.get("healthy") or ()) + [[q, a]])[-MAX_STATUS_POOL:]
+    pool_doc["last_healthy_gen_utc"] = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return (q, a)
 
 
-def pick_status_quote(ok, pool_doc=None, *, prev_quote="", rng=None):
-    """Pick a rotating multilingual status meme (system-working on green; error+fallback mix on red)."""
+def maybe_generate_combo_error_meme(pool_doc, health, now_utc, *, force=False, fetch_fn=None, rng=None):
+    """When non-AI subsystems fail while AI is alive, prompt AI to roast the exact broken-vs-working combo.
+
+    Generates fresh roasts on an ongoing cadence (every 4h / every scheduled outage run, or immediately if the
+    broken combo changes) until the outage resolves. Never calls AI when `subsystems['ai']` is False!
+    """
+    if health.get("ok"):
+        return None
+    subsystems = health.get("subsystems") or {}
+    if not subsystems.get("ai", True):
+        return None
+    combo_key, failed_labels, working_labels, failed_count = failure_combo_info(subsystems)
+    if not failed_labels or failed_count >= len(SUBSYSTEM_LABELS):
+        return None
+
+    last_dt = _parse_iso_utc(pool_doc.get("last_error_gen_utc"))
+    combo_changed = combo_key != pool_doc.get("last_error_combo")
+    due = force or combo_changed or last_dt is None or (now_utc - last_dt).total_seconds() >= ERROR_AI_INTERVAL_SECONDS
+    if not due:
+        return None
+
+    combos = pool_doc.setdefault("combos", {})
+    existing = list(combos.get(combo_key) or ())
+    history = [c[0] for c in ERROR_CHAOS_QUOTES] + [c[0] for c in existing]
+    details = "; ".join(str(e) for e in (health.get("errors") or ())[:3]) or "output branch check failed"
+    user_vars = {
+        "failed": ", ".join(failed_labels),
+        "working": ", ".join(working_labels),
+        "details": details[:220],
+    }
+    fetcher = fetch_fn or (lambda k, h, uv=None: _fetch_status_meme(k, h, user_vars=uv, rng=rng))
+    got = fetcher("combo_error", history, user_vars)
+    if not got:
+        return None
+    q, a = got[0], got[1]
+    seen = {aq.comparable_quote(c[0]) for c in ERROR_CHAOS_QUOTES} | {aq.comparable_quote(c[0]) for c in existing}
+    if aq.comparable_quote(q) in seen:
+        return None
+    combos[combo_key] = (existing + [[q, a]])[-MAX_COMBO_POOL:]
+    pool_doc["last_error_gen_utc"] = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    pool_doc["last_error_combo"] = combo_key
+    return (q, a)
+
+
+def pick_status_quote(health, pool_doc=None, *, prev_quote="", fresh_quote=None, rng=None):
+    """Select the quote matching current health regime:
+    - Freshly generated combo/healthy meme for this run wins immediately.
+    - All 4 healthy -> Sun/Moon meadow memes (`HEALTHY_SYSTEM_QUOTES` + saved `healthy`).
+    - All 4 down (Literal Hell) -> `HELL_APOCALYPSE_QUOTES` + Vietnamese non-Q&A `FALLBACK_QUOTES`.
+    - AI down (1-3 failed) -> built-in fallbacks only (`ERROR_CHAOS_QUOTES` + Vietnamese `FALLBACK_QUOTES`).
+    - Non-AI failure (AI alive, e.g. within cooldown or transient API blip) -> cached combo memes first, then fallbacks.
+    """
+    if fresh_quote and fresh_quote[0]:
+        return fresh_quote
     rng = rng or random
     doc = pool_doc or {}
-    if ok:
+    prev_key = aq.comparable_quote(prev_quote or "")
+    non_qa_fallbacks = [(q, a) for q, a in aq.FALLBACK_QUOTES if aq.split_qa_quote(q) is None]
+
+    if health.get("ok"):
         pool = list(HEALTHY_SYSTEM_QUOTES) + [(c[0], c[1]) for c in (doc.get("healthy") or ())]
     else:
-        non_qa_fallbacks = [(q, a) for q, a in aq.FALLBACK_QUOTES if aq.split_qa_quote(q) is None]
-        pool = list(ERROR_CHAOS_QUOTES) + [(c[0], c[1]) for c in (doc.get("error") or ())] + non_qa_fallbacks
-    prev_key = aq.comparable_quote(prev_quote or "")
+        subsystems = health.get("subsystems") or {}
+        combo_key, _, _, failed_count = failure_combo_info(subsystems)
+        if failed_count >= len(SUBSYSTEM_LABELS):
+            pool = list(HELL_APOCALYPSE_QUOTES) + non_qa_fallbacks
+        elif not subsystems.get("ai", True):
+            pool = list(ERROR_CHAOS_QUOTES) + non_qa_fallbacks
+        else:
+            combo_pool = [(c[0], c[1]) for c in ((doc.get("combos") or {}).get(combo_key) or ())]
+            fresh_combo = [c for c in combo_pool if aq.comparable_quote(c[0]) != prev_key]
+            if fresh_combo:
+                return rng.choice(fresh_combo)
+            pool = combo_pool + list(ERROR_CHAOS_QUOTES) + non_qa_fallbacks
+
     fresh = [c for c in pool if aq.comparable_quote(c[0]) != prev_key] or pool
     return rng.choice(fresh)
 
@@ -501,15 +700,21 @@ def _render_author_el(clean_author, *, x, y, is_rtl, max_px):
 
 
 def render_status_svg(health, quote, author, output_path=SVG_PATH):
-    """Render either the animated Grass-Field healthy card or the Red-Alert meltdown error card."""
+    """Render Sun/Moon Grass Meadow (`grass`), Volcanic Lava (`lava`), or Literal Hell (`hell`, 4/4 down)."""
     width = 640
-    is_ok = bool(health.get("ok"))
+    theme = status_theme(health)
     subsystems = health.get("subsystems") or {}
     errors = list(health.get("errors") or ())
-    clean_quote = aq._safe_slice(aq._strip_quotes(quote) or (HEALTHY_SYSTEM_QUOTES[0][0] if is_ok else ERROR_CHAOS_QUOTES[0][0]), 220)
-    clean_author = aq._safe_slice(aq._strip_quotes(author) or (HEALTHY_SYSTEM_QUOTES[0][1] if is_ok else ERROR_CHAOS_QUOTES[0][1]), 80)
+    _, _, _, failed_count = failure_combo_info(subsystems)
+    default_pool = (
+        HEALTHY_SYSTEM_QUOTES if theme == "grass"
+        else HELL_APOCALYPSE_QUOTES if theme == "hell"
+        else ERROR_CHAOS_QUOTES
+    )
+    clean_quote = aq._safe_slice(aq._strip_quotes(quote) or default_pool[0][0], 220)
+    clean_author = aq._safe_slice(aq._strip_quotes(author) or default_pool[0][1], 80)
 
-    if is_ok:
+    if theme == "grass":
         lines_svg, plain_title, is_rtl, end_y = _render_quote_lines(
             clean_quote, width=width, text_x=32, start_y=70, max_chars=60, max_px=540.0, fit_px=568,
         )
@@ -524,7 +729,32 @@ def render_status_svg(health, quote, author, output_path=SVG_PATH):
         )
         fireflies = "".join(
             f'<circle class="firefly" cx="{fx}" cy="{fy}" r="2.2" style="animation-delay:{(i * 0.7) % 3:.1f}s"/>'
-            for i, (fx, fy) in enumerate(((196, 26), (262, 32), (324, 24), (132, hill_y - 2), (350, hill_y - 4), (528, hill_y - 3)))
+            for i, (fx, fy) in enumerate(((190, 28), (296, 33), (344, 24), (132, hill_y - 2), (350, hill_y - 4), (528, hill_y - 3)))
+        )
+        stars = (
+            '<g class="stars">'
+            '<path class="star star-warm" d="M214 14 L215.4 17.6 L219 19 L215.4 20.4 L214 24 L212.6 20.4 L209 19 L212.6 17.6 Z" style="animation-delay:0.2s"/>'
+            '<path class="star" d="M312 16 L313 18.6 L315.6 19.6 L313 20.6 L312 23.2 L311 20.6 L308.4 19.6 L311 18.6 Z" style="animation-delay:1.5s"/>'
+            '<circle class="star" cx="184" cy="18" r="1.3" style="animation-delay:0.8s"/>'
+            '<circle class="star" cx="234" cy="31" r="1.1" style="animation-delay:2.1s"/>'
+            '<circle class="star star-warm" cx="290" cy="14" r="1.4" style="animation-delay:0.5s"/>'
+            '<circle class="star" cx="338" cy="29" r="1.2" style="animation-delay:1.9s"/>'
+            '<circle class="star" cx="166" cy="30" r="1.0" style="animation-delay:1.1s"/>'
+            '</g>'
+        )
+        sun_rays = (
+            '<g class="sun-rays">'
+            '<line x1="258" y1="6" x2="258" y2="10"/><line x1="258" y1="38" x2="258" y2="42"/>'
+            '<line x1="240" y1="24" x2="244" y2="24"/><line x1="272" y1="24" x2="276" y2="24"/>'
+            '<line x1="245.3" y1="11.3" x2="248.1" y2="14.1"/><line x1="267.9" y1="33.9" x2="270.7" y2="36.7"/>'
+            '<line x1="270.7" y1="11.3" x2="267.9" y2="14.1"/><line x1="248.1" y1="33.9" x2="245.3" y2="36.7"/>'
+            '</g>'
+        )
+        crescent_moon = (
+            '<g class="moon">'
+            '<circle class="moon-halo" cx="258" cy="24" r="16"/>'
+            '<path class="moon-body" d="M263.5 13.5 A11.5 11.5 0 1 0 267.2 33.2 A9.2 9.2 0 1 1 263.5 13.5 Z"/>'
+            '</g>'
         )
         author_x = 32 if is_rtl else width - 32
         elements = [
@@ -532,15 +762,19 @@ def render_status_svg(health, quote, author, output_path=SVG_PATH):
             f'<title>All systems healthy — {escape(plain_title)} — {escape(clean_author)}</title>',
             '<defs>'
             '<linearGradient id="sky-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="65%" stop-color="#ecfdf5"/><stop offset="100%" stop-color="#bbf7d0"/></linearGradient>'
-            '<linearGradient id="sky-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#07131a"/><stop offset="65%" stop-color="#091d17"/><stop offset="100%" stop-color="#0f3322"/></linearGradient>'
-            f'<clipPath id="st-clip"><rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="10"/></clipPath>'
+            '<linearGradient id="sky-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#050b18"/><stop offset="60%" stop-color="#0a1a2a"/><stop offset="100%" stop-color="#0d2b20"/></linearGradient>'
+            f'<clipPath id="st-clip"><rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="12"/></clipPath>'
             '</defs>',
             f'<style>{_GRASS_STYLE}</style>',
-            f'<rect class="card" x="0.75" y="0.75" width="{width - 1.5}" height="{height - 1.5}" rx="10"/>',
+            f'<rect class="card" x="0.75" y="0.75" width="{width - 1.5}" height="{height - 1.5}" rx="12"/>',
             '<g clip-path="url(#st-clip)">',
-            '<circle class="sun" cx="258" cy="24" r="14"/>',
+            '<circle class="sun-halo" cx="258" cy="24" r="18"/>',
+            sun_rays,
+            '<circle class="sun" cx="258" cy="24" r="11"/>',
             '<g class="cloud"><ellipse cx="204" cy="26" rx="22" ry="8"/><ellipse cx="218" cy="23" rx="14" ry="7"/></g>',
             '<g class="cloud2"><ellipse cx="316" cy="22" rx="20" ry="6.5"/><ellipse cx="330" cy="20" rx="12" ry="5.5"/></g>',
+            stars,
+            crescent_moon,
             f'<path class="hill1" d="M0 {hill_y + 2} Q160 {hill_y - 22} 330 {hill_y - 4} T{width} {hill_y - 8} L{width} {height} L0 {height} Z"/>',
             f'<path class="hill2" d="M0 {hill_y + 10} Q200 {hill_y - 12} 420 {hill_y + 6} T{width} {hill_y + 2} L{width} {height} L0 {height} Z"/>',
             f'<path class="hill3" d="M0 {height - 12} Q180 {height - 22} 360 {height - 10} T{width} {height - 14} L{width} {height} L0 {height} Z"/>',
@@ -557,60 +791,146 @@ def render_status_svg(health, quote, author, output_path=SVG_PATH):
             _render_author_el(clean_author, x=author_x, y=author_y, is_rtl=is_rtl, max_px=560.0),
             "</svg>",
         ]
-    else:
+    elif theme == "lava":
         lines_svg, plain_title, is_rtl, end_y = _render_quote_lines(
-            clean_quote, width=width, text_x=32, start_y=76, max_chars=60, max_px=540.0, fit_px=568,
+            clean_quote, width=width, text_x=32, start_y=72, max_chars=60, max_px=540.0, fit_px=568,
         )
         author_y = end_y + 22
-        panel_h = author_y - 50 + 12
-        diag_y = 50 + panel_h + 10
-        height = diag_y + 34
-        stripes = "".join(
-            f'<polygon class="hazard-stripe" points="{x},0 {x + 12},0 {x + 4},8 {x - 8},8"/>'
-            for x in range(-28, width + 56, 28)
+        panel_h = author_y - 46 + 12
+        diag_y = 46 + panel_h + 9
+        height = max(196, diag_y + 42)
+        lava_y = height - 22
+        diag_summary = aq._truncate_width(
+            " · ".join(errors[:2]) + (f" (+{len(errors) - 2} more)" if len(errors) > 2 else ""),
+            80, max_px=578.0, font_px=10.5,
         )
-        summary = " · ".join(errors[:3]) + (f" (+{len(errors) - 3} more)" if len(errors) > 3 else "")
-        diag_line = aq._truncate_width(f"ERR: {summary or 'system integrity check failed'}", 92, max_px=584.0, font_px=10.5)
         author_x = 32 if is_rtl else width - 32
+        embers = "".join(
+            f'<circle class="ember" cx="{ex}" cy="{height - 14}" r="{er}" style="animation-delay:{(i * 0.55) % 3:.2f}s"/>'
+            for i, (ex, er) in enumerate(((72, 2.0), (168, 1.7), (264, 2.3), (356, 1.8), (452, 2.1), (558, 1.7)))
+        )
+        bubbles = "".join(
+            f'<circle class="bubble" cx="{bx}" cy="{height - 7}" r="{br}" style="animation-delay:{i * 0.9:.1f}s"/>'
+            for i, (bx, br) in enumerate(((124, 3.2), (326, 3.8), (508, 2.9)))
+        )
+        flame_icon = (
+            '<g transform="translate(30 14)">'
+            '<path class="icon-flame-outer" d="M7 1 C10.5 5 13 8.2 13 11.4 A6 6 0 0 1 1 11.4 C1 8.8 2.8 6.4 4.4 4.8 C4.3 6.8 5.4 7.8 6.3 7.4 C5.4 5.2 6.0 2.8 7 1 Z"/>'
+            '<path class="icon-flame-inner" d="M7 7.4 C8.8 9.2 9.6 10.6 9.6 12.1 A2.6 2.6 0 0 1 4.4 12.1 C4.4 10.7 5.5 9.2 7 7.4 Z"/>'
+            '</g>'
+        )
         elements = [
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
-            f'<title>SYSTEM ALERT ({escape(summary or "error")}) — {escape(plain_title)} — {escape(clean_author)}</title>',
-            f'<defs><clipPath id="err-clip"><rect x="2" y="2" width="{width - 4}" height="{height - 4}" rx="9"/></clipPath></defs>',
-            f'<style>{_ERROR_STYLE}</style>',
-            f'<rect class="card" x="1" y="1" width="{width - 2}" height="{height - 2}" rx="10"/>',
-            '<g clip-path="url(#err-clip)">',
-            f'<rect class="hazard-bg" x="0" y="0" width="{width}" height="8"/>',
-            f'<g class="hazard-track">{stripes}</g>',
-            f'<rect class="hazard-bg" x="0" y="{height - 8}" width="{width}" height="8"/>',
-            f'<g transform="translate(0 {height - 8})"><g class="hazard-track">{stripes}</g></g>',
+            f'<title>Volcanic lava system alert ({failed_count}/4 down): {escape(diag_summary)} — {escape(plain_title)} — {escape(clean_author)}</title>',
+            '<defs>'
+            '<linearGradient id="lava-sky-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff7ed"/><stop offset="68%" stop-color="#ffedd5"/><stop offset="100%" stop-color="#fdba74"/></linearGradient>'
+            '<linearGradient id="lava-sky-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#120604"/><stop offset="62%" stop-color="#260b05"/><stop offset="100%" stop-color="#5c1909"/></linearGradient>'
+            '<linearGradient id="magma-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb923c"/><stop offset="55%" stop-color="#ea580c"/><stop offset="100%" stop-color="#b91c1c"/></linearGradient>'
+            '<linearGradient id="magma-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f97316"/><stop offset="55%" stop-color="#dc2626"/><stop offset="100%" stop-color="#7f1d1d"/></linearGradient>'
+            f'<clipPath id="lv-clip"><rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="12"/></clipPath>'
+            '</defs>',
+            f'<style>{_LAVA_STYLE}</style>',
+            f'<rect class="card" x="1" y="1" width="{width - 2}" height="{height - 2}" rx="12"/>',
+            '<g clip-path="url(#lv-clip)">',
+            f'<polygon class="peak" points="-10,{height} 68,{lava_y - 16} 148,{height} 230,{lava_y - 22} 324,{height} 420,{lava_y - 14} 520,{height} 596,{lava_y - 20} 660,{height}"/>',
+            f'<polygon class="peak2" points="30,{height} 118,{lava_y - 10} 214,{height} 360,{lava_y - 12} 472,{height} 560,{lava_y - 11} 650,{height}"/>',
+            f'<path class="lava-back" d="M-24 {lava_y + 4} Q60 {lava_y - 7} 144 {lava_y + 3} T312 {lava_y + 2} T480 {lava_y + 4} T664 {lava_y} L664 {height} L-24 {height} Z"/>',
+            f'<path class="lava-front" d="M-24 {lava_y + 10} Q74 {lava_y} 166 {lava_y + 9} T354 {lava_y + 8} T540 {lava_y + 10} T664 {lava_y + 6} L664 {height} L-24 {height} Z"/>',
+            f'<path class="lava-vein" d="M18 {height - 6} Q88 {height - 11} 152 {height - 6} M244 {height - 5} Q322 {height - 11} 404 {height - 6} M484 {height - 6} Q548 {height - 10} 614 {height - 5}"/>',
+            bubbles,
+            embers,
             '</g>',
-            '<circle class="beacon" cx="24" cy="28" r="4.5"/>',
-            '<g transform="translate(34 20)"><g class="warn-tri"><polygon points="8,0 16,14 0,14"/><text class="warn-bang" x="8" y="12.5" text-anchor="middle">!</text></g></g>',
-            '<text class="hdr" x="56" y="32">SYSTEM ALERT</text>',
-            _render_chips(subsystems, error_mode=True, width=width).replace('y="14"', 'y="18"').replace('y="26.5"', 'y="30.5"'),
-            f'<rect class="panel" x="18" y="50" width="{width - 36}" height="{panel_h}" rx="8"/>',
+            '<circle class="beacon" cx="21" cy="23" r="4"/>',
+            flame_icon,
+            f'<text class="hdr" x="48" y="27">LAVA ALERT · {failed_count}/4 DOWN</text>',
+            _render_chips(subsystems, error_mode=True, width=width),
+            f'<rect class="panel" x="18" y="46" width="{width - 36}" height="{panel_h}" rx="8"/>',
             *lines_svg,
             _render_author_el(clean_author, x=author_x, y=author_y, is_rtl=is_rtl, max_px=560.0),
-            f'<rect class="diag-bg" x="18" y="{diag_y}" width="{width - 36}" height="20" rx="5"/>',
-            f'<text class="diag-txt" x="28" y="{diag_y + 13.5}">{escape(diag_line)}</text>',
+            f'<rect class="diag-bg" x="18" y="{diag_y}" width="{width - 36}" height="22" rx="6"/>',
+            f'<text class="diag-txt" x="28" y="{diag_y + 14.5}">ERR: {escape(diag_summary)}</text>',
+            "</svg>",
+        ]
+    else:
+        # LITERAL HELL — all 4/4 subsystems down!
+        lines_svg, plain_title, is_rtl, end_y = _render_quote_lines(
+            clean_quote, width=width, text_x=32, start_y=72, max_chars=60, max_px=540.0, fit_px=568,
+        )
+        author_y = end_y + 22
+        panel_h = author_y - 46 + 12
+        diag_y = 46 + panel_h + 9
+        height = max(210, diag_y + 52)
+        base_y = height
+        diag_summary = aq._truncate_width(
+            " · ".join(errors[:2]) + (f" (+{len(errors) - 2} more)" if len(errors) > 2 else ""),
+            80, max_px=578.0, font_px=10.5,
+        )
+        author_x = 32 if is_rtl else width - 32
+        # Multi-layered roaring hellfire tongues along the abyss floor
+        back_flames = "".join(
+            f'<path d="M{fx} {base_y} Q{fx + 14} {base_y - fh} {fx + 26} {base_y - fh + 6} Q{fx + 38} {base_y - fh * 0.45:.0f} {fx + 52} {base_y} Z"/>'
+            for fx, fh in ((0, 34), (44, 42), (96, 32), (146, 44), (200, 36), (254, 46), (312, 34), (364, 44), (420, 36), (474, 42), (528, 34), (580, 42))
+        )
+        mid_flames = "".join(
+            f'<path d="M{fx} {base_y} Q{fx + 10} {base_y - fh} {fx + 22} {base_y - fh + 5} Q{fx + 32} {base_y - fh * 0.4:.0f} {fx + 44} {base_y} Z"/>'
+            for fx, fh in ((18, 28), (74, 34), (130, 26), (186, 36), (242, 28), (296, 34), (350, 28), (404, 35), (460, 26), (514, 34), (568, 28))
+        )
+        core_flames = "".join(
+            f'<path d="M{fx} {base_y} Q{fx + 8} {base_y - fh} {fx + 16} {base_y - fh + 3} Q{fx + 24} {base_y - fh * 0.35:.0f} {fx + 32} {base_y} Z"/>'
+            for fx, fh in ((32, 18), (94, 22), (160, 17), (222, 23), (284, 18), (344, 22), (408, 17), (472, 21), (534, 18), (590, 20))
+        )
+        cinders = "".join(
+            f'<circle class="{"cinder" if i % 2 == 0 else "cinder2"}" cx="{cx}" cy="{height - 16}" r="{cr}" style="animation-delay:{(i * 0.42) % 3:.2f}s"/>'
+            for i, (cx, cr) in enumerate(((48, 2.0), (118, 1.6), (194, 2.2), (272, 1.8), (348, 2.1), (424, 1.7), (496, 2.2), (576, 1.8)))
+        )
+        trident_icon = (
+            '<g transform="translate(30 14)" class="trident">'
+            '<path d="M7 14 L7 2 M7 2 L5.2 4.5 M7 2 L8.8 4.5 M2.5 4 L2.5 7.5 Q2.5 10 7 10 Q11.5 10 11.5 7.5 L11.5 4"/>'
+            '</g>'
+        )
+        elements = [
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
+            f'<title>LITERAL HELL — ALL 4/4 SYSTEMS DOWN: {escape(diag_summary)} — {escape(plain_title)} — {escape(clean_author)}</title>',
+            '<defs>'
+            '<linearGradient id="hell-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#070103"/><stop offset="48%" stop-color="#1e0308"/><stop offset="82%" stop-color="#450a0a"/><stop offset="100%" stop-color="#7f1d1d"/></linearGradient>'
+            f'<clipPath id="hl-clip"><rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="12"/></clipPath>'
+            '</defs>',
+            f'<style>{_HELL_STYLE}</style>',
+            f'<rect class="card" x="1" y="1" width="{width - 2}" height="{height - 2}" rx="12"/>',
+            '<g clip-path="url(#hl-clip)">',
+            '<circle class="eclipse-aura" cx="296" cy="24" r="17"/>',
+            '<circle class="eclipse-core" cx="296" cy="24" r="10.5"/>',
+            '<circle class="eclipse-ring" cx="296" cy="24" r="11"/>',
+            f'<polygon class="crag" points="0,{height} 28,{height - 52} 66,{height - 24} 112,{height - 46} 162,{height - 18} 228,{height - 40} 296,{height - 16} 368,{height - 44} 436,{height - 20} 510,{height - 48} 574,{height - 22} 618,{height - 50} 640,{height}"/>',
+            f'<g class="flame-back">{back_flames}</g>',
+            f'<g class="flame-mid">{mid_flames}</g>',
+            f'<g class="flame-core">{core_flames}</g>',
+            cinders,
+            '</g>',
+            '<circle class="beacon" cx="21" cy="23" r="4"/>',
+            trident_icon,
+            '<text class="hdr" x="48" y="27">LITERAL HELL · 4/4 DOWN</text>',
+            _render_chips(subsystems, error_mode=True, width=width),
+            f'<rect class="panel" x="18" y="46" width="{width - 36}" height="{panel_h}" rx="8"/>',
+            *lines_svg,
+            _render_author_el(clean_author, x=author_x, y=author_y, is_rtl=is_rtl, max_px=560.0),
+            f'<rect class="diag-bg" x="18" y="{diag_y}" width="{width - 36}" height="22" rx="6"/>',
+            f'<text class="diag-txt" x="28" y="{diag_y + 14.5}">ERR: {escape(diag_summary)}</text>',
             "</svg>",
         ]
 
-    output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_bytes(("\n".join(elements) + "\n").encode("utf8"))
+    output_path.write_text("\n".join(elements) + "\n", encoding="utf8")
     return output_path
 
 
 def pick_latest_meaningful_conclusion(runs):
-    """Return the first non-skipped/non-cancelled workflow run conclusion (Devin PR #102)."""
+    """Return conclusion of the newest completed run that actually ran (skipping `skipped`/`cancelled`/`neutral`)."""
     for run in runs or ():
-        if not isinstance(run, dict):
-            continue
-        concl = str(run.get("conclusion") or "").strip().lower()
-        if concl not in _NON_SIGNAL_CONCLUSIONS:
+        concl = str((run or {}).get("conclusion") or "").strip().lower()
+        if concl and concl not in _NON_SIGNAL_CONCLUSIONS:
             return concl
-    return ""
+    return None
 
 
 def _fetch_workflow_conclusions(repo):
@@ -679,18 +999,27 @@ def main():
         require_json=True,
     )
 
-    # Rare monthly AI refresh of system-working / system-error multilingual memes (skipped if AI subsystem is down).
+    # Smart on-state AI generation:
+    # - Healthy (4/4 OK): calm normal daily meadow meme refresh (0 failure-pool calls).
+    # - Partial outage with AI alive (1-3 non-AI subsystems down): prompt AI to roast the exact broken-vs-working combo!
+    # - AI down (including 4/4 Literal Hell): zero AI calls; immediately rotate built-in chaos/hell + Vietnamese fallbacks.
     force_status_ai = os.environ.get("FORCE_NEW_STATUS_QUOTE") == "1"
-    if health["subsystems"].get("ai", True) or force_status_ai:
-        maybe_refresh_status_pool(pool_doc, "healthy", now_utc, force=force_status_ai)
-        maybe_refresh_status_pool(pool_doc, "error", now_utc, force=force_status_ai)
+    fresh_quote = None
+    if health["ok"]:
+        fresh_quote = maybe_refresh_healthy_pool(pool_doc, now_utc, force=force_status_ai)
+    elif health["subsystems"].get("ai", True):
+        fresh_quote = maybe_generate_combo_error_meme(pool_doc, health, now_utc, force=force_status_ai)
 
-    quote, author = pick_status_quote(health["ok"], pool_doc, prev_quote=prev_quote)
+    quote, author = pick_status_quote(health, pool_doc, prev_quote=prev_quote, fresh_quote=fresh_quote)
+    theme = status_theme(health)
+    combo_key, _, _, _ = failure_combo_info(health["subsystems"])
     render_status_svg(health, quote, author, SVG_PATH)
     JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
     JSON_PATH.write_text(json.dumps({
         "utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "ok": health["ok"],
+        "theme": theme,
+        "combo": combo_key,
         "subsystems": health["subsystems"],
         "errors": health["errors"],
         "quote": quote,
