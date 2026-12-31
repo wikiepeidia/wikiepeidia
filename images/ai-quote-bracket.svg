@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="140" viewBox="0 0 640 140" role="img">
-<title>蒸した雲は鍋の底で笑い、金は砂糖の影を追いかけて永遠に転がる。 — 古代の賢者 (チャットGPT)</title>
+<title>إذا ارتدى الفلفل قبعة من الرياح، فإن الظل يشتري قهوة من صمت الصقور وتصبح القواعد غير مرئية للبطاطس المتجهمة. — حكيم الظل (شات جي بي تي)</title>
 <style>
 .surface { fill: #fffefe; stroke: #d1d9e0; stroke-width: 1 }
 .bracket { fill: #24292f }
@@ -20,7 +20,7 @@
 <rect class="surface" x="0.5" y="0.5" width="639" height="139" rx="10"/>
 <path class="bracket" d="M16 14h26v10H26v92h16v10H16V14Z"/>
 <path class="bracket" d="M598 14h26v112h-26v-10h16V24h-16V14Z"/>
-<text x="56" y="52" class="q upright">蒸した雲は鍋の底で笑い、金は砂糖の影を追いかけて永遠に転</text>
-<text x="56" y="78" class="q upright" data-join="1">がる。</text>
-<text x="584" y="112" class="author upright" text-anchor="end" unicode-bidi="plaintext">— 古代の賢者 (チャットGPT)</text>
+<text x="584" y="52" class="q upright" direction="rtl" unicode-bidi="embed" text-anchor="start">إذا ارتدى الفلفل قبعة من الرياح، فإن الظل يشتري قهوة من</text>
+<text x="584" y="78" class="q upright" direction="rtl" unicode-bidi="embed" text-anchor="start">صمت الصقور وتصبح القواعد غير مرئية للبطاطس المتجهمة.</text>
+<text x="56" y="112" class="author upright" text-anchor="end" direction="rtl" unicode-bidi="plaintext">— حكيم الظل (شات جي بي تي)</text>
 </svg>
