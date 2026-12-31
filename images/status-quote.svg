@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="184" viewBox="0 0 640 184" role="img">
-<title>All systems healthy — पिकाचु कंफ्यूज़ हो गया, पर CI ग्रीन में हँस रहा है, पेट पिकनिक पर, AI ने कॉफी ढूंढ ली, और पैकमैन ने रूट्स पर बिस्किट खा लिए 🌿🐾💻 — तारक (स्मृति)</title>
+<title>All systems healthy — பச்சை புல்வெளியில் ஏஐ, புள்ளிவிவரங்கள், மிருகம், பாக்க்மேன், சி.ஐ எல்லாம் 5/5 பச்சை விளக்குகள், சூரியன் நக்கி சிரிக்குது 🌞😂 — அக்ஞான் (GPT‑4)</title>
 <defs><linearGradient id="sky-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="65%" stop-color="#ecfdf5"/><stop offset="100%" stop-color="#bbf7d0"/></linearGradient><linearGradient id="sky-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#050b18"/><stop offset="60%" stop-color="#0a1a2a"/><stop offset="100%" stop-color="#0d2b20"/></linearGradient><clipPath id="st-clip"><rect x="1" y="1" width="638" height="182" rx="12"/></clipPath></defs>
 <style>
 .card { fill: url(#sky-l); stroke: #86efac; stroke-width: 1.5 }
@@ -80,8 +80,8 @@
 <text class="hdr" x="35" y="27">SYSTEMS ONLINE</text>
 <rect class="chip-bg" x="356" y="14" width="42" height="18" rx="9"/><text class="chip-txt" x="377.0" y="26.5" text-anchor="middle">AI ✓</text><rect class="chip-bg" x="403" y="14" width="57" height="18" rx="9"/><text class="chip-txt" x="431.5" y="26.5" text-anchor="middle">STATS ✓</text><rect class="chip-bg" x="465" y="14" width="44" height="18" rx="9"/><text class="chip-txt" x="487.0" y="26.5" text-anchor="middle">PET ✓</text><rect class="chip-bg" x="514" y="14" width="63" height="18" rx="9"/><text class="chip-txt" x="545.5" y="26.5" text-anchor="middle">PACMAN ✓</text><rect class="chip-bg" x="582" y="14" width="42" height="18" rx="9"/><text class="chip-txt" x="603.0" y="26.5" text-anchor="middle">CI ✓</text>
 <rect class="glass" x="18" y="44" width="604" height="116" rx="8"/>
-<text x="32" y="70" class="q upright">पिकाचु कंफ्यूज़ हो गया, पर CI ग्रीन में हँस रहा है, पेट पिकनिक</text>
-<text x="32" y="96" class="q upright">पर, AI ने कॉफी ढूंढ ली, और पैकमैन ने रूट्स पर बिस्किट खा लिए</text>
-<text x="32" y="122" class="q upright">🌿🐾💻</text>
-<text x="608" y="146" class="author" text-anchor="end" unicode-bidi="plaintext">— तारक (स्मृति)</text>
+<text x="32" y="70" class="q upright">பச்சை புல்வெளியில் ஏஐ, புள்ளிவிவரங்கள், மிருகம்,</text>
+<text x="32" y="96" class="q upright">பாக்க்மேன், சி.ஐ எல்லாம் 5/5 பச்சை விளக்குகள்,</text>
+<text x="32" y="122" class="q upright">சூரியன் நக்கி சிரிக்குது 🌞😂</text>
+<text x="608" y="146" class="author" text-anchor="end" unicode-bidi="plaintext">— அக்ஞான் (GPT‑4)</text>
 </svg>
