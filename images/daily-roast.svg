@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="223" viewBox="0 0 640 223" role="img">
-<title>Code Stats Roast (31-12-2026 14:53) — 3h? Pet +4.7 Quinoctogintillion lv, 0 commits, 0 WakaTime. 24h: 489.7 lv, 3 commits, 7m coding—like a dragon sleeping after a feast. 7d: 14.2 lv, 5h15m—just a sigh. 30d: history empty. Rank A‑: 28.2%… Streak 18d—still no progress? — Ragnarök (Modelo Lúcido)</title>
-<defs><clipPath id="rs-clip"><rect x="1" y="1" width="638" height="221" rx="10"/></clipPath></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="200" viewBox="0 0 640 200" role="img">
+<title>Code Stats Roast (31-12-2026 17:53) — Мінус 3сәт: тек қана өлібейтан! 24сәтте 489.7 Квиноктогинтиллион питомник пен 5 сағат кодинг. Енді сіз биологиялық жомартпасыз 🐌 — Код Перещетинова (GPT-5)</title>
+<defs><clipPath id="rs-clip"><rect x="1" y="1" width="638" height="198" rx="10"/></clipPath></defs>
 <style>
 .card { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.25 }
 .chrome { fill: #f6f8fa }
@@ -62,15 +62,15 @@
 }
 @media (prefers-reduced-motion: reduce) { .cursor { animation: none; opacity: 0.9 } }
 </style>
-<rect class="card" x="0.75" y="0.75" width="638.5" height="221.5" rx="10"/>
+<rect class="card" x="0.75" y="0.75" width="638.5" height="198.5" rx="10"/>
 <g clip-path="url(#rs-clip)">
 <rect class="chrome" x="1" y="1" width="638" height="34"/>
-<rect class="gutter" x="1" y="34" width="41" height="163"/>
-<rect class="status-bar" x="1" y="197" width="638" height="26"/>
+<rect class="gutter" x="1" y="34" width="41" height="140"/>
+<rect class="status-bar" x="1" y="174" width="638" height="26"/>
 </g>
 <line class="rule" x1="1" y1="34" x2="639" y2="34"/>
-<line class="rule" x1="42" y1="34" x2="42" y2="197"/>
-<line class="rule" x1="1" y1="197" x2="639" y2="197"/>
+<line class="rule" x1="42" y1="34" x2="42" y2="174"/>
+<line class="rule" x1="1" y1="174" x2="639" y2="174"/>
 <circle class="dot-r" cx="18" cy="17.5" r="4.2"/>
 <circle class="dot-y" cx="32" cy="17.5" r="4.2"/>
 <circle class="dot-g" cx="46" cy="17.5" r="4.2"/>
@@ -80,20 +80,18 @@
 <g transform="translate(75 15)"><path class="tab-icon" d="M1 2.2 L6.2 6 L1 9.8 L2.1 11 L8.5 6 L2.1 1 Z M7.5 9.5 H12.5 V11 H7.5 Z"/></g>
 <text class="tab-name" x="93" y="24.5">roast.log</text>
 <text class="branch" x="190" y="23">git:main</text>
-<text class="stamp" x="624" y="23" text-anchor="end">31-12-2026 14:53</text>
+<text class="stamp" x="624" y="23" text-anchor="end">31-12-2026 17:53</text>
 <text class="ln" x="32" y="58" text-anchor="end">01</text>
 <text class="ln" x="32" y="86" text-anchor="end">02</text>
 <text class="ln" x="32" y="109" text-anchor="end">03</text>
 <text class="ln" x="32" y="132" text-anchor="end">04</text>
-<text class="ln" x="32" y="155" text-anchor="end">05</text>
-<text class="ln" x="32" y="181" text-anchor="end">06</text>
+<text class="ln" x="32" y="158" text-anchor="end">05</text>
 <text x="56" y="58"><tspan class="cmd-prompt">$ </tspan><tspan class="cmd-kw">git review</tspan><tspan class="cmd-flag"> --roast </tspan><tspan class="cmd-arg">@wikiepeidia</tspan><tspan class="cursor" dx="3">&#x258C;</tspan></text>
-<text x="56" y="86" class="roast">3h? Pet +4.7 Quinoctogintillion lv, 0 commits, 0 WakaTime.</text>
-<text x="56" y="109" class="roast">24h: 489.7 lv, 3 commits, 7m coding—like a dragon sleeping</text>
-<text x="56" y="132" class="roast">after a feast. 7d: 14.2 lv, 5h15m—just a sigh. 30d: history</text>
-<text x="56" y="155" class="roast">empty. Rank A‑: 28.2%… Streak 18d—still no progress?</text>
-<text x="618" y="181" class="auth" text-anchor="end" unicode-bidi="plaintext">// — Ragnarök (Modelo Lúcido)</text>
-<circle class="sb-mode-ok" cx="18" cy="210" r="3.5"/>
-<text class="sb-txt" x="28" y="213.5">LIVE CODE ROAST</text>
-<text class="sb-hint" x="624" y="213.5" text-anchor="end">Ln 6 · UTF-8 · LF</text>
+<text x="56" y="86" class="roast">Мінус 3сәт: тек қана өлібейтан! 24сәтте 489.7</text>
+<text x="56" y="109" class="roast">Квиноктогинтиллион питомник пен 5 сағат кодинг. Енді сіз</text>
+<text x="56" y="132" class="roast">биологиялық жомартпасыз 🐌</text>
+<text x="618" y="158" class="auth" text-anchor="end" unicode-bidi="plaintext">// — Код Перещетинова (GPT-5)</text>
+<circle class="sb-mode-afk" cx="18" cy="187" r="3.5"/>
+<text class="sb-txt" x="28" y="190.5">AFK DETECTOR</text>
+<text class="sb-hint" x="624" y="190.5" text-anchor="end">Ln 5 · UTF-8 · LF</text>
 </svg>
