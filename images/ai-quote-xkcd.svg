@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="520" height="250" viewBox="0 0 520 250" role="img">
-<title>जब चाय का सुई घोड़े पर नाचती है, तो बत्तखें टेबल पर पिज़्ज़ा की सॉफ़्ट‑कोडिंग करती हैं। — झुकी (न्यूरालनेट्)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="248" viewBox="0 0 520 248" role="img">
+<title>宇宙のトースターが逆さまに踊り、ミツバチはコードを飲み込んだ。 — スケッチ太郎 (モデレツェプト)</title>
 <defs><clipPath id="xkcd-clip"><rect x="21" y="19" width="478" height="134" rx="1"/></clipPath></defs>
 <style>
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -28,12 +28,12 @@
   .mark.code-d { fill: #93c5fd }
   .author { fill: #9ca3af }
 }
-@media (prefers-color-scheme: dark) { .af0 { fill: #1e2736 } .af1 { fill: #ef4444 } .af2 { fill: #f6c11e } .af3 { fill: #59e98e } .as0 { stroke: #dbe4ee } .as1 { stroke: #86a8f4 } .as2 { stroke: #18181b } }
+@media (prefers-color-scheme: dark) { .af0 { fill: #1e2736 } .as0 { stroke: #dbe4ee } .as1 { stroke: #f58c8c } .as2 { stroke: #86a8f4 } .as3 { stroke: #fadb78 } .as4 { stroke: #79eda4 } }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="519" height="249" rx="10"/>
+<rect class="surface" x="0.5" y="0.5" width="519" height="247" rx="10"/>
 <rect class="paper" x="20" y="18" width="480" height="136" rx="2"/>
-<g clip-path="url(#xkcd-clip)"><g transform="translate(20 18)"><g><rect x="10" y="8" width="460" height="120" fill="#ffffff" stroke="#18181b" stroke-width="2" class="as0 af0" /><line x1="70" y1="108" x2="120" y2="68" stroke="#2563eb" stroke-width="3" class="as1" /><line x1="120" y1="68" x2="170" y2="108" stroke="#2563eb" stroke-width="3" class="as1" /><circle cx="120" cy="78" r="6" fill="#ef4444" class="af1" /><line x1="120" y1="84" x2="120" y2="100" stroke="#18181b" stroke-width="2" class="as0" /><line x1="120" y1="100" x2="110" y2="112" stroke="#18181b" stroke-width="2" class="as0" /><line x1="120" y1="100" x2="130" y2="112" stroke="#18181b" stroke-width="2" class="as0" /><ellipse cx="260" cy="84" rx="30" ry="20" fill="#eab308" stroke="#18181b" stroke-width="2" class="as0 af2" /><line x1="250" y1="84" x2="270" y2="84" stroke="#18181b" stroke-width="2" class="as2" /><line x1="260" y1="94" x2="260" y2="108" stroke="#18181b" stroke-width="2" class="as0" /><polygon points="380,108 390,84 400,108" fill="#16a34a" stroke="#18181b" stroke-width="2" class="as0 af3" /><line x1="385" y1="84" x2="385" y2="70" stroke="#18181b" stroke-width="2" class="as0" /><line x1="385" y1="70" x2="375" y2="58" stroke="#18181b" stroke-width="2" class="as0" /><line x1="385" y1="70" x2="395" y2="58" stroke="#18181b" stroke-width="2" class="as0" /></g></g></g>
-<text x="24" y="182" class="q upright">जब चाय का सुई घोड़े पर नाचती है, तो बत्तखें टेबल पर</text>
-<text x="24" y="208" class="q upright">पिज़्ज़ा की सॉफ़्ट‑कोडिंग करती हैं।</text>
-<text x="496" y="232" class="author upright" text-anchor="end" unicode-bidi="plaintext">— झुकी (न्यूरालनेट्)</text>
+<g clip-path="url(#xkcd-clip)"><g transform="translate(20 18)"><g><rect x="10" y="8" width="460" height="120" fill="#ffffff" stroke="#18181b" stroke-width="2" class="as0 af0" /><circle cx="80" cy="60" r="20" fill="none" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="80" x2="80" y2="100" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="90" x2="70" y2="95" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="90" x2="90" y2="95" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="100" x2="70" y2="115" stroke="#ef4444" stroke-width="3" class="as1" /><line x1="80" y1="100" x2="90" y2="115" stroke="#ef4444" stroke-width="3" class="as1" /><ellipse cx="200" cy="60" rx="30" ry="15" fill="none" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="75" x2="200" y2="95" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="85" x2="190" y2="90" stroke="#2563eb" stroke-width="3" class="as2" /><line x1="200" y1="85" x2="210" y2="90" stroke="#2563eb" stroke-width="3" class="as2" /><polygon points="300,70 310,50 330,55 340,40 350,55 370,50 380,70 360,80 380,90 350,85 340,100 330,85 310,90" fill="none" stroke="#eab308" stroke-width="2" class="as3" /><line x1="300" y1="70" x2="300" y2="100" stroke="#eab308" stroke-width="2" class="as3" /><line x1="380" y1="70" x2="380" y2="100" stroke="#eab308" stroke-width="2" class="as3" /><rect x="420" y="50" width="30" height="30" fill="none" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="80" x2="435" y2="100" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="90" x2="425" y2="95" stroke="#16a34a" stroke-width="3" class="as4" /><line x1="435" y1="90" x2="445" y2="95" stroke="#16a34a" stroke-width="3" class="as4" /></g></g></g>
+<text x="24" y="182" class="q upright">宇宙のトースターが逆さまに踊り、ミツバチはコードを飲</text>
+<text x="24" y="206" class="q upright" data-join="1">み込んだ。</text>
+<text x="496" y="230" class="author upright" text-anchor="end" unicode-bidi="plaintext">— スケッチ太郎 (モデレツェプト)</text>
 </svg>
