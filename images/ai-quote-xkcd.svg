@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="520" height="246" viewBox="0 0 520 246" role="img">
-<title>Ndizi inacheza piano na mbwa wa roho, wakati jua linavua makuti ya viatu. — Mchoro (Mɾᴏᴅᴇʟɴᴀᴍᴇ)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="250" viewBox="0 0 520 250" role="img">
+<title>ብርቱካን አክቤ ህይወት ልጆችን ቀዳፊ ሆኖ ወደ ጠጣር ድንጋ ሲጮመር፣ እና ውሃ ሞገድ ቅጠል ሚስጥር ቈሸገ። — የችሮት እንቁራጭ (ጊፒቲ)</title>
 <defs><clipPath id="xkcd-clip"><rect x="21" y="19" width="478" height="134" rx="1"/></clipPath></defs>
 <style>
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 1 }
@@ -28,12 +28,12 @@
   .mark.code-d { fill: #93c5fd }
   .author { fill: #9ca3af }
 }
-@media (prefers-color-scheme: dark) { .af0 { fill: #1e2736 } .af1 { fill: #ef4444 } .af2 { fill: #f6c11e } .af3 { fill: #59e98e } .as0 { stroke: #dbe4ee } .as1 { stroke: #86a8f4 } .as2 { stroke: #c18af3 } }
+@media (prefers-color-scheme: dark) { .af0 { fill: #1e2736 } .af1 { fill: #ef4444 } .af2 { fill: #f6c11e } .af3 { fill: #2865eb } .af4 { fill: #59e98e } .as0 { stroke: #dbe4ee } .as1 { stroke: #79eda4 } }
 </style>
-<rect class="surface" x="0.5" y="0.5" width="519" height="245" rx="10"/>
+<rect class="surface" x="0.5" y="0.5" width="519" height="249" rx="10"/>
 <rect class="paper" x="20" y="18" width="480" height="136" rx="2"/>
-<g clip-path="url(#xkcd-clip)"><g transform="translate(20 18)"><g><rect x="10" y="8" width="460" height="120" fill="white" stroke="#18181b" stroke-width="2" class="as0 af0" /><line x1="70" y1="100" x2="120" y2="100" stroke="#2563eb" stroke-width="4" class="as1" /><line x1="95" y1="80" x2="95" y2="100" stroke="#2563eb" stroke-width="4" class="as1" /><circle cx="95" cy="70" r="10" fill="#ef4444" stroke="#18181b" stroke-width="2" class="as0 af1" /><line x1="130" y1="100" x2="180" y2="100" stroke="#2563eb" stroke-width="4" class="as1" /><line x1="155" y1="80" x2="155" y2="100" stroke="#2563eb" stroke-width="4" class="as1" /><circle cx="155" cy="70" r="10" fill="#eab308" stroke="#18181b" stroke-width="2" class="as0 af2" /><path d="M70 100 L80 90 L90 100" fill="none" stroke="#9333ea" stroke-width="3" class="as2" /><path d="M130 100 L140 90 L150 100" fill="none" stroke="#9333ea" stroke-width="3" class="as2" /><ellipse cx="80" cy="120" rx="12" ry="6" fill="#16a34a" stroke="#18181b" stroke-width="2" class="as0 af3" /><ellipse cx="140" cy="120" rx="12" ry="6" fill="#16a34a" stroke="#18181b" stroke-width="2" class="as0 af3" /><line x1="80" y1="114" x2="80" y2="106" stroke="#18181b" stroke-width="2" class="as0" /><line x1="140" y1="114" x2="140" y2="106" stroke="#18181b" stroke-width="2" class="as0" /><circle cx="200" cy="40" r="30" fill="#ef4444" stroke="#18181b" stroke-width="3" class="as0 af1" /><line x1="200" y1="70" x2="200" y2="100" stroke="#18181b" stroke-width="2" class="as0" /><line x1="190" y1="80" x2="210" y2="80" stroke="#18181b" stroke-width="2" class="as0" /><line x1="250" y1="70" x2="260" y2="80" stroke="#2563eb" stroke-width="3" class="as1" /><line x1="260" y1="80" x2="270" y2="70" stroke="#2563eb" stroke-width="3" class="as1" /><line x1="260" y1="80" x2="260" y2="100" stroke="#2563eb" stroke-width="3" class="as1" /><path d="M260 100 C265 105,275 105,280 100" fill="none" stroke="#2563eb" stroke-width="2" class="as1" /></g></g></g>
-<text x="24" y="182" class="q">Ndizi inacheza piano na mbwa wa roho, wakati jua</text>
-<text x="24" y="204" class="q">linavua makuti ya viatu.</text>
-<text x="496" y="228" class="author" text-anchor="end" unicode-bidi="plaintext">— Mchoro (Mɾᴏᴅᴇʟɴᴀᴍᴇ)</text>
+<g clip-path="url(#xkcd-clip)"><g transform="translate(20 18)"><g fill="none" stroke="#18181b" stroke-width="2" class="as0"><rect x="10" y="8" width="460" height="120" fill="#ffffff" class="af0" /><circle cx="100" cy="60" r="25" fill="#ef4444" class="af1" /><path d="M 100 35 Q 110 20 120 35" /><circle cx="200" cy="70" r="15" fill="#eab308" class="af2" /><line x1="200" y1="85" x2="200" y2="110" /><line x1="200" y1="95" x2="185" y2="105" /><line x1="200" y1="95" x2="215" y2="105" /><line x1="200" y1="110" x2="190" y2="125" /><line x1="200" y1="110" x2="210" y2="125" /><rect x="300" y="50" width="50" height="50" fill="#2563eb" class="af3" /><polygon points="300,50 350,100 300,100" /><path d="M 400 100 Q 410 80 430 100 T 460 100" stroke="#16a34a" stroke-width="4" class="as1" /><polygon points="410,80 420,60 430,80" fill="#16a34a" class="af4" /><polygon points="440,90 450,70 460,90" fill="#16a34a" class="af4" /></g></g></g>
+<text x="24" y="182" class="q upright">ብርቱካን አክቤ ህይወት ልጆችን ቀዳፊ ሆኖ ወደ ጠጣር</text>
+<text x="24" y="208" class="q upright">ድንጋ ሲጮመር፣ እና ውሃ ሞገድ ቅጠል ሚስጥር ቈሸገ።</text>
+<text x="496" y="232" class="author upright" text-anchor="end" unicode-bidi="plaintext">— የችሮት እንቁራጭ (ጊፒቲ)</text>
 </svg>
