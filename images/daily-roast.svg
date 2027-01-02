@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="229" viewBox="0 0 640 229" role="img">
-<title>Code Stats Roast (02-01-2027 14:53) — 3時間でコミット0、ワカタイム0分。24時間でペット＋124.1 セプテンオクティリオン、ストリーク+1日、ギットハブ＋3コミット、ワカタイム＋28分。7日でストリーク‑17日、ペット変わらず。宇宙規模の爆発後に昼寝か？ — 闇狼 (ChatGPT‑4)</title>
-<defs><clipPath id="rs-clip"><rect x="1" y="1" width="638" height="227" rx="10"/></clipPath></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="208" viewBox="0 0 640 208" role="img">
+<title>Code Stats Roast (02-01-2027 17:53) — 3 h – शून्य कोड मिनट, 0 कमिट; 24 h – पेट +19 क्विनो‑टोगिन्टिलियन, 3 कमिट, 5 h कोड; 7 d – स्ट्रीक ‑17 दिवस, 30 d – रिक्त पेज. तु फ्रिज‑स्टॉप! 💤 — जगदीश (रूपांतरित मॉडल)</title>
+<defs><clipPath id="rs-clip"><rect x="1" y="1" width="638" height="206" rx="10"/></clipPath></defs>
 <style>
 .card { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.25 }
 .chrome { fill: #f6f8fa }
@@ -62,15 +62,15 @@
 }
 @media (prefers-reduced-motion: reduce) { .cursor { animation: none; opacity: 0.9 } }
 </style>
-<rect class="card" x="0.75" y="0.75" width="638.5" height="227.5" rx="10"/>
+<rect class="card" x="0.75" y="0.75" width="638.5" height="206.5" rx="10"/>
 <g clip-path="url(#rs-clip)">
 <rect class="chrome" x="1" y="1" width="638" height="34"/>
-<rect class="gutter" x="1" y="34" width="41" height="169"/>
-<rect class="status-bar" x="1" y="203" width="638" height="26"/>
+<rect class="gutter" x="1" y="34" width="41" height="148"/>
+<rect class="status-bar" x="1" y="182" width="638" height="26"/>
 </g>
 <line class="rule" x1="1" y1="34" x2="639" y2="34"/>
-<line class="rule" x1="42" y1="34" x2="42" y2="203"/>
-<line class="rule" x1="1" y1="203" x2="639" y2="203"/>
+<line class="rule" x1="42" y1="34" x2="42" y2="182"/>
+<line class="rule" x1="1" y1="182" x2="639" y2="182"/>
 <circle class="dot-r" cx="18" cy="17.5" r="4.2"/>
 <circle class="dot-y" cx="32" cy="17.5" r="4.2"/>
 <circle class="dot-g" cx="46" cy="17.5" r="4.2"/>
@@ -80,20 +80,18 @@
 <g transform="translate(75 15)"><path class="tab-icon" d="M1 2.2 L6.2 6 L1 9.8 L2.1 11 L8.5 6 L2.1 1 Z M7.5 9.5 H12.5 V11 H7.5 Z"/></g>
 <text class="tab-name" x="93" y="24.5">roast.log</text>
 <text class="branch" x="190" y="23">git:main</text>
-<text class="stamp" x="624" y="23" text-anchor="end">02-01-2027 14:53</text>
+<text class="stamp" x="624" y="23" text-anchor="end">02-01-2027 17:53</text>
 <text class="ln" x="32" y="58" text-anchor="end">01</text>
 <text class="ln" x="32" y="86" text-anchor="end">02</text>
-<text class="ln" x="32" y="111" text-anchor="end">03</text>
-<text class="ln" x="32" y="136" text-anchor="end">04</text>
-<text class="ln" x="32" y="161" text-anchor="end">05</text>
-<text class="ln" x="32" y="187" text-anchor="end">06</text>
+<text class="ln" x="32" y="113" text-anchor="end">03</text>
+<text class="ln" x="32" y="140" text-anchor="end">04</text>
+<text class="ln" x="32" y="166" text-anchor="end">05</text>
 <text x="56" y="58"><tspan class="cmd-prompt">$ </tspan><tspan class="cmd-kw">git review</tspan><tspan class="cmd-flag"> --roast </tspan><tspan class="cmd-arg">@wikiepeidia</tspan><tspan class="cursor" dx="3">&#x258C;</tspan></text>
-<text x="56" y="86" class="roast upright">3時間でコミット0、ワカタイム0分。24時間でペット＋124.1</text>
-<text x="56" y="111" class="roast upright">セプテンオクティリオン、ストリーク+1日、ギットハブ＋3コミッ</text>
-<text x="56" y="136" class="roast upright">ト、ワカタイム＋28分。7日でストリーク‑17日、ペット変わらず。宇</text>
-<text x="56" y="161" class="roast upright">宙規模の爆発後に昼寝か？</text>
-<text x="618" y="187" class="auth upright" text-anchor="end" unicode-bidi="plaintext">// — 闇狼 (ChatGPT‑4)</text>
-<circle class="sb-mode-ok" cx="18" cy="216" r="3.5"/>
-<text class="sb-txt" x="28" y="219.5">LIVE CODE ROAST</text>
-<text class="sb-hint" x="624" y="219.5" text-anchor="end">Ln 6 · UTF-8 · LF</text>
+<text x="56" y="86" class="roast upright">3 h – शून्य कोड मिनट, 0 कमिट; 24 h – पेट +19</text>
+<text x="56" y="113" class="roast upright">क्विनो‑टोगिन्टिलियन, 3 कमिट, 5 h कोड; 7 d – स्ट्रीक ‑17 दिवस,</text>
+<text x="56" y="140" class="roast upright">30 d – रिक्त पेज. तु फ्रिज‑स्टॉप! 💤</text>
+<text x="618" y="166" class="auth upright" text-anchor="end" unicode-bidi="plaintext">// — जगदीश (रूपांतरित मॉडल)</text>
+<circle class="sb-mode-afk" cx="18" cy="195" r="3.5"/>
+<text class="sb-txt" x="28" y="198.5">AFK DETECTOR</text>
+<text class="sb-hint" x="624" y="198.5" text-anchor="end">Ln 5 · UTF-8 · LF</text>
 </svg>
