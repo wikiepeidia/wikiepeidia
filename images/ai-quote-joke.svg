@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="540" height="132" viewBox="0 0 540 132" role="img">
-<title>Por que o sapo sente raiva do wi-fi? || Porque ele não tem Wi-Fi! 💀 — Sapo (Qwen)</title>
+<title>Hvað gerist þegar hundur lætur kaffinu kjósa? || Hann byrjar að tala íslensku. — Skræddur (Modell)</title>
 <style>
 .surface { fill: #ffffff; stroke: #d1d9e0; stroke-width: 2 }
 .divider { stroke: #e5e7eb; stroke-width: 1 }
@@ -27,8 +27,8 @@
 </style>
 <rect class="surface" x="1" y="1" width="538" height="130" rx="10"/>
 <rect class="pill" x="26" y="16" width="28" height="3" rx="1.5"/>
-<text x="26" y="42" class="q"><tspan class="mark">? Q: </tspan>Por que o sapo sente raiva do wi-fi?</text>
-<text x="26" y="74" class="q ans" data-part="a"><tspan class="mark mark-a">↳ A: </tspan>Porque ele não tem Wi-Fi! 💀</text>
+<text x="26" y="42" class="q"><tspan class="mark">? Q: </tspan>Hvað gerist þegar hundur lætur kaffinu kjósa?</text>
+<text x="26" y="74" class="q ans" data-part="a"><tspan class="mark mark-a">↳ A: </tspan>Hann byrjar að tala íslensku.</text>
 <line class="divider" x1="22" y1="92" x2="518" y2="92"/>
-<text x="26" y="114" class="author" text-anchor="start" unicode-bidi="plaintext">- Sapo (Qwen)</text>
+<text x="26" y="114" class="author" text-anchor="start" unicode-bidi="plaintext">- Skræddur (Modell)</text>
 </svg>
