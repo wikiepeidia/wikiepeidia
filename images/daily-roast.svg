@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="262" viewBox="0 0 640 262" role="img">
-<title>Code Stats Roast (02-01-2027 05:53) — 🦥 3საათში ნული კომიტი, ნული ვაკათაიმი — როგორც კოდი დაჭერილი ბურთისგან! 24საათში პეტი 19 კვინოქტოგინტილიონით გაბრჭენია, 3 კომიტი, 5 საათი კოდირება. 7 დღეს?‑17 დღე სტრიკია, აბა, ფანტასტიკური ბეჭედი! — საკრიტიკული ბოთლერი (GPT‑4‑ტურია)</title>
-<defs><clipPath id="rs-clip"><rect x="1" y="1" width="638" height="260" rx="10"/></clipPath></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="223" viewBox="0 0 640 223" role="img">
+<title>Code Stats Roast (02-01-2027 08:53) — 3 ч – ноль коммитов, ноль ВакаТайм, Пэт +127, а за 24 ч ты взорвал Пэта до +19 квиноктогинтиллионов, 3 коммита и 5 ч кодинга. 7 дней – стрик ‑17 дн, 30‑дн история — пустой лист. Спишь как мёртвый хомяк! 🐹💀 — Тёмный Кот (ЧатГПТ)</title>
+<defs><clipPath id="rs-clip"><rect x="1" y="1" width="638" height="221" rx="10"/></clipPath></defs>
 <style>
 .card { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.25 }
 .chrome { fill: #f6f8fa }
@@ -62,15 +62,15 @@
 }
 @media (prefers-reduced-motion: reduce) { .cursor { animation: none; opacity: 0.9 } }
 </style>
-<rect class="card" x="0.75" y="0.75" width="638.5" height="260.5" rx="10"/>
+<rect class="card" x="0.75" y="0.75" width="638.5" height="221.5" rx="10"/>
 <g clip-path="url(#rs-clip)">
 <rect class="chrome" x="1" y="1" width="638" height="34"/>
-<rect class="gutter" x="1" y="34" width="41" height="202"/>
-<rect class="status-bar" x="1" y="236" width="638" height="26"/>
+<rect class="gutter" x="1" y="34" width="41" height="163"/>
+<rect class="status-bar" x="1" y="197" width="638" height="26"/>
 </g>
 <line class="rule" x1="1" y1="34" x2="639" y2="34"/>
-<line class="rule" x1="42" y1="34" x2="42" y2="236"/>
-<line class="rule" x1="1" y1="236" x2="639" y2="236"/>
+<line class="rule" x1="42" y1="34" x2="42" y2="197"/>
+<line class="rule" x1="1" y1="197" x2="639" y2="197"/>
 <circle class="dot-r" cx="18" cy="17.5" r="4.2"/>
 <circle class="dot-y" cx="32" cy="17.5" r="4.2"/>
 <circle class="dot-g" cx="46" cy="17.5" r="4.2"/>
@@ -80,22 +80,20 @@
 <g transform="translate(75 15)"><path class="tab-icon" d="M1 2.2 L6.2 6 L1 9.8 L2.1 11 L8.5 6 L2.1 1 Z M7.5 9.5 H12.5 V11 H7.5 Z"/></g>
 <text class="tab-name" x="93" y="24.5">roast.log</text>
 <text class="branch" x="190" y="23">git:main</text>
-<text class="stamp" x="624" y="23" text-anchor="end">02-01-2027 05:53</text>
+<text class="stamp" x="624" y="23" text-anchor="end">02-01-2027 08:53</text>
 <text class="ln" x="32" y="58" text-anchor="end">01</text>
 <text class="ln" x="32" y="86" text-anchor="end">02</text>
-<text class="ln" x="32" y="113" text-anchor="end">03</text>
-<text class="ln" x="32" y="140" text-anchor="end">04</text>
-<text class="ln" x="32" y="167" text-anchor="end">05</text>
-<text class="ln" x="32" y="194" text-anchor="end">06</text>
-<text class="ln" x="32" y="220" text-anchor="end">07</text>
+<text class="ln" x="32" y="109" text-anchor="end">03</text>
+<text class="ln" x="32" y="132" text-anchor="end">04</text>
+<text class="ln" x="32" y="155" text-anchor="end">05</text>
+<text class="ln" x="32" y="181" text-anchor="end">06</text>
 <text x="56" y="58"><tspan class="cmd-prompt">$ </tspan><tspan class="cmd-kw">git review</tspan><tspan class="cmd-flag"> --roast </tspan><tspan class="cmd-arg">@wikiepeidia</tspan><tspan class="cursor" dx="3">&#x258C;</tspan></text>
-<text x="56" y="86" class="roast upright">🦥 3საათში ნული კომიტი, ნული ვაკათაიმი — როგორც</text>
-<text x="56" y="113" class="roast upright">კოდი დაჭერილი ბურთისგან! 24საათში პეტი 19</text>
-<text x="56" y="140" class="roast upright">კვინოქტოგინტილიონით გაბრჭენია, 3 კომიტი, 5 საათი</text>
-<text x="56" y="167" class="roast upright">კოდირება. 7 დღეს?‑17 დღე სტრიკია, აბა, ფანტასტიკური</text>
-<text x="56" y="194" class="roast upright">ბეჭედი!</text>
-<text x="618" y="220" class="auth upright" text-anchor="end" unicode-bidi="plaintext">// — საკრიტიკული ბოთლერი (GPT‑4‑ტურია)</text>
-<circle class="sb-mode-afk" cx="18" cy="249" r="3.5"/>
-<text class="sb-txt" x="28" y="252.5">AFK DETECTOR</text>
-<text class="sb-hint" x="624" y="252.5" text-anchor="end">Ln 7 · UTF-8 · LF</text>
+<text x="56" y="86" class="roast">3 ч – ноль коммитов, ноль ВакаТайм, Пэт +127, а за 24 ч ты</text>
+<text x="56" y="109" class="roast">взорвал Пэта до +19 квиноктогинтиллионов, 3 коммита и 5 ч</text>
+<text x="56" y="132" class="roast">кодинга. 7 дней – стрик ‑17 дн, 30‑дн история — пустой лист.</text>
+<text x="56" y="155" class="roast">Спишь как мёртвый хомяк! 🐹💀</text>
+<text x="618" y="181" class="auth" text-anchor="end" unicode-bidi="plaintext">// — Тёмный Кот (ЧатГПТ)</text>
+<circle class="sb-mode-ok" cx="18" cy="210" r="3.5"/>
+<text class="sb-txt" x="28" y="213.5">LIVE CODE ROAST</text>
+<text class="sb-hint" x="624" y="213.5" text-anchor="end">Ln 6 · UTF-8 · LF</text>
 </svg>
