@@ -497,5 +497,12 @@
 "profile": "xkcd_slop",
 "svg": "<g transform=\"translate(0,0)\"><rect width=\"480\" height=\"136\" fill=\"#ffffff\" stroke=\"#18181b\" stroke-width=\"1.5\" /><ellipse cx=\"240\" cy=\"120\" rx=\"200\" ry=\"8\" fill=\"#eab308\" opacity=\"0.35\" /><line x1=\"10\" y1=\"120\" x2=\"470\" y2=\"120\" stroke=\"#16a34a\" stroke-width=\"4\" /><circle cx=\"120\" cy=\"60\" r=\"15\" fill=\"none\" stroke=\"#18181b\" stroke-width=\"3\" /><line x1=\"120\" y1=\"75\" x2=\"120\" y2=\"110\" stroke=\"#18181b\" stroke-width=\"3\" /><line x1=\"120\" y1=\"110\" x2=\"100\" y2=\"120\" stroke=\"#18181b\" stroke-width=\"3\" /><line x1=\"120\" y1=\"110\" x2=\"140\" y2=\"120\" stroke=\"#18181b\" stroke-width=\"3\" /><line x1=\"120\" y1=\"85\" x2=\"100\" y2=\"95\" stroke=\"#18181b\" stroke-width=\"3\" /><line x1=\"120\" y1=\"85\" x2=\"140\" y2=\"95\" stroke=\"#18181b\" stroke-width=\"3\" /><line x1=\"135\" y1=\"65\" x2=\"160\" y2=\"50\" stroke=\"#ef4444\" stroke-width=\"2\" stroke-dasharray=\"4\" /><circle cx=\"165\" cy=\"45\" r=\"8\" fill=\"#eab308\" stroke=\"#18181b\" stroke-width=\"2\" /><path d=\"M 165,45 L 175,35 M 165,45 L 175,55 M 165,45 L 155,35 M 165,45 L 155,55\" stroke=\"#18181b\" stroke-width=\"1\" /><rect x=\"340\" y=\"70\" width=\"40\" height=\"50\" fill=\"none\" stroke=\"#18181b\" stroke-width=\"3\" /><circle cx=\"360\" cy=\"95\" r=\"10\" fill=\"none\" stroke=\"#18181b\" stroke-width=\"2\" /><line x1=\"360\" y1=\"85\" x2=\"360\" y2=\"105\" stroke=\"#18181b\" stroke-width=\"2\" /><line x1=\"350\" y1=\"95\" x2=\"370\" y2=\"95\" stroke=\"#18181b\" stroke-width=\"2\" /><line x1=\"340\" y1=\"70\" x2=\"320\" y2=\"50\" stroke=\"#2563eb\" stroke-width=\"2\" /><line x1=\"360\" y1=\"70\" x2=\"360\" y2=\"40\" stroke=\"#2563eb\" stroke-width=\"2\" /><line x1=\"380\" y1=\"70\" x2=\"400\" y2=\"50\" stroke=\"#2563eb\" stroke-width=\"2\" /><circle cx=\"420\" cy=\"50\" r=\"25\" fill=\"none\" stroke=\"#18181b\" stroke-width=\"3\" /><path d=\"M 400,50 Q 410,40 420,50 Q 430,40 440,50\" fill=\"none\" stroke=\"#18181b\" stroke-width=\"2\" /><line x1=\"420\" y1=\"50\" x2=\"420\" y2=\"120\" stroke=\"#18181b\" stroke-width=\"2\" opacity=\"0.35\" /><path d=\"M 380,80 Q 380,60 400,60 Q 420,60 420,80 Q 420,100 400,100 Q 375,100 380,80\" fill=\"none\" stroke=\"#16a34a\" stroke-width=\"3\" /><circle cx=\"390\" cy=\"75\" r=\"2\" fill=\"#18181b\" /><circle cx=\"405\" cy=\"78\" r=\"2\" fill=\"#18181b\" /></g>"
 }
+],
+[
+"늦은 밤에 알람 시계가 저지른 실수: 방금 자고 일어난 내가 ‘알람’ 대신 ‘알람버튼’이라고 외쳤다. 결과? 사무실에 와서 커피 대신 ‘알람’이 사라져버렸다. 😵💀",
+"별무리(모델)",
+{
+"profile": "surreal_life"
+}
 ]
 ]
